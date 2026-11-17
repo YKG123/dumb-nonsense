@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SFX audition</title>
+<style>
+  body { background: #15121a; color: #ddd3c4; font: 14px/1.4 system-ui, sans-serif; margin: 24px; }
+  h1 { font-size: 18px; margin: 0 0 4px; } p { color: #9a8f86; margin: 0 0 12px; max-width: 900px; }
+  code { color: #e8b86a; }
+  table { border-collapse: collapse; } td, th { padding: 4px 8px; border-bottom: 1px solid #2a2430; white-space: nowrap; text-align: left; }
+  th { color: #9a8f86; font-weight: normal; font-size: 12px; }
+  td.n { font-family: monospace; color: #e8b86a; }
+  td.beep { border-right: 1px solid #4a3f52; } td.game { border-right: 1px solid #4a3f52; }
+  button { background: #2a2430; color: #ddd3c4; border: 1px solid #4a3f52; border-radius: 4px; padding: 3px 9px; cursor: pointer; font: inherit; }
+  button.on { background: #6b3f8a; border-color: #b07ad6; }
+  button.cur { box-shadow: 0 0 0 2px #e8b86a inset; }
+  .err { color: #e07a6a; }
+  textarea { width: 100%; max-width: 900px; height: 80px; background: #0d0b10; color: #ddd3c4; border: 1px solid #4a3f52; font-family: monospace; }
+</style>
+</head>
+<body>
+<h1>Lanternwitch sound audition</h1>
+<p>▶ plays, the label picks. <b>beep</b> = the original synth sound. <b>chip</b> = sound-chip version (<code>tools/chip_sfx.py</code>, NES-style pulse / triangle / noise voices). <b>in game</b> = what the game plays right now
+(trimmed and volume-matched, so quiet raw takes sound louder there); the gold outline marks the current game pick. Hover a take to see its prompt.<br>
+To apply: copy the JSON below into <code>tools/sfx_picks.json</code>, then run <code>python3 tools/pack_sfx.py ~/ai/moss-sfx/out/raw</code></p>
+<p id="msg"></p>
+<table id="t"></table>
+<p style="margin-top:16px"><button id="copy">copy JSON</button> <button id="allbeep">set all to beep</button> <button id="allchip">set all to chip</button></p>
+<textarea id="o" readonly></textarea>
+<script>window.LW = {};</script>
+<script src="../js/art/sfx_data.js"></script>
+<script src="file:///home/paulmark/ai/moss-sfx/out/raw/manifest.js"></script>
+<script>
+const DIR = 'file:///home/paulmark/ai/moss-sfx/out/raw';
+// Original synth sounds: copy of the SND table + LW.sfx from js/core.js (keep in sync if those change).
+const SND = { hit: [180, .08, 'square', .03, -80], kill: [120, .25, 'sawtooth', .04, -80], hurt: [140, .2, 'sawtooth', .06, -90], cast: [660, .09, 'square', .03, 300], ice: [1200, .12, 'triangle', .04, -500], zap: [900, .1, 'sawtooth', .03, 600], dark: [200, .2, 'sine', .06, -100], boom: [90, .5, 'sawtooth', .08, -50], nova: [220, .6, 'sawtooth', .07, 900], blink: [500, .18, 'triangle', .05, 700], heal: [520, .35, 'triangle', .05, 520], drink: [300, .3, 'sine', .05, 400], pick: [980, .05, 'square', .02, 0], gold: [1400, .06, 'square', .02, 300], item: [660, .18, 'triangle', .05, 330], rare: [880, .4, 'triangle', .06, 440], ui: [520, .04, 'square', .025, 0], deny: [90, .1, 'square', .03, 0], equip: [300, .1, 'triangle', .05, 200], craft: [740, .25, 'triangle', .05, 600], level: [523, .5, 'triangle', .06, 520], portal: [196, .7, 'triangle', .06, 400], warn: [110, .35, 'square', .05, 0], roar: [70, .9, 'sawtooth', .09, -30], die: [300, 1, 'triangle', .07, -260] };
+let AC; const ac = () => (AC = AC || new AudioContext());
+const beep = n => { const [f, d, type, v0, sl] = SND[n], A = ac(), t = A.currentTime, o = A.createOscillator(), g = A.createGain(), v = v0 * 4; // x4: game volume is very low next to samples
+  o.type = type; o.frequency.setValueAtTime(f, t); if (sl) o.frequency.exponentialRampToValueAtTime(Math.max(30, f + sl), t + d);
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g); g.connect(A.destination); o.start(); o.stop(t + d); };
+let cur; const stop = () => { if (cur) { try { cur.pause ? cur.pause() : cur.stop(); } catch (e) { } cur = null; } };
+const playFile = (n, k) => { stop(); cur = new Audio(k === 'chip' ? `chip/${n}.wav` : `${DIR}/${n}_${k}.wav`); cur.play(); };
+const playGame = n => { stop(); const b64 = LW.SFXDATA && LW.SFXDATA[n]; if (!b64) return beep(n);
+  const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+  ac().decodeAudioData(u.buffer).then(b => { const src = AC.createBufferSource(), g = AC.createGain(); src.buffer = b;
+    g.gain.value = .45 * ({ ui: .5, pick: .6, hit: .6, gold: .7, deny: .6 }[n] || 1) * ((LW.SFXGAIN || {})[n] || 1);   // same chain as LW.snd: master x VOL x SFXGAIN
+    src.connect(g); g.connect(AC.destination); src.start(); cur = src; }); };
+
+const TAKES = window.SFX_TAKES || {}, GAME = LW.SFXPICKS || {};
+if (!window.SFX_TAKES) document.getElementById('msg').innerHTML = '<span class="err">Could not load ~/ai/moss-sfx/out/raw/manifest.js — only beeps are listed.</span>';
+const names = Object.keys(SND), maxT = Math.max(0, ...names.map(n => (TAKES[n] || []).length));
+const picks = {}, rows = {};
+const out = () => document.getElementById('o').value = JSON.stringify(picks);
+const setPick = (n, k) => { picks[n] = k; rows[n].querySelectorAll('.pk').forEach(b => b.classList.toggle('on', b.dataset.k === String(k))); out(); };
+const cell = (cls, label, onPlay, k, note, n) => { const td = document.createElement('td'); if (cls) td.className = cls;
+  const p = document.createElement('button'); p.textContent = '▶'; p.onclick = onPlay; td.append(p);
+  if (k !== undefined) { const b = document.createElement('button'); b.textContent = label; b.className = 'pk'; b.dataset.k = k; if (note) b.title = note; b.onclick = () => setPick(n, k);
+    if (String(GAME[n] ?? 0) === String(k)) b.classList.add('cur'); td.append(' ', b); } else td.append(' ' + label);
+  return td; };
+
+const head = document.createElement('tr'); head.innerHTML = '<th>sound</th><th>in game</th><th>original</th><th>chip</th>' + Array.from({ length: maxT }, () => '<th></th>').join('');
+head.children[4] && (head.children[4].textContent = 'generated takes'); document.getElementById('t').append(head);
+for (const n of names) {
+  const tr = document.createElement('tr'); rows[n] = tr; tr.innerHTML = `<td class="n">${n}</td>`;
+  tr.append(cell('game', String(GAME[n] ?? 'beep'), () => playGame(n)));
+  tr.append(cell('beep', 'beep', () => { stop(); beep(n); }, 'beep', 'original synth sound from js/core.js', n));
+  tr.append(cell('beep', 'chip', () => playFile(n, 'chip'), 'chip', 'sound-chip render: tools/chip/' + n + '.wav', n));
+  for (const t of TAKES[n] || []) tr.append(cell('', 'take ' + t.k, () => playFile(n, t.k), t.k, t.note, n));
+  document.getElementById('t').append(tr);
+  setPick(n, GAME[n] ?? 0);
+}
+document.getElementById('copy').onclick = () => { const o = document.getElementById('o'); o.select(); navigator.clipboard ? navigator.clipboard.writeText(o.value) : document.execCommand('copy'); };
+document.getElementById('allbeep').onclick = () => names.forEach(n => setPick(n, 'beep'));
+document.getElementById('allchip').onclick = () => names.forEach(n => setPick(n, 'chip'));
+</script>
+</body>
+</html>

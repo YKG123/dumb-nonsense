@@ -1,0 +1,38 @@
+#!/usr/bin/env node
+// Validates the endgame map system data: runes (glyphs + text), map mods, veils, remix themes, bosses, shrine stats.
+// usage: node tools/check_maps.js
+'use strict';
+const path = require('path'), fs = require('fs'), root = path.resolve(__dirname, '..');
+global.window = global;
+const merge = (dst, src) => { for (const k in src) { if (src[k] && typeof src[k] === 'object' && !Array.isArray(src[k])) merge(dst[k] = dst[k] || {}, src[k]); else dst[k] = src[k]; } return dst; };
+global.LW = { TEXT: {}, addText(src) { merge(LW.TEXT, src); }, ENEMIES: {}, BOSSES: {}, ZONES: {}, SPR: {}, Sprites: { reg() {} } };
+for (const f of ['js/data/balance.js', 'js/text/en.js', 'js/data/act1.js', 'js/data/act2.js', 'js/data/act3.js', 'js/data/act4.js', 'js/data/runes_glyphs.js', 'js/data/maps.js', 'js/text/en_maps.js'])
+  require(path.join(root, f));
+const D = LW.MAPDATA, T = LW.TEXT, stat = T.stat || {};
+let errs = 0; const err = s => { errs++; console.log('ERROR ' + s); };
+
+for (const r of D.RUNES) {
+  const g = LW.RUNE_GLYPHS[r]; if (!g || !g.strokes || !g.strokes.length) err('rune ' + r + ' has no glyph');
+  else for (const s of g.strokes) if (s.length < 4 || s.some(v => v < 0 || v > 1)) err('rune ' + r + ' stroke out of the unit square');
+  for (const k of ['name', 'title', 'boon']) if (!(T.rune && T.rune[r] && T.rune[r][k])) err('rune ' + r + ' missing text ' + k);
+  if (!D.RUNECOL[r]) err('rune ' + r + ' has no colour');
+  if (!D.SHRINE[r]) err('rune ' + r + ' has no shrine buff'); else for (const k in D.SHRINE[r]) if (!stat[k]) err('shrine ' + r + ' unknown stat ' + k);
+}
+const perRune = {};
+for (const id in D.MODS) { const m = D.MODS[id];
+  if (!D.RUNES.includes(m.rune)) err('mod ' + id + ' bound to unknown rune ' + m.rune); perRune[m.rune] = (perRune[m.rune] || 0) + 1;
+  if (!T.maps.mod[id]) err('mod ' + id + ' has no text');
+  if (m.side === 'p' && !stat[m.stat]) err('player mod ' + id + ' unknown stat ' + m.stat);
+  if (m.el && !/\{el\}/.test(T.maps.mod[id] || '')) err('mod ' + id + ' rolls an element but its text has no {el}'); }
+for (const r of D.RUNES) if (!perRune[r]) err('rune ' + r + ' carries no map mod');
+for (const v in D.VEILS) { if (v !== 'none' && !T.maps.veil[v]) err('veil ' + v + ' has no adjective'); if (!T.maps.veilName[v]) err('veil ' + v + ' has no name'); }
+for (const th of D.THEMES) { if (!T.maps.terrain[th]) err('theme ' + th + ' has no terrain name'); if (!T.maps.dress[th]) err('theme ' + th + ' has no dressing name');
+  if (!Object.values(LW.ZONES).some(z => z.theme === th)) console.log('note: theme ' + th + ' is used by no campaign zone (its enemies come from a random zone)'); }
+for (const b of D.BOSSES) if (!LW.BOSSES[b]) err('map boss ' + b + ' is not in LW.BOSSES');
+for (const e of D.ELEMS) if (!T.maps.el[e]) err('element ' + e + ' has no text');
+// art ids exist somewhere in js/art
+const art = fs.readdirSync(path.join(root, 'js/art')).map(f => fs.readFileSync(path.join(root, 'js/art', f), 'utf8')).join('\n');
+for (const id of D.FUSE_BASE.concat(D.FUSE_ACC, ['prop_ruinarch', 'prop_altar'])) if (!art.includes("'" + id + "'") && !art.includes('"' + id + '"')) err('fuse sprite ' + id + ' not registered in js/art');
+console.log(`maps: ${D.RUNES.length} runes, ${Object.keys(D.MODS).length} mods, ${Object.keys(D.VEILS).length} veils, ${D.THEMES.length} themes -> ${D.THEMES.length * (D.THEMES.length - 1)} terrain/dressing pairs, ${D.BOSSES.length} bosses`);
+for (const t of [1, 5, 10]) console.log(`  T${t}: level ${D.level(t)}, quantity per mod ${D.QUANT(t).toFixed(1)}%`);
+console.log(errs ? `\n${errs} ERROR(S)` : '\nOK: maps check passed'); process.exit(errs ? 1 : 0);

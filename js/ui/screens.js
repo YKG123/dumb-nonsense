@@ -1,0 +1,150 @@
+'use strict';
+// ============================================================ Grimoire (skill bar + auto-cast), Constellations (passive tree), map / travel.
+(function () {
+  const UI = LW.UI, W = LW.W, VH = LW.VH, U = LW.UIC, M = LW.mouse, S = LW.SKILLS;
+  const G = () => LW.G, P = () => LW.G.p;
+
+  // ---------------------------------------------------------- grimoire
+  UI.register('skills', {
+    open() { this.sel = null; this.rebind = null; this.msg = ''; },
+    update() { if (this.rebind != null) { this.capture(); return; } if (LW.pressed.Escape) UI.close(); },
+    // waiting for a key / mouse button for slot this.rebind; the input is swallowed so it doesn't also click the UI
+    capture() { const M = LW.mouse, Sk = LW.Skills; let code = null;
+      if (LW.pressed.Escape) { delete LW.pressed.Escape; this.rebind = null; return; }
+      for (let b = 0; b < 5; b++) if (M.click[b]) { code = 'Mouse' + b; M.click[b] = false; }
+      if (!code) code = Object.keys(LW.pressed).find(k => LW.pressed[k]); if (!code) return; delete LW.pressed[code];
+      if (Sk.RESERVED.includes(code)) { this.msg = LW.t('ui.skills.reserved', { key: Sk.keyName(code) }); LW.snd('deny'); return; }
+      const b = LW.opts.binds = [0, 1, 2, 3, 4, 5].map(Sk.bind), j = b.indexOf(code); if (j >= 0) b[j] = b[this.rebind];   // already used by another slot: swap
+      b[this.rebind] = code; this.rebind = null; this.msg = ''; LW.Game.saveOpts(); LW.snd('equip'); },
+    assign(slot) { const p = P(), id = this.sel; if (!id) return; const sk = S[id];
+      if (!!sk.primary !== (slot === 0)) { LW.snd('deny'); this.msg = LW.t(slot === 0 ? 'ui.skills.needPrimary' : 'ui.skills.needCd'); return; }
+      const old = p.bar.indexOf(id); if (old >= 0 && old !== slot) p.bar[old] = p.bar[slot] && !!S[p.bar[slot]].primary === !!sk.primary ? p.bar[slot] : null; p.bar[slot] = id; this.msg = ''; LW.snd('equip'); },
+    draw(ctx) { const p = P(), x0 = 20, y0 = 10; UI.dim(ctx); LW.panel(ctx, x0, y0, 440, 250, LW.t('ui.skills.title')); let hover = null;
+      LW.tx(ctx, LW.t('ui.skills.assign'), x0 + 12, y0 + 10, U.dim);
+      LW.SKILL_ORDER.forEach((id, i) => { const sk = S[id], x = x0 + 12 + (i % 8) * 26, y = y0 + 22 + ((i / 8) | 0) * 30, known = sk.unlock <= p.lvl, hv = UI.hov(x, y, 22, 22);
+        UI.slot(ctx, x, y, 22, this.sel === id, hv); if (!known) ctx.globalAlpha = .3; UI.icon(ctx, sk.icon, x + 3, y + 3); ctx.globalAlpha = 1;
+        if (!known) LW.tx(ctx, String(sk.unlock), x + 11, y + 8, U.red, 1, 1); if (p.bar.includes(id)) LW.R(x + 2, y + 19, 18, 1, U.goldHi);
+        if (sk.primary) LW.R(x + 1, y + 1, 2, 2, U.gold);
+        if (LW.opts.autoCast[id] && !sk.primary) LW.R(x + 18, y + 2, 2, 2, '#80f060');
+        if (hv) { hover = id; if (M.click[0] && known) { this.sel = id; LW.snd('ui'); } if (M.click[2] && known && !sk.primary) { LW.opts.autoCast[id] = !LW.opts.autoCast[id]; LW.Game.saveOpts(); LW.snd('ui'); } } });
+      // bar
+      const by = y0 + 130; LW.tx(ctx, LW.t('ui.skills.bar'), x0 + 12, by - 10, U.dim);
+      for (let i = 0; i < 6; i++) { const x = x0 + 12 + i * 34, id = p.bar[i], hv = UI.hov(x, by, 28, 28); UI.slot(ctx, x, by, 28, false, hv); if (id) UI.icon(ctx, S[id].icon, x + 6, by + 6);
+        const kh = UI.hov(x, by + 29, 28, 8), rb = this.rebind === i; if (rb || kh) { LW.R(x, by + 29, 28, 8, rb ? '#3a5040' : U.bg3); LW.frame(ctx, x, by + 29, 28, 8, rb ? U.green : U.gold); }
+        LW.tx(ctx, rb ? '...' : LW.Skills.slotKey(i), x + 14, by + 31, rb ? U.green : kh ? U.goldHi : U.dim, 1, 1); if (kh && M.click[0] && this.rebind == null) { this.rebind = i; this.msg = ''; LW.snd('ui'); }
+        const auto = i === 0 ? LW.opts.autoFire : id && LW.opts.autoCast[id]; if (id) LW.tx(ctx, auto ? LW.t('ui.hud.auto') : '', x + 14, by + 38, '#80f060', 1, 1);
+        if (hv) { if (id) hover = id; if (M.click[0]) { if (this.sel) this.assign(i); } if (M.click[2]) { if (i === 0) LW.opts.autoFire = !LW.opts.autoFire; else if (id) LW.opts.autoCast[id] = !LW.opts.autoCast[id]; LW.Game.saveOpts(); LW.snd('ui'); } } }
+      if (this.sel && !S[this.sel].primary) { const on = LW.opts.autoCast[this.sel]; if (UI.btn(ctx, x0 + 12, by + 48, 120, 16, LW.t(on ? 'ui.skills.autoOn' : 'ui.skills.autoOff'))) { LW.opts.autoCast[this.sel] = !on; LW.Game.saveOpts(); } }
+      
+      if (UI.btn(ctx, x0 + 140, by + 48, 70, 16, LW.t('ui.skills.resetKeys'))) { LW.opts.binds = null; this.rebind = null; LW.Game.saveOpts(); LW.snd('ui'); }
+      if (this.rebind != null) LW.tx(ctx, LW.t('ui.skills.press'), x0 + 12, by + 67, U.green); else if (this.msg) LW.tx(ctx, this.msg, x0 + 12, by + 67, U.red);
+      LW.wrap(LW.t('ui.skills.help'), 52).forEach((s, i) => LW.tx(ctx, s, x0 + 12, by + 72 + i * 7, '#6a5e78'));
+      // detail
+      const id = hover || this.sel; if (id) { const L = LW.Skills.desc(id); L.forEach((l, i) => LW.tx(ctx, l.t, x0 + 232, y0 + 22 + i * 8, l.c)); }
+      if (UI.btn(ctx, x0 + 410, y0 + 232, 24, 14, 'X')) UI.close(); }
+  });
+
+  // ---------------------------------------------------------- constellations
+  const WINGC = { fire: '#ff8a40', light: '#f8ec70', cold: '#8fd8f8', hearth: '#e05050', shadow: '#b88ae8', lantern: '#7fe0d0', hub: '#c8a868' };
+  const R = { start: 5, small: 3, notable: 5, keystone: 7 };
+  // ---- node mini-art: every stat family has one 5x5 glyph + colour, so life always reads as life, mana as mana (allocated or not)
+  const ICON = {
+    heart: '.#.#.##########.###...#..', drop: '..#...###.##########.###.', plus: '..#....#..#####..#....#..', flask: '.###...#...###.#####.###.',
+    flame: '..#...##...###.#####.###.', bolt: '...#...#...###...#...#...', flake: '#.#.#.###.##.##.###.#.#.#', shield: '###############.###...#..',
+    ward: '.###.#######.#######.###.', prism: '..#...#.#..#.#.#...######', eye: '......###.##.##.###......', drip: '#...#.#.#...#.........#..',
+    area: '.###.#...##.#.##...#.###.', arrow: '..#.....#.#####...#...#..', crit: '..#....#..##.##..#....#..', hour: '#####.###...#...###.#####',
+    cast: '#.#...#.#...#.#.#.#.#.#..', blade: '..#...###.#.#.#..#....#..', spark: '..#...#.#.#...#.#.#...#..', wisp: '.###.#.#.###########.#.#.',
+    coin: '.###.#...#######...#.###.', dot: '.......#...###...#.......' };
+  const FAM = { incLife: ['heart', '#e05050'], moreLife: ['heart', '#e05050'], lifeRegenPct: ['plus', '#ff7a70'], incHealing: ['plus', '#ff7a70'],
+    leech: ['drop', '#b02838'], lifeOnKill: ['drop', '#b02838'], flaskHeal: ['flask', '#ff6a5a'], incMana: ['drop', '#5a9af0'], incManaRegen: ['drop', '#5a9af0'],
+    lessCost: ['coin', '#7fb8f0'], cdr: ['coin', '#7fb8f0'], incArmour: ['shield', '#b8b0a8'], ward: ['ward', '#7fe0d0'], incWard: ['ward', '#7fe0d0'],
+    resAll: ['prism', '#d8c0f0'], resFire: ['prism', '#d8c0f0'], resCold: ['prism', '#d8c0f0'], resLight: ['prism', '#d8c0f0'], resShadow: ['prism', '#d8c0f0'],
+    incFire: ['flame', '#ff8a40'], igniteChance: ['flame', '#ff8a40'], moreFire: ['flame', '#ff8a40'], incLight: ['bolt', '#f8ec70'], incCold: ['flake', '#8fd8f8'], chillEffect: ['flake', '#8fd8f8'],
+    incShadow: ['eye', '#b88ae8'], incDot: ['drip', '#9ad060'], incArea: ['area', '#ffb060'], area: ['area', '#ffb060'], incProj: ['arrow', '#d8d0c0'], projSpeed: ['arrow', '#d8d0c0'],
+    critChance: ['crit', '#ffffff'], critMulti: ['crit', '#ffffff'], duration: ['hour', '#c8a868'], castSpeed: ['cast', '#a0f0b0'], incDamage: ['blade', '#f0e4c8'],
+    incSecondary: ['spark', '#9ab0ff'], incMinion: ['wisp', '#ffa040'], moreMinion: ['wisp', '#ffa040'] };
+  const famOf = n => { const k = Object.keys(n.stats || {}).find(s => !s.startsWith('ks_')); return FAM[k] || ['dot', '#c8a868']; };
+  const shade = (c, f) => '#' + LW.hex(c).map(v => Math.round(v * f + 16 * (1 - f)).toString(16).padStart(2, '0')).join('');
+  const glyph = (ctx, name, x, y, col, s = 1) => { const m = ICON[name]; ctx.fillStyle = col; for (let i = 0; i < 25; i++) if (m[i] === '#') ctx.fillRect(x + (i % 5) * s, y + ((i / 5) | 0) * s, s, s); };
+  UI.treeGlyph = (ctx, n, x, y, bright) => { const [ic, col] = famOf(n); glyph(ctx, ic, x, y, bright ? col : shade(col, .5)); };   // for other screens / legends
+  // search text per node (name, kind, wing, every stat line)
+  const findText = {};
+  const searchOf = id => { if (findText[id]) return findText[id]; const n = LW.TREE.nodes[id], parts = [LW.has('tree.' + id + '.name') ? LW.t('tree.' + id + '.name') : '', LW.t('treeUi.' + (n.kind === 'start' ? 'small' : n.kind)), LW.t('treeWing.' + n.wing)];
+    for (const k in n.stats || {}) parts.push(k.startsWith('ks_') ? LW.t('stat.' + k) : LW.statLine(k, n.stats[k]));
+    if (LW.has('tree.' + id + '.desc')) parts.push(LW.t('tree.' + id + '.desc')); return (findText[id] = parts.join(' ').toLowerCase()); };
+  UI.register('tree', {
+    open() { this.ox = 0; this.oy = 6; this.confirm = 0; this.drag = null; this.q = this.q || ''; this.focus = false; this.mi = -1; },
+    close() { this.focus = false; LW.typing = false; },
+    matches() { const q = this.q.trim().toLowerCase(); return q ? Object.keys(LW.TREE.nodes).filter(id => searchOf(id).includes(q)) : []; },
+    jump(dir = 1) { const m = this.matches(); if (!m.length) return; this.mi = (this.mi + dir + m.length) % m.length; const n = LW.TREE.nodes[m[this.mi]]; this.ox = -n.x; this.oy = -n.y; },
+    update(dt) { const K = LW.K, sp = 160 * dt;
+      // search box keyboard
+      if (!this.focus && LW.typed.includes('/')) { this.focus = true; LW.typed.length = 0; }
+      LW.typing = this.focus;
+      if (this.focus) { for (const k of LW.typed) { if (k === 'Backspace') this.q = this.q.slice(0, -1); else if (k === 'Enter') this.jump(1); else if (this.q.length < 18) this.q += k; this.mi = k === 'Enter' ? this.mi : -1; }
+        if (LW.pressed.Escape) { this.focus = false; LW.typing = false; delete LW.pressed.Escape; } }
+      else if (K.KeyA || K.ArrowLeft) this.ox += sp; if (!this.focus) { if (K.KeyD || K.ArrowRight) this.ox -= sp; if (K.KeyW || K.ArrowUp) this.oy += sp; if (K.KeyS || K.ArrowDown) this.oy -= sp; }
+      if (M.down[1] || (M.down[0] && this.drag)) { if (this.drag) { this.ox += M.x - this.drag[0]; this.oy += M.y - this.drag[1]; } this.drag = [M.x, M.y]; } else this.drag = null;
+      this.ox = LW.clamp(this.ox, -240, 240); this.oy = LW.clamp(this.oy, -130, 130); if (LW.pressed.Escape && !this.focus) UI.close(); },
+    draw(ctx) { const p = P(), T = LW.TREE.nodes, cx = W / 2 + Math.round(this.ox), cy = VH / 2 + Math.round(this.oy); ctx.fillStyle = 'rgba(6,4,12,.93)'; ctx.fillRect(0, 0, W, VH);
+      for (let i = 0; i < 80; i++) LW.R((LW.hash(i, 9) * W + this.ox * .3 + W) % W, (LW.hash(i, 8) * VH + this.oy * .3 + VH) % VH, 1, 1, '#2a2040');
+      let hover = null;
+      for (const id in T) { const a = T[id]; for (const l of a.links) if (l > id) { const b = T[l], on = p.tree[id] && p.tree[l], half = p.tree[id] || p.tree[l]; LW.pline(ctx, cx + a.x, cy + a.y, cx + b.x, cy + b.y, on ? U.goldHi : half ? '#6a5030' : '#2c2438'); } }
+      const found = new Set(this.matches()), q = found.size || this.q.trim(), cur = this.mi >= 0 ? this.matches()[this.mi] : null;
+      for (const id in T) { const n = T[id], x = cx + n.x, y = cy + n.y, r = R[n.kind] || 3, on = p.tree[id], can = !on && n.links.some(l => p.tree[l]), c = WINGC[n.wing] || U.gold;
+        if (x < -10 || x > W + 10 || y < -10 || y > VH + 10) continue;
+        if (q && !found.has(id)) ctx.globalAlpha = .3;
+        LW.disc(ctx, x, y, r + 1, on ? '#fff0c0' : can ? c : '#3a3048'); LW.disc(ctx, x, y, r, on ? '#2a1e14' : '#100c16');
+        if (n.kind === 'keystone') { const kc = on ? '#fff0c0' : can ? c : shade(c, .5); LW.disc(ctx, x, y, 3, kc); LW.R(x - 5, y, 11, 1, kc); LW.R(x, y - 5, 1, 11, kc); LW.disc(ctx, x, y, 1, '#100c16'); }
+        else if (n.kind === 'start') LW.disc(ctx, x, y, 2, U.goldHi);
+        else UI.treeGlyph(ctx, n, x - 2, y - 2, on || can);
+        if (n.kind === 'notable') LW.ering(ctx, x, y, r + 2, r + 2, on ? U.goldHi : can ? c : '#3a3048', 3);
+        // reachable: a steady lit ring; it only flashes while there are points to spend
+        if (can && (!p.treePts || Math.floor(UI.t * 3) & 1)) { if (!p.treePts) ctx.globalAlpha *= .55; LW.ering(ctx, x, y, r + 3, r + 3, c); }
+        ctx.globalAlpha = 1;
+        if (found.has(id)) { const pu = 4 + (Math.floor(UI.t * 6) & 1); LW.ering(ctx, x, y, r + pu, r + pu, id === cur ? U.goldHi : '#ffffff', 2); }
+        if (Math.hypot(M.x - x, M.y - y) <= Math.max(r + 2, 6)) hover = id; }
+      // overlays kept compact (top-left: title + search, bottom-left: undo + respec on one row) so they hide as few nodes as possible;
+      // nodes under an overlay can't be hovered / clicked through it (pan them into view instead)
+      const OV = [[0, 0, 138, 44], [0, VH - 20, 172, 20], [W - 30, 0, 30, 20]]; if (hover && OV.some(r => UI.hov(...r, true))) hover = null; if (hover && LW.Game.canAlloc(hover)) UI.wantHand = true;
+      LW.panel(ctx, 4, 4, 130, 20, LW.t('ui.tree.title')); LW.tx(ctx, LW.t('ui.tree.pts', { n: p.treePts }), 12, 13, p.treePts ? U.goldHi : U.text);
+      LW.tx(ctx, LW.t('ui.tree.pan'), W - 4, VH - 8, '#6a5e78', 1, 2);
+      // search box
+      const sb = [4, 28, 130, 13], sh = UI.hov(...sb); LW.R(sb[0], sb[1], sb[2], sb[3], this.focus ? '#1c1428' : '#120c1a'); LW.frame(ctx, sb[0], sb[1], sb[2], sb[3], this.focus ? U.goldHi : sh ? U.gold : U.goldLo);
+      if (M.click[0]) this.focus = sh;
+      const caret = this.focus && Math.floor(UI.t * 2) & 1 ? '_' : ''; LW.tx(ctx, this.q || this.focus ? this.q + caret : LW.t('ui.tree.search'), sb[0] + 4, sb[1] + 4, this.q || this.focus ? U.text : U.dim);
+      if (this.q.trim()) LW.tx(ctx, LW.t('ui.tree.found', { n: found.size }), sb[0] + sb[2] - 4, sb[1] + 4, found.size ? U.goldHi : U.red, 1, 2);
+      if (UI.btn(ctx, 4, VH - 17, 50, 13, LW.t('ui.tree.undo'), !p.treeOrder.length)) LW.Game.undoTree();
+      const cost = LW.Game.respecCost(); if (UI.btn(ctx, 58, VH - 17, 112, 13, this.confirm > 0 ? LW.t('ui.tree.confirm') : LW.t('ui.tree.respec', { n: cost }), p.gold < cost)) { if (this.confirm > 0) { LW.Game.respec(); this.confirm = 0; } else this.confirm = 3; }
+      this.confirm = Math.max(0, this.confirm - 1 / 60);
+      if (UI.btn(ctx, W - 28, 4, 24, 14, 'X')) UI.close();
+      if (hover && !M.down[1]) { const n = T[hover], L = [];
+        L.push({ t: LW.has('tree.' + hover + '.name') ? LW.t('tree.' + hover + '.name') : LW.t('treeUi.' + (n.kind === 'start' ? 'small' : n.kind)), c: WINGC[n.wing] });
+        L.push({ t: LW.t('treeWing.' + n.wing) + ' - ' + LW.t('treeUi.' + (n.kind === 'start' ? 'small' : n.kind)), c: U.dim });
+        for (const k in n.stats || {}) L.push({ t: k.startsWith('ks_') ? LW.t('stat.' + k) : LW.statLine(k, n.stats[k]), c: k.startsWith('ks_') || k.startsWith('more') ? U.goldHi : U.blue });
+        if (LW.has('tree.' + hover + '.desc')) LW.wrap(LW.t('tree.' + hover + '.desc'), 44).forEach(s => L.push({ t: s, c: U.dim }));
+        L.push({ t: p.tree[hover] ? LW.t('ui.tree.taken') : LW.Game.canAlloc(hover) ? LW.t('ui.tree.alloc') : n.links.some(l => p.tree[l]) ? LW.t('ui.tree.pts', { n: 0 }) : LW.t('ui.tree.far'), c: p.tree[hover] ? U.green : U.gold });
+        UI.tip(ctx, L, M.x, M.y);
+        if (M.click[0] && LW.Game.canAlloc(hover)) LW.Game.alloc(hover); }
+    }
+  });
+
+  // ---------------------------------------------------------- map / travel
+  UI.register('map', {
+    open() { const z = LW.ZONES[G().zid]; this.act = z ? z.act : 1; },
+    update() { if (LW.pressed.Escape) UI.close(); },
+    draw(ctx) { const g = G(), x0 = 60, y0 = 16; UI.dim(ctx); LW.panel(ctx, x0, y0, 360, 236, LW.t('ui.map.title'));
+      for (let a = 1; a <= 4; a++) { const x = x0 + 14 + (a - 1) * 84; if (UI.btn(ctx, x, y0 + 10, 78, 16, LW.t('ui.map.act', { n: a }) + (a === this.act ? ' *' : ''))) this.act = a; }
+      const zs = Object.keys(LW.ZONES).filter(id => LW.ZONES[id].act === this.act);
+      zs.forEach((id, i) => { const z = LW.ZONES[id], y = y0 + 36 + i * 26, x = x0 + 16, un = g.prog.unlocked[id], here = g.zid === id, hv = UI.hov(x, y, 328, 22) && un;
+        LW.R(x, y, 328, 22, here ? '#3a2c48' : hv ? '#2c2238' : '#140e1c'); LW.frame(ctx, x, y, 328, 22, here ? U.goldHi : hv ? U.gold : '#3a3048');
+        if (i < zs.length - 1) LW.R(x + 12, y + 22, 1, 4, U.goldLo);
+        LW.disc(ctx, x + 12, y + 11, 4, !un ? '#3a3048' : z.boss ? '#c82838' : z.layout.type === 'camp' ? '#80f060' : U.gold);
+        LW.tx(ctx, un ? LW.t('zone.' + id + '.name') : LW.t('ui.map.locked'), x + 24, y + 5, un ? U.text : '#5a5068');
+        LW.tx(ctx, (z.layout.type === 'camp' ? LW.t('ui.map.camp') + '  ' : '') + LW.t('ui.hud.lvl', { n: LW.Game.zoneLvl(z) }), x + 24, y + 13, U.dim);
+        if (here) LW.tx(ctx, LW.t('ui.map.here'), x + 320, y + 8, U.goldHi, 1, 2); else if (un) LW.tx(ctx, LW.t('ui.map.travel'), x + 320, y + 8, hv ? U.goldHi : U.gold, 1, 2);
+        if (hv && !here && M.click[0]) { UI.close(); LW.Game.travel(id, 'map'); } });
+      LW.tx(ctx, LW.t('tip.map'), x0 + 14, y0 + 222, '#6a5e78');
+      if (UI.btn(ctx, x0 + 330, y0 + 218, 24, 14, 'X')) UI.close(); }
+  });
+})();

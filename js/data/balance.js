@@ -1,0 +1,143 @@
+'use strict';
+// ============================================================ LW.Bal — every number curve in the game lives here.
+// Pure functions, no DOM: loadable in node (see tools/balance_sim.js).
+// Shape taken from the PoE2 power-curve notes: monster life ~ L^2.2, monster damage ~ L^1.2,
+// player life ~ linear, player damage = linear-ish skill base x gear x tree. Data files only give
+// MULTIPLIERS relative to these curves (enemy hp:1.2, skill dmg:0.8 ...) so numbers stay sane.
+(function () {
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const B = LW.Bal = {};
+  B.MAXLVL = 60;
+
+  // ---------------------------------------------------------- monsters
+  B.mLife = L => Math.round(28 + 8 * L + 0.42 * Math.pow(L, 2.2));        // normal monster life      L1 36, L10 175, L20 495, L30 1010, L40 1760, L60 3980 (raised: 'too easy')
+  B.mDmg = L => 1.3 * (6 + 1.5 * Math.pow(L, 1.22));                     // standard monster hit     L1 9.8, L10 40, L20 83, L30 131, L40 183 (x1.3: 'too easy')
+  B.mXp = L => 5 + 2 * L;                                                // xp of a normal monster
+  // rarity: 0 normal, 1 magic, 2 rare, 3 boss.  (boss life uses bossLife below, the 3rd entry is for xp/drops only)
+  B.RAR = { life: [1, 2.4, 6, 1], dmg: [1, 1.1, 1.25, 1], xp: [1, 3, 7, 60], size: [1, 1, 1.15, 1] };
+  // act boss life: tuned for a 60-90 s fight with an average build. def.hp scales it (miniboss ~0.3).
+  B.bossLife = L => Math.round(B.mLife(L) * Math.max(40, 115 - 1.5 * L));   // tapers: player dps outgrows mLife late (see tools/balance_sim.js)
+  // a boss "standard hit" is mDmg x def.dmg; individual moves carry their own multiplier (0.6 light volley .. 3.0 slam)
+
+  // ---------------------------------------------------------- zones: size + monster density, rolled per visit (LW.Game.travel)
+  // Every visit to a zone gets a fresh layout seed and a size that grows with the area level (+-6 tiles of variety per visit).
+  // Monster density grows logarithmically: thin, small packs early; crowded late without going silly at level 60.
+  B.mobsPer100 = L => 3.2 * (1 + 0.4 * Math.log(Math.max(1, L)));    // monsters / 100 walkable tiles: L1 3.2, L5 5.3, L10 6.1, L20 7.0, L30 7.6, L42 8.0, L60 8.4
+  B.packSize = L => { const l = Math.log(Math.max(1, L)), lo = 2 + Math.floor(0.45 * l); return [lo, lo + 2 + Math.floor(0.4 * l)]; };   // L1 2-4, L10 3-5, L20+ 3-6
+  B.zoneLayout = (z, seed, L = z.lvl) => { const t = z.layout.type; if (t === 'camp' || t === 'arena') return {};
+    const r = ((seed * 9301 + 49297) % 233280) / 233280, size = clamp(Math.round(z.layout.size * 1.2 + 0.3 * L + (r - 0.5) * 12), 46, 84);
+    const ps = B.packSize(L), dens = z.packs && z.packs.n ? clamp(z.packs.n / 15, 0.8, 1.25) : 1;   // the zone's hand-tuned pack count now only nudges density
+    return { seed, size, packDensity: B.mobsPer100(L) * dens / ((ps[0] + ps[1]) / 2) }; };
+
+  // ---------------------------------------------------------- player base
+  B.pLife = L => 70 + 10 * L;
+  B.pMana = L => 60 + 5 * L;
+  B.BASE = { manaRegenPct: 4, moveSpeed: 4.3, critChance: 5, critMulti: 150, resCap: 75, armourCap: 80, wardDelay: 4, wardRate: 0.25, flaskHeal: 0.4, flaskCharges: 3, flaskKills: 14 };
+  B.xpToNext = L => Math.round(B.mXp(L) * (26 + 3.4 * L));              // refit for the bigger per-visit zones + log density (tools/balance_sim.js): ~29 normal kills at L1, ~162 at L40               // xp needed to go from L to L+1
+  // xp multiplier when the player out-levels (or under-levels) a monster
+  B.xpScale = (pL, mL) => clamp(1 - 0.15 * Math.max(0, pL - mL - 2), 0.05, 1) * (mL > pL + 2 ? 1 + 0.05 * Math.min(6, mL - pL - 2) : 1);
+
+  // ---------------------------------------------------------- skills
+  // standard spell hit at skill level sl (skill level = character level + "+skill level" bonuses)
+  B.spellBase = sl => 9 * (1 + 0.11 * (sl - 1)) * Math.pow(1.018, sl - 1); // sl1 9, 10 21, 20 39, 30 63, 40 95, 60 193
+  B.manaCost = sl => 6 * (1 + 0.07 * (sl - 1));                            // standard mana-skill cost unit (skill.mana multiplies)
+  B.PRIMARY_CAST = 0.34;                                                   // seconds per primary cast at 0% cast speed
+
+  // ---------------------------------------------------------- stat aggregation
+  // A "stat source" is a plain object {statKey:number,...}. Keys:
+  //   additive (summed): everything not listed below
+  //   more*  (multiplicative, value in %): moreDamage, moreLife, moreCast, moreFire ... -> product of (1+v/100)
+  //   ks_*   (keystone flags): truthy if any source sets it
+  // The full key list with display strings is in js/text/en.js under `stat`.
+  B.aggregate = sources => { const raw = {}; for (const s of sources) { if (!s) continue; for (const k in s) { const v = s[k]; if (k.startsWith('ks_')) { if (v) raw[k] = (raw[k] || 0) + 1; } else if (k.startsWith('more')) raw[k] = (raw[k] === undefined ? 1 : raw[k]) * (1 + v / 100); else raw[k] = (raw[k] || 0) + v; } } return raw; };
+  const g = (raw, k) => raw[k] || 0, m = (raw, k) => raw[k] === undefined ? 1 : raw[k];
+  // derive(level, raw) -> st : final character sheet numbers. Combat code reads ONLY st (and st.raw for skill-specific stats).
+  B.derive = (L, raw) => {
+    const st = { raw, level: L };
+    st.maxLife = Math.max(1, Math.round((B.pLife(L) + g(raw, 'life')) * (1 + g(raw, 'incLife') / 100) * m(raw, 'moreLife')));
+    st.maxMana = Math.max(1, Math.round((B.pMana(L) + g(raw, 'mana')) * (1 + g(raw, 'incMana') / 100) * m(raw, 'moreMana')));
+    st.maxWard = Math.round(g(raw, 'ward') * (1 + g(raw, 'incWard') / 100) * m(raw, 'moreWard'));
+    st.armour = Math.round(g(raw, 'armour') * (1 + g(raw, 'incArmour') / 100) * m(raw, 'moreArmour'));
+    st.lifeRegen = g(raw, 'lifeRegen') + st.maxLife * g(raw, 'lifeRegenPct') / 100;
+    st.manaRegen = (g(raw, 'manaRegen') + st.maxMana * B.BASE.manaRegenPct / 100) * (1 + g(raw, 'incManaRegen') / 100);
+    st.res = {}; for (const e of ['Fire', 'Cold', 'Light', 'Shadow']) st.res[e.toLowerCase()] = clamp(g(raw, 'res' + e) + g(raw, 'resAll'), -60, B.BASE.resCap + g(raw, 'resCap'));
+    st.moveSpeed = B.BASE.moveSpeed * (1 + clamp(g(raw, 'moveSpeed'), -50, 60) / 100);
+    st.castMult = Math.max(0.3, (1 + g(raw, 'castSpeed') / 100) * m(raw, 'moreCast'));       // casts per second multiplier
+    st.cdrMult = 1;                                                                           // cooldowns are fixed (utility only); old 'cdr' rolls now reduce mana cost
+    st.critChance = raw.ks_noCrit ? 0 : clamp(B.BASE.critChance + g(raw, 'critChance'), 0, 75);
+    st.critMulti = B.BASE.critMulti + g(raw, 'critMulti');
+    st.areaMult = Math.sqrt(Math.max(0.2, 1 + g(raw, 'area') / 100));                       // radius multiplier
+    st.durMult = Math.max(0.2, 1 + g(raw, 'duration') / 100);
+    st.taken = m(raw, 'moreTaken');                                                         // damage taken multiplier (negative % = less)
+    st.leech = g(raw, 'leech'); st.lifeOnKill = g(raw, 'lifeOnKill'); st.manaOnKill = g(raw, 'manaOnKill');
+    st.goldFind = g(raw, 'goldFind'); st.itemFind = g(raw, 'itemFind'); st.xpGain = g(raw, 'xpGain');
+    st.thorns = g(raw, 'thorns'); st.healMult = 1 + g(raw, 'incHealing') / 100;
+    st.costMult = Math.max(0.2, 1 - (g(raw, 'lessCost') + g(raw, 'cdr')) / 100);
+    return st;
+  };
+
+  // ---------------------------------------------------------- damage
+  const EL = { fire: 'Fire', cold: 'Cold', light: 'Light', shadow: 'Shadow' };
+  B.skillLevel = (st, skill) => clamp(st.level + g(st.raw, 'skillLevel') + g(st.raw, 'skillLevel' + (EL[skill.elem] || '')), 1, 90);
+  // skillHit(skill, st, ctx?) -> {avg,min,max,elem,crit,critMulti}  (per hit, before monster resist; crit not yet rolled)
+  // ctx (optional live state): {moving:bool, lowLife:bool} for conditional keystones. `mult` = extra per-cast multiplier.
+  B.skillHit = (skill, st, ctx, mult = 1) => {
+    const raw = st.raw, el = EL[skill.elem] || 'Fire', tags = skill.tags || [];
+    const sl = B.skillLevel(st, skill);
+    const base = B.spellBase(sl) * skill.dmg;
+    const flat = (g(raw, 'flat' + el) + g(raw, 'flatAll')) * skill.dmg * (skill.flatEff === undefined ? 1 : skill.flatEff);
+    let inc = g(raw, 'incDamage') + g(raw, 'inc' + el);
+    if (tags.includes('proj')) inc += g(raw, 'incProj'); if (tags.includes('area')) inc += g(raw, 'incArea');
+    if (tags.includes('dot')) inc += g(raw, 'incDot'); if (tags.includes('minion')) inc += g(raw, 'incMinion');
+    if (skill.primary) inc += g(raw, 'incPrimary'); else inc += g(raw, 'incSecondary');
+    let more = m(raw, 'moreDamage') * m(raw, 'more' + el);
+    if (tags.includes('minion')) more *= m(raw, 'moreMinion'); else more *= m(raw, 'moreSelf');
+    if (ctx) { if (raw.ks_stillness) more *= ctx.moving ? 0.9 : 1.3; if (raw.ks_lastLight && ctx.lowLife) more *= 1.4; }
+    const avg = Math.max(1, (base + flat) * Math.max(0.1, 1 + inc / 100) * more * mult);
+    return { avg, min: avg * 0.8, max: avg * 1.2, elem: skill.elem, crit: clamp(st.critChance + (skill.crit || 0), 0, raw.ks_noCrit ? 0 : 90), critMulti: st.critMulti, sl };
+  };
+  // roll one hit -> {dmg, crit}
+  B.roll = hit => { const crit = Math.random() * 100 < hit.crit; const d = hit.min + Math.random() * (hit.max - hit.min); return { dmg: crit ? d * hit.critMulti / 100 : d, crit }; };
+  // expected dps of a primary skill incl. crit and cast speed (for the character sheet + sim)
+  B.skillDps = (skill, st, ctx) => { const h = B.skillHit(skill, st, ctx); const per = h.avg * (1 + h.crit / 100 * (h.critMulti / 100 - 1)); const rate = skill.primary || !skill.cd ? st.castMult / (skill.cast || B.PRIMARY_CAST) : 1 / Math.max(0.2, skill.cd * st.cdrMult); return per * rate * (skill.hits || 1); };   // mana skills (cd 0): rate = spam rate
+  B.skillCost = (skill, st) => skill.mana ? Math.max(1, Math.round(B.manaCost(B.skillLevel(st, skill)) * skill.mana * st.costMult * (st.raw && st.raw.ks_echo && !skill.primary && !(skill.tags || []).includes('move') ? 1.5 : 1))) : 0;
+
+  // damage the player takes. elem: 'phys'|'fire'|'cold'|'light'|'shadow'
+  B.mitigate = (amount, elem, st) => { let d = amount; if (elem === 'phys' || !elem) { const dr = Math.min(B.BASE.armourCap / 100, st.armour / (st.armour + 8 * amount)); d *= 1 - dr; } else d *= 1 - (st.res[elem] || 0) / 100; return Math.max(1, d * st.taken); };
+  // ailments (applied by combat kernel)
+  B.AIL = { burnChance: 20, burnPct: 0.35, burnDur: 3,       // fire: chance to burn for 35% of the hit per second, 3 s
+    chillSlow: 0.3, chillDur: 2.2, freezeDur: 1.0,            // cold: always chills (30% slow); cold crits freeze 1 s (bosses: chill only, half effect)
+    shockChance: 20, shockAmp: 0.2, shockDur: 4,              // lightning: chance to shock (+20% damage taken) 4 s
+    shadowLeech: 1.5 };                                       // shadow: 1.5% of damage leeched as life
+  B.ELEM_OF = EL;
+
+  // ---------------------------------------------------------- items
+  B.TIERS = [1, 4, 8, 13, 18, 24, 30, 37, 44, 52, 60];        // item-level thresholds of affix tiers 0..10
+  B.tierFor = ilvl => { let t = 0; for (let i = 0; i < B.TIERS.length; i++) if (B.TIERS[i] <= ilvl) t = i; return t; };
+  // Average affix value at item level l for multiplier 1. An affix def says {curve:'life', mult:1.3}; the value of
+  // tier T is curve(B.TIERS[T]) * mult, rolled +-15%. Use these curves; do not hand-type affix numbers.
+  B.AFFIX = {
+    life: l => 8 + 2.2 * l, mana: l => 6 + 1.4 * l, lifeRegen: l => 1 + 0.2 * l, manaRegen: l => 0.5 + 0.06 * l,
+    armour: l => 0.6 * B.mDmg(l), ward: l => 6 + 1.6 * l, incArmour: l => 10 + 0.8 * l, incWard: l => 10 + 0.8 * l, incLife: l => 3 + 0.12 * l, incMana: l => 5 + 0.3 * l,
+    res: l => 6 + 0.55 * l, resAll: l => 3 + 0.22 * l,
+    incSpell: l => 14 + 1.9 * l,          // generic % increased damage on a WEAPON (mult ~0.5 for lantern, ~0.25 jewellery)
+    incElem: l => 18 + 2.3 * l,           // single-element % increased on a weapon
+    flat: l => 0.25 * B.spellBase(l),     // flat added damage on a weapon (mult ~0.6 lantern, ~0.3 jewellery/gloves)
+    castSpeed: l => 4 + 0.28 * l, critChance: l => 1.5 + 0.12 * l, critMulti: l => 10 + 0.7 * l,
+    moveSpeed: l => Math.min(30, 6 + 0.4 * l), cdr: l => 3 + 0.22 * l, area: l => 5 + 0.35 * l, projSpeed: l => 8 + 0.5 * l, duration: l => 6 + 0.4 * l,
+    leech: l => 0.4 + 0.02 * l, lifeOnKill: l => 2 + 0.5 * l, manaOnKill: l => 1 + 0.2 * l,
+    goldFind: l => 8 + 0.8 * l, itemFind: l => 5 + 0.5 * l, xpGain: l => 2 + 0.1 * l,
+    thorns: l => 0.04 * B.mLife(l), incMinion: l => 14 + 1.9 * l, incDot: l => 12 + 1.5 * l, incTag: l => 10 + 1.2 * l, // incTag: incProj / incArea
+    one: l => 1,                          // fixed-value affixes (+1 skill level, +1 projectile): gate with minIlvl instead
+  };
+  // base-item implicit defences at item level l (mult 1): robe armour ~1.5, hat .8, gloves/boots .6 ; ward robe 1, others .5
+  B.baseArmour = l => B.mDmg(l); B.baseWard = l => 10 + 3 * l;
+  B.MAXAFF = [[0, 0], [1, 1], [3, 3], [0, 0]];                 // max [prefixes, suffixes] by rarity (unique: fixed mods)
+  // drops. rarity index 0 normal,1 magic,2 rare,3 boss
+  // halved after playtesting ("too much loot"): fewer, fatter gold piles; half the items and reagents
+  B.DROP = { item: [0.04, 0.15, 0.5, 1], extra: [0, 0, 0.3, 2.5], cur: [0.0175, 0.06, 0.3, 1], curExtra: [0, 0, 0, 1.5], gold: [0.15, 0.35, 0.6, 1], goldMult: [1.6, 4.5, 11, 40], orb: 0.035,
+    rarW: [60, 32, 7.6, 0.4] };                               // item rarity weights: normal, magic, rare, unique (magic+ scaled by item find)
+  B.goldAmt = L => (2 + 0.8 * L) * (0.6 + Math.random() * 0.8);
+  B.itemValue = it => Math.round((3 + (it.ilvl || 1)) * [1, 2.5, 6, 15][it.rar || 0]);  // vendor sell price; buy price = x5
+  B.curPrice = (base, L) => Math.round(base * (1 + L / 20));
+})();

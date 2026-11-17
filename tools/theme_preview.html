@@ -1,0 +1,55 @@
+<!doctype html><html><head><meta charset="utf-8"><title>LW theme preview</title>
+<style>html,body{margin:0;background:#000;overflow:hidden}#c{image-rendering:pixelated;display:block}</style></head><body>
+<canvas id="c"></canvas>
+<script src="../js/core.js"></script>
+<script src="../js/world.js"></script>
+<script>
+// Theme / layout preview — the tool for theme artists.
+//   ?theme=gloamwood &layout=path|cave|rooms|open|arena|camp &size=40 &seed=3
+//   &x=..&y=..   focus the camera on a tile (default: the entry)      &at=exit|boss|fire|chest|pack
+//   &overview=1  whole world image scaled to fit the canvas            &mini=1  draw the minimap in the corner
+//   &zone=a1z1   use LW.ZONES[zone] (needs &data=js/data/act1.js)      &f=extra.js,more.js  extra scripts
+//   &nolight=1   skip the lighting pass     &marks=1  show entry/exit/pack/chest markers     &still=1 no animation
+//   any other layout param can be passed too: &rooms=9&width=4&rocks=.05&pits=3 ...
+// Arrow keys / WASD pan. window.READY = true once the first frame is drawn; window.INFO has load time etc.
+(async function () {
+  const q = LW.Q, load = f => new Promise(r => { const s = document.createElement('script'); s.src = '../' + f; s.onload = () => r(true); s.onerror = () => r(false); document.body.appendChild(s); });
+  const files = ['js/art/sprites_world.js', 'js/art/sprites_common.js', 'js/art/themes_core.js', 'js/art/themes_act1.js', 'js/art/themes_act2.js', 'js/art/themes_act3.js', 'js/art/themes_act4.js'].concat((q.get('data') || '').split(',').filter(Boolean), (q.get('f') || '').split(',').filter(Boolean));
+  for (const f of files) await load(f);
+  const g = LW.ctx, W = LW.W, VH = LW.VH, Wd = LW.World;
+  let def;
+  if (q.get('zone') && LW.ZONES && LW.ZONES[q.get('zone')]) def = LW.ZONES[q.get('zone')];
+  else { const layout = { type: q.get('layout') || 'path', size: +(q.get('size') || 40), seed: +(q.get('seed') || 3) }; for (const [k, v] of q) if (!['theme', 'layout', 'size', 'seed', 'x', 'y', 'at', 'overview', 'mini', 'zone', 'f', 'data', 'nolight', 'marks', 'still'].includes(k) && v !== '' && !isNaN(+v)) layout[k] = +v; def = { theme: q.get('theme') || 'gloamwood', layout }; }
+  const t0 = performance.now(); Wd.beginLoad(def);
+  await new Promise(done => { (function step() { const p = Wd.stepLoad(14); g.fillStyle = '#0a0810'; g.fillRect(0, 0, W, VH); g.fillStyle = '#c8a868'; g.fillRect(140, 130, 200 * p, 6); LW.frame(g, 138, 128, 204, 10, '#6a5030'); LW.tx(g, 'RENDERING ' + (def.theme || '') + ' ' + Math.round(p * 100) + '%', 240, 116, '#f0e4c8', 1, 1); p >= 1 ? done() : setTimeout(step, 0); })(); });
+  const Z = Wd.cur; window.INFO = { ms: Math.round(performance.now() - t0), N: Z.N, W: Z.W, H: Z.H, props: Z.props.length, occ: Z.occ.length, packs: Z.packSpots.length, chests: Z.chestSpots.length, entry: Z.entry, exit: Z.exit };
+  const at = q.get('at'); let fx = Z.entry.x, fy = Z.entry.y;
+  const tgt = at === 'exit' ? Z.exit : at === 'boss' ? Z.bossSpot : at === 'fire' ? Z.fire : at === 'chest' ? Z.chestSpots[0] : at === 'pack' ? Z.packSpots[0] : null; if (tgt) { fx = tgt.x; fy = tgt.y; }
+  if (q.get('x')) fx = +q.get('x'); if (q.get('y')) fy = +q.get('y');
+  const marks = () => { const m = (p, c, s) => { if (!p) return; const [x, y] = Wd.w2s(p.x, p.y); LW.ering(g, Math.round(x), Math.round(y), 7, 3.5, c); if (s) LW.txs(s, x, y - 12, c, 1, 1, g); }; m(Z.entry, '#80f060', 'IN'); m(Z.exit, '#ff6050', 'OUT'); m(Z.bossSpot, '#f08a38', 'BOSS'); m(Z.fire, '#f8e060', 'FIRE'); Z.packSpots.forEach(p => m(p, '#f0e4c8', 'P')); Z.chestSpots.forEach(p => m(p, '#f8e060', 'C')); Z.npcSpots.forEach(p => m(p, '#7fb8f0', 'N')); };
+  let last = performance.now();
+  function frame() {
+    const n = performance.now(), dt = Math.min(.05, (n - last) / 1000); last = n;
+    try {
+      if (q.get('overview')) {
+        const s = Math.min(W / Z.W, VH / Z.H); g.imageSmoothingEnabled = false; g.fillStyle = Z.theme.bg; g.fillRect(0, 0, W, VH); g.drawImage(Z.img, (W - Z.W * s) / 2, (VH - Z.H * s) / 2, Z.W * s, Z.H * s);
+        const pt = (p, c) => { if (!p) return; const x = ((p.x - p.y) * 16 + Z.OX) * s + (W - Z.W * s) / 2, y = ((p.x + p.y) * 8 + Z.OY) * s + (VH - Z.H * s) / 2; g.fillStyle = c; g.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3); };
+        if (q.get('marks') !== '0') { Z.packSpots.forEach(p => pt(p, '#f0e4c8')); Z.chestSpots.forEach(p => pt(p, '#f8e060')); Z.npcSpots.forEach(p => pt(p, '#7fb8f0')); pt(Z.bossSpot, '#f08a38'); pt(Z.entry, '#80f060'); pt(Z.exit, '#ff6050'); }
+        g.drawImage(Z.minimap, W - Z.minimap.width - 2, 2);
+      } else {
+        const sp = 9 * dt; if (LW.K.ArrowLeft || LW.K.KeyA) { fx -= sp; fy += sp; } if (LW.K.ArrowRight || LW.K.KeyD) { fx += sp; fy -= sp; } if (LW.K.ArrowUp || LW.K.KeyW) { fx -= sp; fy -= sp; } if (LW.K.ArrowDown || LW.K.KeyS) { fx += sp; fy += sp; }
+        Wd.focus(fx, fy); if (!q.get('still')) Wd.updateWeather(dt);
+        Wd.draw(g);
+        const dl = []; Wd.depth(dl); dl.sort((a, b) => a.k - b.k); for (const d of dl) d.fn ? d.fn(g) : g.drawImage(d.img, Math.round(d.x), Math.round(d.y));
+        if (!q.get('nolight')) { LW.Light.begin(); Wd.lights(); LW.Light.add(fx, fy, .8, 84, '#ffbe6e', q.get('x') || at ? 0 : .55); LW.Light.apply(g); }
+        Wd.drawEmissive(g); Wd.drawWeather(g);
+        if (q.get('marks')) marks();
+        if (q.get('mini')) { g.globalAlpha = .9; g.drawImage(Z.minimap, W - Z.minimap.width - 2, 2); g.globalAlpha = 1; const [mx, my] = Z.mm(fx, fy); g.fillStyle = '#fff'; g.fillRect(W - Z.minimap.width - 2 + Math.round(mx) - 1, 2 + Math.round(my) - 1, 2, 2); }
+        LW.txs((Z.theme.id || '') + ' ' + Z.layout.type + ' N' + Z.N + ' S' + Z.layout.seed + ' ' + window.INFO.ms + 'MS', 3, VH - 8, '#a89c88', 1, 0, g);
+      }
+    } catch (e) { console.error(e.stack || e); window.READY = true; throw e; }
+    LW.endFrame(); window.READY = true; requestAnimationFrame(frame);
+  }
+  frame();
+})().catch(e => { console.error(e.stack || e); window.READY = true; });
+</script></body></html>

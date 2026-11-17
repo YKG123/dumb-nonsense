@@ -1,0 +1,19 @@
+<!doctype html><html><head><meta charset="utf-8"><title>LW gallery</title>
+<style>html,body{margin:0;background:#1a1420;overflow:hidden}#c{display:none}#g{image-rendering:pixelated}</style></head><body>
+<canvas id="c"></canvas><canvas id="g" width="960" height="540"></canvas>
+<script src="../js/core.js"></script>
+<script>
+// Sprite gallery. ?f=js/art/sprites_act1.js,js/art/sprites_common.js &scale=3 &page=0 &filter=boss_ &bg=%23405060
+// Draws every LW.SPR entry (all frames, then the mirrored first frame) with its id and size. window.GALLERY = {pages,count} when done.
+(async function(){
+ const q=new URLSearchParams(location.search),files=(q.get('f')||'').split(',').filter(Boolean),S=+(q.get('scale')||3),page=+(q.get('page')||0),filter=q.get('filter')||'',bg=q.get('bg')||'#3a4a48';
+ for(const f of files)await new Promise((r,j)=>{const s=document.createElement('script');s.src='../'+f;s.onload=r;s.onerror=()=>{console.error('cannot load '+f);r()};document.body.appendChild(s)});
+ const g=document.getElementById('g').getContext('2d');g.imageSmoothingEnabled=false;g.fillStyle='#1a1420';g.fillRect(0,0,960,540);
+ const ids=Object.keys(LW.SPR).filter(k=>k.includes(filter));let x=6,y=6,rowH=0,pg=0;
+ for(const id of ids){const s=LW.SPR[id],imgs=s.f.concat([s.ff[0]]),w=Math.max(imgs.length*(s.w*S+4),LW.textW(id+' '+s.w+'x'+s.h)+6),h=s.h*S+12;
+  if(x+w>954){x=6;y+=rowH+6;rowH=0}if(y+h>534){pg++;x=6;y=6;rowH=0}
+  if(pg===page){g.fillStyle=bg;g.fillRect(x,y,w,s.h*S+2);imgs.forEach((im,i)=>g.drawImage(im,x+2+i*(s.w*S+4),y+1,s.w*S,s.h*S));LW.tx(g,id+' '+s.w+'x'+s.h,x,y+s.h*S+5,'#f0e4c8')}
+  x+=w+6;rowH=Math.max(rowH,h)}
+ window.GALLERY={pages:pg+1,count:ids.length};
+})();
+</script></body></html>

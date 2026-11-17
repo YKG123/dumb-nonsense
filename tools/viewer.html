@@ -1,0 +1,376 @@
+<!doctype html><html><head><meta charset="utf-8"><title>LW debug viewer</title>
+<style>
+:root{--bg:#120e18;--bg2:#1a1420;--bg3:#241c2e;--line:#3a2e48;--tx:#f0e4c8;--dim:#a89c88;--gold:#c8a868;--hi:#f8e060;--bad:#ff6050;--ok:#80f060}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:12px/1.4 ui-monospace,Menlo,Consolas,monospace}
+a{color:var(--hi);cursor:pointer;text-decoration:none}a:hover{text-decoration:underline}
+#top{display:flex;gap:6px;align-items:center;padding:6px 10px;background:var(--bg2);border-bottom:1px solid var(--line);height:40px}
+#top h1{font-size:13px;margin:0 12px 0 0;color:var(--gold);letter-spacing:1px}
+.tab{background:none;border:1px solid var(--line);color:var(--dim);padding:4px 12px;cursor:pointer;font:inherit;border-radius:3px}
+.tab.on{color:var(--tx);border-color:var(--gold);background:var(--bg3)}
+#status{margin-left:auto;color:var(--dim)}#status.bad{color:var(--bad)}
+main{display:flex;height:calc(100% - 40px)}
+.side{width:250px;flex:none;overflow:auto;border-right:1px solid var(--line);background:var(--bg2);padding:8px}
+.center{flex:1;overflow:auto;padding:8px;min-width:0}
+.info{width:320px;flex:none;overflow:auto;border-left:1px solid var(--line);background:var(--bg2);padding:10px}
+.view{display:none;width:100%}.view.on{display:flex}
+input,select,button{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--line);padding:3px 5px;border-radius:3px}
+button{cursor:pointer}button:hover{border-color:var(--gold)}
+input[type=checkbox]{vertical-align:middle}
+label{display:inline-flex;gap:4px;align-items:center;margin:2px 8px 2px 0;color:var(--dim);cursor:pointer}
+h3{font-size:11px;color:var(--gold);margin:12px 0 4px;text-transform:uppercase;letter-spacing:1px}
+h2{font-size:14px;margin:0 0 2px}
+.chip{display:inline-block;padding:1px 6px;margin:2px;border:1px solid var(--line);border-radius:10px;cursor:pointer;color:var(--dim)}
+.chip.on{border-color:var(--gold);color:var(--tx)}.chip small{color:var(--dim)}
+#grid{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:3px;padding:4px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;max-width:100%}
+.card:hover{border-color:var(--gold)}.card.sel{border-color:var(--hi);box-shadow:0 0 0 1px var(--hi)}
+.card .cv{display:flex;align-items:flex-end;justify-content:center;padding:2px;border-radius:2px}
+.card .nm{font-size:10px;color:var(--tx);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .sz{font-size:9px;color:var(--dim)}.card.unused .nm{color:var(--dim);font-style:italic}
+canvas{image-rendering:pixelated}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:1px 8px}.kv span{word-break:break-word;min-width:0}.kv b{white-space:nowrap}.kv b{color:var(--dim);font-weight:normal}
+.sw{display:inline-flex;align-items:center;gap:3px;margin:1px 6px 1px 0}.sw i{display:inline-block;width:14px;height:14px;border:1px solid #0008}
+.frames{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end}.frames figure{margin:0;text-align:center;color:var(--dim);font-size:10px}
+.frames canvas{display:block;border:1px solid var(--line)}
+.zl{padding:2px 4px;cursor:pointer;border-radius:2px;display:flex;gap:6px}.zl:hover{background:var(--bg3)}.zl.sel{background:var(--bg3);outline:1px solid var(--gold)}
+.zl .id{color:var(--hi);width:56px;flex:none}.zl .lv{color:var(--dim);margin-left:auto}
+.ramp{display:flex;margin:1px 0}.ramp i{flex:1;height:12px}.ramp span{width:70px;flex:none;color:var(--dim);font-size:10px}
+#zwrap{position:relative;display:inline-block;border:1px solid var(--line);cursor:grab;background:#000}#zwrap:active{cursor:grabbing}
+#c{display:block}
+#zbar{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:6px}
+.ref{display:flex;align-items:center;gap:6px;margin:2px 0}.ref canvas{background:var(--bg3);border-radius:2px}
+.prob{color:var(--bad)}.warn{color:#f0a040}
+pre{white-space:pre-wrap;word-break:break-all;background:var(--bg);padding:6px;border:1px solid var(--line);margin:4px 0;font-size:11px;color:var(--dim)}
+#hover{color:var(--dim);min-height:16px}
+.muted{color:var(--dim)}
+</style></head><body>
+<div id="top"><h1>LANTERNWITCH · DEBUG VIEWER</h1>
+ <button class="tab on" data-v="spr">Sprites</button><button class="tab" data-v="zone">Zones / themes</button><button class="tab" data-v="prob">Problems</button>
+ <span id="status">loading…</span></div>
+<main>
+ <!-- ======================= SPRITES ======================= -->
+ <div class="view on" id="v-spr">
+  <div class="side">
+   <input id="q" placeholder="search id / name…" style="width:100%">
+   <h3>Files</h3><div id="files"></div>
+   <h3>Kind</h3><div id="kinds"></div>
+   <h3>Display</h3>
+   <div>Scale <select id="scale"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>6</option></select>
+    FPS <select id="fps"><option>0</option><option>2</option><option selected>4</option><option>6</option><option>10</option></select></div>
+   <div style="margin-top:4px">BG <input type="color" id="bgc" value="#3a4a48" style="width:40px;padding:0;height:20px">
+    <span class="chip" data-bg="#3a4a48">moss</span><span class="chip" data-bg="#1a1420">dark</span><span class="chip" data-bg="#c8c0b0">light</span><span class="chip" data-bg="#ff00ff">magenta</span></div>
+   <div><label><input type="checkbox" id="flip">mirrored</label><label><input type="checkbox" id="white">hit flash</label><label><input type="checkbox" id="unusedOnly">unreferenced only</label></div>
+   <div class="muted" id="count" style="margin-top:6px"></div>
+  </div>
+  <div class="center"><div id="grid"></div></div>
+  <div class="info" id="sinfo"><span class="muted">Click a sprite.</span></div>
+ </div>
+ <!-- ======================= ZONES ======================= -->
+ <div class="view" id="v-zone">
+  <div class="side">
+   <input id="zq" placeholder="filter zones…" style="width:100%">
+   <div id="zlist"></div>
+   <h3>Free theme render</h3>
+   <div style="display:grid;grid-template-columns:auto 1fr;gap:3px 6px;align-items:center">
+    theme <select id="ft"></select>
+    layout <select id="fl"><option>path</option><option>cave</option><option>rooms</option><option>open</option><option>arena</option><option>camp</option></select>
+    size <input id="fs" type="number" value="40" min="24" max="56">
+    seed <input id="fd" type="number" value="3">
+   </div>
+   <button id="frender" style="margin-top:6px;width:100%">Render theme</button>
+  </div>
+  <div class="center">
+   <div id="zbar">
+    <label><input type="checkbox" id="zov">overview</label>
+    <label><input type="checkbox" id="zlight" checked>lighting</label>
+    <label><input type="checkbox" id="zmarks" checked>markers</label>
+    <label><input type="checkbox" id="zents" checked>monsters</label>
+    <label><input type="checkbox" id="zwx" checked>weather</label>
+    <label><input type="checkbox" id="zmini">minimap</label>
+    zoom <select id="zzoom"><option value="0" selected>fit</option><option>1</option><option>2</option><option>3</option></select>
+    <span class="muted">· jump:</span> <span id="zjump"></span>
+    <button id="zshot">save PNG</button>
+   </div>
+   <div id="zwrap"><canvas id="c"></canvas></div>
+   <div id="hover"></div>
+   <div class="muted">Drag or WASD/arrows to pan · click in overview to jump there · ←/→ with Shift = prev/next zone</div>
+  </div>
+  <div class="info" id="zinfo"><span class="muted">Pick a zone.</span></div>
+ </div>
+ <!-- ======================= PROBLEMS ======================= -->
+ <div class="view" id="v-prob"><div class="center" id="plist"></div></div>
+</main>
+<script src="../js/core.js"></script>
+<script>
+// Debug viewer for every sprite, zone and theme in the game.
+//   Open tools/viewer.html directly from disk (file://). Deep links: #spr=<id>  #zone=<id>  #theme=<id>&layout=cave&seed=4
+//   window.VIEWER = {sprites, zones, themes, problems} once loaded (for tools/shot.js).
+(async function () {
+  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const status = (t, bad) => { const e = $('#status'); e.textContent = t; e.className = bad ? 'bad' : ''; };
+  const problems = [], prob = (lvl, s) => problems.push({ lvl, s });
+  addEventListener('error', e => prob('err', 'uncaught: ' + e.message + ' @ ' + (e.filename || '').split('/').slice(-2).join('/') + ':' + e.lineno));
+  // core grabs Space/arrows for the game; keep text inputs usable
+  addEventListener('keydown', e => { if (e.target.matches('input,select')) e.stopImmediatePropagation(); }, true);
+
+  // ---------------------------------------------------------------- load everything, tagging what each file registers
+  const SRC = {}, TSRC = {}; let curFile = '';
+  const oReg = LW.Sprites.reg, oRegC = LW.Sprites.regCanvas;
+  LW.Sprites.reg = function (id, d) { if (LW.SPR[id]) prob('warn', `sprite "${id}" registered twice (${SRC[id]} and ${curFile})`); SRC[id] = curFile; const o = oReg.call(this, id, d); o._pal = d.pal; return o; };
+  LW.Sprites.regCanvas = function (id, c, x) { SRC[id] = curFile; return oRegC.call(this, id, c, x); };
+  const load = f => new Promise(r => { curFile = f.replace(/^js\/(art\/)?/, '').replace(/\.js$/, ''); const s = document.createElement('script'); s.src = '../' + f; s.onload = () => r(true); s.onerror = () => { prob('err', 'cannot load ' + f); r(false); }; document.body.appendChild(s); });
+  const FILES = ['js/text/en.js', 'js/text/en_ui.js', 'js/text/en_items.js', 'js/text/en_skills.js', 'js/text/en_tree.js', 'js/text/en_act1.js', 'js/text/en_act2.js', 'js/text/en_act3.js', 'js/text/en_act4.js',
+    'js/data/balance.js', 'js/data/mods.js', 'js/data/items.js', 'js/data/skills.js', 'js/data/tree.js', 'js/data/act1.js', 'js/data/act2.js', 'js/data/act3.js', 'js/data/act4.js',
+    'js/art/sprites_player.js', 'js/art/sprites_world.js', 'js/art/sprites_items.js', 'js/art/sprites_skills.js', 'js/art/sprites_act1.js', 'js/art/sprites_act2.js', 'js/art/sprites_act3.js', 'js/art/sprites_act4.js',
+    'js/world.js'];
+  for (const f of FILES) { status('loading ' + f); await load(f); }
+  const oTReg = LW.Themes.reg; LW.Themes.reg = function (id, th) { TSRC[id] = curFile; return oTReg.call(this, id, th); };
+  for (const f of ['js/art/themes_core.js', 'js/art/themes_act1.js', 'js/art/themes_act2.js', 'js/art/themes_act3.js', 'js/art/themes_act4.js']) { status('loading ' + f); await load(f); }
+
+  const SPR = LW.SPR, ENEMIES = LW.ENEMIES || {}, BOSSES = LW.BOSSES || {}, ZONES = LW.ZONES || {}, THEMES = LW.Themes.all;
+  const T = (k, fb) => { const v = LW.t(k); return typeof v === 'string' && v !== k ? v : fb; };
+
+  // ---------------------------------------------------------------- cross reference: who uses each sprite
+  const REFS = {}, addRef = (spr, what, link) => { (REFS[spr] = REFS[spr] || []).push({ what, link }); if (!SPR[spr]) prob('err', `${what} uses missing sprite "${spr}"`); };
+  for (const id in ENEMIES) ENEMIES[id].spr && addRef(ENEMIES[id].spr, 'enemy ' + id, null);
+  for (const id in BOSSES) BOSSES[id].spr && addRef(BOSSES[id].spr, (BOSSES[id].mini ? 'miniboss ' : 'boss ') + id, null);
+  for (const id in THEMES) for (const p of THEMES[id].props || []) for (const s of [].concat(p.spr)) addRef(s, 'theme ' + id + ' prop', '#theme=' + id);
+  for (const zid in ZONES) { const z = ZONES[zid];
+    if (z.theme && !THEMES[z.theme]) prob('err', `zone ${zid}: unknown theme "${z.theme}"`);
+    for (const k of ['next', 'prev']) if (z[k] && !ZONES[z[k]]) prob('err', `zone ${zid}: ${k} "${z[k]}" does not exist`);
+    for (const k of ['mini', 'boss']) if (z[k] && !BOSSES[z[k]]) prob('err', `zone ${zid}: ${k} "${z[k]}" not in LW.BOSSES`);
+    for (const [e] of (z.packs && z.packs.table) || []) if (!ENEMIES[e]) prob('err', `zone ${zid}: pack enemy "${e}" not in LW.ENEMIES`);
+    for (const n of z.npcs || []) addRef('npc_' + n.id, 'zone ' + zid + ' npc', '#zone=' + zid);
+    if (T('zone.' + zid + '.name') === undefined) prob('warn', `zone ${zid}: no name text`);
+  }
+  for (const id in ENEMIES) { if (T('enemy.' + id + '.name') === undefined) prob('warn', `enemy ${id}: no name text`); const a = ENEMIES[id].atk || {}; if (a.summon && !ENEMIES[a.summon]) prob('err', `enemy ${id}: summons unknown "${a.summon}"`); }
+  for (const id in BOSSES) for (const ph of BOSSES[id].phases || []) for (const m of ph.moves || []) if (m.use === 'summon' && m.id && !ENEMIES[m.id]) prob('err', `boss ${id}: summons unknown "${m.id}"`);
+  for (const id in SPR) if (SPR[id].f.some(c => c.width !== SPR[id].w || c.height !== SPR[id].h)) prob('err', `sprite ${id}: frames differ in size`);
+  const nameOfSpr = id => { for (const e in ENEMIES) if (ENEMIES[e].spr === id) return T('enemy.' + e + '.name'); for (const b in BOSSES) if (BOSSES[b].spr === id) return T('boss.' + b + '.name'); if (id.startsWith('npc_')) return T('npc.' + id.slice(4) + '.name'); };
+  const kindOf = id => { const s = SRC[id] || ''; if (/^boss_/.test(id)) return 'boss'; for (const b in BOSSES) if (BOSSES[b].spr === id) return BOSSES[b].mini ? 'miniboss' : 'boss'; for (const e in ENEMIES) if (ENEMIES[e].spr === id) return 'enemy';
+    if (/^prop_/.test(id)) return 'prop'; if (/^npc_/.test(id)) return 'npc'; if (/^witch/.test(id)) return 'player'; if (/items/.test(s)) return 'item icon'; if (/skills/.test(s)) return 'skill icon'; return 'other'; };
+  // item/skill icons are referenced by code, not by data: don't call them "unreferenced"
+  const isUnused = id => !REFS[id] && !/item icon|skill icon|player/.test(kindOf(id));
+
+  // ---------------------------------------------------------------- helpers
+  const thumb = (id, maxH = 32, fi = 0) => { const S = SPR[id], c = document.createElement('canvas'); if (!S) { c.width = c.height = 12; const g = c.getContext('2d'); g.fillStyle = '#ff6050'; g.fillRect(0, 0, 12, 12); c.title = 'missing ' + id; return c; }
+    const k = Math.max(1, Math.min(3, Math.floor(maxH / S.h))) || 1; c.width = S.w * k; c.height = S.h * k; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(S.f[fi] || S.f[0], 0, 0, c.width, c.height); c.title = id; return c; };
+  const hex = c => '#' + [c[0], c[1], c[2]].map(v => v.toString(16).padStart(2, '0')).join('');
+
+  // ---------------------------------------------------------------- tabs + hash routing
+  let tab = 'spr';
+  const showTab = v => { tab = v; $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.v === v)); $$('.view').forEach(e => e.classList.toggle('on', e.id === 'v-' + v)); if (v === 'zone') zoneSizeCanvas(); };
+  $$('.tab').forEach(b => b.onclick = () => showTab(b.dataset.v));
+  const route = () => { const h = new URLSearchParams(location.hash.slice(1));
+    if (h.get('spr')) { showTab('spr'); selectSprite(h.get('spr'), true); }
+    else if (h.get('zone')) { showTab('zone'); renderZone(h.get('zone')); }
+    else if (h.get('theme')) { showTab('zone'); $('#ft').value = h.get('theme'); if (h.get('layout')) $('#fl').value = h.get('layout'); if (h.get('seed')) $('#fd').value = h.get('seed'); renderTheme(); } };
+  addEventListener('hashchange', route);
+  document.body.addEventListener('click', e => { const a = e.target.closest('a[data-go]'); if (a) { e.preventDefault(); location.hash = a.dataset.go; } });
+  const go = (h, label) => `<a data-go="${esc(h)}">${esc(label)}</a>`;
+
+  // ================================================================ SPRITES TAB
+  const ids = Object.keys(SPR).sort();
+  const files = [...new Set(ids.map(i => SRC[i] || '?'))], kinds = [...new Set(ids.map(kindOf))];
+  const onFiles = new Set(files), onKinds = new Set(kinds);
+  const chips = (el, list, set, countFn) => { el.innerHTML = ''; for (const f of list) { const c = document.createElement('span'); c.className = 'chip on'; c.innerHTML = `${esc(f)} <small>${countFn(f)}</small>`;
+    c.onclick = e => { if (e.shiftKey || e.altKey) { set.clear(); set.add(f); } else set.has(f) ? set.delete(f) : set.add(f); [...el.children].forEach((x, i) => x.classList.toggle('on', set.has(list[i]))); buildGrid(); }; el.appendChild(c); } };
+  chips($('#files'), files, onFiles, f => ids.filter(i => (SRC[i] || '?') === f).length);
+  chips($('#kinds'), kinds, onKinds, k => ids.filter(i => kindOf(i) === k).length);
+  $('#files').insertAdjacentHTML('beforeend', '<div class="muted" style="font-size:10px">shift-click = solo</div>');
+  let cards = [], selSpr = null;
+  function buildGrid() {
+    const q = $('#q').value.toLowerCase(), S = +$('#scale').value, unusedOnly = $('#unusedOnly').checked, grid = $('#grid'); grid.innerHTML = ''; cards = [];
+    for (const id of ids) {
+      const s = SPR[id], nm = nameOfSpr(id) || '';
+      if (!onFiles.has(SRC[id] || '?') || !onKinds.has(kindOf(id))) continue;
+      if (q && !id.toLowerCase().includes(q) && !nm.toLowerCase().includes(q)) continue;
+      if (unusedOnly && !isUnused(id)) continue;
+      const card = document.createElement('div'); card.className = 'card' + (isUnused(id) ? ' unused' : '') + (id === selSpr ? ' sel' : '');
+      const wrap = document.createElement('div'); wrap.className = 'cv'; wrap.style.background = $('#bgc').value;
+      const cv = document.createElement('canvas'); cv.width = s.w * S; cv.height = s.h * S; const sc = Math.min(1, 160 / cv.width); cv.style.width = cv.width * sc + 'px'; cv.style.height = cv.height * sc + 'px';
+      wrap.appendChild(cv); card.appendChild(wrap);
+      card.insertAdjacentHTML('beforeend', `<div class="nm" title="${esc(id)}">${esc(id)}</div><div class="sz">${s.w}x${s.h} · ${s.f.length}f${nm ? ' · ' + esc(nm) : ''}</div>`);
+      card.onclick = () => { location.hash = 'spr=' + id; };
+      card.dataset.id = id; grid.appendChild(card); cards.push({ id, g: cv.getContext('2d'), S });
+    }
+    $('#count').textContent = cards.length + ' / ' + ids.length + ' sprites'; drawCards(true);
+  }
+  let tick = 0;
+  function frameImgs(s) { const fl = $('#flip').checked, wh = $('#white').checked; return wh ? (fl ? s.whf : s.wh) : (fl ? s.ff : s.f); }
+  function drawCards(force) { for (const c of cards) { const s = SPR[c.id], L = frameImgs(s); if (!force && L.length < 2) continue; const g = c.g; g.imageSmoothingEnabled = false; g.clearRect(0, 0, g.canvas.width, g.canvas.height); g.drawImage(L[tick % L.length], 0, 0, s.w * c.S, s.h * c.S); } }
+  ['#q', '#scale', '#unusedOnly'].forEach(s => $(s).addEventListener('input', buildGrid));
+  ['#flip', '#white'].forEach(s => $(s).addEventListener('input', () => { drawCards(true); selSpr && selectSprite(selSpr); }));
+  const setBg = v => { $('#bgc').value = v; $$('.card .cv').forEach(e => e.style.background = v); $$('#sinfo .frames canvas').forEach(e => e.style.background = v); };
+  $('#bgc').addEventListener('input', e => setBg(e.target.value)); $$('[data-bg]').forEach(c => c.onclick = () => setBg(c.dataset.bg));
+  let lastT = 0; (function anim(t) { const fps = +$('#fps').value; if (fps && t - lastT > 1000 / fps) { lastT = t; tick++; if (tab === 'spr') { drawCards(false); drawDetailAnim(); } } requestAnimationFrame(anim); })(0);
+
+  // ---- detail panel
+  let detailAnim = null;
+  function drawDetailAnim() { if (!detailAnim) return; const { g, s, k } = detailAnim, L = frameImgs(s); g.clearRect(0, 0, g.canvas.width, g.canvas.height); g.drawImage(L[tick % L.length], 0, 0, s.w * k, s.h * k); }
+  function selectSprite(id, scroll) {
+    const s = SPR[id], el = $('#sinfo'); selSpr = id; $$('.card').forEach(c => c.classList.toggle('sel', c.dataset.id === id));
+    if (scroll) { const c = $(`.card[data-id="${CSS.escape(id)}"]`); c && c.scrollIntoView({ block: 'nearest' }); }
+    if (!s) { el.innerHTML = `<h2 class="prob">${esc(id)}</h2>Sprite does not exist.`; return; }
+    const bg = $('#bgc').value, k = Math.max(2, Math.min(8, Math.floor(280 / Math.max(s.w, s.h)))), L = frameImgs(s), nm = nameOfSpr(id);
+    const meta = Object.keys(s).filter(x => !['f', 'ff', 'wh', 'whf', 'pal', '_pal', 'id', 'w', 'h'].includes(x) && typeof s[x] !== 'function');
+    el.innerHTML = `<h2>${esc(id)}</h2>${nm ? `<div>${esc(nm)}</div>` : ''}
+      <div class="kv" style="margin-top:6px"><b>size</b><span>${s.w} x ${s.h}</span><b>frames</b><span>${s.f.length}</span><b>file</b><span>${esc(SRC[id] || '?')}</span><b>kind</b><span>${esc(kindOf(id))}</span>
+      ${meta.map(m => `<b>${esc(m)}</b><span>${esc(JSON.stringify(s[m]))}</span>`).join('')}</div>
+      <h3>Animated</h3><div class="frames" id="danim"></div>
+      <h3>Frames <span class="muted">(hover for pixel)</span></h3><div class="frames" id="dframes"></div><div id="pix" class="muted">&nbsp;</div>
+      <h3>Palette</h3><div id="dpal"></div>
+      <h3>Used by</h3><div>${(REFS[id] || []).map(r => `<div>${r.link ? go(r.link.slice(1), r.what) : esc(r.what)}</div>`).join('') || '<span class="muted">nothing in data (may be used by code)</span>'}</div>
+      <div id="dzones"></div>`;
+    // animated preview
+    const ac = document.createElement('canvas'); ac.width = s.w * k; ac.height = s.h * k; ac.style.background = bg; $('#danim').appendChild(ac);
+    detailAnim = { g: ac.getContext('2d'), s, k }; detailAnim.g.imageSmoothingEnabled = false; drawDetailAnim();
+    // each frame, large, with pixel hover
+    L.forEach((im, i) => { const fig = document.createElement('figure'), c = document.createElement('canvas'), fk = Math.max(2, Math.floor(k / 1.5)); c.width = s.w * fk; c.height = s.h * fk; c.style.background = bg; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height);
+      const px = im.getContext('2d').getImageData(0, 0, s.w, s.h).data;
+      c.onmousemove = e => { const r = c.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / r.width * s.w), y = Math.floor((e.clientY - r.top) / r.height * s.h), o = (y * s.w + x) * 4;
+        $('#pix').innerHTML = `frame ${i} · x ${x} y ${y} · ` + (px[o + 3] ? `<span class="sw"><i style="background:${hex([px[o], px[o + 1], px[o + 2]])}"></i>${hex([px[o], px[o + 1], px[o + 2]])}</span>` : 'transparent'); };
+      fig.appendChild(c); fig.insertAdjacentHTML('beforeend', `<figcaption>${i}${i === 2 && s.f.length > 2 ? ' (attack)' : ''}</figcaption>`); $('#dframes').appendChild(fig); });
+    // palette: declared pal if we have it, else colours actually used
+    const pal = s._pal; let html = '';
+    if (pal) html = Object.entries(pal).map(([ch, col]) => `<span class="sw" title="${esc(col)}"><i style="background:${esc(col)}"></i>${esc(ch)} ${esc(col)}</span>`).join('');
+    const used = new Map(); for (const im of s.f) { const d = im.getContext('2d').getImageData(0, 0, s.w, s.h).data; for (let i = 0; i < d.length; i += 4) if (d[i + 3]) { const h = hex([d[i], d[i + 1], d[i + 2]]); used.set(h, (used.get(h) || 0) + 1); } }
+    html += `<div class="muted" style="margin-top:4px">${used.size} colours used${pal ? '' : ':'}</div>`;
+    if (!pal) html += [...used.entries()].sort((a, b) => b[1] - a[1]).slice(0, 40).map(([h, n]) => `<span class="sw" title="${n}px"><i style="background:${h}"></i>${h}</span>`).join('');
+    $('#dpal').innerHTML = html;
+    // zones where this sprite appears (as monster / boss / prop via theme)
+    const zs = [], eIds = Object.keys(ENEMIES).filter(e => ENEMIES[e].spr === id), bIds = Object.keys(BOSSES).filter(b => BOSSES[b].spr === id), thIds = Object.keys(THEMES).filter(t => (THEMES[t].props || []).some(p => [].concat(p.spr).includes(id)));
+    for (const z in ZONES) { const d = ZONES[z]; if ((d.packs && d.packs.table || []).some(([e]) => eIds.includes(e)) || bIds.includes(d.mini) || bIds.includes(d.boss) || thIds.includes(d.theme) || (d.npcs || []).some(n => 'npc_' + n.id === id)) zs.push(z); }
+    if (zs.length) $('#dzones').innerHTML = `<h3>Appears in zones</h3>` + zs.map(z => go('zone=' + z, z)).join(' · ');
+  }
+
+  // ================================================================ ZONES TAB
+  const Wd = LW.World, cv = LW.cv, g = LW.ctx, W = LW.W, VH = LW.VH;
+  const zoneIds = Object.keys(ZONES).sort((a, b) => (ZONES[a].act - ZONES[b].act) || (ZONES[a].lvl - ZONES[b].lvl) || a.localeCompare(b));
+  let selZone = null, cam = { x: 0, y: 0 }, loading = false, curDef = null;
+  function buildZoneList() { const q = $('#zq').value.toLowerCase(), el = $('#zlist'); let html = '', act = null;
+    for (const z of zoneIds) { const d = ZONES[z], nm = T('zone.' + z + '.name', ''); if (q && !(z + ' ' + nm + ' ' + d.theme + ' ' + (d.layout || {}).type).toLowerCase().includes(q)) continue;
+      if (d.act !== act) { act = d.act; html += `<h3>Act ${act} <span class="muted">${esc(T('act.' + act + '.name', '') || '')}</span></h3>`; }
+      html += `<div class="zl${z === selZone ? ' sel' : ''}" data-z="${z}"><span class="id">${z}</span><span>${esc(nm)}</span><span class="lv">${d.lvl ?? ''}</span></div>`; }
+    el.innerHTML = html; $$('.zl').forEach(e => e.onclick = () => location.hash = 'zone=' + e.dataset.z); }
+  $('#zq').addEventListener('input', buildZoneList);
+  $('#ft').innerHTML = Object.keys(THEMES).sort().map(t => `<option>${t}</option>`).join('');
+  $('#frender').onclick = () => location.hash = `theme=${$('#ft').value}&layout=${$('#fl').value}&seed=${$('#fd').value}&size=${$('#fs').value}`;
+  function zoneSizeCanvas() { let z = +$('#zzoom').value; if (!z) { const c = $('#v-zone .center'); z = Math.max(1, Math.floor((c.clientWidth - 20) / W)); } cv.style.setProperty('width', W * z + 'px', 'important'); cv.style.setProperty('height', VH * z + 'px', 'important'); }
+  $('#zzoom').addEventListener('input', zoneSizeCanvas); addEventListener('resize', () => setTimeout(zoneSizeCanvas)); zoneSizeCanvas();
+
+  async function loadDef(def, id) {
+    if (loading) return; loading = true; curDef = def; const t0 = performance.now();
+    try { Wd.beginLoad(def, id);
+      await new Promise(done => (function step() { const p = Wd.stepLoad(14); g.fillStyle = '#0a0810'; g.fillRect(0, 0, W, VH); g.fillStyle = '#c8a868'; g.fillRect(140, 130, 200 * p, 6); LW.tx(g, 'RENDERING ' + (def.theme || '') + ' ' + Math.round(p * 100) + '%', 240, 116, '#f0e4c8', 1, 1); p >= 1 ? done() : setTimeout(step, 0); })());
+    } catch (e) { loading = false; status('render failed: ' + e.message, true); console.error(e); g.fillStyle = '#300'; g.fillRect(0, 0, W, VH); LW.tx(g, 'RENDER FAILED: ' + String(e.message).toUpperCase().slice(0, 100), 6, 6, '#ff6050'); return null; }
+    loading = false; const Z = Wd.cur; Z._ms = Math.round(performance.now() - t0); cam = { x: Z.entry.x, y: Z.entry.y }; buildEnts(Z); buildJump(Z); status(`rendered ${id || def.theme} in ${Z._ms} ms`); return Z;
+  }
+  async function renderZone(id) { const d = ZONES[id]; if (!d) { status('no zone ' + id, true); return; } selZone = id; buildZoneList(); const Z = await loadDef(d, id); zoneInfo(id, Z); }
+  async function renderTheme() { const h = new URLSearchParams(location.hash.slice(1)), layout = { type: $('#fl').value, size: +(h.get('size') || $('#fs').value), seed: +$('#fd').value };
+    selZone = null; buildZoneList(); const def = { theme: $('#ft').value, layout }; const Z = await loadDef(def, null); themeInfo(def, Z); }
+
+  // ---- fake population: a monster sampled from the pack table at each pack spot, bosses and NPCs at their spots
+  let ents = [];
+  function buildEnts(Z) { ents = []; const d = Z.def || {}, rng = LW.RNG ? LW.RNG(d.layout && d.layout.seed || 1) : Math.random;
+    const tab = d.packs && d.packs.table; if (tab) { const tot = tab.reduce((a, b) => a + b[1], 0);
+      Z.packSpots.forEach(p => { const n = 2 + Math.floor(rng() * 3); for (let i = 0; i < n; i++) { let r = rng() * tot, e = tab[0][0]; for (const [id, w] of tab) { if ((r -= w) <= 0) { e = id; break; } } const en = ENEMIES[e]; if (en) ents.push({ spr: en.spr, x: p.x + (rng() - .5) * 2, y: p.y + (rng() - .5) * 2, lab: e }); } }); }
+    const bs = Z.bossSpot || Z.exit; if (d.boss && BOSSES[d.boss]) ents.push({ spr: BOSSES[d.boss].spr, x: bs.x, y: bs.y, lab: d.boss, big: 1 });
+    if (d.mini && BOSSES[d.mini]) { const p = d.boss ? Z.exit : bs; ents.push({ spr: BOSSES[d.mini].spr, x: p.x, y: p.y, lab: d.mini, big: 1 }); }
+    (d.npcs || []).forEach((n, i) => { const p = Z.npcSpots[i]; if (p) ents.push({ spr: 'npc_' + n.id, x: p.x, y: p.y, lab: n.id }); });
+    ents.forEach((e, i) => e.ph = i * 1.37); }
+  function buildJump(Z) { const el = $('#zjump'); el.innerHTML = ''; const add = (lab, p) => { if (!p) return; const b = document.createElement('button'); b.textContent = lab; b.onclick = () => { cam = { x: p.x, y: p.y }; $('#zov').checked = false; }; el.appendChild(b); };
+    add('entry', Z.entry); add('exit', Z.exit); add('boss', Z.bossSpot); add('fire', Z.fire); Z.packSpots.length && add('pack', Z.packSpots[0]); Z.chestSpots.length && add('chest', Z.chestSpots[0]); Z.npcSpots.length && add('npc', Z.npcSpots[0]); }
+
+  // ---- info panels
+  const sprLine = (spr, html) => { const d = document.createElement('div'); d.className = 'ref'; d.appendChild(thumb(spr, 28)); d.insertAdjacentHTML('beforeend', `<span>${html}</span>`); return d; };
+  function rampsHtml(th) { return Object.entries(th.ramps || {}).map(([n, r]) => `<div class="ramp"><span>${esc(n)}</span>${r.map(c => `<i style="background:${esc(c)}" title="${esc(c)}"></i>`).join('')}</div>`).join(''); }
+  function themeHtml(tid) { const th = THEMES[tid]; if (!th) return `<span class="prob">unknown theme ${esc(tid)}</span>`;
+    return `<div class="kv"><b>theme</b><span>${esc(tid)} <span class="muted">(${esc(TSRC[tid] || '?')})</span></span><b>ambient</b><span class="sw"><i style="background:${th.ambient}"></i>${esc(th.ambient || '')}</span><b>bg</b><span class="sw"><i style="background:${th.bg}"></i>${esc(th.bg || '')}</span>
+      ${th.weather ? `<b>weather</b><span>${esc(th.weather.kind)} ${(th.weather.cols || []).map(c => `<span class="sw"><i style="background:${c}"></i></span>`).join('')}</span>` : ''}${th.fogCol ? `<b>fog</b><span class="sw"><i style="background:${th.fogCol}"></i>${th.fogCol}</span>` : ''}</div>
+      <h3>Ramps</h3>${rampsHtml(th)}<h3>Props</h3><div id="tprops"></div>`; }
+  function fillProps(tid) { const el = $('#tprops'), th = THEMES[tid]; if (!el || !th) return; for (const p of th.props || []) for (const s of [].concat(p.spr)) el.appendChild(sprLine(s, `${go('spr=' + s, s)} <span class="muted">on ${esc([].concat(p.on).join('/'))} · ${p.density}${p.bake ? ' · baked' : ''}${p.light ? ' · light' : ''}</span>`)); if (!(th.props || []).length) el.innerHTML = '<span class="muted">none</span>'; }
+  function runtimeHtml(Z) { return Z ? `<h3>Render</h3><div class="kv"><b>time</b><span>${Z._ms} ms</span><b>grid</b><span>${Z.N} x ${Z.N} (${Z.W}x${Z.H}px)</span><b>props</b><span>${Z.props.length} dynamic, ${Z.occ.length} occluders</span><b>packs</b><span>${Z.packSpots.length} spots</span><b>chests</b><span>${Z.chestSpots.length}</span><b>lights</b><span>${Z.lights.length}</span></div>` : ''; }
+  function zoneInfo(id, Z) { const d = ZONES[id], el = $('#zinfo'), idx = zoneIds.indexOf(id);
+    el.innerHTML = `<div class="muted">${idx > 0 ? go('zone=' + zoneIds[idx - 1], '◀ ' + zoneIds[idx - 1]) : ''} ${idx < zoneIds.length - 1 ? ' · ' + go('zone=' + zoneIds[idx + 1], zoneIds[idx + 1] + ' ▶') : ''}</div>
+      <h2>${esc(T('zone.' + id + '.name', id))}</h2><div class="muted">${esc(T('zone.' + id + '.sub', ''))}</div>
+      <div class="kv" style="margin-top:6px"><b>id</b><span>${id}</span><b>act / lvl</b><span>${d.act} / ${d.lvl}</span><b>layout</b><span>${esc(JSON.stringify(d.layout))}</span>
+      <b>prev</b><span>${d.prev ? go('zone=' + d.prev, d.prev) : '—'}</span><b>next</b><span>${d.next ? go('zone=' + d.next, d.next) : '—'}</span><b>music</b><span>${esc(d.music || '—')}</span>
+      ${d.story ? `<b>story</b><span>${esc(Object.entries(d.story).filter(e => e[1]).map(e => e[0] + ':' + e[1]).join(' '))}</span>` : ''}</div>
+      ${d.packs ? `<h3>Packs <span class="muted">n ${d.packs.n} · size ${esc(JSON.stringify(d.packs.size))} · magic ${d.packs.magic} · rare ${d.packs.rare}</span></h3><div id="zpacks"></div>` : ''}
+      <div id="zbosses"></div><div id="znpcs"></div>${runtimeHtml(Z)}<h3>Theme</h3>${themeHtml(d.theme)}`;
+    if (d.packs) { const tot = d.packs.table.reduce((a, b) => a + b[1], 0); for (const [e, w] of d.packs.table) { const en = ENEMIES[e]; $('#zpacks').appendChild(sprLine(en ? en.spr : '?', en ? `${go('spr=' + en.spr, e)} ${esc(T('enemy.' + e + '.name', ''))} <span class="muted">${Math.round(w / tot * 100)}% · ${en.ai} · ${en.elem}</span>` : `<span class="prob">${esc(e)} missing</span>`)); } }
+    for (const k of ['mini', 'boss']) if (d[k]) { const b = BOSSES[d[k]]; const h = document.createElement('h3'); h.textContent = k === 'mini' ? 'Miniboss' : 'Boss'; $('#zbosses').appendChild(h); $('#zbosses').appendChild(sprLine(b ? b.spr : '?', b ? `${go('spr=' + b.spr, d[k])} ${esc(T('boss.' + d[k] + '.name', ''))}<br><span class="muted">${(b.phases || []).length} phases · ${esc((b.phases || []).flatMap(p => (p.moves || []).map(m => m.use)).filter((v, i, a) => a.indexOf(v) === i).join(', '))}</span>` : `<span class="prob">${esc(d[k])} missing</span>`)); }
+    if ((d.npcs || []).length) { $('#znpcs').innerHTML = '<h3>NPCs</h3>'; for (const n of d.npcs) $('#znpcs').appendChild(sprLine('npc_' + n.id, `${go('spr=npc_' + n.id, n.id)} ${esc(T('npc.' + n.id + '.name', ''))} <span class="muted">${esc(n.role)}</span>`)); }
+    fillProps(d.theme); }
+  function themeInfo(def, Z) { $('#zinfo').innerHTML = `<h2>${esc(def.theme)}</h2><div class="muted">free render · ${esc(JSON.stringify(def.layout))}</div>
+      <h3>Zones using it</h3><div>${zoneIds.filter(z => ZONES[z].theme === def.theme).map(z => go('zone=' + z, z)).join(' · ') || '<span class="muted">none</span>'}</div>${runtimeHtml(Z)}<h3>Theme</h3>${themeHtml(def.theme)}`; fillProps(def.theme); }
+
+  // ---- input: drag pan, keys, overview click, hover readout
+  let drag = null;
+  const toGame = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * VH]; };
+  const ovMap = () => { const Z = Wd.cur, s = Math.min(W / Z.W, VH / Z.H); return { s, ox: (W - Z.W * s) / 2, oy: (VH - Z.H * s) / 2 }; };
+  const ovToWorld = (sx, sy) => { const Z = Wd.cur, m = ovMap(), X = (sx - m.ox) / m.s - Z.OX, Y = (sy - m.oy) / m.s - Z.OY; return [X / 32 + Y / 16, Y / 16 - X / 32]; };
+  $('#zwrap').addEventListener('pointerdown', e => { if (!Wd.cur || loading) return; const [x, y] = toGame(e);
+    if ($('#zov').checked) { const [wx, wy] = ovToWorld(x, y); cam = { x: wx, y: wy }; $('#zov').checked = false; return; } drag = { x, y, cx: cam.x, cy: cam.y }; });
+  addEventListener('pointerup', () => drag = null);
+  $('#zwrap').addEventListener('pointermove', e => { if (!Wd.cur || loading) return; const [x, y] = toGame(e), Z = Wd.cur;
+    if (drag) { const dx = x - drag.x, dy = y - drag.y; cam.x = drag.cx - (dx / 32 + dy / 16); cam.y = drag.cy - (dy / 16 - dx / 32); }
+    const [wx, wy] = $('#zov').checked ? ovToWorld(x, y) : Wd.s2w(x, y);
+    const kind = Z.kindAt ? Z.kindAt(wx, wy) : '?'; const near = ents.find(en => Math.hypot(en.x - wx, en.y - wy) < .7);
+    $('#hover').textContent = `tile ${Math.floor(wx)}, ${Math.floor(wy)} · ${typeof kind === 'number' ? kind : kind}${Z.hgt ? ' · h ' + Z.hgt(wx, wy).toFixed(2) : ''}${near ? ' · ' + near.lab : ''}`; });
+  const KEYS = {}; addEventListener('keydown', e => { if (e.target.matches('input,select')) return; KEYS[e.code] = true;
+    if (tab === 'zone' && e.shiftKey && (e.code === 'ArrowLeft' || e.code === 'ArrowRight') && selZone) { const i = zoneIds.indexOf(selZone) + (e.code === 'ArrowRight' ? 1 : -1); if (zoneIds[i]) location.hash = 'zone=' + zoneIds[i]; } });
+  addEventListener('keyup', e => KEYS[e.code] = false); addEventListener('blur', () => { for (const k in KEYS) KEYS[k] = false; });
+  $('#zshot').onclick = () => { const a = document.createElement('a'); a.download = (selZone || (curDef && curDef.theme) || 'zone') + ($('#zov').checked ? '_overview' : '') + '.png'; a.href = cv.toDataURL(); a.click(); };
+
+  // ---- render loop (zone tab only)
+  let last = performance.now();
+  function frame(n) {
+    const dt = Math.min(.05, (n - last) / 1000); last = n; requestAnimationFrame(frame);
+    if (tab !== 'zone' || loading || !Wd.cur) return;
+    const Z = Wd.cur;
+    try {
+      if ($('#zov').checked) {
+        const m = ovMap(); g.imageSmoothingEnabled = false; g.fillStyle = Z.theme.bg || '#000'; g.fillRect(0, 0, W, VH); g.drawImage(Z.img, m.ox, m.oy, Z.W * m.s, Z.H * m.s);
+        const pt = (p, c, sz = 3) => { if (!p) return; const x = ((p.x - p.y) * 16 + Z.OX) * m.s + m.ox, y = ((p.x + p.y) * 8 + Z.OY) * m.s + m.oy; g.fillStyle = c; g.fillRect(Math.round(x) - (sz >> 1), Math.round(y) - (sz >> 1), sz, sz); };
+        if ($('#zmarks').checked) { Z.packSpots.forEach(p => pt(p, '#f0e4c8')); Z.chestSpots.forEach(p => pt(p, '#f8e060')); Z.npcSpots.forEach(p => pt(p, '#7fb8f0')); pt(Z.bossSpot, '#f08a38', 5); pt(Z.entry, '#80f060', 5); pt(Z.exit, '#ff6050', 5); }
+        pt(cam, '#ffffff', 2);
+        if ($('#zmini').checked) g.drawImage(Z.minimap, W - Z.minimap.width - 2, 2);
+      } else {
+        const sp = 9 * dt; if (KEYS.ArrowLeft || KEYS.KeyA) { cam.x -= sp; cam.y += sp; } if (KEYS.ArrowRight || KEYS.KeyD) { cam.x += sp; cam.y -= sp; } if (KEYS.ArrowUp || KEYS.KeyW) { cam.x -= sp; cam.y -= sp; } if (KEYS.ArrowDown || KEYS.KeyS) { cam.x += sp; cam.y += sp; }
+        cam.x = LW.clamp(cam.x, 0, Z.N); cam.y = LW.clamp(cam.y, 0, Z.N);
+        Wd.focus(cam.x, cam.y); if ($('#zwx').checked) Wd.updateWeather(dt); else Wd.t += dt;
+        Wd.draw(g);
+        const dl = []; Wd.depth(dl);
+        if ($('#zents').checked) for (const e of ents) { const S = SPR[e.spr]; if (!S) continue; const z = Z.hgt ? Math.max(0, Z.hgt(e.x, e.y)) : 0, [sx, sy] = Wd.w2s(e.x, e.y, z); if (sx < -80 || sy < -80 || sx > W + 80 || sy > VH + 120) continue;
+          const fly = S.fly || 0, bob = fly ? Math.round(Math.sin(Wd.t * 4 + e.ph) * 2) : 0, fi = S.f.length > 1 ? Math.floor(Wd.t * 3 + e.ph) % Math.min(2, S.f.length) : 0, img = (sx < W / 2 ? S.f : S.ff)[fi];
+          dl.push({ k: e.x + e.y, fn: gg => { gg.fillStyle = 'rgba(0,0,0,.35)'; gg.beginPath(); gg.ellipse(Math.round(sx), Math.round(sy), Math.max(4, S.w / 3), Math.max(2, S.w / 7), 0, 0, 7); gg.fill(); gg.drawImage(img, Math.round(sx) - (S.w >> 1), Math.round(sy) - S.h - fly - bob + (S.oy || 0)); } }); }
+        dl.sort((a, b) => a.k - b.k); for (const d of dl) d.fn ? d.fn(g) : g.drawImage(d.img, Math.round(d.x), Math.round(d.y));
+        if ($('#zlight').checked) { LW.Light.begin(Z.theme.ambient); Wd.lights(); LW.Light.add(cam.x, cam.y, .8, 84, '#ffbe6e', .55); LW.Light.apply(g); }
+        Wd.drawEmissive(g); if ($('#zwx').checked) Wd.drawWeather(g);
+        if ($('#zmarks').checked) { const mk = (p, c, s) => { if (!p) return; const [x, y] = Wd.w2s(p.x, p.y); LW.ering(g, Math.round(x), Math.round(y), 7, 3.5, c); if (s) LW.txs(s, x, y - 12, c, 1, 1, g); };
+          mk(Z.entry, '#80f060', 'IN'); mk(Z.exit, '#ff6050', 'OUT'); mk(Z.bossSpot, '#f08a38', 'BOSS'); mk(Z.fire, '#f8e060', 'FIRE'); Z.chestSpots.forEach(p => mk(p, '#f8e060', 'C')); Z.npcSpots.forEach(p => mk(p, '#7fb8f0', 'N')); if (!$('#zents').checked) Z.packSpots.forEach(p => mk(p, '#f0e4c8', 'P')); }
+        if ($('#zmini').checked) { g.globalAlpha = .9; g.drawImage(Z.minimap, W - Z.minimap.width - 2, 2); g.globalAlpha = 1; const [mx, my] = Z.mm(cam.x, cam.y); g.fillStyle = '#fff'; g.fillRect(W - Z.minimap.width - 2 + Math.round(mx) - 1, 2 + Math.round(my) - 1, 2, 2); }
+        LW.txs((selZone || '') + ' ' + (Z.theme.id || (curDef && curDef.theme) || '') + ' ' + Z.layout.type + ' S' + Z.layout.seed, 3, VH - 8, '#a89c88', 1, 0, g);
+      }
+    } catch (e) { console.error(e); status('draw error: ' + e.message, true); }
+    LW.endFrame();
+  }
+  requestAnimationFrame(frame);
+
+  // ================================================================ PROBLEMS TAB
+  function buildProblems() { const errs = problems.filter(p => p.lvl === 'err'), warns = problems.filter(p => p.lvl !== 'err'), unused = ids.filter(isUnused);
+    $('#plist').innerHTML = `<h3>Errors (${errs.length})</h3>${errs.map(p => `<div class="prob">${esc(p.s)}</div>`).join('') || '<div class="muted">none 🎉</div>'}
+      <h3>Warnings (${warns.length})</h3>${warns.map(p => `<div class="warn">${esc(p.s)}</div>`).join('') || '<div class="muted">none</div>'}
+      <h3>Sprites not referenced by any data (${unused.length})</h3><div class="muted">May still be used directly by code.</div><div>${unused.map(i => go('spr=' + i, i)).join(' · ')}</div>
+      <h3>Themes not used by any zone</h3><div>${Object.keys(THEMES).filter(t => t !== '_fallback' && !zoneIds.some(z => ZONES[z].theme === t)).map(t => go('theme=' + t, t)).join(' · ') || '<span class="muted">none</span>'}</div>`;
+    const b = $('.tab[data-v=prob]'); b.textContent = `Problems (${errs.length}/${warns.length})`; if (errs.length) b.style.color = 'var(--bad)'; }
+
+  buildGrid(); buildZoneList(); buildProblems();
+  status(`${ids.length} sprites · ${zoneIds.length} zones · ${Object.keys(THEMES).length} themes`);
+  window.VIEWER = { sprites: ids.length, zones: zoneIds.length, themes: Object.keys(THEMES).length, problems };
+  if (location.hash.length > 1) route(); else if (zoneIds.length) { /* zones render lazily when the tab is opened */ }
+  $('.tab[data-v=zone]').addEventListener('click', () => { if (!Wd.cur && !loading && zoneIds.length) location.hash = 'zone=' + zoneIds[0]; });
+})().catch(e => { console.error(e); document.getElementById('status').textContent = 'viewer crashed: ' + e.message; });
+</script></body></html>

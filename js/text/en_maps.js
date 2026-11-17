@@ -1,0 +1,53 @@
+'use strict';
+// ============================================================ English text: the endgame (maps, the Rune Gate, the nine runes)
+LW.addText({
+  // the nine ancient runes (glyphs traced from "ancient runes/"). boon = what a rune shrine grants for 30 s.
+  rune: {
+    vey:  { name: 'Vey',  title: 'the Branching', boon: '+25% Movement Speed', lore: 'Every road splits. Every split is a choice the dark already made.' },
+    duun: { name: 'Duun', title: 'the Twins',     boon: '+25% Cast Speed',     lore: 'Two loops, one hand. What is said once is said again.' },
+    skar: { name: 'Skar', title: 'the Gale',      boon: '+40% Projectile Speed, +10% Movement Speed', lore: 'Wind that remembers which way it came.' },
+    mur:  { name: 'Mur',  title: 'the Ridge',     boon: '+25% increased Life', lore: 'Mountains are only patient walls.' },
+    coil: { name: 'Coil', title: 'the Spiral',    boon: '+120% increased Mana Regeneration', lore: 'Turn inward long enough and you find a well.' },
+    tor:  { name: 'Tor',  title: 'the Crown',     boon: '+40% increased Damage', lore: 'Roots below, a crown above. Both are greedy.' },
+    esh:  { name: 'Esh',  title: 'the Serpent',   boon: '+30% to all Resistances', lore: 'It sheds what burns it.' },
+    vael: { name: 'Vael', title: 'the Tide',      boon: '+30 Life regenerated per second', lore: 'Three waves. The fourth is you.' },
+    ixi:  { name: 'Ixi',  title: 'the Seer',      boon: '+60% Rarity of Items found', lore: 'The dot is an eye. It has seen this map before.' },
+  },
+  maps: {
+    // name parts: "<veil> <terrain> <dressing>"
+    veil: { bloodmoon: 'Bloodmoon', voidtouched: 'Voidtouched', spectral: 'Spectral', gilded: 'Gilded', ashen: 'Ashen', frostbitten: 'Frostbitten',
+      blighted: 'Blighted', prismatic: 'Prismatic', inverted: 'Inverted', umbral: 'Umbral' },
+    veilName: { none: 'no veil', bloodmoon: 'the Bloodmoon veil', voidtouched: 'the Void veil', spectral: 'the Spectral veil', gilded: 'the Gilded veil', ashen: 'the Ashen veil',
+      frostbitten: 'the Frost veil', blighted: 'the Blight veil', prismatic: 'the Prismatic veil', inverted: 'the Inverted veil', umbral: 'the Umbral veil' },
+    terrain: { gloamwood: 'Gloamwood', graveyard: 'Graveyard', ramparts: 'Ramparts', halls: 'Halls', throne: 'Throne Room', frostpine: 'Pinewood', mirrorlake: 'Mirror Lake',
+      monastery: 'Monastery', glacier: 'Glacier', summit: 'Summit', mine: 'Mine', fungal: 'Grotto', crystal: 'Hollows', drowned: 'Sunken Halls', cindermaw: 'Cinder Maw',
+      hellgate: 'Hellgate', flesh: 'Flesh Pits', ironchoir: 'Foundry', garden: 'Garden', shattered: 'Isles', dreamthrone: 'Dream Court', eclipse: 'Eclipse' },
+    dress: { gloamwood: 'of Old Pines', graveyard: 'of Graves', ramparts: 'of Banners', halls: 'of Candles', throne: 'of Thrones', frostpine: 'of Frost', mirrorlake: 'of Reflections',
+      monastery: 'of Prayer', glacier: 'of Ice', summit: 'of the Altar', mine: 'of Timber', fungal: 'of Spores', crystal: 'of Shards', drowned: 'of the Deep', cindermaw: 'of Embers',
+      hellgate: 'of Brimstone', flesh: 'of Meat', ironchoir: 'of Wires', garden: 'of Petals', shattered: 'of the Void', dreamthrone: 'of Dreams', eclipse: 'of the Black Sun' },
+    el: { fire: 'Fire', cold: 'Cold', light: 'Lightning', shadow: 'Shadow' },
+    mod: {
+      packs: '{v}% more Monster Packs', resCap: 'Players have {v}% to maximum Resistances',
+      packSize: 'Monster Packs are {v}% larger', proj: 'Ranged Monsters fire an additional Projectile',
+      mSpeed: 'Monsters have {v}% increased Movement Speed', flask: 'Players have {a}% reduced Flask Healing',
+      mLife: 'Monsters have {v}% more Life', mRes: 'Monsters have +{v}% to all Resistances',
+      mana: 'Players have {a}% reduced Mana Regeneration', taken: 'Players take {v}% more Damage',
+      rares: '{v}% more Magic and Rare Monsters', mDmg: 'Monsters deal {v}% more Damage',
+      mElem: 'Monsters deal {v}% more Damage, all of it {el}', pRes: 'Players have {v}% to all Resistances',
+      hazard: '{el} erupts beneath you ({v}% of a hit per second)', explode: 'Monsters explode on death ({v}% of a hit)',
+      bossLife: 'Map boss has {v}% more Life and drops another Map', pArea: 'Players have {a}% reduced Area of Effect',
+    },
+    tip: { head: 'Map  -  Tier {t}  (Level {l})', noMods: 'Uninscribed: no modifiers', modRune: 'rune of {rune}  (T1 {lo} .. T10 {hi})',
+      quant: '+{v}% Item Quantity', rarity: '+{v}% Item Rarity', recipe: '{a} remixed with {b}, under {v}', boss: 'Ruled by an echo of {name}',
+      use: 'Open it at a Rune Gate in any camp' },
+    craft: { done: 'The runes shift', kindled: 'Map upgraded', needNormal: 'Needs an uninscribed map', needMagic: 'Needs a magic map',
+      needRare: 'Needs a rare map', needMods: 'Needs a map with modifiers', full: 'No room for another rune', maxTier: 'Already the highest tier', nothing: 'The runes do not answer that reagent' },
+    sub: 'Tier {t}  -  {runes}',
+    done: 'Map complete: {name}', attuned: 'Attuned: {runes}', shrine: 'Rune of {rune}: {what}',
+    wake: 'The Rune Gates wake. Three map tablets warm your satchel.',
+    gate: { title: 'The Rune Gate', use: 'Use the Rune Gate', yours: 'Maps (satchel + stash)', none: 'No maps. Maps drop in the late campaign, in Deeper Night and inside maps.',
+      pick: 'Choose a map tablet to read its runes', open: 'Open the Gate', carveHint: 'Carve an uninscribed map:', carve: 'Tier {t}: {c} gold',
+      atlas: 'Atlas of Runes', best: 'Best tier {t}  -  {n} maps done', attHelp: 'Attunement {n}/{cap}: +{n}% Item Quantity on maps bearing this rune',
+      shrineHelp: 'Its shrines grant {what}', help: 'Finish a map by slaying its boss. Each rune on it attunes you. Reagents work on map tablets too: Kindling Shard raises the tier.' },
+  },
+});

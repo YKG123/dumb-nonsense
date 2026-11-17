@@ -1,0 +1,235 @@
+'use strict';
+// ============================================================ LW.Combat — combat kernel
+// Owns: enemies (G.en), projectiles (G.pr), particles (G.pt), effects (G.fx), ground drops (G.drops), floating text (G.txt).
+// Does NOT own: enemy brains (LW.AI, js/ai.js), boss scripts (LW.Boss, js/bosses.js), player skills (LW.Skills, js/skills.js).
+// Those modules build on the primitives here: spawnEnemy, shoot, aoe, enemyAoe, telegraph, addFx, part, hitEnemy, hitPlayer.
+(function () {
+  const { clamp, rnd, hash } = LW, Bal = LW.Bal;
+  const C = LW.Combat = {};
+  // colour triplets for particles
+  const COL = C.COL = { gold: ['#fff8d0', '#f8e060', '#f0a030'], fire: ['#ffd0a0', '#ff7030', '#c82820'], cold: ['#f0fcff', '#8fd8f8', '#4a90c8'], light: ['#ffffe0', '#f8ec70', '#b8a0f0'], shadow: ['#e0c8ff', '#9a6ad8', '#4a2a7a'], phys: ['#f0e8d8', '#b8b0a0', '#6a6258'], blood: ['#ff8a80', '#c82838', '#6a1020'], green: ['#d0ffc0', '#58d040', '#2a8a30'], teal: ['#d0fff4', '#7fe0d0', '#3fa89c'] };
+  C.hooks = { update: [], ground: [], depth: [], lights: [], over: [] };   // other modules may push (dt)=>{} / (ctx)=>{} / (dl)=>{} callbacks
+  const G = () => LW.G, Wd = () => LW.World.cur, w2s = (x, y) => LW.World.w2s(x, y);
+  let uid = 1;
+
+  C.reset = () => { const g = G(); g.en = []; g.pr = []; g.pt = []; g.fx = []; g.drops = []; g.txt = []; g.boss = null; };
+
+  // ---------------------------------------------------------- helpers
+  C.blocked = (x, y, r) => Wd().blocked(x, y, r);
+  C.moveEnt = (e, dx, dy, r) => { let mv = 0; const w = Wd(); if (!w.blocked(e.x + dx, e.y, r)) { e.x += dx; mv += Math.abs(dx); } if (!w.blocked(e.x, e.y + dy, r)) { e.y += dy; mv += Math.abs(dy); } return mv; };
+  C.los = (x0, y0, x1, y1) => { const w = Wd(), d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d * 3); for (let i = 1; i < n; i++) { const t = i / n; if (w.hgt(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t) > 0.9) return false; } return true; };
+  C.part = (x, y, z, n, c, sp = 2, life = .5, grav = 0) => { const pt = G().pt; if (pt.length > 700) n = Math.ceil(n / 4); for (let i = 0; i < n; i++) { const a = rnd(6.283), v = rnd(sp); pt.push({ x, y, z, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rnd(2.5, -.5) * sp * .4, l: life * rnd(1, .5), c: c[(Math.random() * c.length) | 0], g: grav }); } };
+  C.text = (x, y, s, c, big) => { const t = G().txt; if (t.length > 60) t.shift(); t.push({ x: x + rnd(.3, -.3), y, t: .8, s: String(s), c, big }); };
+  C.nearest = (x, y, maxd = 12, skip) => { let b = null, bd = maxd; for (const e of G().en) { if (e.dead || e.asleep && !e.seen || e === skip || (skip && skip.has && skip.has(e))) continue; const d = Math.hypot(e.x - x, e.y - y) - e.r; if (d < bd) { bd = d; b = e; } } return b; };
+  C.enemiesIn = (x, y, r) => G().en.filter(e => !e.dead && Math.hypot(e.x - x, e.y - y) < r + e.r);
+  C.shake = (v) => { if (LW.opts.shake) G().shake = Math.max(G().shake, v); };
+
+  // ---------------------------------------------------------- enemies
+  // spawnEnemy(id, x, y, lvl, rar=0, opts) -> e      rar: 0 normal, 1 magic, 2 rare, 3 boss
+  C.spawnEnemy = (id, x, y, lvl, rar = 0, o = {}) => {
+    const def = LW.ENEMIES[id] || LW.BOSSES[id]; if (!def) { console.error('unknown enemy ' + id); return null; }
+    const boss = !!def.boss || rar === 3; if (boss) rar = 3;
+    const cyc = G().zone && G().zone.map ? 1 : 1 + 0.25 * (G().prog ? G().prog.cycle || 0 : 0);   // Deeper Night: on top of the higher zone level
+    const mhp = Math.round((boss ? Bal.bossLife(lvl) : Bal.mLife(lvl) * Bal.RAR.life[rar]) * (def.hp || 1) * (o.hpMult || 1) * cyc);
+    const e = { uid: uid++, id, def, x, y, lvl, rar, boss, hp: mhp, mhp, dmg: Bal.mDmg(lvl) * (def.dmg || 1) * Bal.RAR.dmg[rar] * (1 + 0.1 * (cyc - 1) / 0.25), sp: def.sp || 1.6, r: (def.r || .32) * Bal.RAR.size[rar],
+      res: Object.assign({}, def.res), fl: 0, kx: 0, ky: 0, st: { burn: 0, burnDps: 0, chill: 0, freeze: 0, shock: 0 }, asleep: !o.awake, seen: !!o.awake, spawnT: o.spawnT || 0, ph: rnd(6.283), face: 1, ai: {}, mods: [], minion: !!o.minion, noLoot: !!o.noLoot, dead: false };
+    if (LW.Maps) LW.Maps.onSpawn(e);                                                 // maps: veiled sprite + map modifiers
+    if (rar === 1 || rar === 2) LW.AI && LW.AI.applyMods && LW.AI.applyMods(e);   // monster affixes for magic/rare
+    G().en.push(e); if (boss && !def.mini) G().boss = e; else if (boss && !G().boss) G().boss = e;
+    LW.AI && LW.AI.init && LW.AI.init(e);
+    return e;
+  };
+  // hitEnemy(e, hit, opts) -> damage dealt.  hit = Bal.skillHit(...) result (rolled here) OR a plain number (fixed damage, give opts.elem)
+  // opts: {elem, mult, kx, ky (knockback impulse), noAil, noLeech, quiet (no number), src}
+  C.hitEnemy = (e, hit, o = {}) => {
+    if (!e || e.dead) return 0; const g = G(), p = g.p, st = p.st, raw = st.raw, A = Bal.AIL;
+    let d, crit = false; const elem = o.elem || (hit && hit.elem) || 'fire';
+    if (typeof hit === 'number') d = hit; else { const r = Bal.roll(hit); d = r.dmg; crit = r.crit; }
+    d *= (o.mult || 1) * (1 - clamp(e.res[elem] || 0, -100, 90) / 100); if (e.st.shock > 0) d *= 1 + A.shockAmp * (1 + (raw.shockEffect || 0) / 100); if (e.vuln) d *= e.vuln;
+    if (e.invuln) { C.text(e.x, e.y, LW.t('msg.immune'), '#a0a0b0'); return 0; }
+    d = Math.max(1, Math.round(d)); e.hp -= d; e.fl = .12; e.lastHit = g.t;
+    if (e.asleep) C.wake(e);
+    const kb = e.boss ? 0.08 : (e.def.heavy ? 0.4 : 1); if (o.kx || o.ky) { e.kx += (o.kx || 0) * kb; e.ky += (o.ky || 0) * kb; }
+    if (!o.noAil && !e.dead) {
+      if (elem === 'fire' && Math.random() * 100 < A.burnChance + (raw.igniteChance || 0)) { const dps = d * A.burnPct * (1 + ((raw.incDot || 0) + (raw.incFire || 0) * .5) / 100); if (dps > e.st.burnDps || e.st.burn <= 0) e.st.burnDps = dps; e.st.burn = A.burnDur * st.durMult; }
+      else if (elem === 'cold') { e.st.chill = A.chillDur * st.durMult; e.chillAmt = Math.min(.7, A.chillSlow * (1 + (raw.chillEffect || 0) / 100)) * (e.boss ? .5 : 1); if (crit && !e.boss || Math.random() * 100 < (raw.freezeChance || 0) * (e.boss ? .25 : 1)) e.st.freeze = A.freezeDur * (e.boss ? .5 : 1); }
+      else if (elem === 'light' && Math.random() * 100 < A.shockChance + (raw.shockChance || 0)) e.st.shock = A.shockDur * st.durMult;
+    }
+    if (!o.noLeech) { const le = d * ((st.leech || 0) + (elem === 'shadow' ? A.shadowLeech : 0)) / 100; if (le > 0) C.heal(Math.min(le, st.maxLife * .05), true); }
+    if (!o.quiet) C.text(e.x, e.y, d, crit ? '#ffb040' : LW.UIC.elem[elem] || '#fff0a0', crit);
+    LW.snd('hit');
+    if (e.hp <= 0) C.kill(e, elem);
+    return d;
+  };
+  C.wake = e => { if (!e.asleep) return; e.asleep = false; e.seen = true; for (const o of G().en) if (o.asleep && Math.hypot(o.x - e.x, o.y - e.y) < 4.5) { o.asleep = false; o.seen = true; } };
+  C.kill = (e, elem) => {
+    if (e.dead) return; e.dead = true; e.hp = 0; const g = G(), p = g.p, raw = p.st.raw;
+    C.part(e.x, e.y, .6, e.boss ? 60 : 14, e.def.blood || COL.shadow, e.boss ? 6 : 3, e.boss ? 1.2 : .6); LW.snd('kill');
+    if (!e.minion || e.def.xp) { LW.Game.gainXp(Bal.mXp(e.lvl) * Bal.RAR.xp[e.rar] * (e.def.xp === undefined ? 1 : e.def.xp) * (e.def.mini ? .35 : 1) * Bal.xpScale(p.lvl, e.lvl) * (e.minion ? .25 : 1)); }
+    if (p.st.lifeOnKill) C.heal(p.st.lifeOnKill, true); if (p.st.manaOnKill) p.mp = Math.min(p.st.maxMana, p.mp + p.st.manaOnKill);
+    // keystones: burning enemies explode / chilled enemies shatter
+    if (raw.ks_pyre && e.st.burn > 0) { C.addFx(C.ringFx(e.x, e.y, 2.2, '#ff7030')); C.aoe(e.x, e.y, 2.2, e.mhp * (e.rar ? .04 : .1), { elem: 'fire', noAil: false, kb: 2, quietSnd: true }); }
+    if (raw.ks_shatter && (e.st.chill > 0 || e.st.freeze > 0)) { C.addFx(C.ringFx(e.x, e.y, 2.2, '#8fd8f8')); C.aoe(e.x, e.y, 2.2, e.mhp * (e.rar ? .04 : .1), { elem: 'cold', kb: 2 }); }
+    if (!e.noLoot) C.dropLoot(e);
+    LW.AI && LW.AI.onDeath && LW.AI.onDeath(e);
+    LW.Game.onKill(e);
+  };
+  C.heal = (n, quiet) => { const p = G().p; if (p.hp <= 0) return; n *= p.st.healMult; const b = p.hp; p.hp = Math.min(p.st.maxLife, p.hp + n); if (!quiet && p.hp - b >= 1) { C.text(p.x, p.y, '+' + Math.round(p.hp - b), '#80f060'); C.part(p.x, p.y, .5, 10, COL.green, 1.5, .8, -3); } };
+
+  // ---------------------------------------------------------- player damage
+  // hitPlayer(amount, elem='phys', opts{src:enemy, dot:bool (no i-frames, no flinch), pierceInv})
+  C.hitPlayer = (amount, elem = 'phys', o = {}) => {
+    const g = G(), p = g.p; if (g.mode !== 'play' || p.hp <= 0) return 0; if (!o.dot && p.inv > 0) return 0;
+    if (p.god) return 0;
+    let d = Bal.mitigate(amount, elem, p.st); p.wardT = 0;
+    if (p.barrier > 0) { const a = Math.min(p.barrier, d); p.barrier -= a; d -= a; }
+    if (!o.dot && o.src && !o.src.dead && p.buffs && p.buffs.some(b => b.onHitChill)) { o.src.st.chill = 2; o.src.chillAmt = .4; }
+    if (p.ward > 0) { const a = Math.min(p.ward, d); p.ward -= a; d -= a; }
+    if (d > 0 && p.st.raw.ks_manaShield) { const a = Math.min(p.mp, d * .3); p.mp -= a; d -= a; }
+    d = Math.round(d); if (d > 0) { p.hp -= d; if (o.src && o.src.mods && o.src.mods.includes('leeching') && !o.src.dead) o.src.hp = Math.min(o.src.mhp, o.src.hp + o.src.mhp * LW.MODS.leeching.pct / 100); }
+    if (!o.dot) { p.inv = .3; C.shake(.2); g.hurt = .3; LW.snd('hurt'); C.text(p.x, p.y, d || LW.t('msg.absorbed'), '#ff6050'); if (p.st.thorns && o.src && !o.src.dead) C.hitEnemy(o.src, p.st.thorns, { elem: 'phys', noLeech: true }); }
+    else { p.dotAcc = (p.dotAcc || 0) + d; if (p.dotAcc >= 5 && (p.dotT || 0) <= 0) { C.text(p.x, p.y, Math.round(p.dotAcc), '#ff9080'); p.dotAcc = 0; p.dotT = .4; g.hurt = Math.max(g.hurt, .12); } }
+    if (p.hp <= 0) { p.hp = 0; C.part(p.x, p.y, .7, 40, COL.gold, 4, 1); LW.snd('die'); LW.Game.onDeath(); }
+    return d;
+  };
+
+  // ---------------------------------------------------------- projectiles
+  // shoot({x,y,vx,vy, life=1.2, r=.3, friendly:true, hit (Bal.skillHit result, friendly) | dmg (number, enemy), elem,
+  //        pierce=0, chain=0, bounce=0 (wall ricochets), fork=0, z=.7, kb=.25, gfx:{c:[3 colours], size:3, kind:'orb'|'shard'|'bolt', light:'#rgb'|null, trail:true},
+  //        onHit(q,target), onEnd(q), upd(q,dt) (custom steering), src, wallPass:false }) -> q
+  C.shoot = o => { const q = Object.assign({ life: 1.2, r: .3, friendly: true, pierce: 0, chain: 0, z: .7, kb: .25, elem: o.hit ? o.hit.elem : 'phys' }, o); q.l = q.life; q.gfx = Object.assign({ c: COL[q.elem] || COL.gold, size: 3, kind: 'orb', trail: true }, o.gfx); q.hitSet = new Set(); G().pr.push(q); return q; };
+  function updProj(dt) {
+    const g = G(), p = g.p, pr = g.pr, w = Wd();
+    for (let i = pr.length - 1; i >= 0; i--) {
+      const q = pr[i]; if (q.upd) q.upd(q, dt); q.x += q.vx * dt; q.y += q.vy * dt; q.l -= dt; let dead = q.l <= 0 || (!q.wallPass && w.hgt(q.x, q.y) > 0.9);
+      if (dead && q.l > 0 && q.bounce > 0) {   // ricochet: reflect off whichever axis crossed into the wall
+        const ox = q.x - q.vx * dt, oy = q.y - q.vy * dt, bx = w.hgt(q.x, oy) > 0.9, by = w.hgt(ox, q.y) > 0.9;
+        if (bx || !by) q.vx = -q.vx; if (by || !bx) q.vy = -q.vy; q.x = ox; q.y = oy; q.bounce--; q.l = Math.max(q.l, .4); dead = false; C.part(q.x, q.y, q.z, 4, q.gfx.c, 2, .3); }
+      if (q.gfx.trail && Math.random() < .6 && g.pt.length < 600) g.pt.push({ x: q.x, y: q.y, z: q.z, vx: rnd(.6, -.6), vy: rnd(.6, -.6), vz: rnd(.5), l: .25, c: q.gfx.c[(Math.random() * 3) | 0], g: 0 });
+      if (!dead) {
+        if (q.friendly) {
+          for (const e of g.en) { if (e.dead || e.spawnT > 0 || q.hitSet.has(e) || Math.hypot(e.x - q.x, e.y - q.y) > e.r + q.r) continue;
+            q.hitSet.add(e); const sp = Math.hypot(q.vx, q.vy) || 1; C.hitEnemy(e, q.hit, { kx: q.vx / sp * q.kb * 12, ky: q.vy / sp * q.kb * 12, mult: q.mult }); if (q.onHit) q.onHit(q, e);
+            if (q.chain > 0) { const n = C.nearest(e.x, e.y, 6, q.hitSet); if (n) { q.chain--; const a = Math.atan2(n.y - q.y, n.x - q.x); q.vx = Math.cos(a) * sp; q.vy = Math.sin(a) * sp; q.l = Math.max(q.l, .5); C.part(q.x, q.y, q.z, 4, q.gfx.c, 2, .3); break; } }
+            if (q.pierce > 0) { q.pierce--; continue; } dead = true; break; }
+          if (!dead && LW.Game.hitProp) { if (LW.Game.hitProp(q.x, q.y, q.r)) dead = q.pierce-- <= 0; }
+        } else if (Math.hypot(p.x - q.x, p.y - q.y) < q.r + .22) { if (C.hitPlayer(q.dmg, q.elem, { src: q.src }) || p.inv <= 0) { dead = true; if (q.onHit) q.onHit(q, p); } }
+      }
+      if (dead) { C.part(q.x, q.y, q.z, 6, q.gfx.c, 2.5, .3); if (q.onEnd) q.onEnd(q); pr.splice(i, 1); }
+    }
+  }
+
+  // ---------------------------------------------------------- areas & effects
+  // aoe(x,y,r,hit,opts{elem,mult,kb,noAil,...}) : friendly area damage -> number of enemies hit
+  C.aoe = (x, y, r, hit, o = {}) => { let n = 0; for (const e of G().en.slice()) { if (e.dead || e.spawnT > 0) continue; const dd = Math.hypot(e.x - x, e.y - y); if (dd < r + e.r) { const l = dd || 1, kb = o.kb || 0; C.hitEnemy(e, hit, Object.assign({}, o, { kx: (e.x - x) / l * kb, ky: (e.y - y) / l * kb })); n++; } } if (LW.Game.hitProp) LW.Game.hitProp(x, y, r); return n; };
+  // enemyAoe(x,y,r,dmg,elem,src) : hurts the player if inside -> bool
+  C.enemyAoe = (x, y, r, dmg, elem, src) => { const p = G().p; if (Math.hypot(p.x - x, p.y - y) < r + .2) { C.hitPlayer(dmg, elem, { src }); return true; } return false; };
+  // Effects are plain objects in G.fx: {t (age), upd(f,dt)->false to remove, ground(f,ctx), over(f,ctx), light(f)} ; any may be omitted.
+  C.addFx = f => { f.t = f.t || 0; G().fx.push(f); return f; };
+  const iso = (ctx, x, y, r, c, gap) => { const [sx, sy] = w2s(x, y); LW.ering(ctx, sx, sy, r * 22.6, r * 11.3, c, gap); };   // world-space circle -> iso ellipse (1 tile = 22.6px wide diag)
+  C.isoRing = iso;
+  C.ringFx = (x, y, r, col = '#ffd080', dur = .35) => ({ x, y, upd(f, dt) { return f.t < dur; }, ground(f, ctx) { const u = f.t / dur; iso(ctx, x, y, r * (.2 + .8 * u), col); iso(ctx, x, y, r * (.2 + .8 * u) * .8, col); }, light(f) { LW.Light.add(x, y, .4, r * 30, col, .7 * (1 - f.t / dur)); } });
+  // telegraph({x,y,r,t (delay s),col='#ff5040', follow:entity|null, fire(f) callback when it lands}) : warning circle on the ground
+  C.telegraph = o => C.addFx({ x: o.x, y: o.y, r: o.r, d: o.t, col: o.col || '#ff5040', follow: o.follow, fire: o.fire,
+    upd(f, dt) { if (f.follow) { if (f.follow.dead) return false; f.x = f.follow.x; f.y = f.follow.y; } if (f.t >= f.d) { f.fire && f.fire(f); return false; } return true; },
+    ground(f, ctx) { const u = f.t / f.d; iso(ctx, f.x, f.y, f.r, f.col, (Math.floor(f.t * 8) & 1) ? 0 : 3); iso(ctx, f.x, f.y, f.r * u, f.col); const [sx, sy] = w2s(f.x, f.y); ctx.globalAlpha = .12 + .2 * u; LW.ell(ctx, sx, sy, Math.round(f.r * 22.6 * u), Math.round(f.r * 11.3 * u), f.col); ctx.globalAlpha = 1; } });
+  // zone({x,y,r,dur,tick=.5,col, friendly, hit|dmg, elem, onTick}) : lingering ground area that pulses damage
+  C.zone = o => C.addFx(Object.assign({ tick: .5, acc: 0, col: '#ff7030' }, o, {
+    upd(f, dt) { f.acc += dt; if (f.acc >= f.tick) { f.acc -= f.tick; if (f.friendly) C.aoe(f.x, f.y, f.r, f.hit, { elem: f.elem, mult: f.tick, quietSnd: true }); else if (Math.hypot(G().p.x - f.x, G().p.y - f.y) < f.r) C.hitPlayer(f.dmg * f.tick, f.elem, { dot: true }); f.onTick && f.onTick(f); } return f.t < f.dur; },
+    ground(f, ctx) { const fade = Math.min(1, (f.dur - f.t) * 2, f.t * 4), [sx, sy] = w2s(f.x, f.y); ctx.globalAlpha = .22 * fade; LW.ell(ctx, sx, sy, Math.round(f.r * 22.6), Math.round(f.r * 11.3), f.col); ctx.globalAlpha = fade; iso(ctx, f.x, f.y, f.r, f.col, 2); ctx.globalAlpha = 1; if (Math.random() < .5) C.part(f.x + rnd(f.r, -f.r) * .7, f.y + rnd(f.r, -f.r) * .7, 0, 1, f.pc || COL[f.elem] || COL.fire, .5, .5, -2); },
+    light(f) { LW.Light.add(f.x, f.y, .3, f.r * 28, f.col, .35); } }));
+
+  // ---------------------------------------------------------- loot
+  C.drop = (k, x, y, v) => { const a = rnd(6.283), d = rnd(.7, .15); let nx = x + Math.cos(a) * d, ny = y + Math.sin(a) * d; if (Wd().blocked(nx, ny, .2)) { nx = x; ny = y; } G().drops.push({ k, x: nx, y: ny, v, t: 0, z: 1.2, vz: 3 }); };
+  C.dropLoot = e => { const D = Bal.DROP, r = e.rar, p = G().p, L = e.lvl, z = G().zone || {}, mf = (p.st.itemFind || 0) + (z.rarity || 0), sc = (e.def.loot === undefined ? 1 : e.def.loot) * (1 + (z.quant || 0) / 100);
+    if (Math.random() < D.gold[r]) C.drop('gold', e.x, e.y, Math.max(1, Math.round(Bal.goldAmt(L) * D.goldMult[r] * (1 + (p.st.goldFind || 0) / 100) * (e.def.mini ? .4 : 1))));
+    let n = (Math.random() < D.item[r] * sc ? 1 : 0) + Math.floor(D.extra[r] * (e.def.mini ? .5 : 1) + Math.random());
+    for (let i = 0; i < n; i++) { const it = LW.Items.gen({ ilvl: Math.min(Bal.MAXLVL, L + (r ? r > 1 ? 2 : 1 : 0)), mf: mf + (r === 3 ? 150 : r === 2 ? 60 : 0), minRar: r === 3 && i === 0 ? 2 : 0 }); if (it) C.drop('item', e.x, e.y, it); }
+    n = (Math.random() < D.cur[r] * sc ? 1 : 0) + Math.floor(D.curExtra[r] * (e.def.mini ? .5 : 1) + Math.random() * (r === 3 ? 1 : 0));
+    for (let i = 0; i < n; i++) C.drop('cur', e.x, e.y, LW.Items.rollCurrency(L));
+    if (Math.random() < D.orb * (r + 1)) C.drop('orb', e.x, e.y, 0);
+    if (LW.Maps) LW.Maps.onLoot(e); };
+  function updDrops(dt) { const g = G(), p = g.p; for (let i = g.drops.length - 1; i >= 0; i--) { const o = g.drops[i]; o.t += dt; if (o.z > 0 || o.vz > 0) { o.z += o.vz * dt; o.vz -= 14 * dt; if (o.z < 0) { o.z = 0; o.vz = o.vz < -2 ? -o.vz * .35 : 0; } }
+      const dx = p.x - o.x, dy = p.y - o.y, d = Math.hypot(dx, dy), auto = o.k !== 'item' || (LW.opts.autoLoot && !o.left && !o.mine && (o.v.map || o.v.rar >= (LW.opts.lootMin || 0)));   // filtered-out items stay where they fell
+      if (o.k === 'item' && o.left && d > 1.6) o.left = false;      // bag was full: re-arm auto-pickup once they walk away (player-dropped items set o.mine and never auto-pickup)
+      if (auto && d < 3.4 && d > .01 && o.t > .35) { const s = (3.8 - d) * 4.5 * dt; o.x += dx / d * s; o.y += dy / d * s; }
+      if (d < .5 && o.t > .35 && (auto || LW.pressed.KeyF)) { if (LW.Game.pickup(o, !!LW.pressed.KeyF)) g.drops.splice(i, 1); else o.left = true; } } }
+
+  // ---------------------------------------------------------- update
+  C.update = dt => {
+    const g = G(), p = g.p;
+    for (let i = g.pt.length - 1; i >= 0; i--) { const q = g.pt[i]; q.l -= dt; if (q.l <= 0) { g.pt[i] = g.pt[g.pt.length - 1]; g.pt.pop(); continue; } q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.vz -= q.g * dt; if (q.z < 0) { q.z = 0; q.vz *= -.4; } }
+    for (let i = g.txt.length - 1; i >= 0; i--) if ((g.txt[i].t -= dt) <= 0) g.txt.splice(i, 1);
+    for (let i = g.fx.length - 1; i >= 0; i--) { const f = g.fx[i]; f.t += dt; if (f.upd && f.upd(f, dt) === false || !f.upd && f.t > (f.dur || .5)) g.fx.splice(g.fx.indexOf(f), 1); }
+    if (g.mode !== 'play') return;
+    p.dotT = (p.dotT || 0) - dt;
+    updProj(dt);
+    for (let i = g.en.length - 1; i >= 0; i--) {
+      const e = g.en[i]; if (e.dead) { g.en.splice(i, 1); if (g.boss === e) g.boss = null; continue; }
+      if (e.spawnT > 0) { e.spawnT -= dt; if (e.spawnT <= 0) C.part(e.x, e.y, .5, 12, e.def.blood || COL.shadow, 2, .5); continue; }
+      const dist = Math.hypot(p.x - e.x, p.y - e.y);
+      if (e.asleep) { if (dist < (e.def.aggro || 8.5) && (e.boss || dist < 5 || C.los(e.x, e.y, p.x, p.y))) C.wake(e); else continue; }
+      e.fl -= dt; const s = e.st;
+      if (s.burn > 0) { s.burn -= dt; e.hp -= s.burnDps * dt; e.burnAcc = (e.burnAcc || 0) + s.burnDps * dt; if ((e.burnT = (e.burnT || 0) - dt) <= 0) { e.burnT = .5; C.text(e.x, e.y, Math.round(e.burnAcc), '#ff8a40'); e.burnAcc = 0; C.part(e.x, e.y, .5, 2, COL.fire, 1, .4, -3); } if (e.hp <= 0) { C.kill(e, 'fire'); continue; } }
+      if (s.chill > 0) s.chill -= dt; if (s.shock > 0) s.shock -= dt;
+      e.kx *= Math.pow(.002, dt); e.ky *= Math.pow(.002, dt);
+      if (s.freeze > 0) { s.freeze -= dt; if (Math.abs(e.kx) + Math.abs(e.ky) > .05) C.moveEnt(e, e.kx * dt, e.ky * dt, e.r); continue; }
+      e.slow = s.chill > 0 ? 1 - (e.chillAmt || .3) : 1;       // AI must multiply its movement AND attack timers by e.slow
+      if (e.boss && LW.Boss && e.def.phases) LW.Boss.update(e, dt, dist); else LW.AI.update(e, dt, dist);
+      if (Math.abs(e.kx) + Math.abs(e.ky) > .05) C.moveEnt(e, e.kx * dt, e.ky * dt, e.r);
+    }
+    updDrops(dt);
+    for (const h of C.hooks.update) h(dt);
+  };
+
+  // ---------------------------------------------------------- drawing (called by render.js in this order)
+  const SH = 'rgba(4,6,14,.4)';
+  C.drawGround = ctx => { const g = G();
+    for (const f of g.fx) if (f.ground) f.ground(f, ctx);
+    for (const e of g.en) { if (e.spawnT > 0) { const [sx, sy] = w2s(e.x, e.y); ctx.globalAlpha = clamp(1 - e.spawnT * 2, 0, 1) * .6; LW.ell(ctx, sx, sy, 8, 4, '#6a4aa0'); ctx.globalAlpha = 1; continue; } const [sx, sy] = w2s(e.x, e.y), rr = Math.round(e.r * 19); if (sx < -40 || sx > LW.W + 40 || sy < -40 || sy > LW.VH + 60) continue; LW.ell(ctx, sx, sy, rr, rr >> 1, SH);
+      if (e.rar === 1 || e.rar === 2) LW.ering(ctx, sx, sy, rr + 2, (rr >> 1) + 1, e.rar === 1 ? '#5a88f0' : '#f8d040'); }
+    for (const o of g.drops) { const [sx, sy] = w2s(o.x, o.y); LW.ell(ctx, sx, sy, 3, 1, SH); }
+    for (const h of C.hooks.ground) h(ctx); };
+  function drawEnemy(e, ctx) { const g = G(), [sx, sy] = w2s(e.x, e.y), S = LW.SPR[e.def.spr] || LW.SPR.missing, sc = e.rar === 2 && !e.boss ? 1 : 1; if (!S) return;
+    if (e.def.draw) { e.def.draw(e, ctx, sx, sy); return; }
+    const fly = S.fly || e.def.fly || 0, moving = e.moving, fi = S.f.length > 1 ? (e.atkAnim > 0 && S.f.length > 2 ? 2 : (moving ? Math.floor(g.t * (e.def.animRate || 5) + e.ph) % Math.min(2, S.f.length) : 0)) : 0;
+    const bob = fly ? Math.round(Math.sin(g.t * 4 + e.ph) * 2) : (S.f.length > 1 ? 0 : (moving ? Math.floor(g.t * 6 + e.ph) & 1 : 0));
+    const right = e.face > 0, img = e.fl > 0 ? (right ? S.whf : S.wh)[fi] : (right ? S.ff : S.f)[fi];   // sprites are authored facing LEFT (screen)
+    const X = Math.round(sx) - (S.w >> 1), Y = Math.round(sy) - S.h - fly - bob + (S.oy || 0) - Math.round((e.z || 0) * 16);
+    if (e.faded) ctx.globalAlpha = .25; else if (e.invuln) ctx.globalAlpha = .8;
+    ctx.drawImage(img, X, Y); ctx.globalAlpha = 1;
+    if (e.invuln && !e.faded) LW.ering(ctx, sx, Y + S.h * .55, S.w * .6 + 2, S.h * .6 + 2, '#f0d060', 3);
+    if (e.st.freeze > 0) { ctx.globalAlpha = .55; ctx.drawImage((right ? S.whf : S.wh)[fi], X, Y); ctx.globalAlpha = 1; LW.R(X + 2, Y + S.h - 3, S.w - 4, 3, 'rgba(143,216,248,.6)'); }
+    else if (e.st.chill > 0 && e.fl <= 0) { ctx.globalAlpha = .25; ctx.drawImage((right ? S.whf : S.wh)[fi], X, Y); ctx.globalAlpha = 1; }
+    if (e.st.shock > 0 && Math.random() < .3) LW.R(X + rnd(S.w), Y + rnd(S.h), 2, 1, '#f8ec70');
+    e.topY = Y; }
+  C.depth = dl => { const g = G();
+    for (const e of g.en) { if (e.spawnT > 0) continue; dl.push({ k: e.x + e.y, fn: ctx => drawEnemy(e, ctx) }); }
+    for (const o of g.drops) dl.push({ k: o.x + o.y - .3, fn: ctx => drawDrop(o, ctx) });
+    for (const h of C.hooks.depth) h(dl); };
+  const RARC = LW.UIC.rar;
+  function drawDrop(o, ctx) { const [sx, sy] = w2s(o.x, o.y), X = Math.round(sx), Y = Math.round(sy - o.z * 16), b = o.z > 0 ? 0 : Math.round(Math.sin(o.t * 4) * 1.5);
+    if (o.k === 'gold') { LW.R(X - 2, Y - 3, 4, 3, '#f0a030'); LW.R(X - 1, Y - 4, 3, 3, '#f8e060'); LW.R(X - 1, Y - 4, 1, 1, '#fff8d0'); }
+    else if (o.k === 'orb') { LW.R(X - 1, Y - 7 + b, 3, 5, '#ff5050'); LW.R(X - 2, Y - 6 + b, 5, 3, '#ff5050'); LW.R(X, Y - 6 + b, 1, 3, '#ffd0c0'); }
+    else if (o.k === 'cur') { const ic = LW.Items.curIcon && LW.Items.curIcon(o.v); if (ic) ctx.drawImage(ic, X - (ic.width >> 1), Y - ic.height + b); else { LW.disc(ctx, X, Y - 4 + b, 3, '#7fe0d0'); LW.R(X - 1, Y - 5 + b, 1, 1, '#fff'); } }
+    else { const ic = LW.Items.icon(o.v), c = RARC[o.v.rar]; if (o.v.rar >= 2) { ctx.globalAlpha = .35 + .15 * Math.sin(o.t * 5); LW.R(X - 1, Y - 60, 2, 56, c); ctx.globalAlpha = 1; } ctx.drawImage(ic, X - 8, Y - 14 + b); LW.R(X - 5, Y, 10, 1, c); } }
+  C.lights = () => { const g = G(), A = LW.Light.add;
+    for (const q of g.pr) if (q.gfx.light !== null) A(q.x, q.y, q.z, 22 + q.gfx.size * 2, q.gfx.light || q.gfx.c[1], .6);
+    for (const e of g.en) if (e.def.light && e.spawnT <= 0) A(e.x, e.y, .8, e.def.light[1], e.def.light[0], e.def.light[2] || .45);
+    for (const o of g.drops) if (o.k !== 'gold') A(o.x, o.y, .3, o.k === 'item' ? 14 + o.v.rar * 4 : 10, o.k === 'item' ? RARC[o.v.rar] : o.k === 'orb' ? '#ff5a3c' : '#7fe0d0', .35);
+    for (const f of g.fx) if (f.light) f.light(f);
+    for (const h of C.hooks.lights) h(); };
+  C.drawOver = ctx => { const g = G(), p = g.p;
+    for (const q of g.pr) { const [sx, sy] = w2s(q.x, q.y), X = Math.round(sx), Y = Math.round(sy - q.z * 16), c = q.gfx.c, s = q.gfx.size;
+      if (q.draw) q.draw(q, ctx, X, Y);
+      else if (q.gfx.kind === 'shard' || q.gfx.kind === 'bolt' || q.gfx.kind === 'arrow') { const sp = Math.hypot(q.vx, q.vy) || 1, ux = (q.vx - q.vy) / sp * .7, uy = (q.vx + q.vy) / sp * .35, len = s * 2; LW.pline(ctx, X - ux * len, Y - uy * len, X + ux * len, Y + uy * len, c[1]); LW.pline(ctx, X - ux * len * .5, Y - uy * len * .5, X + ux * len, Y + uy * len, c[0]); if (q.gfx.kind === 'bolt') LW.pline(ctx, X - ux * len, Y - uy * len + 1, X + ux * len, Y + uy * len + 1, c[2]); }
+      else { LW.disc(ctx, X, Y, s, c[2]); LW.disc(ctx, X, Y, Math.max(1, s - 1), c[1]); LW.disc(ctx, X, Y, Math.max(0, s - 2), c[0]); } }
+    for (const f of g.fx) if (f.over) f.over(f, ctx);
+    for (const q of g.pt) { const [sx, sy] = w2s(q.x, q.y), s = q.l > .2 ? 2 : 1; ctx.fillStyle = q.c; ctx.fillRect(Math.round(sx), Math.round(sy - q.z * 16), s, s); }
+    for (const h of C.hooks.over) h(ctx);
+    // enemy health bars (damaged or magic/rare) + rare names
+    for (const e of g.en) { if (e.spawnT > 0 || e.boss && !e.def.mini || e.asleep || e.topY === undefined || (e.hp >= e.mhp && !e.rar)) continue; const [sx] = w2s(e.x, e.y), w = e.def.mini ? 30 : e.rar ? 18 : 12, X = Math.round(sx) - (w >> 1), Y = e.topY - 4; if (Y < -4 || Y > LW.VH) continue;
+      LW.R(X - 1, Y - 1, w + 2, 3, '#0a0810'); LW.R(X, Y, Math.max(1, Math.round(w * e.hp / e.mhp)), 1, e.rar === 2 ? '#f8d040' : e.rar === 1 ? '#7fa8f8' : '#e04038');
+      if ((e.rar === 2 || e.def.mini) && e.name) LW.txs(e.name, Math.round(sx), Y - 8, e.rar === 2 ? '#f8e060' : '#f0a060', 1, 1); }
+    for (const q of g.txt) { const [sx, sy] = w2s(q.x, q.y); LW.txs(q.s, sx, sy - 26 - (0.8 - q.t) * 22, q.c, 1, 1); } };
+})();
