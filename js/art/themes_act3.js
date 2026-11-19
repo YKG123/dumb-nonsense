@@ -12,7 +12,7 @@
   const ridge = (x, y, f, w) => Math.abs(vn(x * f, y * f) - .5) < w;         // thin wandering vein lines
 
   // ------------------------------------------------------------------ KETTLE MINE (and the Lift House camp)
-  LW.Themes.reg('mine', {
+  LW.Themes.reg('mine', { portal: '#e8a858',
     ramps: { rock: UMBER, wood: WOOD, iron: IRON, ore: ['#3a2a10', '#7a5a20', '#c89a30', '#ffe080'], dark: ['#050304', '#0c0808', '#181010'] },
     emissive: ['ore'], ambient: '#75625a', bg: '#070405', fogCol: '#3a2a20', blend: .25, frontScale: .3, smooth: { rock: true, void: true },
     hgt: {
@@ -58,7 +58,7 @@
   });
 
   // ------------------------------------------------------------------ FUNGAL GROTTO
-  LW.Themes.reg('fungal', {
+  LW.Themes.reg('fungal', { portal: '#40e8c0',
     ramps: {
       moss: ['#06141c', '#0c2630', '#123e44', '#1c5a56', '#2e7a68', '#52a082', '#86c8a0'],
       rock: ['#100a1c', '#1e1432', '#30224c', '#463466', '#5e4a82', '#7a66a0'],
@@ -107,7 +107,7 @@
   // ------------------------------------------------------------------ CRYSTAL HOLLOWS
   // facet(): chops the plane into angular shards, returns a per-shard hash and writes a flat-shaded brightness
   const facet = (x, y, f) => { const a = Math.floor(x * f + y * f * .5), b = Math.floor(y * f - x * f * .5), cc = Math.floor((x - y) * f * .7); return hash(a * 7 + cc * 3, b * 5 - cc); };
-  LW.Themes.reg('crystal', {
+  LW.Themes.reg('crystal', { portal: '#ff60f0',
     ramps: {
       slate: ['#0a0818', '#16122c', '#241e44', '#362e60', '#4c447c', '#68609a'],
       mag: ['#3a0c4c', '#6a1a7a', '#a02ea6', '#d048c0', '#f07ce0', '#ffc0f8', '#fff0ff'],
@@ -153,7 +153,7 @@
   });
 
   // ------------------------------------------------------------------ THE DROWNED HALLS
-  LW.Themes.reg('drowned', {
+  LW.Themes.reg('drowned', { portal: '#3c88d8',
     ramps: {
       stone: ['#0a1218', '#14222a', '#22363e', '#344e54', '#4c6a6c', '#6c8a86', '#94aca2', '#bccabc'],
       verd: ['#0c2a2c', '#145048', '#207a68', '#3aa888', '#74d0aa'],
@@ -208,7 +208,7 @@
     const f = 2.1, a = Math.floor(x * f + .5 * (Math.floor(y * f) & 1)), b = Math.floor(y * f), h = hash(a, b), ex = fr(x * f + .5 * (b & 1)), ey = fr(y * f);
     o.m = 'basalt'; o.s = base + h * .22 + (o.hp - .5) * .06; if (ex < .1 || ey < .1) o.s -= .16; else if (ex < .22 || ey < .22) o.s += .08; return h;
   };
-  LW.Themes.reg('cindermaw', {
+  LW.Themes.reg('cindermaw', { portal: '#ff7a20',
     ramps: { basalt: BASALT, lava: LAVA, ash: ['#1c1416', '#30262a', '#4a3c3e', '#685658', '#8a7672'] },
     emissive: ['lava'], ambient: '#5e3a36', bg: '#080304', fogCol: '#a02810', blend: .8, frontScale: .32, smooth: { rock: true, wall: true, low: true, void: true },
     hgt: {
@@ -222,11 +222,11 @@
         o.m = 'lava'; o.s = .42 + .5 * w - (crust > .58 ? .25 : 0) + (c.dist < 1.1 ? .12 : 0); return;
       }
       if (kind === 'wall' || kind === 'low' || kind === 'void' || kind === 'rock') {
-        const sl = P.slope(x, y); o.m = 'basalt'; o.s = (kind === 'void' ? .28 : .52) * sl + .14 * vn(x * 2.6, y * 2.6) + (o.hp - .5) * .06;
-        if (kind !== 'void' && ridge(x, y, 1.6, .02)) { o.m = 'lava'; o.s = .35 + o.hp * .4; }                      // molten seams in the rock
+        const sl = P.slope(x, y); o.m = 'basalt'; o.s = (kind === 'void' ? .24 : kind === 'rock' ? .52 : .34) * sl + .1 * vn(x * 2.6, y * 2.6) + (o.hp - .5) * .06;   // walls darker than the floor so they read as walls
+        if (kind !== 'void' && ridge(x, y, 1.6, kind === 'rock' ? .02 : .009)) { o.m = 'lava'; o.s = .35 + o.hp * .4; }                      // molten seams in the rock
         return;
       }
-      basaltTop(x, y, o, kind === 'path' ? .5 : .36);
+      basaltTop(x, y, o, kind === 'path' ? .54 : .44);
       if (kind === 'path') { if (vn(x * 1.4, y * 1.4) > .5) { o.m = 'ash'; o.s = .4 + .3 * vn(x * 3, y * 3); } return; } // ash-drifted trail
       const heat = Math.max(0, 1.6 - c.dist) * .0;                                                                  // (reserved)
       if (ridge(x + 7, y, 1.15, .017 + heat)) { o.m = 'lava'; o.s = .3 + o.hp * .45; }                              // glowing floor cracks
@@ -246,7 +246,7 @@
   });
 
   // ------------------------------------------------------------------ THE HELLGATE (boss arena)
-  LW.Themes.reg('hellgate', {
+  LW.Themes.reg('hellgate', { portal: '#ff3a14',
     ramps: {
       obs: ['#08040c', '#140a1a', '#22122a', '#34203c', '#4c3252', '#6c4c6c', '#987890'],
       rune: ['#4a0810', '#8a1418', '#d02a20', '#ff6a30', '#ffc060'],

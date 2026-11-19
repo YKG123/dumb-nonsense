@@ -73,7 +73,7 @@
     'kkWwk....',
     'kwwwk....']] });
 
-  LW.Themes.reg('gloamwood', {
+  LW.Themes.reg('gloamwood', { portal: '#78d860',
     ramps: GW,
     ambient: '#6478a0',          // cold blue dusk; lanterns and the witch's light punch warm holes into it
     bg: '#04060a', fogCol: '#081018',
@@ -169,7 +169,7 @@
     '.kkkkkkkkk.']] });
   reg('prop_hl_bones', { pal: { w: '#aaa4ac', d: '#686070', k: '#221e2c' }, frames: [['.ww...d.', 'wkwk.d..', 'wwww.wd.', '.ww.d..w']] });
 
-  LW.Themes.reg('halls', {
+  LW.Themes.reg('halls', { portal: '#e83850',
     ramps: HL,
     ambient: '#544c6c',          // dim violet; candelabra and blood pools light it
     bg: '#050408', fogCol: '#10060c',

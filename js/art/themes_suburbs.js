@@ -1,0 +1,243 @@
+// Lanternwitch — ACT 4 themes: suburbs (street grid + the boarded house camp), manor (Sascha Manor), crypt (Kitty Crypt),
+// factory (the Letter Factory), assembly (Assembly Line), netsu (Netsu Networks office tower). Contract: js/world.js header.
+(function () {
+  const LW = window.LW, Pat = LW.Pat, hash = LW.hash, vn = LW.vn, fr = v => v - Math.floor(v);
+  const LETTERS = ['prop_letter0', 'prop_letter1', 'prop_letter2', 'prop_letter3', 'prop_letter4', 'prop_letter5', 'prop_letter6', 'prop_letter7'];
+
+  // ======================================================================================== SUBURBS
+  // Identical houses in the dark: clapboard siding, boarded windows, shingle roofs; lawns, sidewalks, asphalt streets.
+  LW.Themes.reg('suburbs', { portal: '#ffb850',
+    ramps: {
+      lawn: ['#0a120c', '#101c12', '#182a18', '#223a20', '#2e4c28', '#3e6034'],
+      asphalt: ['#0e0e12', '#16161c', '#202026', '#2c2c32', '#3a3a40'],
+      curb: ['#1c1c22', '#2c2c32', '#44444a', '#62626a', '#84848a'],
+      siding: ['#1a1c26', '#2a2e3c', '#3e4456', '#565e72', '#727a8e', '#9098aa'],
+      roof: ['#100c10', '#1c1418', '#2a1e22', '#3a2a2c', '#4c3836'],
+      board: ['#1c120a', '#2e1e10', '#443018', '#5c4220'],
+      glow: ['#402008', '#804010', '#d08030', '#ffd080'],
+      dark: ['#060608', '#0a0a0e', '#101016'],
+    },
+    emissive: ['glow'],
+    ambient: '#5e6888', bg: '#05060a', fogCol: '#0e1220', blend: .3, frontScale: .3,
+    hgt: { wall: (x, y, c) => 1.5 + (c.dist >= 1 ? .5 * Math.min(1, c.dist / 2) : 0), low: () => .38, pit: () => -.3, rock: (x, y, c) => { const fx = x - c.ix - .5, fy = y - c.iy - .5; return Math.abs(fx) < .44 && Math.abs(fy) < .3 ? .42 + (Math.abs(fx) < .2 ? .2 : 0) : 0; } },
+    top(kind, x, y, c, o) {
+      switch (kind) {
+        case 'floor': Pat.grass(x, y, o, 'lawn'); o.s *= .85; break;
+        case 'path': { o.m = 'asphalt'; o.s = .45 + .1 * vn(x * 3, y * 3) + (o.hp - .5) * .08; const s = c.same, fx = x - c.ix, fy = y - c.iy;
+          if ((fx < .16 && !(s & 1)) || (fy < .16 && !(s & 2)) || (fx > .84 && !(s & 4)) || (fy > .84 && !(s & 8))) { o.m = 'curb'; o.s = .65; } break; }
+        case 'wall': o.m = 'roof'; o.s = .45 + ((fr(x * 3) < .15) !== (fr(y * 3) < .15) ? -.12 : 0) + (o.hp - .5) * .1; break;   // shingles
+        case 'low': Pat.planks(x, y, o, 'board'); o.s += .15; break;   // fences / barricades
+        case 'rock': o.m = hash(c.ix, c.iy) > .5 ? 'siding' : 'roof'; o.s = .55; break;   // parked cars
+        case 'pit': o.m = 'dark'; o.s = .5; break;
+        default: o.m = 'roof'; o.s = .25 + .2 * vn(x, y);
+      }
+    },
+    side(kind, u, z, c, o) {
+      if (kind === 'low') { Pat.planks(u * 2, z * 3, o, 'board'); return; }
+      if (kind === 'rock') { o.m = hash(c.ix, c.iy) > .5 ? 'siding' : 'curb'; o.s = .45; if (z > .4 && z < .6) { o.m = 'dark'; o.s = .6; } return; }
+      // clapboard siding, windows: boarded (planks) or, rarely, lit from inside
+      o.m = 'siding'; o.s = .45 + (fr(z * 6) < .2 ? -.12 : 0) + .05 * vn(u, z);
+      const du = fr(u / 2.5) * 2.5 - 1.25, dz = z - .95, win = Math.abs(du) < .42 && Math.abs(dz) < .32;
+      if (win && o.hh > 1) { const lit = hash(Math.floor(u / 2.5), c.iy * 7 + c.ix) > .86; if (lit) { o.m = 'glow'; o.s = .6 + .3 * o.hp; o.raw = 1; } else { o.m = 'board'; o.s = fr(z * 5 + du) < .3 ? .3 : .55; } }
+      if (z < .1) { o.m = 'curb'; o.s = .35; } if (z > o.hh - .08) { o.m = 'roof'; o.s = .6; }
+    },
+    props: [
+      { spr: 'prop_mailbox', on: 'floor', near: 'wall', density: .025, r: .2 },
+      { spr: 'prop_picket', on: 'floor', near: 'wall', density: .03, bake: true },
+      { spr: 'prop_streetlamp', on: 'floor', near: 'wall', density: .012, r: .2 },
+      { spr: 'prop_trashcan', on: 'floor', density: .006, r: .3 },
+      { spr: 'prop_hydrant', on: 'floor', density: .004, r: .2 },
+      { spr: 'prop_gw_bush1', on: 'floor', near: 'wall', density: .03, bake: true },
+    ],
+    weather: { kind: 'leaf', cols: ['#4a3828', '#6a4830', '#3a2a20'], rate: 3 },
+    mini: { floor: '#223a20', path: '#2c2c32', wall: '#3a2a2c', pit: '#0a0a0e' },
+  });
+
+  // ======================================================================================== SASCHA MANOR
+  // A vampire countess' house: polished checkerboard floors, violet wallpaper, dark wainscot, gilt frames, too many cat beds.
+  LW.Themes.reg('manor', { portal: '#b070e0',
+    ramps: {
+      check: ['#0e0c12', '#1a1820', '#2c2a34', '#46424e', '#66606c', '#8a8490', '#b0aab4'],
+      paper: ['#140c1c', '#22142e', '#341e44', '#4a2c5c', '#623c76', '#7c5090'],
+      wood: ['#120806', '#22100a', '#361a10', '#4c2616', '#64341e'],
+      rug: ['#18060c', '#320c16', '#521420', '#781e2a', '#9e3036'],
+      gilt: ['#2a1c08', '#4a3410', '#7a5818', '#b08428', '#e0b848'],
+      dark: ['#050406', '#0a080c', '#100c14', '#16121a'],
+    },
+    ambient: '#6a5c78', bg: '#050406', fogCol: '#120a18', blend: 0, frontScale: .3, smooth: {},
+    hgt: { wall: () => 2.1, void: () => 2.1, low: () => .45, pit: () => -.3, rock: (x, y, c) => Pat.pillar(x, y, c, .28, 2.1, .24) },
+    top(kind, x, y, c, o) {
+      switch (kind) {
+        case 'floor': o.m = 'check'; o.s = ((Math.floor(x) + Math.floor(y)) & 1 ? .32 : .62) + .06 * vn(x * 3, y * 3) + (o.hp > .97 ? .2 : 0); break;
+        case 'path': { const fx = x - c.ix, fy = y - c.iy, s = c.same, e = .1, edge = (fx < e && !(s & 1)) || (fy < e && !(s & 2)) || (fx > 1 - e && !(s & 4)) || (fy > 1 - e && !(s & 8));
+          o.m = edge ? 'gilt' : 'rug'; o.s = edge ? .6 : .45 + (fr((x + y) * 2) < .2 ? .12 : 0); break; }
+        case 'wall': if (c.dist <= 1) { o.m = 'wood'; o.s = .5; } else { o.m = 'dark'; o.s = .6 - .15 * c.dist; } break;
+        case 'low': Pat.planks(x, y, o, 'wood'); o.s += .15; break;
+        case 'rock': o.m = 'gilt'; o.s = .65; break;
+        case 'pit': o.m = 'rug'; o.s = .2; break;
+        default: o.m = 'dark'; o.s = .2;
+      }
+    },
+    side(kind, u, z, c, o) {
+      if (kind === 'low') { Pat.planks(u, z * 2.5, o, 'wood'); if (z > o.hh - .08) { o.m = 'gilt'; o.s = .6; } return; }
+      if (kind === 'rock') { o.m = 'wood'; o.s = .4 + .3 * -(o.x - c.ix - .5) * 2; if (fr(z * 2) < .1) { o.m = 'gilt'; o.s = .7; } o.raw = 1; return; }
+      if (z < .55) { o.m = 'wood'; o.s = .45 + (fr(u * 1.5) < .08 ? -.15 : 0); if (z > .5) { o.m = 'gilt'; o.s = .6; } return; }   // wainscot + rail
+      o.m = 'paper'; o.s = .45 + (Math.abs(fr(u * 2) - .5) + Math.abs(fr(z * 3) - .5) < .22 ? .12 : 0);   // damask diamonds
+      if (o.f === 1 && o.hh > 1.4) { const du = fr(u / 3) * 3 - 1.5; if (Math.abs(du) < .5 && Math.abs(z - 1.2) < .35) { o.m = Math.abs(du) > .42 || Math.abs(z - 1.2) > .28 ? 'gilt' : 'dark'; o.s = o.m === 'gilt' ? .7 : .35 + .2 * vn(u * 4, z * 4); } }   // portraits
+      if (z > o.hh - .12) { o.m = 'wood'; o.s = .55; }
+    },
+    props: [
+      { spr: 'prop_hl_candelabra', on: 'floor', near: 'wall', density: .03 },
+      { spr: 'prop_clock', on: 'floor', near: 'wall', density: .006, r: .35 },
+      { spr: 'prop_vase', on: 'floor', near: 'wall', density: .012, r: .3 },
+      { spr: 'prop_catbed', on: 'floor', density: .01, bake: true },
+    ],
+    weather: { kind: 'mote', cols: ['#c8a8e0', '#a888c0'], rate: 2 },
+    mini: { floor: '#46424e', path: '#781e2a', wall: '#22100a', pit: '#320c16' },
+  });
+
+  // ======================================================================================== KITTY CRYPT
+  // Sandstone tomb under the manor: cat-headed statues, carved paws in the walls, scratch marks everywhere, violet torch glow.
+  LW.Themes.reg('crypt', { portal: '#4a78ff',
+    ramps: {
+      sand: ['#120c08', '#20160e', '#322216', '#46301e', '#5e4228', '#7a5834', '#967040'],
+      stone: ['#100c10', '#1c161c', '#2c242a', '#3e343a', '#54484c'],
+      lapis: ['#06081a', '#0c1430', '#14204a', '#203066', '#304484'],
+      gold: ['#2a1c08', '#4a3410', '#7a5818', '#b08428', '#e0b848'],
+      dark: ['#050404', '#0a0806', '#120e0a'],
+    },
+    ambient: '#5e4e64', bg: '#050404', fogCol: '#14080e', blend: .4, frontScale: .35,
+    hgt: { wall: (x, y, c) => Pat.mound(x, y, c, 1.7, .2), low: () => .45, pit: () => -.6, rock: (x, y, c) => Pat.pillar(x, y, c, .3, 1.7, .25) },
+    top(kind, x, y, c, o) {
+      switch (kind) {
+        case 'floor': Pat.flag(x, y, o, 'sand'); o.s *= .85; Pat.cracks(x, y, o, .5); if (vn(x * 5, y * 5) > .8) { o.m = 'stone'; o.s = .4; } break;
+        case 'path': Pat.tiles(x, y, o, 'lapis', 'gold', .5); break;
+        case 'wall': o.m = 'sand'; o.s = Pat.slope(x, y) * .45; break;
+        case 'low': o.m = 'sand'; o.s = .7; break;   // sarcophagi
+        case 'rock': o.m = 'gold'; o.s = .6; break;
+        case 'pit': o.m = 'dark'; o.s = .4; break;
+        default: o.m = 'dark'; o.s = .3;
+      }
+    },
+    side(kind, u, z, c, o) {
+      if (kind === 'pit') { Pat.brick(u, z + 2, o, 'stone'); o.s *= .6; return; }
+      if (kind === 'low') { o.m = 'sand'; o.s = .55; if (Math.abs(z - .25) < .06) { o.m = 'gold'; o.s = .6; } return; }
+      if (kind === 'rock') { o.m = 'sand'; o.s = .45 + .3 * -(o.x - c.ix - .5) * 2; if (z > o.hh - .3) { o.m = 'gold'; o.s = .6; } o.raw = 1; return; }
+      Pat.brick(u * .7, z * .7, o, 'sand');
+      if (vn(u * 4, z * 2) > .72 && fr(u * 8) < .3) o.s *= .55;                            // claw scratches
+      if (o.f === 1 && o.hh > 1.2 && Math.abs(fr(u / 3) - .5) < .14 && Math.abs(z - .9) < .2) { o.m = 'lapis'; o.s = .5; }   // painted cat heads
+    },
+    props: [
+      { spr: 'prop_catstatue', on: 'floor', near: 'wall', density: .02, r: .4 },
+      { spr: 'prop_coffin', on: 'floor', density: .006, r: .4 },
+      { spr: 'prop_bones', on: 'floor', density: .02, bake: true },
+      { spr: 'prop_brazier', on: 'floor', near: 'wall', density: .012, r: .3, light: ['#c08af8', 46, .55] },
+      { spr: 'prop_catbed', on: 'floor', density: .006, bake: true },
+    ],
+    weather: { kind: 'mote', cols: ['#b88ae8', '#e0b860'], rate: 2 },
+    mini: { floor: '#5e4228', path: '#203066', wall: '#20160e', pit: '#0a0806' },
+  });
+
+  // ======================================================================================== LETTER FACTORY + ASSEMBLY LINE
+  // A realistic grey factory making absurd candy-coloured letters: concrete, yellow safety lines, steel, giant letters everywhere.
+  const FACT = {
+    concrete: ['#141418', '#202026', '#2e2e36', '#40404a', '#56565e', '#6e6e74', '#88888c'],
+    steel: ['#0e1014', '#1a1e24', '#2a3038', '#3c4450', '#525c6a', '#6c7886'],
+    safety: ['#2a2008', '#5a4810', '#9a7c18', '#d8b028', '#f0d040'],
+    belt: ['#08080a', '#101014', '#18181e', '#222228'],
+    paint: ['#401030', '#902060', '#f070a0', '#40b0ff', '#ffe040', '#60d060'],
+    dark: ['#050506', '#0a0a0c', '#101014'],
+  };
+  const factTop = conveyor => (kind, x, y, c, o) => {
+    switch (kind) {
+      case 'floor': o.m = 'concrete'; o.s = .5 + .1 * vn(x * 2, y * 2) + (o.hp - .5) * .06; if (fr(x / 4) < .03 || fr(y / 4) < .03) o.s *= .8;
+        if (c.dist <= 1 && Math.abs(fr(x + y) - .5) < .12) { o.m = 'safety'; o.s = .6; }
+        if (vn(x * 1.3 + 3, y * 1.3) > .8) { o.m = 'paint'; o.s = .3 + .7 * hash(Math.floor(x * 2), Math.floor(y * 2)); } break;   // paint spills
+      case 'path': if (conveyor) { o.m = 'belt'; o.s = fr((x + y) * 2) < .2 ? .2 : .6; } else { o.m = 'safety'; o.s = .55 + (fr((x - y) * 1.5) < .5 ? .15 : -.15); } break;
+      case 'wall': if (c.dist <= 1) { o.m = 'steel'; o.s = .45; } else { o.m = 'dark'; o.s = .6 - .15 * c.dist; } break;
+      case 'low': o.m = 'steel'; o.s = .55 + (fr(x * 2) < .1 ? -.2 : 0); break;
+      case 'rock': o.m = 'paint'; o.s = .2 + .8 * hash(c.ix, c.iy); break;   // a giant letter block
+      case 'pit': o.m = 'paint'; o.s = .2 + .6 * vn(x * 2, y * 2); break;   // paint vats
+      default: o.m = 'dark'; o.s = .2;
+    }
+  };
+  const factSide = (kind, u, z, c, o) => {
+    if (kind === 'pit') { o.m = 'steel'; o.s = .4; return; }
+    if (kind === 'low') { o.m = 'steel'; o.s = .45 + (fr(u * 2) < .1 ? .2 : 0); if (z > .12 && z < .3) { o.m = 'safety'; o.s = fr((u + z) * 3) < .5 ? .65 : .25; } return; }
+    if (kind === 'rock') { o.m = 'paint'; o.s = .2 + .8 * hash(c.ix, c.iy) - .1; return; }
+    // corrugated walls, a band of high windows, hazard skirting
+    o.m = 'steel'; o.s = .42 + (fr(u * 3) < .5 ? .06 : -.06);
+    if (z < .2) { o.m = 'safety'; o.s = fr((u + z) * 2) < .5 ? .6 : .2; }
+    if (o.hh > 1.4 && z > 1.45 && z < 1.8 && fr(u / 1.5) < .7) { o.m = 'dark'; o.s = .5; }
+    if (z > o.hh - .08) o.s = .65;
+  };
+  const factory = (id, conveyor, extra) => LW.Themes.reg(id, Object.assign({
+    ramps: FACT, ambient: '#707078', bg: '#050506', fogCol: '#121214', blend: 0, frontScale: .3, smooth: {},
+    hgt: { wall: () => 2.2, void: () => 2.2, low: (x, y) => .55 + .25 * hash(Math.floor(x), Math.floor(y)), pit: () => -.4,
+      rock: (x, y, c) => { const fx = x - c.ix - .5, fy = y - c.iy - .5; return Math.abs(fx) < .4 && Math.abs(fy) < .4 ? .9 + .5 * c.h : 0; } },
+    top: factTop(conveyor), side: factSide,
+    weather: { kind: 'ash', cols: ['#a0a0a8', '#f070a0', '#40b0ff', '#ffe040'], rate: 3 },
+    mini: { floor: '#40404a', path: conveyor ? '#18181e' : '#9a7c18', wall: '#1a1e24', pit: '#902060' },
+  }, extra));
+  factory('factory', false, { portal: '#f0d040', props: [
+    { spr: LETTERS, on: 'floor', density: .02, r: .7 },
+    { spr: 'prop_press', on: 'floor', near: 'wall', density: .012, r: 1 },
+    { spr: 'prop_conveyor', on: 'floor', density: .008, bake: true },
+    { spr: 'prop_crate', on: 'floor', density: .008, r: .35 },
+    { spr: 'prop_sodium', on: 'floor', near: 'wall', density: .01, r: .2 },
+  ] });
+  factory('assembly', true, { portal: '#f070a0', props: [
+    { spr: LETTERS, on: 'path', density: .03, bake: true },
+    { spr: LETTERS, on: 'floor', near: 'wall', density: .012, r: .7 },
+    { spr: 'prop_press', on: 'floor', near: 'wall', density: .015, r: 1 },
+    { spr: 'prop_sodium', on: 'floor', near: 'wall', density: .012, r: .2 },
+  ] });
+
+  // ======================================================================================== NETSU NETWORKS
+  // A corporate office tower on fire at night: grey carpet tiles, glass partitions, server rows, scorch marks, orange glow.
+  LW.Themes.reg('netsu', { portal: '#ff6030',
+    ramps: {
+      carpet: ['#121318', '#1c1e26', '#282b36', '#363a48', '#464c5c', '#5a6072'],
+      glass: ['#0a1218', '#122230', '#1c3448', '#2a4a62', '#3e6680', '#6090b0'],
+      wall: ['#16161a', '#24242a', '#36363e', '#4c4c56', '#64646e', '#80808a'],
+      server: ['#060810', '#0c1018', '#141a26', '#1e2636'],
+      led: ['#003010', '#006020', '#20c050', '#80ffb0'],
+      fire: ['#300804', '#701808', '#b03810', '#f07020', '#ffb050', '#fff0b0'],
+      scorch: ['#080606', '#120c0a', '#1e1410', '#2a1c16'],
+      dark: ['#050506', '#0a0a0c', '#101014'],
+    },
+    emissive: ['led', 'fire'],
+    ambient: '#685a5c', bg: '#08040a', fogCol: '#1e0c08', blend: 0, frontScale: .3, smooth: {},
+    hgt: { wall: () => 2, void: () => 2, low: (x, y) => .9, pit: () => -.3, rock: (x, y, c) => Pat.pillar(x, y, c, .32, 2, .2) },
+    top(kind, x, y, c, o) {
+      switch (kind) {
+        case 'floor': o.m = 'carpet'; o.s = .5 + ((Math.floor(x * 2) + Math.floor(y * 2)) & 1 ? .06 : -.06) + (o.hp - .5) * .06; if (vn(x * .9 + 2, y * .9) > .7) { o.m = 'scorch'; o.s = .5 + .4 * vn(x * 3, y * 3); } break;
+        case 'path': o.m = 'carpet'; o.s = .75 + (fr(x * 4) < .2 ? -.15 : 0); break;
+        case 'wall': if (c.dist <= 1) { o.m = 'wall'; o.s = .55; } else { o.m = 'dark'; o.s = .5 - .1 * c.dist; } break;
+        case 'low': o.m = 'server'; o.s = .6; break;   // server racks / cubicle walls
+        case 'rock': o.m = 'wall'; o.s = .7; break;
+        case 'pit': o.m = 'fire'; o.s = .4 + .5 * vn(x * 3, y * 3); break;   // a burning hole in the floor
+        default: o.m = 'dark'; o.s = .2;
+      }
+    },
+    side(kind, u, z, c, o) {
+      if (kind === 'pit') { o.m = 'scorch'; o.s = .5; if (z < -.15) { o.m = 'fire'; o.s = .6; } return; }
+      if (kind === 'low') { o.m = 'server'; o.s = .5 + (fr(z * 8) < .2 ? -.2 : 0); if (fr(u * 4) < .15 && fr(z * 8) > .5) { o.m = 'led'; o.s = .4 + .6 * hash(Math.floor(u * 4), Math.floor(z * 8)); o.raw = 1; } return; }   // blinking racks
+      if (kind === 'rock') { o.m = 'wall'; o.s = .45 + .3 * -(o.x - c.ix - .5) * 2; o.raw = 1; return; }
+      o.m = 'wall'; o.s = .5 + .05 * vn(u * 2, z * 2);
+      if (o.hh > 1.4 && z > .45 && z < 1.7) { o.m = 'glass'; o.s = .35 + .25 * fr(u * .7 + z * .3); if (fr(u / 2) < .05) { o.m = 'wall'; o.s = .6; } }   // glass partitions
+      if (vn(u * 1.2, z * .8) > .7) { o.m = 'scorch'; o.s = .6; }
+      if (z < .12) { o.m = 'wall'; o.s = .3; }
+    },
+    props: [
+      { spr: 'prop_desk', on: 'floor', density: .012, r: .5 },
+      { spr: 'prop_server', on: 'floor', near: 'wall', density: .012, r: .45 },
+      { spr: 'prop_cooler', on: 'floor', near: 'wall', density: .006, r: .25 },
+      { spr: 'prop_officeplant', on: 'floor', near: 'wall', density: .01, r: .3 },
+      { spr: 'prop_brazier', on: 'floor', near: 'wall', density: .008, r: .3, light: ['#ff7030', 44, .55] },
+    ],
+    lights: { pit: ['#ff7030', 46, .5, .4] },
+    weather: { kind: 'ember', cols: ['#ff9a40', '#ffd080', '#ff5030'], rate: 5 },
+    mini: { floor: '#363a48', path: '#5a6072', wall: '#24242a', pit: '#b03810' },
+  });
+})();

@@ -3,21 +3,21 @@
 LW.addText({
   ui: {
     title: { start: 'New Journey', cont: 'Continue', chars: 'Characters', options: 'Options', prompt: 'Press Enter or click', warnNew: 'This will overwrite your saved journey' },
-    chars: { title: 'Lanterns', empty: 'Slot {n}  -  unlit', new: 'New', newHc: 'New Hardcore', row: '{n}.  Wren  -  Level {lvl}', hc: 'HARDCORE', fallen: 'Fell in {zone}. Her lantern stays dark.', deaths: 'Deaths: {n}', play: 'Play', del: 'Delete', sure: 'Really delete?' },
-    hud: { cycle: 'Deeper Night {n}', autoFireHint: 'Right click: toggle auto-fire', autoHint: 'Hold the key to repeat. Right click: auto-cast', lvl: 'Lv {n}', treePts: '{n} passive point(s) - press P', flask: 'Flask', auto: 'Auto', souls: 'Kills', boss: '{name}', zone: '{name}  -  Level {n}' },
-    inv: { armHint: 'Click to arm, then click an item', help: 'Click an item to pick it up, then click a slot or bag cell to put it there (or drag it). Right click: equip / remove. Hold Shift to compare, Alt for affix tiers.', shiftCmp: 'Shift: compare', search: 'Search ( / )', vs: 'Instead of {name}:', same: 'No stat change', title: 'Satchel', equip: 'Equip', unequip: 'Remove', sell: 'Sell', drop: 'Drop', compare: 'Equipped', empty: 'Empty', gold: 'Gold', sheet: 'Wren Ashvale',
+    chars: { title: 'Lanterns', empty: 'Slot {n}  -  unlit', new: 'New', newHc: 'New Hardcore', row: '{n}.  {name}  -  Level {lvl}', defName: 'Wren', name: 'Name your witch, then press Enter', nameHc: 'Name your HARDCORE witch, then press Enter', begin: 'Begin', hc: 'HARDCORE', fallen: 'Fell in {zone}. Her lantern stays dark.', deaths: 'Deaths: {n}', play: 'Play', del: 'Delete', sure: 'Really delete?' },
+    hud: { overlay: 'Tab - hide map', autoFireHint: 'Right click: toggle auto-fire', autoHint: 'Hold the key to repeat. Right click: auto-cast', lvl: 'Lv {n}', treePts: '{n} passive point(s) - press P', flask: 'Flask', auto: 'Auto', souls: 'Kills', boss: '{name}', zone: '{name}  -  Level {n}' },
+    inv: { armHint: 'Click to arm, then click an item', bar: 'Spell bar', dps: 'Damage / sec: {v}', dpsLbl: 'Damage / sec vs one target (before enemy resists)', dpsNote: 'One target, before resists. Lasting spells: while one is up.', shiftCmp: 'Shift: compare', search: 'Search ( / )', vs: 'Instead of {name}:', same: 'No stat change', title: 'Satchel', equip: 'Equip', unequip: 'Remove', sell: 'Sell', drop: 'Drop', compare: 'Equipped', empty: 'Empty', gold: 'Gold', sheet: 'Wren Ashvale',
       reagents: 'Reagents', armed: 'Armed: {name} - click an item', disarm: 'Right click to put away', ilvl: 'Item level {n}', req: 'Drops from level {n}', sellAll: 'Sell all {rar}', sort: 'Sort', worth: 'Worth {n} gold' },
-    sheet: { life: 'Life', mana: 'Mana', ward: 'Ward', armour: 'Armour', dr: 'Physical reduction', res: 'Resistances', dps: 'Primary damage / sec', crit: 'Critical', cast: 'Casts / sec', move: 'Move speed', regen: 'Regen / sec' },
+    sheet: { life: 'Life', mana: 'Mana', ward: 'Ward', armour: 'Armour', dr: 'Physical reduction', res: 'Resistances', resPen: 'Resist penalty', dps: 'Primary damage / sec', crit: 'Critical', cast: 'Casts / sec', move: 'Move speed', regen: 'Regen / sec' },
     skills: { needPrimary: 'Slot 1 takes a primary spell', needCd: 'That slot takes a mana spell', bar: 'Spell bar', help: 'Click a spell, then a slot. Right click a spell or slot to toggle auto-cast. Click the key under a slot to rebind it (any key or mouse button).', press: 'Press a key or mouse button for that slot (Esc cancels)', reserved: '{key} is already used by the game', resetKeys: 'Default keys', title: 'Grimoire', slot: 'Slot {key}', locked: 'Unlocks at level {n}', assign: 'Click a skill, then a slot', auto: 'Auto-cast', autoOn: 'Auto-cast ON', autoOff: 'Auto-cast off', dmg: 'Damage {a}-{b}', cd: 'Cooldown {n}s', mana: 'Mana {n}', primary: 'Primary - no cooldown' },
-    tree: { search: 'Search  ( / )', found: '{n} found', pan: 'WASD / middle mouse: pan', title: 'Constellations', pts: 'Points: {n}', alloc: 'Click to kindle', taken: 'Kindled', far: 'Not connected', respec: 'Rekindle all ({n}g)', undo: 'Undo', confirm: 'Click again to confirm' },
+    tree: { search: 'Search  ( / )', found: '{n} found', pan: 'Drag or WASD: pan   Wheel: zoom', title: 'Constellations', pts: 'Points: {n}', alloc: 'Click to kindle', taken: 'Kindled', far: 'Not connected', respec: 'Rekindle all ({n}g)', undo: 'Undo', confirm: 'Click again to confirm' },
     vendor: { sellRar: 'Sell {rar}', help: 'Right click: buy from Bram, or sell from your satchel.', title: "Old Bram's Wares", buy: 'Buy', sell: 'Sell', stock: 'Stock', yours: 'Your satchel', poor: 'Not enough gold', restock: 'New stock arrives when you return from the wilds', worn: 'Equipped', buyback: 'Buy back (recently sold, click to rebuy)' },
-    map: { title: 'Waypoints', act: 'Act {n}', travel: 'Travel', locked: 'Undiscovered', here: 'You are here', camp: 'Camp' },
+    map: { title: 'Waypoints', act: 'Act {n}', endgame: 'Endgame', travel: 'Travel', locked: 'Undiscovered', here: 'You are here', camp: 'Camp' },
     dlg: { next: 'Click or any key', skip: 'Esc: skip' },
     pause: { title: 'Paused', resume: 'Resume', options: 'Options', save: 'Save & quit to title', controls: 'Controls' },
-    opt: { title: 'Options', autoFire: 'Auto-fire primary skill', autoLoot: 'Auto pick up items', lootMin: 'Pick up: {rar} and better', autoFlask: 'Auto-drink flask when hurt', shake: 'Screen shake', sound: 'Sound', pixelFont: 'Text style', fontPixel: 'Pixel', fontClear: 'Clear', on: 'On', off: 'Off', comfort: 'Comfort settings are on by default. Your wrists will thank you.' },
+    opt: { title: 'Options', autoFire: 'Auto-fire primary skill', skipDlg: 'Skip all dialogue', autoLoot: 'Auto pick up items', lootMin: 'Pick up: {rar} and better', autoFlask: 'Auto-drink flask when hurt', shake: 'Screen shake', sound: 'Sound', pixelFont: 'Text style', fontPixel: 'Pixel', fontClear: 'Clear', on: 'On', off: 'Off', comfort: 'Comfort settings are on by default. Your wrists will thank you.' },
     dead: { title: 'The lantern gutters', sub: 'But a lanternwitch always has one more match', again: 'Press Enter to rekindle', hcTitle: 'The lantern goes out', hcSub: 'Hardcore: there is no match left. This journey is over.', hcAgain: 'Press Enter to return to the title' },
-    end: { title: 'Dawn over Ashvale', again: 'Descend again: Deeper Night {n}', stay: 'Rest at camp', hint: 'Deeper Night replays the campaign from your level up to 60. Either way, Rune Gates now wake in every camp.' },
-    keys: { move: 'WASD - Move', aim: 'Mouse - Aim (spells on mouse buttons fire at the cursor)', skills: 'Spells: LMB RMB Space MMB E Q by default - rebind in the Grimoire (K)', flask: 'V - Flask', interact: 'F - Interact / pick up', menus: 'I Satchel   K Grimoire   P Constellations   M Map' },
+    end: { title: 'Dawn over Ashvale', town: 'Go to {name}', townHint: 'The Rune Gate waits in {name} - find it under Endgame on the waypoints (M).' },
+    keys: { move: 'WASD - Move', aim: 'Mouse - Aim (spells on mouse buttons fire at the cursor)', skills: 'Spells: LMB RMB Space MMB E Q by default - rebind in the Grimoire (K)', flask: 'V - Flask', interact: 'F - Interact / pick up', menus: 'Tab Map overlay   I Satchel   K Grimoire   P Constellations   M Map' },
     yes: 'Yes', no: 'No', back: 'Back', close: 'Close',
   },
   // added by the hookup pass
@@ -48,3 +48,17 @@ LW.addText({
     help: 'Pick two magic or rare items of the same slot. The Loom burns both into one rare child built from their affixes. A gold percentage marks an affix both parents carry.',
     why: { pick: 'Pick two items', same: 'Pick two different items', map: 'Maps cannot be grafted', unique: 'Uniques refuse the graft', normal: 'Normal items have nothing to give', slot: 'Both parents must fit the same slot' } },
 });
+// run recorder + DPS lab (js/run.js, js/dpslab.js, js/ui/lab.js)
+LW.addText({ ui: {
+  pause: { runlog: 'Run log' },
+  inv: { lab: 'DPS lab' },
+  run: { title: 'Run log', on: 'Recording this run', off: 'Recording paused', none: 'No run log for this character', since: 'Since {d}  (from level {lvl})',
+    time: 'Play time {t}   (wall clock {w})', counts: '{a} areas  {b} builds  bosses {k}/{n}  deaths {x}  log {kb} KB', recent: 'Recent areas', deaths: '{n} deaths',
+    stop: 'Pause log', resume: 'Resume log', new: 'New recording', sure: 'Sure? Wipes log', dump: 'Dump run', dumped: 'Saved {f} to your downloads. Open it in tools/run_report.html',
+    auto: 'Record new characters: {v}', full: 'Run log is full (browser storage) - dump it and start a new recording' },
+  lab: { title: 'DPS lab', targets: 'Targets', res: 'Enemy res', moving: 'Moving', utility: 'Buffs/heal', floor: 'Life floor', primOnly: 'Primary only',
+    col: { rot: 'Spam (+ keep up)', max: 'Max', sus: 'Sustained', full: 'From full pool', pools: 'Pools max/avg', net: 'Net/s', leech: 'Leech/s' },
+    never: 'Never runs dry', burst: '{s}s, {d} dmg', mana: 'mana', life: 'life',
+    legend: 'Dps from full  - - max  .. sustained  line: {res} %  bars: pools',
+    ehp: 'Effective hp  (life {life}, ward {ward}) vs a {hit} hit  -  (hits to die)', el: { phys: 'Phys', fire: 'Fire', cold: 'Cold', light: 'Light', shadow: 'Shadow' },
+    note: 'Simulated cast loop vs dummies (mana/life, leech caps, pools, echoes). No travel or dodging.' } } });

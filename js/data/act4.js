@@ -1,4 +1,4 @@
-// ============================================================ ACT 4 — PANDEMONIUM (levels 31-42): enemies, bosses, zones
+// ============================================================ ACT 8 — PANDEMONIUM (levels 71-82; file keeps its old act4 name): enemies, bosses, zones
 // Ids and numbers only; all names/dialogue live in js/text/en_act4.js.
 (function () {
   const LW = window.LW; LW.ENEMIES = LW.ENEMIES || {}; LW.BOSSES = LW.BOSSES || {}; LW.ZONES = LW.ZONES || {};
@@ -151,23 +151,29 @@
 
   // ================================================================ zones
   const P = (n, table) => ({ n, size: [4, 7], table, magic: .2, rare: .07 });
-  Z.a4camp = { act: 4, lvl: 31, theme: 'shattered', next: 'a4z1', prev: 'a3boss', layout: { type: 'camp', size: 28, seed: 401, radius: 6.5 },
+  Z.a4camp = { act: 8, lvl: 71, theme: 'shattered', next: 'a4z1', prev: 'a3boss', layout: { type: 'camp', size: 28, seed: 401, radius: 6.5 },
     packs: null, mini: null, boss: null, story: { enter: 'a4camp_enter', clear: null }, music: 'camp',
     npcs: [{ id: 'bram', role: 'vendor', dlg: 'bram_a4' }, { id: 'odile', role: 'talk', dlg: 'odile_a4' }] };
-  Z.a4z1 = { act: 4, lvl: 31, theme: 'flesh', next: 'a4z2', prev: 'a4camp', layout: { type: 'cave', size: 50, seed: 411, fill: .45, rocks: .05, pits: 6 },
+  Z.a4z1 = { act: 8, lvl: 71, theme: 'flesh', next: 'a4z2', prev: 'a4camp', layout: { mapdef: 'flesh_pits', type: 'cave', size: 50, seed: 411, fill: .45, rocks: .05, pits: 6 },
     packs: P(12, [['hound', 4], ['maw', 3], ['pustule', 3], ['brute', 2]]), mini: 'amalgam', boss: null,
     story: { enter: 'a4z1_enter', clear: 'a4z1_clear' }, music: 'flesh' };
-  Z.a4z2 = { act: 4, lvl: 33, theme: 'ironchoir', next: 'a4z3', prev: 'a4z1', layout: { type: 'rooms', size: 52, seed: 422, rooms: 8, width: 3, pillars: true, pits: 4, rocks: .03 },
+  Z.a4z2 = { act: 8, lvl: 73, theme: 'ironchoir', next: 'a4z3', prev: 'a4z1', layout: { mapdef: 'data_center', type: 'rooms', size: 52, seed: 422, rooms: 8, width: 3, pillars: true, pits: 4, rocks: .03 },
     packs: P(22, [['trooper', 4], ['impdrone', 4], ['turretnode', 2], ['servitor', 2], ['brute', 1]]), mini: 'overseer', boss: null,
     story: { enter: 'a4z2_enter', clear: 'a4z2_clear' }, music: 'choir' };
-  Z.a4z3 = { act: 4, lvl: 36, theme: 'garden', next: 'a4z4', prev: 'a4z2', layout: { type: 'open', size: 54, seed: 433, rocks: .05, pits: 5, lows: 6, clumps: 12 },
+  Z.a4z3 = { act: 8, lvl: 76, theme: 'garden', next: 'a4z4', prev: 'a4z2', layout: { mapdef: 'psychic_gardens', type: 'open', size: 52, seed: 433, shapes: ['open', 'open', 'lakeside'], lows: 12, clumps: 6, rocks: .03 },
     packs: P(17, [['gazer', 4], ['gazer2', 2], ['sporefairy', 3], ['mantis', 3], ['snapflower', 2]]), mini: 'bloom', boss: null,
     story: { enter: 'a4z3_enter', clear: 'a4z3_clear' }, music: 'garden' };
-  Z.a4z4 = { act: 4, lvl: 38, theme: 'shattered', next: 'a4boss1', prev: 'a4z3', layout: { type: 'path', size: 56, seed: 444, rooms: 8, width: 4, spurs: 3, pits: 8, rocks: .03, rim: 1 },
+  Z.a4z4 = { act: 8, lvl: 78, theme: 'shattered', next: 'a4boss1', prev: 'a4z3', layout: { mapdef: 'nightmare_vein', type: 'lanes', size: 70, seed: 444, chests: 2 },
     packs: P(17, [['dreamshade', 4], ['mirrorwitch', 3], ['gazer2', 2], ['impdrone', 2], ['hound', 2]]), mini: null, boss: null,
     story: { enter: 'a4z4_enter', clear: 'a4z4_clear' }, music: 'dream' };
-  Z.a4boss1 = { act: 4, lvl: 40, theme: 'dreamthrone', next: 'a4boss2', prev: 'a4z4', layout: { type: 'arena', size: 38, seed: 455, radius: 11, pillars: 6, approach: 6, width: 4 },
+  Z.a4boss1 = { act: 8, lvl: 80, theme: 'dreamthrone', next: 'a4boss2', prev: 'a4z4', layout: { type: 'arena', size: 38, seed: 455, radius: 11, pillars: 6, approach: 6, width: 4 },
     packs: null, mini: null, boss: 'azgoroth', story: { enter: 'a4boss1_enter', clear: null }, music: 'throne' };
-  Z.a4boss2 = { act: 4, lvl: 42, theme: 'eclipse', next: null, prev: 'a4boss1', layout: { type: 'arena', size: 38, seed: 466, radius: 12, pillars: 4, approach: 4, width: 5 },
+  Z.a4boss2 = { act: 8, lvl: 82, theme: 'eclipse', next: null, prev: 'a4boss1', layout: { type: 'arena', size: 38, seed: 466, radius: 12, pillars: 4, approach: 4, width: 5 },
     packs: null, mini: null, boss: 'morcant_ascendant', story: { enter: 'a4boss2_enter', clear: null }, music: 'eclipse', final: true };
+
+  // ================================================================ ENDGAME — the town the campaign ends in (Rune Gate / maps).
+  // act 5 = the 'Endgame' tab on the waypoint map. hub: no next zone, its exit portal opens the waypoint map. The Rune Gate stands here.
+  Z.endcamp = { act: 9, lvl: 82, theme: 'cathedral', next: null, prev: null, camp: true, hub: true, layout: { type: 'camp', size: 32, seed: 501, radius: 8 },
+    packs: null, mini: null, boss: null, story: { enter: 'endcamp_enter', clear: null }, music: 'hearth',
+    npcs: [{ id: 'bram', role: 'vendor', dlg: 'bram_end' }, { id: 'odile', role: 'talk', dlg: 'odile_end' }] };
 })();

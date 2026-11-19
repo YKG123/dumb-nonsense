@@ -44,11 +44,21 @@
     '...kkkk....kkkk...'.padEnd(18, '.'),
   ]] });
   LW.Camp = {
-    place(Z) { const g = G(); g.stashAt = null; g.loomAt = null; const c = Z.fire || Z.entry;
-      const free = (cands) => { for (const [dx, dy] of cands) { const x = c.x + dx, y = c.y + dy; if (!Z.blocked(x, y, .8) && Math.hypot(x - Z.entry.x, y - Z.entry.y) > 1.5 && Math.hypot(x - Z.exit.x, y - Z.exit.y) > 1.5 && (!g.gate || Math.hypot(x - g.gate.x, y - g.gate.y) > 1.8)) return { x, y }; } return null; };
-      const s = (Z.chestSpots && Z.chestSpots[0] && !Z.blocked(Z.chestSpots[0].x, Z.chestSpots[0].y, .5)) ? Z.chestSpots[0] : free([[-2.6, 1.2], [1.2, -2.6], [-3, -1], [2.4, 2.4], [-2, 3]]) || Z.randomFloor();
-      g.stashAt = { x: s.x, y: s.y }; LW.World.addProp({ spr: 'prop_chest', x: s.x, y: s.y, r: .35, dyn: true, light: ['#ffc870', 26, .35] });
-      if (LW.Maps.unlocked()) { const l = free([[-2.4, -2.2], [2.2, -2.4], [-3.2, .4], [.4, 3.2], [3.2, .2]]) || Z.randomFloor(); g.loomAt = l; LW.World.addProp({ spr: 'prop_loom', x: l.x, y: l.y, r: .5, dyn: true, light: ['#7fe0d0', 40, .55] }); } },
+    // fixed spots for the town services, worked out once per camp layout: the rune gate, stash and loom sit on a ring around the
+    // fire (~4.5 tiles out, 120 degrees apart) and at least 4 tiles from each other and from the NPCs, so their 1.6-tile use
+    // ranges never overlap. Deterministic: same camp, same spots every visit.
+    spots(Z) { if (Z._campSpots) return Z._campSpots; const c = Z.fire || Z.entry, g = G(), npcs = Z.npcSpots || [], out = [];
+      const ok = (x, y) => !Z.blocked(x, y, .9) && Math.hypot(x - Z.entry.x, y - Z.entry.y) > 2 && Math.hypot(x - Z.exit.x, y - Z.exit.y) > 2 && Math.hypot(x - c.x, y - c.y) > 2.2
+        && npcs.every(n => Math.hypot(x - n.x, y - n.y) > 2.6) && out.every(o => Math.hypot(x - o.x, y - o.y) > 4);
+      const a0 = Math.atan2(Z.exit.y - c.y, Z.exit.x - c.x) + Math.PI / 3;   // first spot a little off the line toward the exit
+      for (let k = 0; k < 3; k++) { let at = null;
+        for (const R of [4.5, 5.5, 3.6, 6.5, 7.5]) { for (let j = 0; j < 12 && !at; j++) { const a = a0 + k * 2.094 + (j & 1 ? 1 : -1) * Math.ceil(j / 2) * .26, x = c.x + Math.cos(a) * R, y = c.y + Math.sin(a) * R; if (ok(x, y)) at = { x, y }; } if (at) break; }
+        if (!at) { for (let t = 0; t < 400 && !at; t++) { const q = Z.randomFloor(LW.RNG(t * 31 + k)); if (ok(q.x, q.y)) at = q; } }   // seeded, so still the same every visit
+        out.push(at || Z.randomFloor(LW.RNG(k + 1))); }
+      return (Z._campSpots = { gate: out[0], stash: out[1], loom: out[2] }); },
+    place(Z) { const g = G(); g.stashAt = null; g.loomAt = null; const S = LW.Camp.spots(Z);
+      g.stashAt = { x: S.stash.x, y: S.stash.y }; LW.World.addProp({ spr: 'prop_chest', x: S.stash.x, y: S.stash.y, r: .35, dyn: true, light: ['#ffc870', 26, .35] });
+      if (LW.Maps.unlocked()) { const l = S.loom; g.loomAt = { x: l.x, y: l.y }; LW.World.addProp({ spr: 'prop_loom', x: l.x, y: l.y, r: .5, dyn: true, light: ['#7fe0d0', 40, .55] }); } },
     interact(consider) { const g = G();
       if (g.stashAt) consider(g.stashAt.x, g.stashAt.y, { label: LW.t('stash.use'), fn: () => UI.open('stash') });
       if (g.loomAt) consider(g.loomAt.x, g.loomAt.y, { label: LW.t('loom.use'), fn: () => UI.open('loom') }); } };

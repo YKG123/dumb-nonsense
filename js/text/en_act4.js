@@ -9,6 +9,7 @@
       a4z4: { name: 'Nightmare Vein', sub: 'A cruel rift' },
       a4boss1: { name: 'The Dreamer\'s Throne', sub: 'Woe to those who dream here' },
       a4boss2: { name: 'The Blood Eclipse', sub: 'Dawn beckons' },
+      endcamp: { name: 'Dawnmere', sub: 'Where the Rune Gate waits' },
     },
     enemy: {
       hound: { name: 'Skinless Hound' }, brute: { name: 'Stitched Brute' }, maw: { name: 'Tooth-Maw' }, pustule: { name: 'Bile Pustule' },
@@ -27,6 +28,18 @@
         p4: 'Nightmare prevails!' },
     },
     dlg: {
+      // ---- endgame town (after Deeper Night)
+      endcamp_enter: [
+        { who: 'cinder', text: 'The night is over. For real this time.' },
+        { who: 'wren', text: 'So what now?' },
+        { who: 'cinder', text: 'The Rune Gate. Every map is a dream someone left behind.' },
+      ],
+      bram_end: [
+        { who: 'bram', text: 'Set up shop by the lake. Business is good.' },
+      ],
+      odile_end: [
+        { who: 'odile', text: 'Carve the runes, step through, bring back what you find.' },
+      ],
       // ---- camp
       a4camp_enter: [
         { who: 'cinder', text: 'We made it to the final area.' },

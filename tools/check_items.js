@@ -36,7 +36,7 @@ for (const id in D.uniques) { const u = D.uniques[id];
   const t = TX.unique && TX.unique[id]; if (!t || !t.name || !t.flavor) err(`unique ${id}: no text`); else if (t.flavor.length > 56) err(`unique ${id}: flavor ${t.flavor.length} chars`);
   icon(u.icon, 16, 'unique ' + id);
   for (const k in u.mods) { if (!ST[k]) err(`unique ${id}: unknown stat ${k}`); const v = u.mods[k]; if (Array.isArray(v) ? !(v.length === 2 && v[0] < v[1]) : typeof v !== 'number' || !isFinite(v)) err(`unique ${id}: bad value for ${k}: ${v}`); } }
-const CUR = ['transmute', 'augment', 'alchemy', 'regal', 'chaos', 'exalt', 'annul', 'scour', 'divine', 'kindle'];
+const CUR = ['transmute', 'augment', 'alchemy', 'regal', 'chaos', 'exalt', 'annul', 'scour', 'divine'];
 for (const id of CUR) { const c = D.currency[id]; if (!c) { err(`currency ${id} missing`); continue; } if (!TX.cur || !TX.cur[id] || !TX.cur[id].name || !TX.cur[id].desc) err(`currency ${id}: no text`); if (c.icon !== 'icon_cur_' + id) err(`currency ${id}: icon id`); icon(c.icon, 12, 'currency ' + id); }
 for (const id in D.currency) if (!CUR.includes(id)) err(`currency ${id}: unexpected`);
 for (const id of ['icon_gold', 'icon_flask', 'icon_flask_empty']) icon(id, 0, 'misc');

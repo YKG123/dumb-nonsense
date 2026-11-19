@@ -39,6 +39,8 @@
     },
     dlg: {
       a2camp_enter: [
+        { who: 'cinder', text:'Flutia said north. This is extremely north.'},
+        { who: 'wren', text:'Frostfang. The vampire lord is up here somewhere, with his cult.'},
         { who: 'cinder', text:'This act is gonna be cold, ill keep you warm'},
         { who: 'wren', text:'Aww, how sweet'},
         { who: 'cinder', text:':)'}

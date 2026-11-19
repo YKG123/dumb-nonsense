@@ -26,9 +26,9 @@
     dlg: {
       // ---------------- camp
       a1camp_enter: [
-        { who: 'cinder', text: 'We gotta stop the eternal night caused by the vampire lord.' },
-        { who: 'wren', text: 'TRUE.' },
-        { who: 'cinder', text: ' Ill guide you, just kill all the enemies in our way.' }
+        { who: 'cinder', text: 'this is the lanterncamp, they should know a thing or two about curselifting.' },
+        { who: 'wren', text: 'Yeah maybe its the vampire lord' },
+        { who: 'cinder', text: 'Good idea.' }
       ],
       bram_a1: [
         { who: 'bram', text: 'Good to see you alive.' },
@@ -50,7 +50,7 @@
       ],
       // ---------------- zone banter
       a1z1_enter: [
-        { who: 'wren', text: 'This is a nice starting area.' }
+        { who: 'wren', text: 'This is a nice area.' }
       ],
       a1z1_clear: [
         { who: 'cinder', text: 'Hell yeah.' }
@@ -121,7 +121,10 @@
         { who: 'wren', text:'Shit, its a vampire trick'},
         { who: 'morcant_shade', text:'Hahahahaha...'},
         { who: 'cinder', text:'Damn he fooled us.'},
-        { who: 'wren', text:'We gotta stop the vampire lord.'}
+        { who: 'wren', text:'So where is he actually.'},
+        { who: 'cinder', text:'Sister Odile would know. She tracks every vamp in the kingdom.'},
+        { who: 'cinder', text:'Last I heard the vamps dragged her onto a cruise ship. The Tranquility. Its beached past Whyi.'},
+        { who: 'wren', text:'A cruise ship. Sure. We gotta stop the vampire lord.'}
       ]
     }
   });

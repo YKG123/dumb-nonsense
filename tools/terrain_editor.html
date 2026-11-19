@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lanternwitch Terrain Editor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root {
+  --bg: #0e0d12; --panel: #17151d; --panel2: #1e1b26; --line: #2c2836; --text: #ddd6e8; --dim: #8d849c; --accent: #f0a030; --accent2: #7fc8ff;
+  --good: #7fd88a; --bad: #ff6a6a; --entry: #58d878; --boss: #ff5a5a; --exit: #ffb040; --chest: #ffd860;
+  font: 12px/1.35 ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden; }
+#c { display: none; }
+button, select, input, textarea { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; }
+button { padding: 4px 8px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.on { background: #3a2a10; border-color: var(--accent); color: #ffe0a8; }
+button.danger:hover { border-color: var(--bad); color: var(--bad); }
+input[type=number] { width: 64px; }
+input[type=text] { width: 100%; }
+input, select { padding: 3px 4px; }
+textarea { width: 100%; font-family: ui-monospace, Consolas, monospace; font-size: 11px; }
+label { color: var(--dim); }
+#app { display: grid; grid-template-rows: 40px 1fr; height: 100%; }
+#top { display: flex; align-items: center; gap: 8px; padding: 0 10px; background: var(--panel); border-bottom: 1px solid var(--line); }
+#top h1 { font-size: 13px; margin: 0 10px 0 0; color: var(--accent); letter-spacing: .5px; }
+#top .sp { flex: 1; }
+.tabs button { border-radius: 4px 4px 0 0; }
+.page { display: none; height: 100%; min-height: 0; }
+.page.on { display: grid; }
+/* ---- map page */
+#pMap { grid-template-columns: 44px 1fr 1fr 330px; }
+#tools { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; padding: 6px 4px; }
+#tools button { width: 36px; height: 34px; padding: 0; font-size: 15px; position: relative; }
+#tools button small { position: absolute; right: 2px; bottom: 0; font-size: 8px; color: var(--dim); }
+#tools hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 3px 0; }
+.view { position: relative; min-width: 0; min-height: 0; overflow: hidden; border-right: 1px solid var(--line); }
+.view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.vbar { position: absolute; left: 8px; right: 8px; top: 6px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; pointer-events: none; }
+.vbar > * { pointer-events: auto; }
+.vbar .tag { background: rgba(14,13,18,.8); padding: 2px 6px; border-radius: 3px; color: var(--dim); }
+.hint { position: absolute; left: 8px; bottom: 6px; color: var(--dim); background: rgba(14,13,18,.8); padding: 3px 6px; border-radius: 3px; pointer-events: none; max-width: 95%; }
+#rolls { position: absolute; left: 0; right: 0; bottom: 0; height: 92px; display: flex; gap: 4px; padding: 4px; background: rgba(14,13,18,.85); border-top: 1px solid var(--line); }
+#rolls canvas { position: static; flex: 1 1 0; min-width: 0; width: 0; height: 84px; border: 1px solid var(--line); border-radius: 3px; cursor: pointer; }
+#rolls canvas.on { border-color: var(--accent); }
+#stats { position: absolute; left: 8px; bottom: 100px; color: var(--dim); background: rgba(14,13,18,.85); padding: 4px 7px; border-radius: 3px; white-space: pre; font-family: ui-monospace, Consolas, monospace; font-size: 11px; }
+#side { background: var(--panel); overflow-y: auto; padding: 8px 10px 40px; }
+#side h2 { font-size: 12px; margin: 14px 0 6px; color: var(--accent); text-transform: uppercase; letter-spacing: .6px; border-bottom: 1px solid var(--line); padding-bottom: 3px; }
+#side h2:first-child { margin-top: 2px; }
+.row { display: grid; grid-template-columns: 96px 1fr; gap: 6px; align-items: center; margin: 4px 0; }
+.row > label { text-align: right; }
+.row .pair { display: flex; gap: 4px; align-items: center; }
+.chips { display: flex; flex-wrap: wrap; gap: 3px; }
+.chips label { display: inline-flex; gap: 3px; align-items: center; background: var(--panel2); border: 1px solid var(--line); border-radius: 3px; padding: 1px 5px; color: var(--text); }
+.note { color: var(--dim); font-size: 11px; margin: 4px 0; }
+.vrow { display: grid; grid-template-columns: 20px 1fr 1fr 44px 24px; gap: 4px; align-items: center; margin: 3px 0; }
+.btnrow { display: flex; gap: 5px; flex-wrap: wrap; margin: 6px 0; }
+/* ---- tiles / structures pages */
+#pTiles, #pStruct { grid-template-columns: 220px 1fr 380px; }
+.list { background: var(--panel); border-right: 1px solid var(--line); overflow-y: auto; padding: 8px; }
+.list .it { padding: 5px 7px; border-radius: 3px; cursor: pointer; display: flex; justify-content: space-between; }
+.list .it:hover { background: var(--panel2); }
+.list .it.on { background: #3a2a10; color: #ffe0a8; }
+.list .it small { color: var(--dim); }
+.mid { overflow: auto; padding: 10px; }
+.thumbs { display: flex; flex-wrap: wrap; gap: 6px; }
+.thumbs canvas { border: 1px solid var(--line); border-radius: 3px; cursor: pointer; image-rendering: pixelated; }
+.thumbs canvas.on { border-color: var(--accent); }
+.paint { background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; padding: 10px; }
+.pal { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; margin: 6px 0; }
+.pal button { display: flex; gap: 6px; align-items: center; text-align: left; }
+.pal i { display: inline-block; width: 14px; height: 14px; border-radius: 2px; border: 1px solid #0006; }
+canvas.grid { image-rendering: pixelated; border: 1px solid var(--line); cursor: crosshair; background: #000; }
+#modal { position: fixed; inset: 0; background: #000a; display: none; align-items: center; justify-content: center; z-index: 10; }
+#modal.on { display: flex; }
+#modal .box { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; width: min(1100px, 94vw); max-height: 90vh; display: flex; flex-direction: column; }
+#modal .hd { display: flex; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); gap: 8px; }
+#modal .hd b { flex: 1; color: var(--accent); }
+#modal .bd { padding: 10px 12px; overflow: auto; flex: 1; min-height: 0; }
+#rv { position: relative; height: 70vh; overflow: hidden; cursor: grab; background: #000; }
+#rv canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; transform-origin: 0 0; }
+.kbd { font-family: ui-monospace, monospace; background: var(--panel2); border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="app">
+  <div id="top">
+    <h1>TERRAIN EDITOR</h1>
+    <select id="docSel" title="Open template"></select>
+    <button id="bNew">New</button><button id="bDup">Duplicate</button><button id="bRevert" title="Discard local edits of a template from js/data/mapdefs.js">Revert</button><button id="bDel" class="danger">Delete</button>
+    <span class="tabs" style="margin-left:14px"><button data-page="pMap" class="on">Map</button><button data-page="pTiles">Tiles</button><button data-page="pStruct">Structures</button></span>
+    <span class="sp"></span>
+    <span id="saved" class="note"></span>
+    <button id="bUndo" title="Ctrl+Z">Undo</button><button id="bRedo" title="Ctrl+Shift+Z">Redo</button>
+    <button id="bImport">Import</button><button id="bExport" style="border-color:var(--accent)">Export mapdef</button>
+  </div>
+  <div style="min-height:0">
+    <!-- ================================================ MAP -->
+    <div id="pMap" class="page on">
+      <div id="tools"></div>
+      <div class="view" id="drawView"><canvas id="cv"></canvas>
+        <div class="vbar"><span class="tag" id="viewTag">TEMPLATE</span><button id="bIso" class="on" title="Iso = how the game camera sees it">Iso</button><button id="bFit" title="F">Fit</button>
+          <span class="tag">variant view</span><select id="vView"></select><button id="bGen">Shape macros…</button></div>
+        <div class="hint" id="hint"></div>
+      </div>
+      <div class="view" id="prevView"><canvas id="pv"></canvas>
+        <div class="vbar"><span class="tag">GENERATED</span>
+          <span class="tag">seed</span><input id="seed" type="number" value="1" style="width:70px"><button id="bReroll" title="G">Reroll</button>
+          <select id="pVar" title="Variant"></select>
+          <label class="tag"><input type="checkbox" id="noXf"> no transform</label>
+          <label class="tag"><input type="checkbox" id="overlay"> overlay drawing</label>
+          <select id="pTheme" title="Theme for the full render"></select><button id="bRender" style="border-color:var(--accent2)">Render in game</button></div>
+        <div id="stats"></div>
+        <div id="rolls"></div>
+      </div>
+      <div id="side"></div>
+    </div>
+    <!-- ================================================ TILES -->
+    <div id="pTiles" class="page">
+      <div class="list"><div class="btnrow"><button id="tNew">New set</button><button id="tDup">Duplicate</button><button id="tDel" class="danger">Delete</button></div><div id="tList"></div>
+        <h2 style="font-size:12px;color:var(--accent);margin-top:16px">AUTOMAKE</h2>
+        <div class="note">Fills the selected (editable) set with every closed / wide / choke side combination.</div>
+        <div class="row" style="grid-template-columns:70px 1fr"><label>cell C</label><input id="amC" type="number" value="7" min="5" step="2"></div>
+        <div class="row" style="grid-template-columns:70px 1fr"><label>wide</label><input id="amW" type="number" value="3" min="3" step="2"></div>
+        <div class="chips" id="amStyles"></div>
+        <button id="amGo">Automake tiles</button>
+      </div>
+      <div class="mid"><div class="btnrow"><button id="tAdd">+ tile</button><button id="tDupTile">Duplicate tile</button><button id="tDelTile" class="danger">Delete tile</button><span class="note" id="tInfo"></span></div>
+        <div class="thumbs" id="tThumbs"></div>
+        <h2 style="font-size:12px;color:var(--accent);margin-top:18px">TEST ASSEMBLY</h2>
+        <div class="btnrow"><label>cols <input id="taC" type="number" value="9"></label><label>rows <input id="taR" type="number" value="6"></label><label>braid <input id="taB" type="number" value=".3" step=".05"></label><label>choke <input id="taK" type="number" value=".2" step=".05"></label><button id="taGo">Assemble</button><span class="note" id="taInfo"></span></div>
+        <canvas id="taCv" class="grid"></canvas>
+      </div>
+      <div class="paint" id="tPaint"></div>
+    </div>
+    <!-- ================================================ STRUCTURES -->
+    <div id="pStruct" class="page">
+      <div class="list"><div class="btnrow"><button id="sNew">New</button><button id="sDup">Duplicate</button><button id="sDel" class="danger">Delete</button></div><div id="sList"></div></div>
+      <div class="mid"><div class="btnrow"><span class="note">Paint with the palette (right). Shift-drag = rectangle. Ruin preview below re-rolls on every edit.</span></div>
+        <canvas id="sCv" class="grid"></canvas>
+        <h2 style="font-size:12px;color:var(--accent);margin-top:18px">RUIN ROLLS</h2><div class="thumbs" id="sRolls"></div></div>
+      <div class="paint" id="sPaint"></div>
+    </div>
+  </div>
+</div>
+<div id="modal"><div class="box"><div class="hd"><b id="mTitle"></b><span id="mBtns"></span><button id="mClose">Close</button></div><div class="bd" id="mBody"></div></div></div>
+
+<!-- the game's own generator + themes (so the preview IS the game) -->
+<script src="../js/core.js"></script>
+<script src="../js/data/balance.js"></script>
+<script src="../js/art/paint.js"></script>
+<script src="../js/art/sprites_basin.js"></script>
+<script src="../js/art/sprites_act1.js"></script>
+<script src="../js/art/sprites_ship.js"></script>
+<script src="../js/art/sprites_suburbs.js"></script>
+<script src="../js/art/sprites_sky.js"></script>
+<script src="../js/art/sprites_act2.js"></script>
+<script src="../js/art/sprites_act3.js"></script>
+<script src="../js/art/sprites_act4.js"></script>
+<script src="../js/world.js"></script>
+<script src="../js/art/sprites_world.js"></script>
+<script src="../js/art/themes_core.js"></script>
+<script src="../js/art/themes_basin.js"></script>
+<script src="../js/art/themes_act1.js"></script>
+<script src="../js/art/themes_ship.js"></script>
+<script src="../js/art/themes_suburbs.js"></script>
+<script src="../js/art/themes_sky.js"></script>
+<script src="../js/art/themes_act2.js"></script>
+<script src="../js/art/themes_act3.js"></script>
+<script src="../js/art/themes_act4.js"></script>
+<script src="../js/art/themes_dawn.js"></script>
+<script src="../js/terrain.js"></script>
+<script src="../js/data/mapdefs.js"></script>
+<script src="../js/data/mapdefs_campaign.js"></script>
+<script src="terrain_editor.js"></script>
+</body>
+</html>

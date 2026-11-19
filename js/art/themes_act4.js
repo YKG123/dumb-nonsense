@@ -8,7 +8,7 @@
   const cd = (x, y, c) => Math.hypot(x - c.ix - .5, y - c.iy - .5);          // distance to the cell centre
 
   // ============================================================== FLESH — wet meat, veins, teeth, bile
-  LW.Themes.reg('flesh', {
+  LW.Themes.reg('flesh', { portal: '#ff7898',
     ramps: {
       meat: ['#2a0a1c', '#4a1230', '#701c3e', '#9a2e4c', '#c44a5e', '#e47478', '#f8a69a', '#ffd8c8'],     // glossy floor
       muscle: ['#1c0614', '#3a0c22', '#5e1430', '#86203a', '#aa3444', '#c85458'],                         // wall fibres
@@ -58,7 +58,7 @@
   });
 
   // ============================================================== IRON CHOIR — plated foundry, glowing traces
-  LW.Themes.reg('ironchoir', {
+  LW.Themes.reg('ironchoir', { portal: '#50ff90',
     ramps: {
       plate: ['#0c1018', '#161e2a', '#24303e', '#364656', '#4e6070', '#6c8090', '#90a4b0', '#bccccc'],
       dark: ['#06080c', '#0c1016', '#141a24', '#1e2834', '#2c3846'],
@@ -114,7 +114,7 @@
 
   // ============================================================== GARDEN OF GAZES — acid-trip petals and swirls
   const petalRamps = ['pink', 'aqua', 'gold'];
-  LW.Themes.reg('garden', {
+  LW.Themes.reg('garden', { portal: '#d8ff40',
     ramps: {
       lawn: ['#10203a', '#143a48', '#1a5a4a', '#2c8444', '#5cb438', '#9cdc30', '#d8f858'],     // teal shadow -> acid lime
       pink: ['#3a0a40', '#7a1068', '#c01c8c', '#f83ca8', '#ff84c8', '#ffc8e8'],
@@ -171,7 +171,7 @@
 
   // ============================================================== SHATTERED — broken masonry adrift in a star-field
   const star = (o, x, y) => { o.m = 'star'; o.s = .04 + .2 * vn(x * .35 + 3, y * .35) * vn(x * .9, y * .9 + 5); if (o.hp > .9935) o.s = .75 + .25 * hash(o.px, o.py); else if (o.hp > .985) o.s += .22; };
-  LW.Themes.reg('shattered', {
+  LW.Themes.reg('shattered', { portal: '#b080ff',
     ramps: {
       stone: ['#14101e', '#241e30', '#383048', '#524860', '#72687c', '#968c98', '#bcb4b4', '#e0d8cc'],   // chapel flagstones
       brick: ['#160c18', '#2a1622', '#44222c', '#623438', '#804a44', '#a06858'],                         // Ashvale masonry
@@ -217,7 +217,7 @@
   });
 
   // ============================================================== DREAMTHRONE — Azgoroth's hall: obsidian, gold, lidded eyes
-  LW.Themes.reg('dreamthrone', {
+  LW.Themes.reg('dreamthrone', { portal: '#8a5cff',
     ramps: {
       obsid: ['#0a0616', '#140c2a', '#221444', '#342060', '#4c3080', '#6c4ca4', '#9474c8'],
       gold: ['#3a2410', '#6a4818', '#a07828', '#d0a840', '#f0d870', '#fff8c0'],
@@ -266,7 +266,7 @@
   });
 
   // ============================================================== ECLIPSE — black basalt veined with burning blood under a red sky
-  LW.Themes.reg('eclipse', {
+  LW.Themes.reg('eclipse', { portal: '#ff2838',
     ramps: {
       basalt: ['#08040a', '#120a12', '#1e1220', '#2e1c2c', '#42283a', '#5c3a4c', '#7c5464'],
       blood: ['#2c0408', '#600810', '#a01018', '#e02828', '#ff6a40', '#ffc880'],            // cracks + pools (glow)

@@ -36,6 +36,46 @@
     const VE = [mix(0, .22), mix(0, .48), mix(0, .78), mix(1, 0), mix(1, .5), mix(1, .86)];
     return LW.Sprites.regCanvas(id, [mkPortal(0, VE), mkPortal(1, VE)], { fps: 3 }); };
 
+  // ---------------------------------------------------------------- tower stairs: the portal's stone arch with a stairway inside
+  // Up = steps climbing toward a pale lit landing; down = steps sinking into the dark. An arrow on the keystone says which.
+  function mkStairs(up) {
+    const w = 22, h = 30, c = LW.mk(w, h), g = c.getContext('2d');
+    const ST = ['#1a1626', '#2c2838', '#474256', '#6a6478', '#8f8a98', '#b4b0b4'];
+    const SP = ['#0c0c18', '#1c2236', '#2e3c58', '#4a6488', '#7aa4c8', '#c8ecff'];   // stairwell: dark -> lit
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const dx = x - 10.5, dy = y - 11, ro = y < 11 ? Math.hypot(dx, dy) : Math.abs(dx);
+      if (ro > 10.6 || y > 29) continue;
+      const inner = ro < 6.6 && y < 29;
+      if (!inner) {
+        const edge = ro > 9.6 || y === 29 || (ro < 7.4 && y < 29), ang = y < 11 ? Math.atan2(dy, dx) : y / 3.2, joint = Math.abs((ang * (y < 11 ? 2.6 : 1)) % 1) < .16;
+        let s = 3.2 - dx * .16 - (y < 11 ? dy * .12 : 0) + (hash(x, y) - .5) * .8; if (joint) s -= 1.4; if (edge) s = Math.min(s, 1) - (ro > 9.6 ? 1 : 0);
+        if (y >= 27) s += dx < 0 ? .8 : 0;
+        g.fillStyle = ST[clamp(Math.round(s), 0, 5)];
+      } else {
+        // steps: 3px bands counted from the threshold (y=28) inward; each recedes and narrows toward the vanishing point
+        const k = Math.floor((28 - y) / 3), sub = (28 - y) % 3, half = 6.4 - k * .95, depth = k / 8;
+        let v;
+        if (k > 6) v = up ? 5 : 0.2;                                                            // beyond the flight: the lit landing / the pit
+        else if (Math.abs(dx) > half) v = up ? .9 + depth * 1.5 : 0.4;                           // stairwell walls
+        else {
+          const tread = up ? sub === 2 : sub === 0;                                            // up: tread on top of each riser; down: treads face us at the bottom
+          v = up ? 2 + depth * 2.2 : 3.4 - depth * 3;
+          if (tread) v += 1.1;
+          if (Math.abs(dx) > half - 1) v -= .9;                                                // shaded stair walls
+        }
+        g.fillStyle = SP[clamp(Math.round(v + (hash(x, y) - .5) * .4), 0, 5)];
+      }
+      g.fillRect(x, y, 1, 1);
+    }
+    // keystone arrow
+    const AR = up ? ['..##..', '.####.', '######', '..##..'] : ['..##..', '######', '.####.', '..##..'];
+    g.fillStyle = '#1a1626'; AR.forEach((row, j) => [...row].forEach((ch, i) => { if (ch === '#') g.fillRect(7 + i, j, 3, 3); }));   // dark outline
+    g.fillStyle = up ? '#e8fcff' : '#9fd8ff'; AR.forEach((row, j) => [...row].forEach((ch, i) => { if (ch === '#') g.fillRect(8 + i, 1 + j, 1, 1); }));
+    return c;
+  }
+  LW.Sprites.regCanvas('prop_stairs_up', [mkStairs(true)]);
+  LW.Sprites.regCanvas('prop_stairs_down', [mkStairs(false)]);
+
   // ---------------------------------------------------------------- chest / open chest
   const CH = { k: '#1c1018', w: '#6b4124', W: '#8a5a30', d: '#4a2a1c', D: '#2e1a16', g: '#b08840', G: '#f0d060', e: '#120c12' };
   reg('prop_chest', { r: .35, pal: CH, frames: [[

@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Run Report</title>
+<!-- Lanternwitch run report: open a dumped run (Pause -> Run log -> Dump run), see everything it recorded, and replay it under patches.
+     Same maths as `node tools/run_replay.js run.json --patch p.js` (LW.DpsLab.replay). Works from file:// (no server). -->
+<style>
+:root { color-scheme: dark; --bg:#0d0a12; --surface:#16121d; --surface2:#1e1828; --line:#2e2638; --grid:#262030; --text:#ece6f4; --text2:#b7aec4; --muted:#7d7390;
+  --gold:#f0c060; --good:#5cc87a; --bad:#ef6a5a;
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500;
+  --phys:#c8c0b0; --fire:#ff8a40; --cold:#8fd8f8; --light:#f8ec70; --shadow:#b88ae8; }
+:root[data-theme="light"] { color-scheme: light; --bg:#f6f4f8; --surface:#fcfcfb; --surface2:#efecf3; --line:#d9d3e0; --grid:#e7e2ec; --text:#17121d; --text2:#4f4858; --muted:#7a7186;
+  --gold:#9a6a00; --good:#1f8a40; --bad:#c83a2c; --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100;
+  --phys:#6e6656; --fire:#d65a10; --cold:#1f86b8; --light:#9a8a00; --shadow:#7a4ac8; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1240px; margin: 0 auto; padding: 20px 16px 60px; }
+h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 16px; margin: 28px 0 10px; color: var(--gold); letter-spacing: .02em; }
+.sub { color: var(--text2); } .muted { color: var(--muted); } .good { color: var(--good); } .bad { color: var(--bad); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 10px 0; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+button, select, input[type=file]::file-selector-button { background: var(--surface2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; font: inherit; cursor: pointer; }
+button:hover { border-color: var(--gold); } button.primary { border-color: var(--gold); color: var(--gold); }
+textarea { width: 100%; min-height: 90px; background: var(--surface2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 8px; font: 13px/1.4 ui-monospace, Menlo, monospace; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; } .tile b { display: block; font-size: 20px; } .tile span { color: var(--text2); font-size: 12px; }
+.tablewrap { overflow-x: auto; } table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { padding: 5px 8px; border-bottom: 1px solid var(--grid); text-align: left; white-space: nowrap; } th { color: var(--text2); font-weight: 600; position: sticky; top: 0; background: var(--surface); }
+td.n { text-align: right; } tr:hover td { background: var(--surface2); }
+.chart { position: relative; } .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text2); margin: 4px 0 6px; } .legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+.legend i.dash { background: repeating-linear-gradient(90deg, currentColor 0 4px, transparent 4px 7px) !important; height: 2px; }
+.tip { position: absolute; pointer-events: none; background: var(--surface2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; font-size: 12px; white-space: nowrap; display: none; z-index: 5; box-shadow: 0 4px 16px #0006; }
+.flag { padding: 4px 0; } .flag code { color: var(--gold); }
+.gantt { position: relative; height: 22px; background: var(--surface2); border-radius: 4px; margin: 3px 0; } .gantt div { position: absolute; top: 2px; bottom: 2px; border-radius: 3px; font-size: 11px; padding: 1px 4px; overflow: hidden; white-space: nowrap; color: #0d0a12; border-right: 2px solid var(--surface); cursor: default; }
+.slotname { width: 64px; color: var(--text2); font-size: 12px; } .gwrap { display: flex; gap: 8px; align-items: center; } .gwrap .gantt { flex: 1; }
+.r0 { background: #c8c0b0; } .r1 { background: #7fa8ff; } .r2 { background: #f0d860; } .r3 { background: #ff9a40; }
+#drop { border: 2px dashed var(--line); border-radius: 8px; padding: 18px; text-align: center; color: var(--text2); }
+#drop.over { border-color: var(--gold); }
+details summary { cursor: pointer; color: var(--text2); }
+</style></head>
+<body><main>
+<h1>Lanternwitch run report</h1>
+<div class="sub">Open a dumped run (Pause &rarr; Run log &rarr; Dump run). Everything is recomputed with the game's current data; write a patch to see the same run under nerfs or buffs.</div>
+<div class="card"><div id="drop">Drop a run .json here, or <input type="file" id="file" accept=".json,application/json"> <span id="slots"></span></div></div>
+<div id="app" hidden>
+  <div class="card"><div class="row" style="justify-content:space-between"><div id="head"></div><button id="theme" title="Light / dark">Theme</button></div></div>
+  <div class="card"><b>Patch</b> <span class="muted">plain JS with <code>LW</code> in scope, applied to fresh data on every replay</span>
+    <textarea id="patch" spellcheck="false" placeholder="LW.SKILLS.hexfire.dmg *= 0.8;&#10;LW.TREE.nodes.sh_K1.stats.leech = 0.2;&#10;LW.Bal.BASE.manaRegenPct = 3;&#10;LW.Bal.mLife = L => Math.round(28 + 8 * L + 0.5 * Math.pow(L, 2.2));"></textarea>
+    <div class="row" style="margin-top:8px"><button class="primary" id="replay">Replay</button><label>Flag above <select id="tol"><option>0.1</option><option selected>0.15</option><option>0.25</option></select></label>
+      <label>Targets <select id="targets"><option>1</option><option>3</option><option>6</option></select></label><span id="patchmsg" class="muted"></span></div></div>
+  <h2>Verdict</h2><div class="tiles" id="tiles"></div><div class="card" id="flags"></div>
+  <h2>Damage per second over the run</h2><div class="card"><div class="legend" id="lg-dps"></div><div class="chart" id="ch-dps"></div>
+    <div class="muted" style="font-size:12px">Sustained = DPS lab best rotation for the build you wore (single target, no resists). Measured = damage your hits actually dealt per 10 s of play (burn not counted, includes walking).</div></div>
+  <h2>Effective HP over the run</h2><div class="card"><div class="legend" id="lg-ehp"></div><div class="chart" id="ch-ehp"></div>
+    <div class="muted" style="font-size:12px">Ward + life (+ mana shield) divided by the share of a standard hit of that area's level you take, per element. Dashed = replayed now.</div></div>
+  <h2>Level and areas</h2><div class="card"><div class="chart" id="ch-lvl"></div></div>
+  <h2>Boss fights</h2><div class="card tablewrap" id="t-boss"></div>
+  <h2>Areas</h2><div class="card tablewrap" id="t-area"></div>
+  <h2>Items worn</h2><div class="card" id="items"></div>
+  <h2>Passive tree order</h2><div class="card tablewrap" id="t-tree"></div>
+  <h2>DPS lab for any recorded build</h2><div class="card"><div class="row"><select id="buildsel"></select><span class="muted" id="buildinfo"></span></div>
+    <div class="tablewrap" id="t-lab" style="margin-top:8px"></div><div class="legend" id="lg-lab"></div><div class="chart" id="ch-lab"></div></div>
+  <h2>Raw</h2><div class="card"><details><summary>Events</summary><div class="tablewrap" id="t-ev" style="max-height:420px"></div></details></div>
+</div>
+</main>
+<script>
+// ---- the game's pure modules need only this much of LW (same stub as tools/balance_sim.js)
+const merge = (d, s) => { for (const k in s) { if (s[k] && typeof s[k] === 'object' && !Array.isArray(s[k])) merge(d[k] = d[k] || {}, s[k]); else d[k] = s[k]; } return d; };
+window.LW = { TEXT: {}, addText(s, d) { merge(d || LW.TEXT, s); }, SPR: {}, Sprites: { reg() { } }, wpick: l => l[0][0], UIC: { rar: [] } };
+LW.has = k => k.split('.').reduce((o, p) => o && o[p], LW.TEXT) !== undefined;
+LW.t = (k, v) => { let s = k.split('.').reduce((o, p) => o && o[p], LW.TEXT); if (typeof s !== 'string') return k; if (v) s = s.replace(/\{(\w+)\}/g, (m, x) => v[x] !== undefined ? v[x] : m); return s; };
+LW.statLine = (k, v) => { const s = LW.TEXT.stat && LW.TEXT.stat[k]; return s ? s.replace('{v}', v) : k + ' ' + v; };
+</script>
+<script src="../js/text/en.js"></script><script src="../js/text/en_items.js"></script><script src="../js/text/en_skills.js"></script><script src="../js/text/en_tree.js"></script>
+<script src="../js/text/en_basin.js"></script><script src="../js/text/en_act1.js"></script><script src="../js/text/en_ship.js"></script><script src="../js/text/en_suburbs.js"></script><script src="../js/text/en_sky.js"></script>
+<script src="../js/text/en_act2.js"></script><script src="../js/text/en_act3.js"></script><script src="../js/text/en_act4.js"></script><script src="../js/text/en_maps.js"></script>
+<script src="../js/data/balance.js"></script><script src="../js/data/items.js"></script><script src="../js/data/skills.js"></script><script src="../js/data/tree.js"></script>
+<script src="../js/data/act_basin.js"></script><script src="../js/data/act1.js"></script><script src="../js/data/act_ship.js"></script><script src="../js/data/act_suburbs.js"></script><script src="../js/data/act_sky.js"></script>
+<script src="../js/data/act2.js"></script><script src="../js/data/act3.js"></script><script src="../js/data/act4.js"></script>
+<script src="../js/items.js"></script><script src="../js/dpslab.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = v => v == null || isNaN(v) ? '-' : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : Math.abs(v) >= 1e4 ? Math.round(v / 1e3) + 'K' : Math.abs(v) >= 1e3 ? (v / 1e3).toFixed(1) + 'K' : String(Math.round(v));
+const fmtT = s => { if (s == null) return '-'; s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60; return h ? `${h}h ${String(m).padStart(2, '0')}m` : m ? `${m}m ${String(x).padStart(2, '0')}s` : x + 's'; };
+const pct = v => (v > 0 ? '+' : '') + Math.round(v * 100) + '%';
+const zname = id => LW.t('zone.' + id + '.name'), sname = id => id ? LW.t('skill.' + id + '.name') : 'Primary only', nname = id => { const t = LW.t('tree.' + id + '.name'), n = LW.TREE.nodes[id], st = n ? Object.keys(n.stats || {}).map(k => LW.statLine(k, n.stats[k])).join(', ') : ''; return (t === 'tree.' + id + '.name' ? '' : t + ' - ') + st + ' (' + id + ')'; };
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const EL = ['phys', 'fire', 'cold', 'light', 'shadow'];
+
+// ---- snapshot of the patchable data, restored before every replay so patches never stack
+const SNAP = { skills: JSON.stringify(LW.SKILLS), tree: JSON.stringify(LW.TREE.nodes), items: JSON.stringify(LW.ITEMDATA), bal: Object.assign({}, LW.Bal), balObj: {} };
+for (const k in LW.Bal) if (LW.Bal[k] && typeof LW.Bal[k] === 'object') SNAP.balObj[k] = JSON.stringify(LW.Bal[k]);
+function restore() { const S = JSON.parse(SNAP.skills); for (const k in LW.SKILLS) delete LW.SKILLS[k]; Object.assign(LW.SKILLS, S);
+  const T = JSON.parse(SNAP.tree); for (const k in LW.TREE.nodes) delete LW.TREE.nodes[k]; Object.assign(LW.TREE.nodes, T);
+  const D = JSON.parse(SNAP.items); for (const k in D) LW.ITEMDATA[k] = D[k];
+  for (const k in LW.Bal) if (!(k in SNAP.bal)) delete LW.Bal[k]; Object.assign(LW.Bal, SNAP.bal); for (const k in SNAP.balObj) LW.Bal[k] = JSON.parse(SNAP.balObj[k]); }
+
+// ---- a small SVG line chart with crosshair + tooltip. series: [{name, color, pts:[[x,y]], dash, step}]
+function lineChart(el, series, o = {}) {
+  const W = 1180, H = o.h || 260, m = { l: 52, r: 14, t: 10, b: 26 }, all = series.flatMap(s => s.pts);
+  if (!all.length) { el.innerHTML = '<div class="muted">No data.</div>'; return; }
+  const x0 = o.x0 != null ? o.x0 : Math.min(...all.map(p => p[0])), x1 = o.x1 != null ? o.x1 : Math.max(x0 + 1, ...all.map(p => p[0])), y1 = (o.yMax || Math.max(1, ...all.map(p => p[1]))) * 1.08, y0 = 0;
+  const X = v => m.l + (v - x0) / (x1 - x0) * (W - m.l - m.r), Y = v => H - m.b - (v - y0) / (y1 - y0) * (H - m.t - m.b);
+  let g = '';
+  for (let i = 0; i <= 4; i++) { const v = y0 + (y1 - y0) * i / 4; g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${(o.yfmt || fmt)(v)}</text>`; }
+  for (let i = 0; i <= 6; i++) { const v = x0 + (x1 - x0) * i / 6; g += `<text x="${X(v)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="var(--muted)">${(o.xfmt || fmtT)(v)}</text>`; }
+  if (o.bands) for (const b0 of o.bands) { const b = { x0: Math.max(x0, b0.x0), x1: Math.min(x1, b0.x1), c: b0.c, label: b0.label }; if (b.x1 <= b.x0) continue; g += `<rect x="${X(b.x0)}" y="${m.t}" width="${Math.max(1, X(b.x1) - X(b.x0) - 1)}" height="${H - m.t - m.b}" fill="${b.c}" opacity=".18"><title>${esc(b.label)}</title></rect>`; }
+  for (const s of series) { if (!s.pts.length) continue; let d = ''; s.pts.forEach((p, i) => { if (s.step && i) d += `L${X(p[0])},${Y(s.pts[i - 1][1])}`; d += (i ? 'L' : 'M') + X(p[0]) + ',' + Y(p[1]); });
+    if (s.step) d += `L${X(x1)},${Y(s.pts[s.pts.length - 1][1])}`;
+    g += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2" ${s.dash ? 'stroke-dasharray="6 4"' : ''} stroke-linejoin="round" opacity="${s.op || 1}"/>`; }
+  g += `<line class="xh" y1="${m.t}" y2="${H - m.b}" stroke="var(--text2)" stroke-width="1" opacity="0"/>`;
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.label || 'chart')}">${g}<rect x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}" fill="transparent" class="hit"/></svg><div class="tip"></div>`;
+  const svg = el.querySelector('svg'), tip = el.querySelector('.tip'), xh = el.querySelector('.xh');
+  const valAt = (s, x) => { let v = null; for (const p of s.pts) { if (p[0] <= x) v = p[1]; else { if (!s.step && v == null) v = p[1]; break; } } return v; };
+  svg.addEventListener('mousemove', ev => { const r = svg.getBoundingClientRect(), sx = (ev.clientX - r.left) / r.width * W; if (sx < m.l || sx > W - m.r) { tip.style.display = 'none'; xh.setAttribute('opacity', 0); return; }
+    const x = x0 + (sx - m.l) / (W - m.l - m.r) * (x1 - x0); xh.setAttribute('x1', sx); xh.setAttribute('x2', sx); xh.setAttribute('opacity', .5);
+    let h = `<b>${(o.xfmt || fmtT)(x)}</b>${o.extra ? o.extra(x) : ''}`; for (const s of series) { const v = valAt(s, x); if (v != null) h += `<div><span style="color:${s.color}">&#9632;</span> ${esc(s.name)}: <b>${(o.yfmt || fmt)(v)}</b></div>`; }
+    tip.innerHTML = h; tip.style.display = 'block'; const px = (ev.clientX - r.left), w = tip.offsetWidth; tip.style.left = (px + 14 + w > r.width ? px - w - 14 : px + 14) + 'px'; tip.style.top = Math.max(0, ev.clientY - r.top - 20) + 'px'; });
+  svg.addEventListener('mouseleave', () => { tip.style.display = 'none'; xh.setAttribute('opacity', 0); });
+}
+const legend = (el, items) => { el.innerHTML = items.map(i => `<span><i class="${i.dash ? 'dash' : ''}" style="background:${i.color};color:${i.color}"></i>${esc(i.name)}</span>`).join(''); };
+const table = (el, head, rows) => { el.innerHTML = `<table><thead><tr>${head.map(h => `<th class="${h[1] || ''}">${esc(h[0])}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td class="${head[i][1] || ''}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`; };
+
+// ---- load
+let RUN = null, REP = null;
+function load(txt) { try { RUN = JSON.parse(txt); } catch (e) { alert('Not a run file: ' + e.message); return; } if (!RUN.builds || !RUN.areas) { alert('Not a Lanternwitch run log'); return; } $('app').hidden = false; replay(); }
+$('file').onchange = e => { const f = e.target.files[0]; if (f) f.text().then(load); };
+const drop = $('drop'); drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); }; drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) f.text().then(load); };
+// the game stores logs in this browser too (file:// pages share storage in most browsers): offer them directly
+try { const sl = []; for (let i = 0; i < 4; i++) { const s = localStorage.getItem('lanternwitch.run.slot' + i); if (s) { const d = JSON.parse(s); sl.push(`<button data-i="${i}">Slot ${i + 1}: ${esc(d.hero)} (${fmtT(d.t)})</button>`); } }
+  if (sl.length) { $('slots').innerHTML = ' or load from the game: ' + sl.join(' '); $('slots').querySelectorAll('button').forEach(b => b.onclick = () => load(localStorage.getItem('lanternwitch.run.slot' + b.dataset.i))); } } catch (e) { }
+$('replay').onclick = replay; $('theme').onclick = () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'light' ? 'dark' : 'light'; if (RUN) render(); };
+
+function replay() { restore(); $('patchmsg').textContent = ''; const code = $('patch').value.trim();
+  if (code) { try { new Function('LW', code)(LW); $('patchmsg').innerHTML = '<span class="good">patch applied</span>'; } catch (e) { $('patchmsg').innerHTML = '<span class="bad">patch error: ' + esc(e.message) + '</span>'; } }
+  REP = LW.DpsLab.replay(RUN, { tol: +$('tol').value, lab: { targets: +$('targets').value } }); render(); }
+
+function render() { const R = RUN, P = REP, fp = R.fingerprint || {};
+  $('head').innerHTML = `<b>${esc(R.hero)}</b>${R.hc ? ' <span class="bad">hardcore</span>' : ''} <span class="sub">started ${esc(R.started.slice(0, 16).replace('T', ' '))}, from level ${R.startLvl}${R.fresh ? ' (fresh character)' : ' (recording began mid-run)'}${R.stopped ? ', stopped' : ''}</span>`;
+  // tiles
+  const tb = P.bosses.reduce((a, b) => a + b.dur, 0), tn = P.bosses.reduce((a, b) => a + b.now, 0), ta = P.areas.reduce((a, b) => a + b.dur, 0), tan = P.areas.reduce((a, b) => a + b.now, 0);
+  const lastB = P.builds[P.builds.length - 1] || { rec: {}, now: {} }, deaths = R.events.filter(e => e[1] === 'death').length;
+  const tile = (v, l, c = '') => `<div class="tile"><b class="${c}">${v}</b><span>${l}</span></div>`;
+  $('tiles').innerHTML = tile(fmtT(R.t), `play time (${R.areas.length} areas)`) + tile(`${fmtT(tb)} &rarr; ${fmtT(tn)}`, `boss time, replayed (${pct(tn / Math.max(1, tb) - 1)})`, tn > tb * 1.05 ? 'bad' : tn < tb * .95 ? 'good' : '')
+    + tile(`${fmtT(ta)} &rarr; ${fmtT(tan)}`, `area time, replayed (${pct(tan / Math.max(1, ta) - 1)})`) + tile(`${fmt(lastB.rec.sustained)} &rarr; ${fmt(lastB.now.sustained)}`, 'last build sustained dps')
+    + tile(deaths, 'deaths') + tile(P.flags.length, 'flags', P.flags.length ? 'bad' : 'good');
+  $('flags').innerHTML = `<div class="muted">Game data since recording: ${['skills', 'tree', 'bal', 'items'].map(k => k + ' ' + (fp[k] === LW.Run_fp[k] ? 'same' : '<b class="bad">changed</b>')).join(', ')}</div>`
+    + (P.flags.length ? P.flags.map(f => `<div class="flag"><code>${f.kind}</code> ${f.zid ? esc(zname(f.zid)) + ': ' : ''}${esc(f.msg)}</div>`).join('') : '<div class="flag good">Nothing moved past the threshold.</div>');
+  // dps chart
+  const S = [{ name: 'Sustained (recorded)', color: css('--s1'), step: 1, pts: P.builds.map(b => [b.t, b.rec.sustained || 0]) },
+    { name: 'Sustained (replayed now)', color: css('--s2'), step: 1, dash: 1, pts: P.builds.map(b => [b.t, b.now.sustained || 0]) },
+    { name: 'Max while pool lasts (replayed)', color: css('--s4'), step: 1, op: .7, pts: P.builds.map(b => [b.t, b.now.max || 0]) },
+    { name: 'Measured (your hits / 10 s)', color: css('--s3'), op: .85, pts: R.samples.map(s => [s.t, s.dealt / Math.max(1, s.dur)]) }];
+  legend($('lg-dps'), S); const bands = R.areas.map(a => ({ x0: a.t0, x1: a.dur != null ? a.t0 + a.dur : R.t, c: a.camp ? '#888' : 'transparent', label: zname(a.zid) }));
+  const areaAt = x => { const a = R.areas.filter(a => a.t0 <= x).pop(); return a ? `<div class="muted">${esc(zname(a.zid))} &middot; lvl ${a.lvl0}</div>` : ''; };
+  lineChart($('ch-dps'), S, { label: 'DPS over play time', bands, extra: areaAt, x0: 0, x1: R.t });
+  // ehp chart
+  const E = []; for (const el of EL) { E.push({ name: el, color: css('--' + el), step: 1, pts: P.builds.filter(b => b.rec.ehp).map(b => [b.t, b.rec.ehp[el]]) }); E.push({ name: el + ' (now)', color: css('--' + el), step: 1, dash: 1, op: .7, pts: P.builds.filter(b => b.now.ehp).map(b => [b.t, b.now.ehp[el]]) }); }
+  legend($('lg-ehp'), E.filter((s, i) => i % 2 === 0).concat([{ name: 'replayed now', color: css('--text2'), dash: 1 }])); lineChart($('ch-ehp'), E, { label: 'Effective HP per element', extra: areaAt, x0: 0, x1: R.t });
+  // level chart with area bands by act
+  const actC = a => [css('--s1'), css('--s2'), css('--s3'), css('--s4'), css('--shadow'), css('--cold'), css('--fire'), css('--phys'), css('--gold')][(a.act || 1) - 1] || css('--muted');
+  const lv = [{ name: 'Level', color: css('--gold'), step: 1, pts: [[0, R.startLvl]].concat(R.events.filter(e => e[1] === 'lvl').map(e => [e[0], e[2]])) }];
+  lineChart($('ch-lvl'), lv, { h: 200, x0: 0, x1: R.t, yfmt: v => Math.round(v), yMax: Math.max(10, ...lv[0].pts.map(p => p[1])) / 1.08 * 1.0, label: 'Level over play time; shaded bands are areas, coloured by act', bands: R.areas.map(a => ({ x0: a.t0, x1: a.dur != null ? a.t0 + a.dur : R.t, c: actC(a), label: `${zname(a.zid)} (act ${a.act}, area lvl ${a.zlvl}) ${fmtT(a.dur)}` })), extra: areaAt });
+  // bosses
+  const bossName = id => { const t = LW.t('boss.' + id + '.name'); return t.startsWith('boss.') ? id : t; };
+  table($('t-boss'), [['Boss'], ['Area'], ['Lvl', 'n'], ['Area lvl', 'n'], ['Meet', 'n'], ['Meet → kill', 'n'], ['Replayed', 'n'], ['Change', 'n'], ['Theory TTK rec / now', 'n'], ['Deaths', 'n'], ['Damage taken', 'n']],
+    R.bosses.map(b => { const r = P.bosses.find(x => x.id === b.id && x.dur === b.dur) || {}; return [(b.mini ? '<span class="muted">mini</span> ' : '') + esc(bossName(b.id)), esc(zname(b.zid)), b.lvl, b.zlvl, fmtT(b.meet), b.kill != null ? fmtT(b.dur) : '<span class="muted">' + (b.reset ? 'left / died' : 'ongoing') + '</span>',
+      r.now != null ? fmtT(r.now) : '-', r.change != null ? `<span class="${r.change > .05 ? 'bad' : r.change < -.05 ? 'good' : ''}">${pct(r.change)}</span>` : '-', r.theoRec != null ? fmtT(r.theoRec) + ' / ' + fmtT(r.theoNow) : '-', b.deaths || '', fmt(b.taken)]; }));
+  // areas
+  table($('t-area'), [['#', 'n'], ['Area'], ['Act', 'n'], ['Area lvl', 'n'], ['Lvl in → out', 'n'], ['Time', 'n'], ['Replayed', 'n'], ['Kills', 'n'], ['XP', 'n'], ['Deaths', 'n'], ['Dealt', 'n'], ['Taken (after mitigation)'], ['Layout'], ['Monsters (normal/magic/rare)']],
+    R.areas.map(a => { const r = P.areas.find(x => x.i === a.i) || {}, L = a.layout || {}, tk = a.taken || {};
+      return [a.i, esc(zname(a.zid)) + (a.camp ? ' <span class="muted">camp</span>' : '') + (a.map ? ' <span class="muted">map T' + (L.tier || '') + '</span>' : ''), a.act, a.zlvl, a.lvl0 + (a.lvl1 && a.lvl1 !== a.lvl0 ? ' → ' + a.lvl1 : ''), fmtT(a.dur != null ? a.dur : R.t - a.t0),
+        r.now != null ? `${fmtT(r.now)} <span class="${r.change > .05 ? 'bad' : r.change < -.05 ? 'good' : 'muted'}">${pct(r.change)}</span>` : '-', a.kills, fmt(a.xp), a.deaths || '', fmt(a.dealt),
+        EL.filter(e => tk[e]).map(e => `<span style="color:var(--${e})">${e} ${fmt(tk[e][1])}</span>`).join(' ') || '<span class="muted">-</span>',
+        `<span class="muted">${esc(L.type || '')} ${esc(L.shape || '')} seed ${L.seed || '-'} N${L.N || L.size || '-'} walk ${L.walkN || '-'}${L.packDensity ? ' dens ' + L.packDensity : ''}</span>`,
+        `<span class="muted">${Object.entries(a.mons || {}).map(([id, m]) => esc(LW.t('enemy.' + id + '.name').replace('enemy.' + id + '.name', id)) + ' ' + m.join('/')).join(', ')}</span>`]; }));
+  renderItems(); renderTree(); renderLabSel();
+  table($('t-ev'), [['Time', 'n'], ['Event'], ['Data']], R.events.map(e => [fmtT(e[0]), esc(e[1]), `<span class="muted">${esc(JSON.stringify(e.slice(2)))}</span>`]));
+}
+// ---- items: per slot, every item worn with the span of play time and the areas it covered
+function itemName(it) { try { return LW.Items.name(it); } catch (e) { return it.uq || it.base; } }
+function itemTip(it) { try { const s = LW.Items.stats(it); return itemName(it) + ' (ilvl ' + it.ilvl + ')\n' + Object.keys(s).map(k => LW.statLine(k, typeof s[k] === 'number' ? Math.round(s[k] * 10) / 10 : s[k])).join('\n'); } catch (e) { return itemName(it); } }
+function renderItems() { const R = RUN, spans = {}, open = {};
+  for (const e of R.events) { if (e[1] !== 'equip' && e[1] !== 'unequip') continue; const [t, k, slot, key] = e; if (open[slot]) { open[slot].t1 = t; (spans[slot] = spans[slot] || []).push(open[slot]); open[slot] = null; } if (k === 'equip') open[slot] = { key, t0: t }; }
+  for (const s in open) if (open[s]) { open[s].t1 = R.t; (spans[s] = spans[s] || []).push(open[s]); }
+  const T = Math.max(1, R.t); let h = '';
+  for (const slot of Object.keys(spans)) { h += `<div class="gwrap"><div class="slotname">${esc(slot)}</div><div class="gantt">`;
+    for (const sp of spans[slot]) { const it = R.items[sp.key]; if (!it) continue; const areas = [...new Set(R.areas.filter(a => a.t0 < sp.t1 && (a.dur != null ? a.t0 + a.dur : R.t) > sp.t0).map(a => zname(a.zid)))];
+      h += `<div class="r${it.rar || 0}" style="left:${sp.t0 / T * 100}%;width:${Math.max(.3, (sp.t1 - sp.t0) / T * 100)}%" title="${esc(itemTip(it) + '\n\nWorn ' + fmtT(sp.t1 - sp.t0) + ' (' + fmtT(sp.t0) + ' - ' + fmtT(sp.t1) + ')\nAreas: ' + areas.join(', '))}">${esc(itemName(it))}</div>`; }
+    h += '</div></div>'; }
+  $('items').innerHTML = (h || '<div class="muted">No items recorded.</div>') + '<div class="muted" style="font-size:12px;margin-top:6px">Hover an item for its stats, how long you wore it and the areas it covered. Colour = rarity.</div>'; }
+function renderTree() { const R = RUN; table($('t-tree'), [['#', 'n'], ['Time', 'n'], ['Level', 'n'], ['Area'], ['Node'], ['']],
+  R.events.filter(e => e[1] === 'tree+' || e[1] === 'tree-' || e[1] === 'respec').map((e, i) => [i + 1, fmtT(e[0]), e[1] === 'respec' ? e[4] : e[4], esc(zname(e[1] === 'respec' ? e[3] : e[3])), e[1] === 'respec' ? '<b class="bad">full respec</b>' : esc(nname(e[2])), e[1] === 'tree-' ? '<span class="bad">refunded</span>' : ''])); }
+// ---- DPS lab on a chosen build
+function renderLabSel() { const sel = $('buildsel'), cur = sel.value; sel.innerHTML = RUN.builds.map((b, i) => `<option value="${i}">#${i}  ${fmtT(b.t)}  lvl ${b.lvl}  ${esc(zname(b.zid))}</option>`).join(''); sel.value = cur && RUN.builds[cur] ? cur : RUN.builds.length - 1; sel.onchange = renderLab; renderLab(); }
+function renderLab() { const b = RUN.builds[+$('buildsel').value]; if (!b) return; const eq = {}; for (const s in b.equip) eq[s] = RUN.items[b.equip[s]];
+  const area = RUN.areas.filter(a => a.t0 <= b.t).pop(), a = LW.DpsLab.analyze(Object.assign({}, b, { equip: eq }), { areaLvl: area ? area.zlvl : b.lvl, targets: +$('targets').value });
+  $('buildinfo').textContent = `bar: ${b.bar.filter(Boolean).map(sname).join(', ')}  ·  life ${a.st.maxLife}, ward ${a.st.maxWard}, mana ${a.st.maxMana} (+${a.st.manaRegen.toFixed(1)}/s)${a.st.raw.ks_bloodMagic ? '  ·  blood magic' : ''}${a.st.raw.ks_echo ? '  ·  echo x' + a.st.raw.ks_echo : ''}`;
+  table($('t-lab'), [['Spam (+ keep lasting skills up)'], ['Max', 'n'], ['Sustained', 'n'], ['From a full pool', 'n'], ['Pools max / avg', 'n'], ['Net resource / s', 'n'], ['Leech / s', 'n']],
+    a.rows.map(r => [(r === a.best ? '<b>&#9733; ' : '') + esc(sname(r.main)) + (r === a.best ? '</b>' : ''), fmt(r.max), `<span class="${r.sustainable ? 'good' : ''}">${fmt(r.sustained)}</span>`,
+      r.sustainable ? `<span class="good">never runs dry</span>` : `${r.burstT}s, ${fmt(r.burstDmg)} dmg`, r.maxPools ? r.maxPools + ' / ' + r.avgPools : '-', `<span class="${r.net >= 0 ? 'good' : 'bad'}">${r.net >= 0 ? '+' : ''}${r.net}</span> ${r.blood ? 'life' : 'mana'}`, r.blood ? fmt(r.leechPerSec) : '-']));
+  const r = a.best, S = [{ name: 'DPS from a full pool', color: css('--s1'), pts: r.curve.map((v, i) => [i, v]) }, { name: 'Max (infinite resource)', color: css('--s4'), dash: 1, pts: [[0, r.max], [r.curve.length - 1, r.max]] },
+    { name: 'Sustained', color: css('--s3'), dash: 1, pts: [[0, r.sustained], [r.curve.length - 1, r.sustained]] }];
+  legend($('lg-lab'), S.concat([{ name: (r.blood ? 'life' : 'mana') + ' % (scaled to max)', color: css('--s2') }]));
+  S.push({ name: (r.blood ? 'life' : 'mana') + ' %', color: css('--s2'), op: .6, pts: r.resCurve.map((v, i) => [i, v / 100 * Math.max(r.max, ...r.curve)]) });
+  lineChart($('ch-lab'), S, { label: 'Best rotation over 120 s from a full pool', h: 220, xfmt: v => Math.round(v) + 's', extra: x => r.burstT != null && x >= r.burstT ? '<div class="muted">resource-limited</div>' : '' }); }
+// fingerprint of the data as loaded (before patches), to tell whether the game changed since recording
+LW.Run_fp = (() => { const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+  return { skills: hash(JSON.stringify(LW.SKILLS)), tree: hash(JSON.stringify(Object.keys(LW.TREE.nodes).map(k => [k, LW.TREE.nodes[k].stats]))),
+    bal: hash(Object.keys(LW.Bal).map(k => k + String(typeof LW.Bal[k] === 'function' ? LW.Bal[k] : JSON.stringify(LW.Bal[k]))).join()), items: hash(JSON.stringify(LW.ITEMDATA.uniques || {})) }; })();
+</script>
+</body></html>

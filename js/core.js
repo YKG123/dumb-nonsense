@@ -60,7 +60,10 @@ const LW = window.LW = {};
   // -> LW.SPR.ghoul = {f:[canvas..], ff:[flipped..], wh:[white..], whf:[..], w,h, fly, ...extra}
   LW.SPR = {};
   LW.Sprites = {
-    reg(id, d) { const f = (d.frames || [d.rows]).map(r => LW.spr(r, d.pal)); const o = Object.assign({}, d, { id, f, ff: f.map(LW.flip), w: f[0].width, h: f[0].height }); o.wh = f.map(LW.white); o.whf = o.ff.map(LW.white); delete o.frames; delete o.rows; LW.SPR[id] = o; return o; },
+    // d.glow = palette chars that stay lit in total darkness (eyes, embers): kept as extra frames gf/gff, drawn after lighting
+    reg(id, d) { const fr = d.frames || [d.rows], f = fr.map(r => LW.spr(r, d.pal)); const o = Object.assign({}, d, { id, f, ff: f.map(LW.flip), w: f[0].width, h: f[0].height }); o.wh = f.map(LW.white); o.whf = o.ff.map(LW.white);
+      if (typeof d.glow === 'string' && d.glow) { o.gf = fr.map(r => LW.spr(r.map(row => row.replace(/./g, ch => d.glow.includes(ch) ? ch : '.')), d.pal)); o.gff = o.gf.map(LW.flip); }
+      delete o.frames; delete o.rows; LW.SPR[id] = o; return o; },
     regCanvas(id, canvases, extra) { const f = Array.isArray(canvases) ? canvases : [canvases]; const o = Object.assign({ id, f, ff: f.map(LW.flip), w: f[0].width, h: f[0].height }, extra || {}); o.wh = f.map(LW.white); o.whf = o.ff.map(LW.white); LW.SPR[id] = o; return o; },
   };
 
@@ -111,17 +114,23 @@ const LW = window.LW = {};
   LW.audio = () => { if (!AC) try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } if (AC && AC.state === 'suspended') AC.resume(); };
   let sfxBudget = 0; setInterval(() => sfxBudget = 0, 50);
   LW.sfx = (f, d, type = 'square', v = .04, sl = 0) => { if (!AC || !LW.audioOn || sfxBudget++ > 6) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (sl) o.frequency.exponentialRampToValueAtTime(Math.max(30, f + sl), t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g); g.connect(AC.destination); o.start(); o.stop(t + d); };
-  const SND = { hit: [180, .08, 'square', .03, -80], kill: [120, .25, 'sawtooth', .04, -80], hurt: [140, .2, 'sawtooth', .06, -90], cast: [660, .09, 'square', .03, 300], ice: [1200, .12, 'triangle', .04, -500], zap: [900, .1, 'sawtooth', .03, 600], dark: [200, .2, 'sine', .06, -100], boom: [90, .5, 'sawtooth', .08, -50], nova: [220, .6, 'sawtooth', .07, 900], blink: [500, .18, 'triangle', .05, 700], heal: [520, .35, 'triangle', .05, 520], drink: [300, .3, 'sine', .05, 400], pick: [980, .05, 'square', .02, 0], gold: [1400, .06, 'square', .02, 300], item: [660, .18, 'triangle', .05, 330], rare: [880, .4, 'triangle', .06, 440], ui: [520, .04, 'square', .025, 0], deny: [90, .1, 'square', .03, 0], equip: [300, .1, 'triangle', .05, 200], craft: [740, .25, 'triangle', .05, 600], level: [523, .5, 'triangle', .06, 520], portal: [196, .7, 'triangle', .06, 400], warn: [110, .35, 'square', .05, 0], roar: [70, .9, 'sawtooth', .09, -30], die: [300, 1, 'triangle', .07, -260] };
+  const SND = { hit: [180, .08, 'square', .03, -80], kill: [120, .25, 'sawtooth', .04, -80], hurt: [140, .2, 'sawtooth', .06, -90], cast: [660, .09, 'square', .03, 300], ice: [1200, .12, 'triangle', .04, -500], shatter1: [1700, .22, 'square', .07, -1400], shatter2: [1500, .22, 'square', .07, -1250], shatter3: [1900, .22, 'square', .07, -1600], frostpulse: [520, .16, 'triangle', .03, -220], zap: [900, .1, 'sawtooth', .03, 600], dark: [200, .2, 'sine', .06, -100], boom: [90, .5, 'sawtooth', .08, -50], nova: [220, .6, 'sawtooth', .07, 900], blink: [500, .18, 'triangle', .05, 700], heal: [520, .35, 'triangle', .05, 520], drink: [300, .3, 'sine', .05, 400], pick: [980, .05, 'square', .02, 0], gold: [1400, .06, 'square', .02, 300], item: [660, .18, 'triangle', .05, 330], rare: [880, .4, 'triangle', .06, 440], ui: [520, .04, 'square', .025, 0], deny: [90, .1, 'square', .03, 0], equip: [300, .1, 'triangle', .05, 200], craft: [740, .25, 'triangle', .05, 600], level: [523, .5, 'triangle', .06, 520], portal: [196, .7, 'triangle', .06, 400], warn: [110, .35, 'square', .05, 0], roar: [70, .9, 'sawtooth', .09, -30], die: [300, 1, 'triangle', .07, -260] };
   // Sampled sounds (js/art/sfx_data.js, made by tools/pack_sfx.py): decoded once audio is unlocked; synth beep until/unless loaded.
-  const BUF = {}, VOL = { ui: .5, pick: .6, hit: .6, gold: .7, deny: .6 }, VARY = { hit: 1, kill: 1, cast: 1, gold: 1, pick: 1 }; let busy = {}, sfxMaster, decoded;
+  const BUF = {}, VOL = { ui: .5, pick: .6, hit: .6, gold: .7, deny: .6 }, VARY = { hit: 1, kill: 1, cast: 1, gold: 1, pick: 1, frostpulse: 1 }; let busy = {}, sfxMaster, decoded;
   const decodeSfx = () => { if (decoded || !AC || !LW.SFXDATA) return; decoded = true; sfxMaster = AC.createGain(); sfxMaster.gain.value = .45; sfxMaster.connect(AC.destination);
     for (const [n, b64] of Object.entries(LW.SFXDATA)) { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); AC.decodeAudioData(u.buffer).then(b => BUF[n] = b, () => { }); } };
   setInterval(() => busy = {}, 60);
-  LW.snd = name => { decodeSfx(); const b = BUF[name];
+  // Stackable sounds (STACK[name] = [variants, max copies]): each play picks a random variant (name1..nameN), and copies that land in
+  // the same moment are staggered a few ms, detuned and attenuated by 1/sqrt(k), so a pack shattering at once is a crunchy cascade,
+  // not one loud phased blob. They also skip the shared per-frame budget (a big kill spams 'hit'; the payoff must still be heard).
+  const STACK = { shatter: [3, 5] };
+  LW.snd = name => { decodeSfx(); const base = name, st = STACK[name]; if (st) name = name + (1 + (Math.random() * st[0] | 0)); const b = BUF[name];
     if (!b) { const s = SND[name]; if (s) LW.sfx(s[0], s[1], s[2], s[3], s[4]); return; }
-    if (!LW.audioOn || sfxBudget++ > 8 || (busy[name] = (busy[name] || 0) + 1) > 2) return;
-    const src = AC.createBufferSource(), g = AC.createGain(); src.buffer = b; if (VARY[name]) src.playbackRate.value = .92 + Math.random() * .16;
-    g.gain.value = (VOL[name] || 1) * ((LW.SFXGAIN || {})[name] || 1); src.connect(g); g.connect(sfxMaster); src.start(); };
+    if (!LW.audioOn || (busy[base] || 0) >= (st ? st[1] : 2) || (!st && sfxBudget > 8)) return;
+    const k = busy[base] = (busy[base] || 0) + 1; if (!st) sfxBudget++;
+    const src = AC.createBufferSource(), g = AC.createGain(); src.buffer = b; if (st) src.playbackRate.value = .86 + Math.random() * .28; else if (VARY[name]) src.playbackRate.value = .92 + Math.random() * .16;
+    g.gain.value = (VOL[name] || 1) * ((LW.SFXGAIN || {})[name] || 1) / (st ? Math.sqrt(k) : 1); src.connect(g); g.connect(sfxMaster);
+    src.start(st && k > 1 ? AC.currentTime + (k - 1) * .012 + Math.random() * .02 : 0); };
 
   // ---------------------------------------------------------- input
   // LW.K[code]        held state            (KeyboardEvent.code, e.g. 'KeyW','Space','ShiftLeft')
@@ -142,6 +151,8 @@ const LW = window.LW = {};
   const BITS = [1, 4, 2, 8, 16]; // index = LW.mouse button (0 left, 1 middle, 2 right, 3 back, 4 forward) -> e.buttons bit
   function syncBtns(e) { const bs = e.buttons | 0; for (let i = 0; i < 5; i++) { const now = !!(bs & BITS[i]); if (now && !mouse.down[i]) { mouse.down[i] = true; mouse.click[i] = true; } else if (!now && mouse.down[i]) { mouse.down[i] = false; mouse.up[i] = true; } } }
   cv.addEventListener('pointermove', e => { const [x, y] = cpos(e); if (e.pointerId === LW.joy.id) { LW.touchJoy && LW.touchJoy(x, y, e.pointerId, true); return; } mouse.x = x; mouse.y = y; syncBtns(e); });
+  // keep tracking the cursor when it leaves the canvas (letterbox bars): otherwise the aim freezes at the last in-canvas spot
+  addEventListener('pointermove', e => { if (e.target === cv || e.pointerType === 'touch') return; const [x, y] = cpos(e); mouse.x = Math.max(0, Math.min(W - 1, x)); mouse.y = Math.max(0, Math.min(VH - 1, y)); });
   const pup = e => { if (e.pointerId === LW.joy.id) { LW.joy.id = null; LW.joy.x = LW.joy.y = 0; return; } if (e.type === 'pointercancel') { for (let i = 0; i < 5; i++) if (mouse.down[i]) { mouse.down[i] = false; mouse.up[i] = true; } } else syncBtns(e); };
   cv.addEventListener('pointerup', pup); cv.addEventListener('pointercancel', pup);
   cv.addEventListener('contextmenu', e => e.preventDefault());

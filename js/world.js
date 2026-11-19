@@ -21,6 +21,10 @@
 //   ambient: '#687a92'        multiply colour of unlit areas (darker = moodier).
 //   bg:      '#05070c'        colour beyond the map (distant void/wall fades into it automatically).
 //   fogCol:  '#203040'        optional soft screen-edge haze colour (drawn by drawWeather).
+//   portal:  '#78d860'        optional colour of every portal that LEADS INTO this theme. Omitted -> LW.Themes.portalCol
+//                             derives one from the palette (emissive ramps / lights first, then the most saturated colour).
+//   readable: {edge:.58, top:.84}  wall readability: dark contour on floor where blocking cells start + dimmer blocker tops.
+//            Default ON for themes with smooth.wall (no side faces); false or {edge:1, top:1} turns it off.
 //   blend:   0.8              optional. Organic jitter (tiles) of the floor<->path border. 0 = crisp (carpets).
 //   frontScale: 0.3           optional. Walls that stand in FRONT of walkable tiles (they would hide the
 //                             playfield) get their height multiplied by this. c.front tells the shader.
@@ -81,6 +85,10 @@
 //   open:   (uses the common scatter params)
 //   arena:  radius (default 10), pillars (default 6), approach (corridor length, default 7), width (default 4)
 //   camp:   radius (default 6.5)
+//   tower:  floors (2-4), floor (tiles per side): disjoint office floors joined by stairs (cur.links; LW.Game moves you between them)
+//   lanes:  lane (width), sep (wall between), cross (crossover count), debris: two parallel conveyor lanes, X crossovers, debris per stretch
+//   suburb: block (street spacing): a street grid of house blocks, lawns, fences, barricades, parked cars
+//   plan rooms added for acts 3-5: overpass (trench + bridge), wreckyard, docks (water + plank cross), banquet, isle; corridor 'skybridge'
 //   shapes / shape / plan: free-form spine layouts (winding, loop, lakeside, open, halls, cave, grid) and hand-written plans like
 //           'twin halls -> stage -> hall -> casino' — see "plan layouts" below. A shape is rolled per visit from `shapes` (default pool per type).
 //
@@ -112,6 +120,18 @@
       THEMES[id] = th; return th;
     },
     get(id) { if (!THEMES[id]) { console.warn('LW.Themes: unknown theme "' + id + '", using fallback'); return THEMES._fallback; } return THEMES[id]; },
+    // colour of a portal leading into theme th (object or id): th.portal, else derived from the palette and cached as th._portal.
+    portalCol(th) { if (typeof th === 'string') th = THEMES[th]; if (!th) return null; if (th.portal) return th.portal; if (th._portal) return th._portal;
+      const hsv = c => { const [r, g, b] = LW.hex(c).map(v => v / 255), mx = Math.max(r, g, b), d = mx - Math.min(r, g, b); let h = 0;
+        if (d) { h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if (h < 0) h += 360; } return [h, mx ? d / mx : 0, mx]; };
+      let best = null, bs = -1; const consider = (c, w) => { if (typeof c !== 'string' || !/^#[0-9a-f]{6}$/i.test(c)) return; const [, s, v] = hsv(c), sc = w * s * Math.min(1, v * 1.6) * (v > .25 ? 1 : .3); if (sc > bs) { bs = sc; best = c; } };
+      for (const n of th._names || []) th.ramps[n].forEach(c => consider(c, (th.emissive || []).includes(n) ? 2 : 1));
+      if (th.lights) for (const k in th.lights) consider(th.lights[k][0], 2);
+      consider(th.ambient, 1.2);
+      if (!best) return (th._portal = '#ffb060');
+      let [h, s, v] = hsv(best); s = clamp(s, .4, .85); v = Math.max(.9, v);   // portals glow: lift to a bright, clearly tinted veil
+      const f = n => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+      return (th._portal = '#' + [f(5), f(3), f(1)].map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join('')); },
   };
 
   // ------------------------------------------------------------------------------------------------ patterns
@@ -187,7 +207,8 @@
     const N = G.N, K = G.K, seen = new Uint8Array(N * N), dist = new Int16Array(N * N).fill(-1), q = new Int32Array(N * N); let h = 0, t = 0, n = 0;
     sx = Math.floor(sx); sy = Math.floor(sy); if (!walk(G.get(sx, sy))) return { seen, n: 0, dist };
     q[t++] = sy * N + sx; seen[sy * N + sx] = 1; dist[sy * N + sx] = 0;
-    while (h < t) { const i = q[h++], x = i % N, y = (i / N) | 0; n++; for (let d = 0; d < 4; d++) { const nx = x + (d === 0 ? 1 : d === 1 ? -1 : 0), ny = y + (d === 2 ? 1 : d === 3 ? -1 : 0); if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue; const j = ny * N + nx; if (seen[j] || !walk(K[j])) continue; seen[j] = 1; dist[j] = dist[i] + 1; q[t++] = j; } }
+    const LK = G.linkAt;   // tower stairs: a stair cell also leads to its partner on another floor
+    while (h < t) { const i = q[h++], x = i % N, y = (i / N) | 0; n++; if (LK && LK.has(i)) { const j = LK.get(i); if (!seen[j] && walk(K[j])) { seen[j] = 1; dist[j] = dist[i] + 1; q[t++] = j; } } for (let d = 0; d < 4; d++) { const nx = x + (d === 0 ? 1 : d === 1 ? -1 : 0), ny = y + (d === 2 ? 1 : d === 3 ? -1 : 0); if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue; const j = ny * N + nx; if (seen[j] || !walk(K[j])) continue; seen[j] = 1; dist[j] = dist[i] + 1; q[t++] = j; } }
     return { seen, n, dist };
   }
   // chebyshev distance (8-neighbour BFS) from every cell to the nearest cell where pred(kind) is true
@@ -199,13 +220,14 @@
   }
   const nearProt = (G, x, y, r) => { for (const p of G.prot) if (Math.hypot(x + .5 - p.x, y + .5 - p.y) < (p.r || r)) return true; return false; };
   // place obstacle cells only if every walkable tile stays connected to the entry
-  function tryPlace(G, cells, kind) {
+  function tryPlace(G, cells, kind, onPath) {
     const K = G.K, N = G.N; if (!cells.length) return false;
-    for (const i of cells) if (K[i] !== FLOOR || nearProt(G, i % N, (i / N) | 0, 3.2)) return false;
+    for (const i of cells) if ((K[i] !== FLOOR && !(onPath && K[i] === PATH)) || nearProt(G, i % N, (i / N) | 0, 3.2)) return false;
+    const was = cells.map(i => K[i]);
     let total = 0; for (let i = 0; i < N * N; i++) if (walk(K[i])) total++;
     for (const i of cells) K[i] = kind;
     if (flood(G, G.entry.x, G.entry.y).n === total - cells.length) return true;
-    for (const i of cells) K[i] = FLOOR; return false;
+    cells.forEach((i, k) => K[i] = was[k]); return false;
   }
   function scatter(G, L, d) {
     const N = G.N, K = G.K, rng = G.rng, pv = (k, def) => L[k] !== undefined ? L[k] : def;
@@ -421,6 +443,114 @@
     sc.rocks = ST.sc.rocks || 0; scatter(G, Ls, sc);
     G.nodes = nodes;
   }
+
+  // ------------------------------------------------------------------------------------------------ tower (office block)
+  // layout:{ type:'tower', floors:4, floor:24 }  Square floors laid out far apart on one map (void between them, so no floor can see
+  // another) and joined by STAIRS: G.links = [{a:{x,y,up:true,f}, b:{x,y,up:false,f}}] -- standing on a stair + interact moves you to
+  // its partner. Floor 0 holds the entry, the top floor the boss + exit. Each floor is split BSP-style into offices / server rooms.
+  const towerN = L => { const S = L.floor || 24, nf = clamp(L.floors || 4, 2, 4), cols = nf > 2 ? 2 : nf; return clamp(cols * S + (cols - 1) * 16 + 14, 40, 128); };
+  GEN.tower = (G, L) => {
+    const N = G.N, rng = G.rng, S = L.floor || 24, nf = clamp(L.floors || 4, 2, 4), gap = 16, o = 7, K = G.K;
+    const pos = [[0, 0], [1, 0], [1, 1], [0, 1]].slice(0, nf).map(([c, r]) => [o + c * (S + gap), o + r * (S + gap)]);
+    G.links = []; G.floors = []; const ob = [], carpet = [];
+    pos.forEach(([x0, y0], f) => {
+      const x1 = x0 + S - 1, y1 = y0 + S - 1, top = f === nf - 1; G.rect(x0 + 1, y0 + 1, x1 - 1, y1 - 1, FLOOR); G.floors.push({ x0, y0, x1, y1 });
+      // BSP offices: a wall line with 1-2 doorways per split; the top floor is one open boardroom ringed by pillars
+      const split = (ax, ay, bx, by, d) => { const w = bx - ax + 1, h = by - ay + 1; if (d > 3 || (w < 13 && h < 13) || top) return leaf(ax, ay, bx, by);
+        const vert = w > h ? true : w < h ? false : rng() < .5;
+        if (vert) { const sx = ax + 5 + ((rng() * (w - 10)) | 0); const doors = []; for (let k = 0; k < 1 + (h > 14 ? 1 : 0); k++) doors.push(ay + 2 + ((rng() * (h - 5)) | 0));
+          for (let y = ay; y <= by; y++) if (!doors.some(dy => y >= dy && y < dy + 3)) G.set(sx, y, WALL); split(ax, ay, sx - 1, by, d + 1); split(sx + 1, ay, bx, by, d + 1); }
+        else { const sy = ay + 5 + ((rng() * (h - 10)) | 0); const doors = []; for (let k = 0; k < 1 + (w > 14 ? 1 : 0); k++) doors.push(ax + 2 + ((rng() * (w - 5)) | 0));
+          for (let x = ax; x <= bx; x++) if (!doors.some(dx => x >= dx && x < dx + 3)) G.set(x, sy, WALL); split(ax, ay, bx, sy - 1, d + 1); split(ax, sy + 1, bx, by, d + 1); } };
+      const leaf = (ax, ay, bx, by) => { const w = bx - ax + 1, h = by - ay + 1, kind = top ? 'board' : pk(['servers', 'servers', 'desks', 'desks', 'open'], rng);
+        if (kind === 'servers') { for (let y = ay + 2; y <= by - 2; y += 3) { const cells = []; for (let x = ax + 2; x <= bx - 2; x++) if ((x - ax) % 6 !== 4) cells.push(y * N + x); if (cells.length > 1) ob.push({ cells, kind: LOW }); } }
+        else if (kind === 'desks') { for (let y = ay + 2; y <= by - 2; y += 3) for (let x = ax + 2; x <= bx - 3; x += 4) ob.push({ cells: [y * N + x, y * N + x + 1], kind: LOW }); }
+        else if (kind === 'board') { const cx = (ax + bx) / 2, cy = (ay + by) / 2; for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; ob.push({ cells: [cellAt(G, cx + Math.cos(a) * (w * .36), cy + Math.sin(a) * (h * .36))], kind: ROCK }); } }
+        if (kind !== 'board') carpet.push([ax + 1, ay + ((h / 2) | 0), bx - 1]);   // a strip of carpet through each office (laid after the furniture)
+      };
+      split(x0 + 1, y0 + 1, x1 - 1, y1 - 1, 0);
+    });
+    // stairs: floor f's UP stair in a corner, floor f+1's DOWN stair in a corner; the two never share a corner on a floor
+    const corner = (f, c) => { const F = G.floors[f], m = 2.5; return { x: c & 1 ? F.x1 - m : F.x0 + 1 + m, y: c & 2 ? F.y1 - m : F.y0 + 1 + m }; };
+    let down = (rng() * 4) | 0; const downs = [down];
+    for (let f = 0; f < nf - 1; f++) { const up = (down + 1 + ((rng() * 3) | 0)) & 3, nd = (rng() * 4) | 0, a = Object.assign(corner(f, up), { up: true, f }), b = Object.assign(corner(f + 1, nd), { up: false, f: f + 1 });
+      G.links.push({ a, b }); down = nd; downs.push(nd); }
+    const clearAt = p => { G.disc(p.x, p.y, 2.2, FLOOR); G.prot.push(P(p.x, p.y, 3)); };
+    for (const l of G.links) { clearAt(l.a); clearAt(l.b); }
+    const F0 = G.floors[0], FT = G.floors[nf - 1];
+    G.entry = corner(0, downs[0]); clearAt(G.entry);
+    G.boss = { x: (FT.x0 + FT.x1) / 2 + .5, y: (FT.y0 + FT.y1) / 2 + .5 }; G.exit = corner(nf - 1, (downs[nf - 1] + 2) & 3); clearAt(G.exit); G.prot.push(P(G.boss.x, G.boss.y, 3));
+    // link lookup for flood(): cell index -> partner cell index
+    G.linkAt = new Map(); const ci = p => Math.floor(p.y) * N + Math.floor(p.x); for (const l of G.links) { G.linkAt.set(ci(l.a), ci(l.b)); G.linkAt.set(ci(l.b), ci(l.a)); }
+    for (const q of ob) if (q.cells.length) tryPlace(G, q.cells, q.kind);
+    for (const [ax, y, bx] of carpet) G.rect(ax, y, bx, y, PATH, FLOOR);
+    G.chest = []; for (let f = 0; f < nf - 1; f++) if (rng() < .7) { const F = G.floors[f]; G.chest.push({ x: (F.x0 + F.x1) / 2 + (rng() - .5) * 6, y: (F.y0 + F.y1) / 2 + (rng() - .5) * 6 }); }
+  };
+
+
+  // ------------------------------------------------------------------------------------------------ suburb (street grid)
+  // layout:{ type:'suburb', block:14 }  Streets (path) on a grid, every block a pair of houses (wall) on lawns (floor) behind
+  // low fences; a few streets are barricaded so the way across the neighbourhood winds. Entry at one corner, exit at the opposite.
+  GEN.suburb = (G, L) => {
+    const N = G.N, rng = G.rng, B = L.block || 16, sw = 4, m = 5, K = G.K, n = Math.max(2, Math.floor((N - 2 * m - sw) / B)), span = n * B + sw, o = Math.floor((N - span) / 2);
+    G.rect(o - 1, o - 1, o + span, o + span, FLOOR);
+    const lines = []; for (let k = 0; k <= n; k++) lines.push(o + k * B);
+    for (const c of lines) { G.rect(c, o, c + sw - 1, o + span - 1, PATH); G.rect(o, c, o + span - 1, c + sw - 1, PATH); }
+    const ob = [];
+    for (let bj = 0; bj < n; bj++) for (let bi = 0; bi < n; bi++) {
+      const x0 = lines[bi] + sw, y0 = lines[bj] + sw, x1 = lines[bi + 1] - 1, y1 = lines[bj + 1] - 1, w = x1 - x0 + 1, h = y1 - y0 + 1;
+      if (rng() < .06) continue;   // an empty lot / park
+      const two = w >= 11 && rng() < .4, hw = two ? Math.floor((w - 4) / 2) : Math.min(7, w - 4), hh = Math.min(6, h - 5);
+      for (let k = 0; k < (two ? 2 : 1); k++) { const hx = x0 + 1 + k * (hw + 2) + (two ? 0 : ((w - hw) >> 1) - 1), hy = y0 + 1 + ((rng() * Math.max(1, h - hh - 2)) | 0); G.rect(hx, hy, hx + hw - 1, hy + hh - 1, WALL); }
+      // a back fence with a gap
+      const fy = y1, cells = []; const gap = x0 + 1 + ((rng() * (w - 3)) | 0); for (let x = x0; x <= x1; x++) if (x < gap || x > gap + 1) cells.push(fy * N + x); if (rng() < .7) ob.push({ cells, kind: LOW });
+    }
+    G.entry = { x: lines[0] + sw / 2, y: lines[0] + sw / 2 }; const e = lines[n] + sw / 2; G.exit = { x: e, y: e }; G.boss = { x: e - 3, y: e - 3 };
+    G.prot.push(P(G.entry.x, G.entry.y, 4), P(G.exit.x, G.exit.y, 4));
+    // barricades: plug a few street stretches between intersections (only where it keeps everything connected)
+    for (let t = 0, b = 0; t < 40 && b < n + 1; t++) { const hz = rng() < .5, k = (rng() * (n + 1)) | 0, seg = (rng() * n) | 0, c = lines[k], a = lines[seg] + sw + ((B - sw) >> 1), cells = [];
+      for (let q = 0; q < sw; q++) cells.push(hz ? (c + q) * N + a : a * N + c + q); if (tryPlace(G, cells, LOW, true)) b++; }
+    for (const q of ob) tryPlace(G, q.cells, q.kind);
+    // parked / wrecked cars along the streets
+    for (let t = 0; t < n * n * 2; t++) { const c = lines[(rng() * (n + 1)) | 0] + (rng() < .5 ? 0 : sw - 1), a = o + 2 + ((rng() * (span - 4)) | 0), i = rng() < .5 ? a * N + c : c * N + a; tryPlace(G, [i], ROCK, true); }
+    G.chest = [];
+  };
+  // ------------------------------------------------------------------------------------------------ lanes (assembly line)
+  // layout:{ type:'lanes', lane:4.6, sep:3.4, cross:5, debris:4 }  Two parallel lanes (conveyor 'path' down the middle) snake across the
+  // map in three legs; X-shaped crossovers join them every so often and debris (low rubble) chokes one lane between crossovers, so the
+  // route keeps switching sides:   ===x=====x=====   (debris marked #)
+  //                                =#=x==#==x====
+  GEN.lanes = (G, L) => {
+    const N = G.N, rng = G.rng, lw = L.lane || 4.6, sep = L.sep || 3.4, off = (lw + sep) / 2, m = off + lw / 2 + 5;
+    const flip = rng() < .5, a = m, b = N - m, P0 = [[a, a], [b, a], [b, b], [a, b]], pts = flip ? P0.map(([x, y]) => [y, x]) : P0;
+    // sample the spine every half tile: position, tangent, cumulative length
+    const sp = []; let len = 0;
+    for (let i = 0; i < pts.length - 1; i++) { const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d * 2), tx = (x1 - x0) / d, ty = (y1 - y0) / d;
+      for (let k = 0; k < n; k++) { const t = k / n; sp.push({ x: x0 + (x1 - x0) * t, y: y0 + (y1 - y0) * t, tx, ty, s: len + d * t }); } len += d; }
+    sp.push({ x: pts[pts.length - 1][0], y: pts[pts.length - 1][1], tx: sp[sp.length - 1].tx, ty: sp[sp.length - 1].ty, s: len });
+    const lane = (q, side) => ({ x: q.x - q.ty * off * side, y: q.y + q.tx * off * side });
+    for (const q of sp) for (const sd of [-1, 1]) { const c = lane(q, sd); G.disc(c.x, c.y, lw / 2, FLOOR); }
+    // corners: fill the elbow so both lanes turn cleanly
+    for (let i = 1; i < pts.length - 1; i++) G.disc(pts[i][0], pts[i][1], off - .3, FLOOR);
+    const at = s => sp[Math.min(sp.length - 1, Math.max(0, Math.round(s * 2)))];
+    // crossovers (an X between the lanes) every ~len/(cross+1); debris blocks one lane in each stretch between them, alternating
+    const nc = L.cross || clamp(Math.round(len / 22), 3, 8), step = len / (nc + 1), cr = [];
+    for (let i = 1; i <= nc; i++) { const s0 = step * i + (rng() - .5) * step * .3, q0 = at(s0 - 2.4), q1 = at(s0 + 2.4); cr.push(s0);
+      const A0 = lane(q0, -1), B0 = lane(q0, 1), A1 = lane(q1, -1), B1 = lane(q1, 1); G.line(A0.x, A0.y, B1.x, B1.y, 2.6, FLOOR); G.line(B0.x, B0.y, A1.x, A1.y, 2.6, FLOOR); }
+    // conveyors down each lane
+    for (const q of sp) for (const sd of [-1, 1]) { const c = lane(q, sd); G.disc(c.x, c.y, .7, PATH, 0, FLOOR); }
+    // start + end bays span both lanes
+    const S0 = sp[0], S1 = sp[sp.length - 1]; G.disc(S0.x, S0.y, off + lw / 2, FLOOR); G.disc(S1.x + S1.tx * 2, S1.y + S1.ty * 2, off + lw / 2 + 1.5, FLOOR);
+    G.entry = { x: S0.x - S0.tx * 1, y: S0.y - S0.ty * 1 }; G.boss = { x: S1.x + S1.tx * 2, y: S1.y + S1.ty * 2 }; G.exit = { x: S1.x + S1.tx * 4, y: S1.y + S1.ty * 4 };
+    G.prot.push(P(G.entry.x, G.entry.y, 4), P(G.boss.x, G.boss.y, 3), P(G.exit.x, G.exit.y, 3));
+    // debris: in each stretch between crossovers (and before the first / after the last) choke one lane, alternating sides
+    const marks = [4].concat(cr, [len - 4]); let side = rng() < .5 ? 1 : -1; const nd = L.debris !== undefined ? L.debris : marks.length - 1;
+    for (let i = 0; i < marks.length - 1 && i < nd; i++) { const s = (marks[i] + marks[i + 1]) / 2, q = at(s), c = lane(q, side), cells = [];
+      for (let y = Math.floor(c.y - lw); y <= c.y + lw; y++) for (let x = Math.floor(c.x - lw); x <= c.x + lw; x++) { if (!G.inb(x, y)) continue; const dx = x + .5 - c.x, dy = y + .5 - c.y, along = dx * q.tx + dy * q.ty, across = -dx * q.ty + dy * q.tx;
+        if (Math.abs(along) < 1.1 && Math.abs(across) < lw / 2 + .6 && walk(G.K[y * N + x])) cells.push(y * N + x); }
+      for (const ci of cells) G.K[ci] = LOW; side = -side; }
+    G.chest = []; G.lanes = { sp, off };
+  };
   GEN.composite = composite;
 
   // ------------------------------------------------------------------------------------------------ plan layouts
@@ -478,17 +608,50 @@
       rectC(G, x, y, hw, hh); const L2 = along ? hw : hh, o = Math.max(2, (along ? hh : hw) - 2);
       for (let k = -L2 + 2; k <= L2 - 2; k += 3) for (const sd of [-1, 1]) ob.push({ cells: [along ? (Y + sd * o) * N + X + k : (Y + k) * N + X + sd * o], kind: ROCK });
       rd.push(() => along ? G.rect(X - hw + 1, Y - 1, X + hw - 1, Y, PATH, FLOOR) : G.rect(X - 1, Y - hh + 1, X, Y + hh - 1, PATH, FLOOR)); } },
+
+    // ---- rooms added with acts 3-5 ----
+    // a highway overpass: a trench (the lower lanes, far below = pit) cuts across the road; one bridge carries the road over it
+    overpass: { ext: r => r + 1.2, f: (G, x, y, r, rng, ob, dir, s, rd) => { G.disc(x, y, r, FLOOR, .6); const N = G.N, dx = dir.x, dy = dir.y, cells = [], br = [];
+      for (let j = Math.floor(y - r - 2); j <= y + r + 2; j++) for (let i = Math.floor(x - r - 2); i <= x + r + 2; i++) { if (!G.inb(i, j)) continue; const px = i + .5 - x, py = j + .5 - y, u = px * dx + py * dy, v = -px * dy + py * dx;
+        if (Math.abs(u) < 1.7 && Math.abs(v) < r + 2) (Math.abs(v) < 2.1 ? br : cells).push(j * N + i); }
+      rd.push(() => { for (const i of br) G.K[i] = PATH; for (const i of cells) if (G.K[i] === FLOOR || G.K[i] === WALL) G.K[i] = PIT; }); } },
+    // a pile-up: wrecked cars (rocks) and twisted rubble (lows) to weave between
+    wreckyard: { ext: r => r + 1.2, f: (G, x, y, r, rng, ob) => { G.disc(x, y, r, FLOOR, 1); const N = G.N;
+      for (let k = 0; k < Math.round(r * 1.6); k++) { const a = rng() * 6.283, d = r * (.2 + .7 * rng()), cx = x + Math.cos(a) * d, cy = y + Math.sin(a) * d, i = cellAt(G, cx, cy);
+        ob.push(rng() < .55 ? { cells: [i], kind: ROCK } : { cells: rng() < .5 ? [i, i + 1] : [i, i + N], kind: LOW }); } } },
+    // a half-dry reef: a water pool in the middle crossed by two plank docks (path), a walkable rim of dried coral around it
+    docks: { ext: r => r + 1.4, f: (G, x, y, r, rng, ob, dir, s, rd) => { G.disc(x, y, r, FLOOR, 1.1); const N = G.N, dx = dir.x, dy = dir.y, wat = [], plank = [], rot = rng() * .6 - .3, ca = Math.cos(rot), sa = Math.sin(rot);
+      for (let j = Math.floor(y - r); j <= y + r; j++) for (let i = Math.floor(x - r); i <= x + r; i++) { if (!G.inb(i, j)) continue; const px = i + .5 - x, py = j + .5 - y, d = Math.hypot(px, py); if (d > r * .78 + (vn(i * .6, j * .6) - .5) * 1.4) continue;
+        const ux = dx * ca - dy * sa, uy = dx * sa + dy * ca, u = px * ux + py * uy, v = -px * uy + py * ux; (Math.abs(v) < 1.2 || Math.abs(u) < 1.2 ? plank : wat).push(j * N + i); }
+      rd.push(() => { for (const i of wat) if (G.K[i] === FLOOR) G.K[i] = PIT; for (const i of plank) if (walk(G.K[i])) G.K[i] = PATH; }); } },
+    // a banquet hall: long tables in rows down a carpeted room, an aisle left where the spine runs through
+    banquet: { ext: r => r * 1.4, f: (G, x, y, r, rng, ob, dir, s, rd) => { const along = Math.abs(dir.x) >= Math.abs(dir.y), hw = Math.round(r * 1.15), hh = Math.round(r * .95), X = Math.floor(x), Y = Math.floor(y), N = G.N;
+      rectC(G, x, y, hw, hh);
+      if (along) { for (let gy = -hh + 2; gy <= hh - 2; gy += 3) { if (Math.abs(gy) < 2) continue; for (let gx = -hw + 3; gx <= hw - 8; gx += 8) { const c = []; for (let k = 0; k < 5; k++) c.push((Y + gy) * N + X + gx + k); ob.push({ cells: c, kind: LOW }); } } }
+      else { for (let gx = -hw + 2; gx <= hw - 2; gx += 3) { if (Math.abs(gx) < 2) continue; for (let gy = -hh + 3; gy <= hh - 8; gy += 8) { const c = []; for (let k = 0; k < 5; k++) c.push((Y + gy + k) * N + X + gx); ob.push({ cells: c, kind: LOW }); } } }
+      rd.push(() => along ? G.rect(X - hw + 1, Y - 1, X + hw - 1, Y, PATH, FLOOR) : G.rect(X - 1, Y - hh + 1, X, Y + hh - 1, PATH, FLOOR)); } },
+    // a floating island: ragged rim, a few boulders / trees
+    isle: { ext: r => r + 1.6, f: (G, x, y, r, rng, ob) => { G.disc(x, y, r, FLOOR, 1.5); for (let k = 0; k < 3; k++) { const a = rng() * 6.283, d = r * (.3 + .4 * rng()); ob.push({ cells: [cellAt(G, x + Math.cos(a) * d, y + Math.sin(a) * d)], kind: ROCK }); } } },
   };
   // corridor kinds: wig = how much the heading wanders per tile, noise = edge wobble, road = draw a road / carpet down the middle
-  const CORR = { path: { w: 4, wig: .09, noise: 1, road: 1 }, tunnel: { w: 3.6, wig: .16, noise: .8, road: 0 }, field: { w: 14, wig: .04, noise: 2.6, road: 1 }, hall: { w: 3, wig: 0, noise: 0, road: 1 } };
+  const CORR = { path: { w: 4, wig: .09, noise: 1, road: 1 }, tunnel: { w: 3.6, wig: .16, noise: .8, road: 0 }, field: { w: 14, wig: .04, noise: 2.6, road: 1 }, hall: { w: 3, wig: 0, noise: 0, road: 1 }, skybridge: { w: 3.2, wig: .05, noise: 0, road: 1, sky: 1 } };   // skybridge: open sky (pit) on both sides
   const ROOMSETS = { path: ['clearing', 'clearing', 'grove', 'pond', 'blobs', 'crescent', 'ring'], cave: ['cavern', 'cavern', 'blobs', 'pond', 'ring', 'crescent'], rooms: ['hall', 'court', 'cross', 'octo', 'cover', 'vault'], open: ['clearing', 'grove', 'pond', 'blobs'] };
+  // the Basin's washed-up start: a lakeshore dead end. Open water fills the back of the room (away from the way on) and spills out past
+  // it into the surrounding banks (only over wall, never over a path); the entry sits on the sand right at the waterline.
+  ROOM.shore = { ext: r => r + 2.4, f: (G, x, y, r, rng, ob, dir, s, rd) => { const d = dir || { x: 1, y: 0 };
+    G.disc(x, y, r, FLOOR, 1.3);
+    G.disc(x - d.x * r * .85, y - d.y * r * .85, r * .72, PIT, 1.1);   // the water's edge, inside the room
+    const far = [[1.7, 1.15], [2.4, 1.3]], side = rng() < .5 ? 1 : -1;
+    rd.push(() => { for (const [o, rr] of far) G.disc(x - d.x * r * o, y - d.y * r * o, r * rr, PIT, 1.6, WALL);
+      G.disc(x - d.x * r * 1.2 - d.y * r * .9 * side, y - d.y * r * 1.2 + d.x * r * .9 * side, r * .8, PIT, 1.4, WALL); });
+    G.entryAt = { x: x + d.x * r * .25, y: y + d.y * r * .25 }; } };
   const SHAPE_POOL = { path: ['winding', 'winding', 'loop', 'lakeside'], open: ['open', 'open', 'lakeside', 'loop'], rooms: ['halls', 'halls', 'grid', 'loop'], cave: ['cave', 'cave', 'loop'] };
   // shape -> { route, plan, spurs, corr }. Shapes fill an AREA BUDGET (~ the walkable area the old generator gave a map of this size,
   // which the xp / density curves were tuned on), so a zone is as long as before whatever its shape.
   const segArea = s => s.k === 'room' ? Math.PI * Math.pow((ROOM[s.shape] || ROOM.clearing).ext(s.r || 4) * .8, 2) : (s.len || 10) * (s.w || (CORR[s.k] || CORR.path).w) * (s.n || 1);
   const planArea = plan => plan.reduce((t, s) => t + segArea(s), 0);
   const budget = N => .37 * N * N;
-  const fillPlan = (plan, target, pair, last, max = 14) => { for (let i = 0; i < max && planArea(plan) + segArea(last) < target; i++) plan.push(...pair(i)); plan.push(...[].concat(last)); return plan; };
+  const fillPlan = (plan, target, pair, last, max = 28) => { for (let i = 0; i < max && planArea(plan) + segArea(last) < target; i++) plan.push(...pair(i)); plan.push(...[].concat(last)); return plan; };
   const SHAPES = {
     winding(L, N, rng) { const set = ROOMSETS[L.type] || ROOMSETS.path, last = [{ k: 'path', len: 8, w: 4 }, { k: 'room', shape: 'clearing', r: 5.4 }];
       const plan = fillPlan([{ k: 'room', shape: 'clearing', r: 3 }], budget(N), () => [{ k: 'path', len: 9 + rng() * 9, w: 3.6 + rng() * 1.8 }, { k: 'room', shape: pk(set, rng), r: 3.6 + rng() * 2.2 }], last[1]);
@@ -497,8 +660,13 @@
       const pair = () => [{ k: 'path', len: 8 + rng() * 8, w: 4 + rng() * 1.4 }, { k: 'room', shape: pk(set, rng), r: 3.6 + rng() * 2 }];
       const plan = fillPlan([{ k: 'room', shape: 'clearing', r: 3 }], (T - segArea(lake)) / 2, pair, [{ k: 'path', len: 9, w: 4.5 }, lake], 6);
       fillPlan(plan, T, pair, [{ k: 'path', len: 8, w: 4 }, { k: 'room', shape: 'clearing', r: 5.4 }], 6); return { route: 'wind', spurs: 2, plan }; },
-    open(L, N, rng) { const w = clamp(N * .24, 12, 19), T = budget(N);
-      return { route: 'wind', spurs: 1, scale: 1.6, plan: [{ k: 'room', shape: 'clearing', r: 3.5 }, { k: 'field', len: clamp((T - 150) / (w * .9), 20, N * 2.2), w }, { k: 'room', shape: 'clearing', r: 6 }] }; },
+    // open: 3-4 huge overlapping rectangles in a diagonal row; enter in the far corner of the first, leave from the far corner of the last
+    open(L, N, rng) { return { direct: expanse, grow: L.grow || 1.12, name: 'open' }; },
+    // field: the older open shape (one long wide winding field)
+    field(L, N, rng) { const w = clamp(N * .24, 12, 19), T = budget(N), len = clamp((T - 150) / (w * .9), 20, N * 2.2), n = Math.max(1, Math.ceil(len / (N * .5)));
+      // the field is split into pieces so the spine can bend: one straight 150-tile field never fit a big map (plan failed -> an empty map)
+      const fields = []; for (let i = 0; i < n; i++) fields.push({ k: 'field', len: len / n, w });
+      return { route: 'wind', spurs: 1, scale: 1.6, plan: [{ k: 'room', shape: 'clearing', r: 3.5 }, ...fields, { k: 'room', shape: 'clearing', r: 6 }] }; },
     halls(L, N, rng) { return { route: 'wind', spurs: L.spurs !== undefined ? L.spurs : 3,
       plan: fillPlan([{ k: 'room', shape: 'hall', r: 3.6 }], budget(N), () => [{ k: 'hall', len: 6 + rng() * 9, w: 3, n: rng() < .3 ? 2 : 1 }, { k: 'room', shape: pk(ROOMSETS.rooms, rng), r: 4 + rng() * 1.8 }], [{ k: 'hall', len: 7, w: 3 }, { k: 'room', shape: 'hall', r: 5.2 }]) }; },
     cave(L, N, rng) { return { route: 'wind', spurs: 3,
@@ -515,7 +683,9 @@
 
   // grow a self-avoiding spine through the map, segment by segment. -> {pts, rooms} or {fail, done}
   function windSpine(N, plan, rng, GAP) {
-    const pts = [], rooms = [], links = []; let x, y, a; { const c = (rng() * 4) | 0, m = 6 + rng() * 3; x = c & 1 ? N - m : m; y = c & 2 ? N - m : m; if (rng() < .5) { if (rng() < .5) x = N / 2 + (rng() - .5) * N * .5; else y = N / 2 + (rng() - .5) * N * .5; } a = Math.atan2(N / 2 - y, N / 2 - x) + (rng() - .5) * 1.2; }
+    const pts = [], rooms = [], links = []; let x, y, a; { const c = (rng() * 4) | 0, m = 6 + rng() * 3; x = c & 1 ? N - m : m; y = c & 2 ? N - m : m; if (rng() < .5) { if (rng() < .5) x = N / 2 + (rng() - .5) * N * .5; else y = N / 2 + (rng() - .5) * N * .5; } a = Math.atan2(N / 2 - y, N / 2 - x) + (rng() - .5) * 1.2;
+      const mhw = Math.max(0, ...plan.map(s => s.k === 'room' ? 0 : segHW(s))) + 5; if (mhw > 9) { x = clamp(x, mhw, N - mhw); y = clamp(y, mhw, N - mhw); }
+      if (plan[0].shape === 'shore') { const back = (plan[0].r || 7) * 2.1; x = clamp(x + Math.cos(a) * back, back, N - back); y = clamp(y + Math.sin(a) * back, back, N - back); } }   // leave room behind for the lake   // wide fields can't start hugging the edge
     const inB = (px, py, m) => px >= m && py >= m && px <= N - m && py <= N - m;
     const clear = (px, py, hw, skipFrom, skipRoom) => { for (let i = 0; i < skipFrom; i++) { const q = pts[i]; if (Math.hypot(px - q.x, py - q.y) < hw + q.hw + GAP) return false; }
       for (let i = 0; i < rooms.length; i++) { if (i === skipRoom) continue; const q = rooms[i]; if (Math.hypot(px - q.x, py - q.y) < hw + q.ext + GAP) return false; } return true; };
@@ -562,6 +732,36 @@
       rooms.push({ x: c + Math.cos(t) * r, y: c + Math.sin(t) * r, ext, s: Object.assign({}, sg, { r: Math.min(sg.r, R * .38) }), si: i, dir: { x: -Math.sin(t), y: Math.cos(t) }, out: { x: Math.cos(t), y: Math.sin(t) } }); });
     return { pts, rooms, loop: { c, R: rad, inner: R * (1 - 2 * ecc) - .07 * R } }; }
 
+  // big open areas ("several very large overlapping squaretangles forming a general path"): paints the grid directly, no spine
+  function expanse(G, L) {
+    const N = G.N, rng = G.rng, m = 4, k = L.blocks || (N >= 74 ? 4 : 3), fx = rng() < .5, fy = rng() < .5, rects = [], ob = [];
+    const X = (u, v) => ({ x: fx ? N - u : u, y: fy ? N - v : v });   // work in a frame where the row runs top-left -> bottom-right
+    for (let i = 0; i < k; i++) { const t = i / (k - 1), big = N * (k === 3 ? .5 : .42), small = N * (k === 3 ? .36 : .31);
+      let w = big * (.9 + .2 * rng()), h = small * (.88 + .24 * rng()); if (i % 2) [w, h] = [h, w];
+      const j = (i > 0 && i < k - 1) ? (rng() - .5) * N * .14 : 0;   // middle blocks wander off the diagonal a bit
+      let cu = m + w / 2 + t * (N - 2 * m - w) + j, cv = m + h / 2 + t * (N - 2 * m - h) - j;
+      cu = clamp(cu, m + w / 2, N - m - w / 2); cv = clamp(cv, m + h / 2, N - m - h / 2); rects.push({ cu, cv, w, h }); }
+    for (let i = 0; i < k; i++) { const R = rects[i], sd = 11 + i * 17.3;
+      for (let v = Math.floor(R.cv - R.h / 2 - 3); v <= R.cv + R.h / 2 + 3; v++) for (let u = Math.floor(R.cu - R.w / 2 - 3); u <= R.cu + R.w / 2 + 3; u++) {
+        const d = Math.max(Math.abs(u + .5 - R.cu) - R.w / 2, Math.abs(v + .5 - R.cv) - R.h / 2), wob = (vn(u * .23 + sd, v * .23 - sd) - .5) * 4.2 + (vn(u * .7 + sd, v * .7) - .5) * 1.2;
+        if (d + wob < 0) { const q = X(u + .5, v + .5); G.set(Math.floor(q.x), Math.floor(q.y), FLOOR); } } }
+    for (let i = 1; i < k; i++) { const a = X(rects[i - 1].cu, rects[i - 1].cv), b = X(rects[i].cu, rects[i].cv); G.line(a.x, a.y, b.x, b.y, 7, FLOOR); }   // overlaps never pinch shut
+    const r0 = rects[0], rl = rects[k - 1], ins = 3.6;
+    G.entry = X(r0.cu - r0.w / 2 + ins, r0.cv - r0.h / 2 + ins); G.exit = X(rl.cu + rl.w / 2 - ins, rl.cv + rl.h / 2 - ins);
+    G.boss = X(rl.cu + (rl.w / 2 - ins) * .35, rl.cv + (rl.h / 2 - ins) * .35);
+    G.disc(G.entry.x, G.entry.y, 3, FLOOR); G.disc(G.exit.x, G.exit.y, 2.6, FLOOR);
+    G.prot.push(P_(G.entry.x, G.entry.y, 3.5), P_(G.exit.x, G.exit.y, 3), P_(G.boss.x, G.boss.y, 2.5));
+    // landmarks inside the blocks: a pond or a copse or a stone ring per block, then the usual scatter
+    for (let i = 0; i < k; i++) { const R = rects[i]; for (let n = 0; n < 2; n++) { const q = X(R.cu + (rng() - .5) * R.w * .55, R.cv + (rng() - .5) * R.h * .55), roll = rng();
+      if (roll < .4) ob.push({ cells: cellsDisc(G, q.x, q.y, 1.6 + rng() * 1.6, 1), kind: PIT });
+      else if (roll < .75) for (let c = 0; c < 3 + ((rng() * 3) | 0); c++) ob.push({ cells: cellsDisc(G, q.x + (rng() - .5) * 4, q.y + (rng() - .5) * 4, .9 + rng() * .9, .6), kind: WALL });
+      else for (let c = 0; c < 6; c++) { const a = c / 6 * 6.283; ob.push({ cells: cellsDisc(G, q.x + Math.cos(a) * 3.2, q.y + Math.sin(a) * 3.2, .55, 0), kind: ROCK }); } } }
+    for (const o of ob) if (o.cells.length) tryPlace(G, o.cells, o.kind);
+    if (L.road !== 0) { const pts = [G.entry, ...rects.map(R => X(R.cu, R.cv)), G.exit]; for (let i = 1; i < pts.length; i++) G.curve(pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y, (rng() - .5) * .3, 1.2, PATH, FLOOR); }
+    const s = (N / 48) * (N / 48), Ls = Object.assign({}, L); for (const key of ['clumps', 'pits', 'lows']) if (L[key] !== undefined) Ls[key] = Math.round(L[key] * s * .6);
+    scatter(G, Ls, { clumps: Math.round(4 * s), pits: Math.round(2 * s), lows: Math.round(4 * s), rocks: .025 });
+    G.nodes = rects.map(R => { const q = X(R.cu, R.cv); return { x: q.x, y: q.y, piece: 'field', R: Math.min(R.w, R.h) / 2 }; });
+  }
   function planLayout(G, L, P) {
     const N = G.N, rng = G.rng, ob = [], rd = [], GAP = 2.6;
     let sp = null;
@@ -576,7 +776,8 @@
       if (n > 1) { const env = Math.min(1, q.f * (s.len || 10) / 3, (1 - q.f) * (s.len || 10) / 3 + .001), off = (w / 2 + (s.sep || 2.5) / 2) * Math.max(0, env), nx = -Math.sin(q.a), ny = Math.cos(q.a);
         for (const sg of [-1, 1]) { const px = q.x + nx * off * sg, py = q.y + ny * off * sg; G.disc(px, py, w / 2, FLOOR, 0); if (c.road) rd.push(() => G.disc(px, py, .5, PATH, 0, FLOOR)); } }
       else { G.disc(q.x, q.y, w / 2, FLOOR, c.noise); G.disc(q.x, q.y, Math.max(1.3, w / 2 - c.noise), FLOOR, 0);   // noise never pinches a corridor shut
-        if (c.road && s.k !== 'field') rd.push(() => G.disc(q.x, q.y, s.k === 'hall' ? .5 : .85, PATH, 0, FLOOR)); }
+        if (c.road && s.k !== 'field') rd.push(() => G.disc(q.x, q.y, s.k === 'hall' || c.sky ? .5 : .85, PATH, 0, FLOOR));
+        if (c.sky) rd.push(() => G.disc(q.x, q.y, w / 2 + 3.5, PIT, 0, WALL)); }
     }
     for (const [x0, y0, x1, y1] of sp.links || []) G.line(x0, y0, x1, y1, 3, FLOOR);   // room centre <-> corridor mouth
     if (sp.loop && P.core !== 'wall') { const L0 = sp.loop, rr = L0.inner - (P.w || 4) / 2 - 3.2; if (rr > 3) ob.push({ cells: cellsDisc(G, L0.c, L0.c, rr, 1.4), kind: PIT }); }
@@ -585,7 +786,7 @@
     for (const r of rooms) { const R0 = ROOM[r.s.shape] || ROOM.clearing; R0.f(G, r.x, r.y, r.s.r || 4, rng, ob, r.dir, r.s, rd); }
     // entry / boss / exit
     const first = rooms.find(r => r.si === 0), last = P.route === 'loop' ? rooms[Math.floor(rooms.length / 2)] : rooms.length && rooms[rooms.length - 1].si === Math.max(...rooms.map(q => q.si)) && (!pts.length || rooms[rooms.length - 1].si > pts[pts.length - 1].si) ? rooms[rooms.length - 1] : null;
-    G.entry = first ? { x: first.x, y: first.y } : { x: pts[0].x, y: pts[0].y };
+    G.entry = G.entryAt || (first ? { x: first.x, y: first.y } : { x: pts[0].x, y: pts[0].y });
     if (last) { const dir = last.out || last.dir, d = Math.min(3.2, last.ext * .55); G.boss = { x: last.x, y: last.y }; G.exit = { x: last.x + dir.x * d, y: last.y + dir.y * d }; }
     else { const q = pts[pts.length - 1], b = pts[Math.max(0, pts.length - 6)]; G.exit = { x: q.x, y: q.y }; G.boss = { x: b.x, y: b.y }; }
     G.disc(G.entry.x, G.entry.y, 2.4, FLOOR); G.disc(G.exit.x, G.exit.y, 2, FLOOR);
@@ -607,20 +808,27 @@
   }
   // which plan (if any) a layout uses: an explicit plan, a forced shape, or one rolled from the pool for the zone type
   function planFor(L, rng, N) {
+    if (L.mapdef) return null;   // drawn templates (js/terrain.js) build themselves
     if (L.classic || L.type === 'camp' || L.type === 'arena') return null;
     if (L.plan) return { route: L.route || 'wind', plan: L.plan, spurs: L.spurs || 0, core: L.core, corr: L.corr, w: L.w, name: 'plan' };
-    const pool = L.shapes || SHAPE_POOL[L.type]; if (!pool) return null;
+    let pool = L.shapes || SHAPE_POOL[L.type]; if (!pool) return null;
+    if (!L.endgame && pool.some(n => n !== 'loop')) pool = pool.filter(n => n !== 'loop');   // the O-shaped loop is endgame-map only
     const name = L.shape || pk(pool, rng); if (name === 'grid' || !SHAPES[name]) return { grid: true, name };
-    return Object.assign(SHAPES[name](L, N, rng), { name });
+    return bossRoom(Object.assign(SHAPES[name](L, N, rng), { name }), L);
   }
-  LW.Layouts_extra = { ROOM, CORR, SHAPES, SHAPE_POOL };
+  // L.bossR: the boss room gets at least this radius (map bosses are act bosses with arena-wide moves; the usual 5.4 clearing is too cramped)
+  function bossRoom(P, L) { if (!L.bossR || !P.plan) return P; const rooms = P.plan.filter(s => s.k === 'room'); if (!rooms.length) return P;
+    const b = P.route === 'loop' ? rooms[rooms.length >> 1] : rooms[rooms.length - 1], i = P.plan.indexOf(b);
+    P.plan = P.plan.slice(); P.plan[i] = Object.assign({}, b, { shape: L.bossShape || 'clearing', r: Math.max(b.r || 4, L.bossR) }); return P; }
+  LW.Layouts_extra = { ROOM, CORR, SHAPES, SHAPE_POOL, PIECE, mkGrid, flood, distMap, tryPlace, scatter, cellsDisc, walk, KI };
 
   // run a generator, verify connectivity, derive key points
   function buildLayout(def) {
     const L = Object.assign({ type: 'path', size: 44, seed: 1 }, def.layout || {}), rng = LW.RNG((L.seed | 0) * 7919 + 13);
-    let N = clamp(L.size | 0, 24, 96); const PL = planFor(L, rng, N); if (PL && PL.plan) N = clamp(PL.grow ? Math.round(N * PL.grow) : Math.max(N, planNeed(PL)), 24, 96);
+    const MAXN = L.endgame ? 168 : 128; let N = clamp(L.size | 0, 24, MAXN); if (L.type === 'tower') N = towerN(L); const PL = L.mapdef ? null : planFor(L, rng, N); if (PL && PL.direct) N = clamp(Math.round(N * (PL.grow || 1)), 24, MAXN); else if (PL && PL.plan) N = clamp(PL.grow ? Math.round(N * PL.grow) : Math.max(N, planNeed(PL)), 24, MAXN);
+    const MD = L.mapdef && LW.Terrain ? LW.Terrain.prepare(L, N) : null; if (MD) N = MD.N;   // mapdef: a drawn template (js/terrain.js)
     const G = mkGrid(N, rng);
-    if (PL && PL.plan) planLayout(G, L, PL); else if (!L.classic && STYLE[L.type]) composite(G, L, L.type); else (GEN[L.type] || GEN.path)(G, L);
+    if (MD) LW.Terrain.build(G, L, MD); else if (PL && PL.direct) PL.direct(G, L); else if (PL && PL.plan) planLayout(G, L, PL); else if (!L.classic && STYLE[L.type]) composite(G, L, L.type); else (GEN[L.type] || GEN.path)(G, L);
     if (PL) G.shape = PL.name;
     const K = G.K, cellOf = p => ({ x: Math.floor(p.x), y: Math.floor(p.y) });
     for (const p of [G.entry, G.exit]) { const c = cellOf(p); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (G.inb(c.x + dx, c.y + dy) && !walk(G.get(c.x + dx, c.y + dy))) G.set(c.x + dx, c.y + dy, FLOOR); }
@@ -630,7 +838,7 @@
     for (let i = 0; i < N * N; i++) if (walk(K[i]) && !f.seen[i]) K[i] = WALL;
     // isolated obstacles that ended up unreachable-adjacent are fine. Walls far from the playfield become void.
     const rim = L.rim || 3, DW = distMap(G, walk), DB = distMap(G, k => !walk(k));
-    for (let i = 0; i < N * N; i++) if (K[i] !== VOID && K[i] !== PIT && !walk(K[i]) && DW[i] > rim) K[i] = VOID;   // big lakes / chasms stay
+    for (let i = 0; i < N * N; i++) if (K[i] !== VOID && K[i] !== PIT && !walk(K[i]) && DW[i] > rim && !(G.keep && G.keep[i])) K[i] = VOID;   // big lakes / chasms stay
     G.DW = DW; G.DB = DB; G.L = L; G.fE = f;
     const ok = (p, cl = 1) => { const x = Math.floor(p.x), y = Math.floor(p.y); return x >= 0 && y >= 0 && x < N && y < N && walk(K[y * N + x]) && DB[y * N + x] >= cl; };
     const snap = p => { if (!p) return null; if (ok(p)) return p; let b = null, bd = 1e9; for (let i = 0; i < N * N; i++) if (walk(K[i]) && f.seen[i]) { const d = Math.hypot((i % N) + .5 - p.x, ((i / N) | 0) + .5 - p.y); if (d < bd) { bd = d; b = i; } } return b === null ? p : { x: (b % N) + .5, y: ((b / N) | 0) + .5 }; };
@@ -656,6 +864,9 @@
   LW.cam = { x: 0, y: 0 };
   const cache = []; let job = null;
 
+  // reveal the minimap around (x,y) (radius r tiles) into Z.mmSeen; cheap: only when the player moved >= 1 tile
+  World.reveal = (Z, x, y, r = 11) => { if (!Z || !Z.mmSeen) return; const q = Z.revealAt; if (q && Math.hypot(q.x - x, q.y - y) < 1) return; Z.revealAt = { x, y };
+    const g = Z.mmSeen.getContext('2d'), [mx, my] = Z.mm(x, y); g.save(); g.beginPath(); g.ellipse(mx, my, r * 2.83, r * 1.42, 0, 0, 6.2832); g.clip(); g.drawImage(Z.minimap, 0, 0); g.restore(); };
   World.beginLoad = function (def, id) {
     def = def || {}; const L = def.layout || {};
     id = id || def.id || [def.theme, L.type, L.size, L.seed].join('_');
@@ -681,32 +892,38 @@
 
   function prep(j) {
     const def = j.def, th = j.th = LW.Themes.get(def.theme), G = j.G = buildLayout(def), N = j.N = G.N, K = j.K = G.K;
-    const fs = th.frontScale !== undefined ? th.frontScale : .3;
+    const fs = G.frontScale !== undefined ? G.frontScale : th.frontScale !== undefined ? th.frontScale : .3;
+    // SKINS: cells may be shaded by another theme (a ruined log cabin in a pine wood). G.skin[i] = index into [th, ...G.skins].
+    // Every theme's ramps go into one merged table (MT stores merged ramp indices), each keeps its own shaders / heights.
+    const TH = j.TH = [th].concat((G.skins || []).map(id => LW.Themes.get(id))), SK = j.SK = G.skins && G.skins.length ? G.skin : null;
+    const RGB = j.RGB = [], EM = j.EM = []; j.RI = TH.map(t => { const m = {}; t._names.forEach((n, q) => { m[n] = RGB.length; RGB.push(t._rgb[q]); EM.push(t._em[q]); }); return m; });
+    const HS = G.HS || null, NF = G.noFront || null, KP = G.keep || null;
     const cells = j.cells = new Array(N * N), SC = j.SC = new Float32Array(N * N), FADE = j.FADE = new Float32Array(N * N), MAXH = j.MAXH = new Float32Array(N * N), OCC = j.OCC = new Uint8Array(N * N);
     const wk = (x, y) => x >= 0 && y >= 0 && x < N && y < N && walk(K[y * N + x]);
     for (let i = 0; i < N * N; i++) {
       const ix = i % N, iy = (i / N) | 0, k = K[i], w = walk(k); let front = 0, sc = 1;
-      if (k === WALL) { let d = 9; for (let a = 0; a <= 3; a++) for (let b = 0; b <= 3; b++) { if (!a && !b || Math.abs(a - b) > 1) continue; if (wk(ix - a, iy - b)) d = Math.min(d, Math.max(a, b)); } if (d <= 2) { front = 1; sc = fs; } else if (d === 3) { front = 1; sc = (fs + 1) / 2; } }
+      if (k === WALL && !(NF && NF[i])) { let d = 9; for (let a = 0; a <= 3; a++) for (let b = 0; b <= 3; b++) { if (!a && !b || Math.abs(a - b) > 1) continue; if (wk(ix - a, iy - b)) d = Math.min(d, Math.max(a, b)); } if (d <= 2) { front = 1; sc = fs; } else if (d === 3) { front = 1; sc = (fs + 1) / 2; } }
       const dist = w ? G.DB[i] : G.DW[i];
       const sm = (x, y) => x >= 0 && y >= 0 && x < N && y < N && K[y * N + x] === k;
       cells[i] = { ix, iy, kind: KN[k], k, h: hash(ix * 3 + 1, iy * 5 + 2), h2: hash(ix + 50, iy + 9), h3: hash(ix + 9, iy + 50), dist, front, same: (sm(ix - 1, iy) ? 1 : 0) | (sm(ix, iy - 1) ? 2 : 0) | (sm(ix + 1, iy) ? 4 : 0) | (sm(ix, iy + 1) ? 8 : 0), nb: (wk(ix - 1, iy) ? 1 : 0) | (wk(ix, iy - 1) ? 2 : 0) | (wk(ix + 1, iy) ? 4 : 0) | (wk(ix, iy + 1) ? 8 : 0) };
-      SC[i] = sc; FADE[i] = w ? 1 : (dist <= 2 ? 1 : clamp(1 - (dist - 2) * .2, 0, 1)) * clamp(Math.min(ix, iy, N - 1 - ix, N - 1 - iy) / 3, 0, 1);
+      SC[i] = HS ? sc * HS[i] : sc; FADE[i] = w ? 1 : (dist <= 2 ? 1 : KP && KP[i] ? clamp(1 - (dist - 5) * .07, .15, 1) : clamp(1 - (dist - 2) * .2, 0, 1)) * clamp(Math.min(ix, iy, N - 1 - ix, N - 1 - iy) / 3, 0, 1);
       OCC[i] = !w && k !== VOID && k !== PIT && dist <= 3 ? 1 : 0;
     }
-    const HF = j.HF = KN.map((n, k) => th.hgt[n] || (k === WALL ? () => 2 : k === LOW ? () => .4 : k === PIT ? () => -.5 : k === ROCK ? (x, y, c) => Pat.dome(x, y, c) : null));
-    const hgt = j.hgt = (x, y) => { const ix = Math.floor(x), iy = Math.floor(y); if (ix < 0 || iy < 0 || ix >= N || iy >= N) return 0; const i = iy * N + ix, f = HF[K[i]]; if (!f) return 0; const h = f(x, y, cells[i]) * SC[i]; return h < -1 ? -1 : h; };
+    const HFs = j.HFs = TH.map(t => KN.map((n, k) => t.hgt[n] || (k === WALL ? () => 2 : k === LOW ? () => .4 : k === PIT ? () => -.5 : k === ROCK ? (x, y, c) => Pat.dome(x, y, c) : null))), HF = HFs[0];
+    const hgt = j.hgt = SK ? (x, y) => { const ix = Math.floor(x), iy = Math.floor(y); if (ix < 0 || iy < 0 || ix >= N || iy >= N) return 0; const i = iy * N + ix, f = HFs[SK[i]][K[i]]; if (!f) return 0; const h = f(x, y, cells[i]) * SC[i]; return h < -1 ? -1 : h; }
+      : (x, y) => { const ix = Math.floor(x), iy = Math.floor(y); if (ix < 0 || iy < 0 || ix >= N || iy >= N) return 0; const i = iy * N + ix, f = HF[K[i]]; if (!f) return 0; const h = f(x, y, cells[i]) * SC[i]; return h < -1 ? -1 : h; };
     HGT = hgt; let top = 0;
-    for (let i = 0; i < N * N; i++) { if (!HF[K[i]]) { MAXH[i] = 0; continue; } const ix = i % N, iy = (i / N) | 0; let m = -9; for (let a = 0; a < 7; a++) for (let b = 0; b < 7; b++) { const h = hgt(ix + .001 + a * .1663, iy + .001 + b * .1663); if (h > m) m = h; } MAXH[i] = m > 0 ? m + .12 : m; if (MAXH[i] > top) top = MAXH[i]; }
+    for (let i = 0; i < N * N; i++) { if (!HFs[SK ? SK[i] : 0][K[i]]) { MAXH[i] = 0; continue; } const ix = i % N, iy = (i / N) | 0; let m = -9; for (let a = 0; a < 7; a++) for (let b = 0; b < 7; b++) { const h = hgt(ix + .001 + a * .1663, iy + .001 + b * .1663); if (h > m) m = h; } MAXH[i] = m > 0 ? m + .12 : m; if (MAXH[i] > top) top = MAXH[i]; }
     j.top = top; j.KTOP = Math.ceil(top * 16) + 1;
     const PT = j.KTOP + 56; j.OX = N * 16 + 24; j.OY = PT; j.WW = N * 32 + 48; j.WH = N * 16 + PT + 24;
     const n = j.WW * j.WH; j.SH = new Float32Array(n); j.ZF = new Float32Array(n); j.DEP = new Float32Array(n); j.MT = new Uint8Array(n); j.FC = new Uint8Array(n); j.CI = new Int16Array(n).fill(-1);
     j.spark = []; j.sparkIdx = th.sparkle ? th._ri[th.sparkle.ramp] : -1;
-    j.smooth = KN.map(nm => { const s = th.smooth || { rock: true }; return !!s[nm]; });
+    j.smoothT = TH.map(t => KN.map(nm => { const s = t.smooth || { rock: true }; return !!s[nm]; })); j.smooth = j.smoothT[0];
   }
 
   const O = { m: null, s: 0, raw: 0, x: 0, y: 0, z: 0, hh: 0, f: 0, hp: 0, px: 0, py: 0 };
   function renderRows(j, y0, y1) {
-    const { N, K, cells, MAXH, hgt, th, WW, OX, OY, KTOP, SH, ZF, DEP, MT, FC, CI, FADE, OCC, smooth } = j, ri = th._ri, em = th._em, ZT = KTOP / 16, blend = th.blend !== undefined ? th.blend : .8, topH = j.top, o = O, spI = j.sparkIdx, spD = th.sparkle ? th.sparkle.density || .012 : 0;
+    const { N, K, cells, MAXH, hgt, th, WW, OX, OY, KTOP, SH, ZF, DEP, MT, FC, CI, FADE, OCC, TH, SK, RI, smoothT } = j, em = j.EM, ZT = KTOP / 16, blend = th.blend !== undefined ? th.blend : .8, topH = j.top, o = O, spI = j.sparkIdx, spD = th.sparkle ? th.sparkle.density || .012 : 0;
     for (let py = y0; py < y1; py++) {
       const s = (py - OY + .5) / 8;
       for (let px = 0; px < WW; px++) {
@@ -719,9 +936,9 @@
           else if (k <= 0) break;
         }
         if (!inG || !hit) { MT[i] = 255; continue; }
-        const ci = iy * N + ix, c = cells[ci]; let kk = K[ci], f = 0;
+        const ci = iy * N + ix, c = cells[ci], sk = SK ? SK[ci] : 0, T = TH[sk], ri = RI[sk]; let kk = K[ci], f = 0;
         if (FADE[ci] <= 0) { MT[i] = 255; DEP[i] = x + y; continue; }
-        if (hh >= z + .0625 && !smooth[kk] && hh - hgt(x + .0625, y + .0625) > .2) {
+        if (hh >= z + .0625 && !smoothT[sk][kk] && hh - hgt(x + .0625, y + .0625) > .2) {
           const A = hgt(x + .0625, y) >= z + .0625, B = hgt(x, y + .0625) >= z + .0625;
           f = A && !B ? 1 : B && !A ? 2 : (y - iy > x - ix ? 1 : 2);
         }
@@ -733,9 +950,9 @@
             const jx = Math.floor(x + (vn(x * 2.3, y * 2.3) - .5) * blend), jy = Math.floor(y + (vn(x * 2.3 + 9.1, y * 2.3 + 4.7) - .5) * blend);
             if (jx >= 0 && jy >= 0 && jx < N && jy < N) { const tj = K[jy * N + jx]; if (tj === FLOOR || tj === PATH) kk = tj; }
           }
-          th.top(KN[kk], x, y, c, o);
+          T.top(KN[kk], x, y, c, o);
         } else {
-          th.side(z < 0 ? 'pit' : KN[kk], f === 1 ? x : y, z, c, o);
+          T.side(z < 0 ? 'pit' : KN[kk], f === 1 ? x : y, z, c, o);
           if (!o.raw) o.s *= f === 1 ? .8 : .52;
         }
         const M = o.m === null ? 255 : (ri[o.m] | 0); let S = o.s;
@@ -745,18 +962,23 @@
           if (M === spI && hash(px * 3 + 1, py * 7 + 2) < spD) j.spark.push(px, py);
         }
         SH[i] = S; MT[i] = M; ZF[i] = zs; DEP[i] = x + y; CI[i] = ci;
-        FC[i] = f | (OCC[ci] && ((f > 0 && z >= 0) || hh > .15) ? 4 : 0) | (M !== 255 && em[M] ? 8 : 0);
+        FC[i] = f | (OCC[ci] && ((f > 0 && z >= 0) || hh > .15) ? 4 : 0) | (M !== 255 && em[M] ? 8 : 0) | (f === 0 && (K[ci] === WALL || K[ci] === LOW || K[ci] === VOID) ? 16 : 0);   // 16 = top of a blocking cell (readability pass)
       }
     }
   }
 
   function finalize(j) {
-    const { WW, WH, SH, ZF, MT, FC, CI, th } = j, n = WW * WH, rgb = th._rgb, bg = LW.hex(th.bg || '#000000');
+    const { WW, WH, SH, ZF, MT, FC, CI, th } = j, n = WW * WH, rgb = j.RGB, bg = LW.hex(th.bg || '#000000');
+    // readability: themes whose walls are smooth mounds (snow drifts, lava rock) have no side faces / contact shadows, so walls
+    // read as floor. Their floor gets a dark contour where it meets a blocking cell (= where collision starts) and blocker tops
+    // are dimmed a little. theme.readable = {edge, top} overrides (1 = off); default on for smooth.wall themes.
+    const RD = th.readable !== undefined ? th.readable : (th.smooth && th.smooth.wall ? {} : null), rdE = RD ? (RD.edge !== undefined ? RD.edge : .58) : 1, rdT = RD ? (RD.top !== undefined ? RD.top : .84) : 1;
     const img = j.img = LW.mk(WW, WH), g = j.g = img.getContext('2d'), id = j.idata = g.createImageData(WW, WH), IMG = id.data;
     for (let i = 0; i < n; i++) {
       const M = MT[i], p = i * 4; IMG[p + 3] = 255;
       if (M === 255) { IMG[p] = bg[0]; IMG[p + 1] = bg[1]; IMG[p + 2] = bg[2]; continue; }
       let s = SH[i]; const fc = FC[i], f = fc & 3;
+      if (RD && f === 0 && !(fc & 8)) { if (fc & 16) s *= rdT; else if (ZF[i] < .3) { const x = i % WW; if ((i >= WW && FC[i - WW] & 16) || (i + WW < n && FC[i + WW] & 16) || (x > 0 && FC[i - 1] & 16) || (x < WW - 1 && FC[i + 1] & 16)) s *= rdE; } }
       if (f === 0 && !(fc & 8)) {
         if (ZF[i] > .15) { const b = i + WW; if (b < n && (FC[b] & 3) !== 0 && CI[b] === CI[i]) s *= 1.18; }
         else if (ZF[i] > -.1) { const a = i - WW, a2 = a - WW; if (a >= 0 && (FC[a] & 3) !== 0 && ZF[a] >= 0) s *= .7; else if (a2 >= 0 && (FC[a2] & 3) !== 0 && ZF[a2] >= 0) s *= .85; }
@@ -770,19 +992,35 @@
   const sprOf = id => LW.SPR[id] || null;
   function finish(j) {
     const { N, K, cells, hgt, th, WW, WH, OX, OY, DEP, FC, CI, FADE, OCC, G } = j, n = WW * WH, IMG = j.idata.data, bg = LW.hex(th.bg || '#000000');
-    const Z = j.Z = { id: j.id, def: j.def, theme: th, N, W: WW, H: WH, OX, OY, img: j.img, entry: G.entry, exit: G.exit, bossSpot: G.boss, fire: G.fire || null, packSpots: G.packs, npcSpots: G.npc, chestSpots: G.chest, tentSpots: G.tents, props: [], lights: [], occ: [], spark: j.spark, K, cells, layout: G.L };
+    const Z = j.Z = { id: j.id, def: j.def, theme: th, N, W: WW, H: WH, OX, OY, img: j.img, entry: G.entry, exit: G.exit, bossSpot: G.boss, fire: G.fire || null, packSpots: G.packs, npcSpots: G.npc, chestSpots: G.chest, tentSpots: G.tents, links: G.links || null, props: [], lights: [], occ: [], spark: j.spark, K, cells, layout: G.L, shape: G.shape || null, walkN: G.walkN || null, mapdef: G.mapdef || null, variant: G.variant || null, SK: j.SK || null };
     const kOn = p => (Array.isArray(p.on) ? p.on : [p.on || 'floor']).map(s => KI[s]);
     const keyPts = [G.entry, G.exit, G.boss, G.fire].concat(G.npc, G.chest, G.tents).filter(Boolean);
     // --- collision grid (4 per tile): 0 free, 1 blocks walking (pit / low), 2 solid (wall / rock / void)
     const CG = N * 4, COL = Z.COL = new Uint8Array(CG * CG);
-    for (let gy = 0; gy < CG; gy++) for (let gx = 0; gx < CG; gx++) { const x = (gx + .5) / 4, y = (gy + .5) / 4, k = K[(gy >> 2) * N + (gx >> 2)]; COL[gy * CG + gx] = k === VOID || k === WALL ? 2 : k === LOW ? 1 : k === PIT ? (hgt(x, y) < -.1 ? 1 : 0) : k === ROCK ? (hgt(x, y) > .15 ? 2 : 0) : 0; }
+    for (let gy = 0; gy < CG; gy++) for (let gx = 0; gx < CG; gx++) { const x = (gx + .5) / 4, y = (gy + .5) / 4, k = K[(gy >> 2) * N + (gx >> 2)]; COL[gy * CG + gx] = k === VOID || k === WALL ? (G.lowCol && G.lowCol[(gy >> 2) * N + (gx >> 2)] ? 1 : 2) : k === LOW ? 1 : k === PIT ? (hgt(x, y) < -.1 ? 1 : 0) : k === ROCK ? (hgt(x, y) > .15 ? 2 : 0) : 0; }
     const stamp = (x, y, r, v) => { for (let gy = Math.floor((y - r) * 4); gy <= (y + r) * 4; gy++) for (let gx = Math.floor((x - r) * 4); gx <= (x + r) * 4; gx++) if (gx >= 0 && gy >= 0 && gx < CG && gy < CG && Math.hypot((gx + .5) / 4 - x, (gy + .5) / 4 - y) < r && COL[gy * CG + gx] < v) COL[gy * CG + gx] = v; };
     Z._stamp = stamp;
+    // would a collidable prop at (x,y) radius r cut a walkway? Checks the 6x6-tile window around it on the collision grid: every
+    // patch of floor a player body (PR .26) could stand on must stay in one piece once the prop is there. Props that would plug a
+    // gap (the only 1-tile hole through a wall line, a corridor neck) are simply not placed.
+    const PRB = .26, WIN = 12;
+    const chokes = (x, y, r) => { const cx = Math.floor(x * 4), cy = Math.floor(y * 4), x0 = cx - WIN, y0 = cy - WIN, Wn = WIN * 2 + 1;
+      const fb = new Uint8Array(Wn * Wn), lab = new Int16Array(Wn * Wn), seen = new Uint8Array(Wn * Wn), q = new Int32Array(Wn * Wn);
+      const colAt = (gx, gy) => gx < 0 || gy < 0 || gx >= CG || gy >= CG ? 2 : COL[gy * CG + gx];
+      for (let j = 0; j < Wn; j++) for (let i = 0; i < Wn; i++) { const gx = x0 + i, gy = y0 + j;
+        if (colAt(gx, gy) || colAt(gx + 1, gy) || colAt(gx - 1, gy) || colAt(gx, gy + 1) || colAt(gx, gy - 1)) continue;
+        fb[j * Wn + i] = Math.hypot((gx + .5) / 4 - x, (gy + .5) / 4 - y) < r + PRB ? 1 : 2; }   // 1 = free now, covered by the prop ; 2 = stays free
+      const flood = (start, ok, mark, val) => { let h = 0, t = 0; q[t++] = start; mark[start] = val; while (h < t) { const c = q[h++], i = c % Wn, j = (c / Wn) | 0;
+          for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ni = i + di, nj = j + dj; if (ni < 0 || nj < 0 || ni >= Wn || nj >= Wn) continue; const k = nj * Wn + ni; if (mark[k] || !ok(k)) continue; mark[k] = val; q[t++] = k; } } return t; };
+      let nl = 0; for (let k = 0; k < Wn * Wn; k++) if (fb[k] && !lab[k]) flood(k, c => fb[c] > 0, lab, ++nl);   // walkable patches before
+      const parts = new Int16Array(nl + 1);
+      for (let k = 0; k < Wn * Wn; k++) if (fb[k] === 2 && !seen[k]) { const n = flood(k, c => fb[c] === 2, seen, 1); if (n >= 3 && ++parts[lab[k]] > 1) return true; }   // a patch split in two
+      return false; };
     // --- props: baked ones are drawn into the image with a depth test, dynamic ones are kept as objects
     th.props.forEach((p, pi) => {
       const ids = Array.isArray(p.spr) ? p.spr : [p.spr], kinds = kOn(p), dens = p.density === undefined ? .05 : p.density;
       for (let ci = 0; ci < N * N; ci++) {
-        if (!kinds.includes(K[ci])) continue; const c = cells[ci], ix = c.ix, iy = c.iy;
+        if (!kinds.includes(K[ci]) || (G.noProp && G.noProp[ci])) continue; const c = cells[ci], ix = c.ix, iy = c.iy;
         if (hash(ix * 7 + pi * 131 + 3, iy * 13 + pi * 17 + 5) >= dens) continue;
         if (p.front !== undefined && !!p.front !== !!c.front) continue;
         const S = sprOf(ids[(hash(ix + pi * 7, iy + 77) * ids.length) | 0]); if (!S) continue;
@@ -796,6 +1034,7 @@
           let x = ix + .5 + (c.h2 - .5) * .4, y = iy + .5 + (c.h3 - .5) * .4;
           if (w && p.near === 'wall') { x = ix + .5 + ((c.nb & 1 ? 0 : -.22) + (c.nb & 4 ? 0 : .22)); y = iy + .5 + ((c.nb & 2 ? 0 : -.22) + (c.nb & 8 ? 0 : .22)); }
           if (keyPts.some(k => Math.hypot(k.x - x, k.y - y) < 2.2)) continue;
+          const pr = p.r !== undefined ? p.r : (S.r || 0); if (pr > 0 && !World.noChoke && chokes(x, y, pr)) { Z.propsSkipped = (Z.propsSkipped || 0) + 1; continue; }
           addProp(Z, Object.assign({}, p, { spr: S.id, x, y, z: (p.z || 0) + (w ? 0 : Math.max(0, hgt(x, y))) }));
         }
       }
@@ -821,8 +1060,23 @@
       Z.exitProp = addProp(Z, { spr: 'prop_portal', x: G.exit.x, y: G.exit.y, r: 0, light: ['#ffb060', 56, .7], glow: true, fps: 3, gate: 'exit' });
       Z.entryProp = addProp(Z, { spr: 'prop_portal', x: eg.x, y: eg.y, r: 0, light: ['#7088c8', 30, .3], fps: 0, gate: 'entry' });
     }
-    if (G.fire && sprOf('prop_campfire')) addProp(Z, { spr: 'prop_campfire', x: G.fire.x, y: G.fire.y, r: .4 });
-    if (sprOf('prop_tent')) G.tents.forEach(t => addProp(Z, { spr: 'prop_tent', x: t.x, y: t.y, r: .8 }));
+    { const fs = th.campfire || 'prop_campfire', ts = th.tent || 'prop_tent';   // themes may swap the camp furniture (Dawnmere: altar + pews)
+      if (G.fire && sprOf(fs)) addProp(Z, { spr: fs, x: G.fire.x, y: G.fire.y, r: fs === 'prop_campfire' ? .4 : (sprOf(fs).r || .4) });
+      if (sprOf(ts)) G.tents.forEach(t => addProp(Z, { spr: ts, x: t.x, y: t.y, r: ts === 'prop_tent' ? .8 : (sprOf(ts).r || .6) })); }
+    // --- sun shafts (theme.beams): light pouring in through the stained-glass windows on the back walls (the faces the camera
+    //     sees: walls at y-1 / x-1 of a floor tile). Windows sit every 3 tiles along a wall (u = 3k + 1.5, see the theme's side()).
+    //     Each shaft runs from the window down into the room, ending in a soft pool tinted like the glass. Drawn in drawWeather.
+    Z.beams = [];
+    if (th.beams) { const B = th.beams, wallAt = (x, y) => x >= 0 && y >= 0 && x < N && y < N && K[y * N + x] === KI.wall;
+      for (let iy = 1; iy < N; iy++) for (let ix = 1; ix < N; ix++) { const ci = iy * N + ix; if (!walk(K[ci])) continue;
+        for (const f of [1, 2]) { const u = f === 1 ? ix : iy; if (u % 3 !== 1) continue;
+          if (f === 1 ? !wallAt(ix, iy - 1) : !wallAt(ix - 1, iy)) continue;
+          if (hash(ix * 7 + f, iy * 11 + 5) > (B.chance || .6)) continue;
+          const wx = f === 1 ? ix + .5 : ix, wy = f === 1 ? iy : iy + .5, L = B.reach || 2.4;
+          const gx = f === 1 ? wx + .5 : wx + L, gy = f === 1 ? wy + L : wy + .5;           // falls into the room, slightly toward the light
+          const tint = B.tints ? B.tints[Math.floor(hash(ix, iy * 3 + f) * B.tints.length)] : null;
+          Z.beams.push({ wx, wy, gx, gy, f, ph: hash(ix + 1, iy) * 6.28, tint });
+          if (tint) Z.lights.push({ x: gx, y: gy, z: .1, r: 24, col: tint, a: .4 }); } } }
     // --- minimap (iso, 2px per tile)
     const mmc = Z.minimap = LW.mk(N * 4 + 4, N * 2 + 4), mg = mmc.getContext('2d'), mini = th.mini || {};
     Z.mm = (x, y) => [(x - y) * 2 + N * 2 + 2, x + y + 1];
@@ -832,6 +1086,8 @@
       if (walk(k)) col = mini[KN[k]] || samp(ix, iy, 1.5, 34); else if (k === PIT) col = mini.pit || samp(ix, iy, 1.1, 8); else if (k !== VOID && c.dist <= 1) col = mini.wall || mini[KN[k]] || '#1a1622';
       if (col) { const [mx, my] = Z.mm(ix + .5, iy + .5); mg.fillStyle = col; mg.fillRect(Math.round(mx) - 2, Math.round(my) - 1, 4, 2); }
     }
+    // fog of war: Z.mmSeen only holds the minimap pixels the player has been near (World.reveal, called from the HUD each frame)
+    Z.mmSeen = LW.mk(mmc.width, mmc.height); Z.revealAt = null;
     // --- free cells list for randomFloor
     const free = []; for (let i = 0; i < N * N; i++) if (walk(K[i]) && cells[i].dist >= 1) free.push(i);
     const hgtZ = hgt, CGs = CG;
@@ -847,15 +1103,23 @@
 
   // dynamic props ---------------------------------------------------------------------------------------
   function addProp(Z, p) {
-    const S = sprOf(p.spr); if (!S) { console.warn('LW.World: missing prop sprite ' + p.spr); return null; }
+    const S = p.S || sprOf(p.spr); if (!S) { console.warn('LW.World: missing prop sprite ' + p.spr); return null; }
     const q = Object.assign({ z: 0 }, p); q.S = S; q.r = p.r !== undefined ? p.r : (S.r || 0); q.light = p.light || S.light || null; q.flame = p.flame || S.flame || null; q.glow = p.glow !== undefined ? p.glow : !!S.glow; q.fps = p.fps !== undefined ? p.fps : (S.fps || 4);
-    q.px = Math.round((q.x - q.y) * 16 + Z.OX); q.py = Math.round((q.x + q.y) * 8 + Z.OY - q.z * 16) + (S.oy || 0) - (S.fly || 0); q.k = q.x + q.y; q.ph = hash(q.px, q.py) * 9;
+    q.px = Math.round((q.x - q.y) * 16 + Z.OX); q.py = Math.round((q.x + q.y) * 8 + Z.OY - q.z * 16) + (S.oy || 0) - (S.fly || 0); q.k = q.x + q.y;
+    if (p.at) { q.px = p.at[0] + (S.w >> 1); q.py = p.at[1] + S.h - 1; }   // absolute world-image position of the sprite's top-left
+    q.ph = hash(q.px, q.py) * 9;
     if (q.r > 0) Z._stamp(q.x, q.y, q.r, p.walkOnly ? 1 : 2);
     Z.props.push(q); return q;
   }
   World.addProp = p => World.cur ? addProp(World.cur, p) : null;
   // note: removing a prop does not clear its collision stamp unless it was r = 0 (chests / urns: re-stamp free)
   World.removeProp = p => { const Z = World.cur; if (!Z) return; const i = Z.props.indexOf(p); if (i >= 0) Z.props.splice(i, 1); if (p && p.r > 0) { const CG = Z.N * 4; for (let gy = Math.floor((p.y - p.r) * 4); gy <= (p.y + p.r) * 4; gy++) for (let gx = Math.floor((p.x - p.r) * 4); gx <= (p.x + p.r) * 4; gx++) if (gx >= 0 && gy >= 0 && gx < CG && gy < CG && walk(Z.K[(gy >> 2) * Z.N + (gx >> 2)])) Z.COL[gy * CG + gx] = 0; for (const o of Z.props) if (o.r > 0) Z._stamp(o.x, o.y, o.r, o.walkOnly ? 1 : 2); } };
+
+  // drop every dynamic prop (chests, camp services, set pieces) AND its collision stamp — splicing them out of Z.props alone left
+  // invisible walls behind in cached zones (camps), which then pushed the stash / loom / rune gate to new spots on every visit
+  World.clearDyn = Z => { Z = Z || World.cur; if (!Z) return; const gone = Z.props.filter(p => p.dyn); if (!gone.length) return; for (let i = Z.props.length - 1; i >= 0; i--) if (Z.props[i].dyn) Z.props.splice(i, 1);   // in place: the renderer keeps this array
+    const CG = Z.N * 4; for (const p of gone) { if (!(p.r > 0)) continue; for (let gy = Math.floor((p.y - p.r) * 4); gy <= (p.y + p.r) * 4; gy++) for (let gx = Math.floor((p.x - p.r) * 4); gx <= (p.x + p.r) * 4; gx++) if (gx >= 0 && gy >= 0 && gx < CG && gy < CG && walk(Z.K[(gy >> 2) * Z.N + (gx >> 2)])) Z.COL[gy * CG + gx] = 0; }
+    for (const o of Z.props) if (o.r > 0) Z._stamp(o.x, o.y, o.r, o.walkOnly ? 1 : 2); };
 
   function activate(Z) { World.cur = Z; HGT = Z.hgt; parts.length = 0; wAcc = 0; lastCam = null; const wz = Z.theme.weather; if (wz) for (let i = 0; i < 40; i++) World.updateWeather(.25); }
 
@@ -868,9 +1132,14 @@
   World.draw = ctx => { const Z = World.cur; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = Z.theme.bg || '#000'; ctx.fillRect(0, 0, W, VH); ctx.drawImage(Z.img, -LW.cam.x, -LW.cam.y);
     const sp = Z.spark, th = Z.theme; if (sp.length) { ctx.fillStyle = th.sparkle.col || '#8ab8d8'; const t = World.t; for (let i = 0; i < sp.length; i += 2) { const x = sp[i] - LW.cam.x, y = sp[i + 1] - LW.cam.y; if (x < 0 || y < 0 || x >= W || y >= VH) continue; if (Math.sin(t * 2 + i * 1.7) > .75) ctx.fillRect(x, y, 2, 1); } } };
   const frameOf = p => { const n = p.S.f.length; return n > 1 && p.fps > 0 ? p.S.f[Math.floor(World.t * p.fps + p.ph) % n] : p.S.f[p.frame | 0] || p.S.f[0]; };
-  World.depth = dl => { const Z = World.cur, cx = LW.cam.x, cy = LW.cam.y;
-    for (const c of Z.occ) { const x = c.x - cx, y = c.y - cy; if (x < W && y < VH && x + c.w > 0 && y + c.h > 0) dl.push({ k: c.k, img: c.img, x, y }); }
-    for (const p of Z.props) { if (p.hidden) continue; const x = p.px - (p.S.w >> 1) - cx, y = p.py - p.S.h + 1 - cy; if (x < W && y < VH && x + p.S.w > 0 && y + p.S.h > 0) dl.push({ k: p.k, img: frameOf(p), x, y, prop: p }); } };
+  // f = the focus (the player): anything drawn IN FRONT of it whose image covers its body fades to see-through (eased per object).
+  World.depth = (dl, f) => { const Z = World.cur, cx = LW.cam.x, cy = LW.cam.y; let fk = -1e9, fx0 = 0, fx1 = 0, fy0 = 0, fy1 = 0;
+    if (f) { const px = (f.x - f.y) * 16 + Z.OX, py = (f.x + f.y) * 8 + Z.OY; fk = f.x + f.y; fx0 = px - 11; fx1 = px + 11; fy0 = py - 30; fy1 = py - 8; }
+    const fade = (o, k, x, y, w, h) => { const t = f && k > fk + .2 && x < fx1 && x + w > fx0 && y < fy1 && y + h > fy0 ? .32 : 1; o._a = o._a === undefined ? t : o._a + (t - o._a) * .22; return o._a > .97 ? undefined : o._a; };
+    for (const c of Z.occ) { const x = c.x - cx, y = c.y - cy; if (x < W && y < VH && x + c.w > 0 && y + c.h > 0) dl.push({ k: c.k, img: c.img, x, y, a: fade(c, c.k, c.x, c.y, c.w, c.h) }); }
+    for (const p of Z.props) { if (p.hidden) continue; const x = p.px - (p.S.w >> 1) - cx, y = p.py - p.S.h + 1 - cy; if (!(x < W && y < VH && x + p.S.w > 0 && y + p.S.h > 0)) continue;
+      const k = p.k;
+      dl.push({ k, img: frameOf(p), x, y, prop: p, a: p.fade || p.S.h >= 40 ? fade(p, k, x + cx, y + cy, p.S.w, p.S.h) : undefined }); } };
   World.lights = () => { const Z = World.cur, t = World.t;
     for (const l of Z.lights) LW.Light.add(l.x, l.y, l.z, l.r, l.col, l.a + (l.flick ? Math.sin(t * 7 + l.x * 3) * .04 : Math.sin(t * 1.3 + l.x) * .03));
     for (const p of Z.props) if (p.light && !p.hidden) LW.Light.add(p.x, p.y, p.z + (p.light[3] !== undefined ? p.light[3] : Math.min(1.2, p.S.h / 24)), p.light[1], p.light[0], p.light[2] + Math.sin(t * 7 + p.ph * 5) * .04); };
@@ -891,11 +1160,22 @@
     for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.t += dt; p.x += (p.vx + Math.sin(p.t * 1.7 + p.ph) * sway) * dt - dx; p.y += (p.vy + Math.cos(p.t * 1.3 + p.ph) * sway * .5) * dt - dy; if (p.t > p.l || p.y > VH + 6 || p.x < -30 || p.x > W + 70 || p.y < -30) { parts[i] = parts[parts.length - 1]; parts.pop(); } } };
   World.drawWeather = ctx => { const Z = World.cur; if (!Z) return; const th = Z.theme, wz = th.weather;
     if (th.fogCol) { if (fogCol !== th.fogCol) { fogCol = th.fogCol; fogCv = LW.mk(W, VH); const g = fogCv.getContext('2d'), c = LW.hex(fogCol), gr = g.createRadialGradient(W / 2, VH / 2, 100, W / 2, VH / 2, 300); gr.addColorStop(0, `rgba(${c[0]},${c[1]},${c[2]},0)`); gr.addColorStop(1, `rgba(${c[0]},${c[1]},${c[2]},.55)`); g.fillStyle = gr; g.fillRect(0, 0, W, VH); } ctx.drawImage(fogCv, 0, 0); }
+    if (th.beams && Z.beams && Z.beams.length) drawBeams(ctx, Z, th.beams);
     if (!wz) return; const k = wz.kind;
     for (const p of parts) { const e = Math.min(1, p.t * 3, (p.l - p.t) * 2); let a = e; if (k === 'mote') a = e * (.35 + .65 * Math.max(0, Math.sin(p.t * 3 + p.ph))); else if (k === 'ember') a = e * (.6 + .4 * Math.sin(p.t * 14 + p.ph)); else if (k === 'spore') a = e * .7; else if (k === 'rain') a = .45; else if (k === 'glitch') a = .5;
       ctx.globalAlpha = clamp(a, 0, 1); ctx.fillStyle = p.c; const x = Math.round(p.x), y = Math.round(p.y);
       if (k === 'rain') { ctx.fillRect(x, y, 1, 3); ctx.fillRect(x - 1, y + 3, 1, 2); } else if (k === 'glitch') ctx.fillRect(x, y, p.w, 1); else if (k === 'leaf') ctx.fillRect(x, y, Math.sin(p.t * 5 + p.ph) > 0 ? 2 : 1, 1); else if (k === 'snow') ctx.fillRect(x, y, p.ph > 4.5 ? 2 : 1, p.ph > 4.5 ? 2 : 1); else ctx.fillRect(x, y, 1, 1); }
     ctx.globalAlpha = 1; };
+
+  // slanted sun shafts: a soft quad from high up-left down to the floor spot, additive, gently breathing
+  function drawBeams(ctx, Z, B) { const t = World.t, [r, g, b] = LW.hex(B.col);
+    ctx.globalCompositeOperation = 'lighter';
+    for (const m of Z.beams) { const [tx, ty] = World.w2s(m.wx, m.wy, 1.15), [sx, sy] = World.w2s(m.gx, m.gy); if (Math.max(sx, tx) + 30 < 0 || Math.min(sx, tx) - 30 > W || sy + 20 < 0 || ty - 20 > VH) continue;
+      const a = (B.alpha || .13) + .03 * Math.sin(t * .5 + m.ph), w0 = 5, w1 = 9, gr = ctx.createLinearGradient(tx, ty, sx, sy);
+      gr.addColorStop(0, `rgba(${r},${g},${b},${a})`); gr.addColorStop(.75, `rgba(${r},${g},${b},${a * .7})`); gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(tx - w0, ty); ctx.lineTo(tx + w0, ty); ctx.lineTo(sx + w1, sy); ctx.lineTo(sx - w1, sy); ctx.closePath(); ctx.fill();
+      if (m.tint) { ctx.globalAlpha = a * 1.2; LW.ell(ctx, sx, sy, 9, 4, m.tint); ctx.globalAlpha = 1; } }
+    ctx.globalCompositeOperation = 'source-over'; }
 
   // ------------------------------------------------------------------------------------------------ lighting
   const lc = LW.mk(W, VH), lg = lc.getContext('2d'), GLOW = {};

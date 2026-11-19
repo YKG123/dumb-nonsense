@@ -8,15 +8,14 @@
 //   + fused props (two existing sprites combined) + rune shrines (touch for a buff) + a rune seal under the boss.
 // Killing the map boss completes the map: atlas progress, rune attunement (+quantity on future maps bearing that rune), map drops.
 //
-// TIERS          area level = min(60, 41 + 2 x tier)   ->  T1 43 ... T9 59, T10 60   (Deeper Night 1+: 59 + tier -> T1 60 ... T10 69)
+// TIERS          area level = min(100, 81 + 2 x tier)   ->  T1 83 ... T9 99, T10 100   (the campaign ends at 82)
 // MOD VALUES     lerp(lo, hi, (tier-1)/9) x rnd(.9, 1.1), rounded.   Each mod adds item quantity q and rarity 1.5q (see QUANT).
 // RARITY         normal 0 mods, magic 1-2, rare 3-5 (MODCOUNT). Crafted with the normal reagents (see LW.Maps.craft).
 (function () {
   const M = LW.MAPDATA = {};
   M.TIERS = 10;
-  // after the first Deeper Night (prog.cycle >= 1) maps start at the level cap: T1 60, +1 per tier (T10 69). Monsters keep scaling past
-  // the cap through the normal curves; item drops are capped at ilvl 60 by Items.gen.
-  M.level = t => (LW.G && LW.G.prog && LW.G.prog.cycle) ? LW.Bal.MAXLVL - 1 + t : Math.min(LW.Bal.MAXLVL, 41 + 2 * t);
+  // maps pick up where the campaign ends (82): T1 83, +2 per tier, T10 at the level cap (100)
+  M.level = t => Math.min(LW.Bal.MAXLVL, 81 + 2 * t);
   M.MODCOUNT = { 1: [[1, 3], [2, 2]], 2: [[3, 3], [4, 3], [5, 1]] };   // weighted mod counts per rarity
   M.QUANT = t => 4 + t * .6;                                            // item quantity % per mod (rarity = 1.5x)
   M.RARQ = [0, 6, 14];                                                  // flat quantity % by map rarity
@@ -70,15 +69,23 @@
 
   // ---- remix sources. Terrain gives floor/wall/low/void (+ hgt), dressing gives path/pit/rock + props + weather + lights.
   M.THEMES = ['gloamwood', 'graveyard', 'ramparts', 'halls', 'throne', 'frostpine', 'mirrorlake', 'monastery', 'glacier', 'summit',
-    'mine', 'fungal', 'crystal', 'drowned', 'cindermaw', 'hellgate', 'flesh', 'ironchoir', 'garden', 'shattered', 'dreamthrone', 'eclipse'];
+    'mine', 'fungal', 'crystal', 'drowned', 'cindermaw', 'hellgate', 'flesh', 'ironchoir', 'garden', 'shattered', 'dreamthrone', 'eclipse',
+    // acts 1, 3, 4, 5 (the open-sky themes skyisles / alphabet are left out: their walls are drops, which reads wrong as remix terrain)
+    'basin', 'jongai', 'lodge', 'regret', 'reactor', 'outerdark', 'mall', 'highway', 'reef', 'boiler', 'cabins', 'casino',
+    'suburbs', 'manor', 'crypt', 'factory', 'netsu', 'weeping', 'hive', 'skydungeon', 'castle'];
+  // every map ends in a boss room of radius >= bossR (world.js bossRoom)
   M.LAYOUTS = [
     { type: 'path', size: 50, width: 4, rooms: 8, spurs: 2, rocks: .03, pits: 3, lows: 4, chests: 2 },
     { type: 'cave', size: 52, fill: .45, rocks: .04, pits: 4, chests: 2 },
-    { type: 'rooms', size: 50, rooms: 9, width: 3, pillars: true, pits: 3, lows: 5, chests: 3 },
+    { type: 'rooms', size: 50, rooms: 9, width: 3, pillars: true, pits: 3, lows: 5, chests: 3, shapes: ['halls', 'halls', 'loop'] },   // no 'grid': its boss room can't be sized
     { type: 'open', size: 50, rocks: .05, lows: 8, clumps: 10, pits: 4, chests: 2 },
   ];
   // map bosses: drafted from the whole game (mini bosses get extra life to stand as a map's ruler)
-  M.BOSSES = ['gravewarden', 'seneschal', 'morcant_shade', 'inquisitor', 'icewyrm', 'yselde', 'amalgam', 'overseer', 'bloom', 'azgoroth', 'morcant_ascendant'];
+  M.BOSSES = ['gravewarden', 'seneschal', 'morcant_shade', 'inquisitor', 'icewyrm', 'yselde', 'amalgam', 'overseer', 'bloom', 'azgoroth', 'morcant_ascendant',
+    'lodgemother', 'liquidator', 'thegrasp', 'mannequeen', 'chiefeng', 'headmaid', 'sascha', 'foreman', 'netsu', 'ghastmother', 'windwarden'];
+  M.MAPDEF_SHARE = .65;    // share of maps shaped by a drawn template instead of LAYOUTS (js/maps.js mapdefFor)
+  M.MAPDEF_SIZE = { ramparts_switchback: .72, graveyard_plots: .74, regret_fields: .78, jongai_ruins: .78, frozen_lake: .8, sascha_manor: .86, ship_deck: .88, sanguine_halls: .92 };   // big open templates shrunk for maps (~1.6x the old map area overall)
+  M.BOSS_ROOM_R = 9;        // radius (tiles) of the room the map boss waits in
   M.BOSS_MINI_HP = 2.6;     // x hp for mini bosses ruling a map
   M.BOSS_ACT_HP = .8;       // x hp for act bosses ruling a map
 
@@ -89,7 +96,10 @@
     'prop_icespike', 'prop_starshard', 'prop_bones', 'prop_gw_fern', 'prop_hl_bones'];
 
   // ---- drops
-  M.DROP = { normal: .004, magic: .03, rare: .12, campaignMinLvl: 38, bossExtra: .4 };
+  // maps dropped by a map's monsters: expected count = base + quant x perQuant (q 0 -> ~.6, q 100 -> ~2.8, q 200 -> ~5), at most
+  // trashCap; the boss adds 1-3 but a map never gives more than `total` (a plain map still nets ~1.5-2 with the boss: +ev)
+  M.MAPDROP = { base: .6, perQuant: .022, trashCap: 6, total: 8 };
+  M.DROP = { normal: .004, magic: .03, rare: .12, campaignMinLvl: 78, bossExtra: .4 };
   M.STARTER = 3;            // T1 maps handed over when the Rune Gates first wake
   M.CARVE_COST = t => Math.round(120 * t * t + 300);   // gold to carve a fresh normal map at the gate (tier <= best completed + 1)
   M.ATTUNE_CAP = 10;        // rune attunement levels (each = +1% quantity on maps bearing that rune)

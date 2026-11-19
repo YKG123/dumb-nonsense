@@ -1,0 +1,231 @@
+'use strict';
+// ============================================================ LW.DpsLab — the "real DPS" machine + effective HP.
+// Pure (needs only LW.Bal, LW.SKILLS, LW.TREE, LW.Items.stats): runs in the game, in tools/run_report.html and in node (tools/run_replay.js).
+//
+// Instead of a closed formula it SIMULATES the cast loop the way js/skills.js + js/combat.js run it, against `targets` immortal dummies:
+//   - casting: a mana skill locks for cast / castMult (blocks the primary too), the primary fires every cast / castMult when free.
+//   - resource: mana (regen) or, with ks_bloodMagic, LIFE (regen + leech + heals). A cast needs mp >= cost (blood: hp - cost >= 1).
+//   - leech: every hit leeches (st.leech + 1.5% if shadow) and separately the skill's own params.leech, EACH capped at 5% max life
+//     per hit (x healMult) - so it scales with the number of hits (= number of pools on the ground x targets), exactly like the game.
+//   - lasting skills: ground zones (hexfire) stack without limit (every cast and every echo adds a pool for dur x durMult);
+//     vortex stacks / turrets up to `max`; orbit / storm / beam are single (recast replaces); wisps are permanent.
+//   - ks_echo: each source (tree Twice Told, Echo Bell) repeats non-move damage skills .35 s apart for free; the skill costs x1.5 mana.
+//   - conditional keystones are evaluated live: ks_lastLight (40% more below 35% life - blood magic drains you into it),
+//     ks_stillness (opts.moving), burn (fire, highest dps wins), shock (+20% taken).
+//   - utility on the bar (buffs, Mend) is used whenever ready if opts.utility (buffs re-derive the sheet, Wick Burn's life cost is paid).
+// Rotation = keep every lasting skill on the bar up (recast as it runs out, if affordable) + spam ONE "main" skill + primary in the gaps.
+// analyze() tries every damage skill on the bar as the main (and "primary only") and reports for each:
+//   max        steady-state dps with infinite resource (what you do while the pool holds)
+//   sustained  long-run dps when the pool is empty (resource-limited: casting only as fast as regen/leech allow, primary fills the rest)
+//   sustainable  true if spamming never runs dry (net resource/s >= 0 at full spam) -> sustained == max
+//   burstT / burstDmg  from a FULL pool: seconds until the first cast you wanted could not be paid, and the damage dealt until then
+//   pools      most lasting instances (ground pools / stacks / turrets) up at once, and the steady-state average
+//   curve      per-second dps + resource % from a full pool (for the charts)
+(function () {
+  const DL = LW.DpsLab = {};
+  const Bal = () => LW.Bal, SK = () => LW.SKILLS;
+  const LASTING = { zone: 1, orbit: 1, storm: 1, beam: 1, vortex: 1, turret: 1, summon: 1 };
+  const SINGLE = { orbit: 1, storm: 1, beam: 1 };
+  DL.isDamage = id => { const s = SK()[id]; return !!(s && s.dmg && s.kind !== 'blink'); };
+
+  // ---------------------------------------------------------- build -> stat sources -> sheet
+  // build = { lvl, equip:{slot:item}, tree:[nodeIds] | {id:true}, bar:[...], resPen, extra:[stat sources] (map stats etc.) }
+  DL.sources = b => { const src = [], I = LW.Items, T = LW.TREE.nodes;
+    for (const s in b.equip || {}) { const it = b.equip[s]; if (it && !it.map) src.push(I.stats(it)); }
+    const tr = Array.isArray(b.tree) ? b.tree : Object.keys(b.tree || {}).filter(k => b.tree[k]); for (const id of tr) if (T[id]) src.push(T[id].stats);
+    if (b.resPen) src.push({ resAll: b.resPen }); for (const s of b.extra || []) src.push(s);
+    return src; };
+  DL.sheet = (b, more) => Bal().derive(b.lvl, Bal().aggregate(more ? DL.sources(b).concat(more) : DL.sources(b)));
+
+  // ---------------------------------------------------------- effective hp
+  // pool = ward + life (+ mana shield: 30% of what gets past ward comes from mana) ; per element: pool / fraction of a standard hit taken.
+  // hit = Bal.mDmg(L) (armour depends on hit size). Also hits-to-die = ehp / hit.
+  DL.ehp = (st, L, hitMult = 1) => { const B = Bal(), hit = B.mDmg(L) * hitMult, out = { hit, pool: 0 };
+    let pool = st.maxLife; if (st.raw.ks_manaShield) pool = Math.min(st.maxLife / .7, st.maxLife + st.maxMana); pool += st.maxWard; out.pool = pool;
+    for (const el of ['phys', 'fire', 'cold', 'light', 'shadow']) { const f = B.mitigate(hit, el, st) / hit; out[el] = Math.round(pool / f); out[el + 'Hits'] = +(pool / f / hit).toFixed(1); out[el + 'Taken'] = +f.toFixed(3); }
+    return out; };
+
+  // ---------------------------------------------------------- simulation
+  const mulberry = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  // opts: { primary, main (skill id or null), bar, targets=1, res=0 (target resist %), moving=false, utility=true, infinite=false, T=120, dt=.02,
+  //         killsPerSec=0, seed=1, extra:[stat sources], floor=0 (blood magic: never cast below this fraction of life; the game allows down to 1 hp) }
+  // deterministic: Bal.roll uses Math.random, so it is swapped for the seeded generator while the sim runs
+  DL.sim = (b, o = {}) => { const mr = Math.random; Math.random = mulberry((o.seed || 1) * 7919); try { return simRun(b, o); } finally { Math.random = mr; } };
+  const simRun = (b, o) => {
+    const B = Bal(), S = SK(), dt = o.dt || .02, T = o.T || 120, nT = Math.max(1, o.targets || 1), rng = mulberry(o.seed || 1), A = B.AIL;
+    let buffs = [];   // {id, t, stats}
+    const baseSrc = DL.sources(b).concat(o.extra || []);
+    let st = B.derive(b.lvl, B.aggregate(baseSrc));
+    const rederive = () => { const hp = P.hp, mp = P.mp; st = B.derive(b.lvl, B.aggregate(baseSrc.concat(buffs.map(x => x.stats)))); P.hp = Math.min(hp, st.maxLife); P.mp = Math.min(mp, st.maxMana); };
+    const P = { hp: st.maxLife, mp: st.maxMana, lockT: 0, castT: 0, cd: {}, heal: null };
+    const blood = () => !!st.raw.ks_bloodMagic, echoN = () => +(st.raw.ks_echo || 0);
+    const dum = []; for (let i = 0; i < nT; i++) dum.push({ burn: 0, burnDps: 0, shock: 0 });
+    const em = [];      // emitters: {k (kind tag), id, t (left), every, acc, hit, mult, tg, sk, perm}
+    const echoQ = [];   // {t, sk}
+    const tot = { all: 0, primary: 0, main: 0, lasting: 0, burn: 0, leech: 0, regen: 0, healPot: 0, spent: 0, casts: 0, echoes: 0, starved: 0 };
+    let bucket = 0, bucketRes = 0; const curve = [], resCurve = [], poolsCurve = [];
+    let firstStarve = -1, burstDmg = 0, maxPools = 0, poolAcc = 0, poolN = 0, lastSrc = null;
+    const ctx = () => ({ moving: !!o.moving, lowLife: P.hp < st.maxLife * .35 });
+    const sk = id => Object.assign({ id }, S[id]);
+    const heal = n => { tot.healPot += n * st.healMult; const b0 = P.hp; P.hp = Math.min(st.maxLife, P.hp + n * st.healMult); return P.hp - b0; };
+    // one hit on targets [0, k): returns damage dealt
+    const hitN = (h, mult, k, skl, from = 0) => { let dealt = 0; k = Math.min(from + k, nT);
+      for (let i = from; i < k; i++) { const D = dum[i]; const r = B.roll(h); let d = r.dmg * mult * (1 - (o.res || 0) / 100); if (D.shock > 0) d *= 1 + A.shockAmp * (1 + (st.raw.shockEffect || 0) / 100); d = Math.max(1, Math.round(d)); dealt += d;
+        const el = h.elem, raw = st.raw;
+        if (el === 'fire' && rng() * 100 < A.burnChance + (raw.igniteChance || 0)) { const bd = d * A.burnPct * (1 + ((raw.incDot || 0) + (raw.incFire || 0) * .5) / 100); if (bd > D.burnDps || D.burn <= 0) D.burnDps = bd; D.burn = A.burnDur * st.durMult; }
+        else if (el === 'light' && rng() * 100 < A.shockChance + (raw.shockChance || 0)) D.shock = A.shockDur * st.durMult;
+        const a = skl.params && skl.params.ail; if (a) { if (a.burn && rng() * 100 < a.burn) { D.burnDps = Math.max(D.burnDps, d * A.burnPct); D.burn = A.burnDur * st.durMult; } if (a.shock && rng() * 100 < a.shock) D.shock = A.shockDur * st.durMult; }
+        const cap = st.maxLife * .05, le = d * ((st.leech || 0) + (el === 'shadow' ? A.shadowLeech : 0)) / 100; if (le > 0) tot.leech += heal(Math.min(le, cap));
+        if (skl.params && skl.params.leech) tot.leech += heal(Math.min(d * skl.params.leech / 100, cap)); }
+      return dealt; };
+    const deal = (d, src) => { tot.all += d; tot[src] += d; bucket += d; if (firstStarve < 0) burstDmg += d; };
+    const nProj = c => (c || 1) + (st.raw.projCount || 0);
+    const srcOf = s => s.primary ? 'primary' : LASTING[s.kind] ? 'lasting' : 'main';
+    // ---- per kind: what one cast (or echo) does
+    const fire = (s, isEcho) => { const pr = s.params || {}, h = B.skillHit(s, st, ctx()), src = srcOf(s), dur = (pr.dur || 0) * st.durMult;
+      const tgt = (s.tags || []).includes('area') ? nT : Math.min(nT, 1 + (pr.pierce || 0) + (st.raw.pierce || 0) + (pr.chain || 0) + (st.raw.chain || 0));
+      switch (s.kind) {
+        case 'proj': deal(hitN(h, (s.hits || 1) * nProj(pr.count) / (pr.count || 1), tgt, s), src); break;
+        case 'cone': deal(hitN(h, s.hits || 1, nT, s), src); break;
+        case 'arc': { let m = s.hits || 1; for (let i = 0; i < Math.min(nT, 1 + pr.chain + (st.raw.chain || 0)); i++) { deal(hitN(h, m, 1, s, i), src); m *= pr.falloff; } break; }
+        case 'nova': { const n = pr.pulses || s.hits || 1; for (let i = 0; i < n; i++) em.push({ k: 'once', t: (pr.gap || 0) * i, hit: h, mult: 1, tg: nT, sk: s, src }); break; }
+        case 'target': { const n = pr.count || 1; for (let i = 0; i < n; i++) em.push({ k: 'once', t: (pr.delay || 0) + (pr.gap || 0) * i, hit: h, mult: 1, tg: nT, sk: s, src }); break; }
+        case 'zone': em.push({ k: 'pool', id: s.id, t: dur, every: pr.tick, acc: 0, hit: h, mult: pr.tick, tg: nT, sk: s, src }); break;
+        case 'orbit': case 'storm': case 'beam': { for (let i = em.length - 1; i >= 0; i--) if (em[i].id === s.id) em.splice(i, 1);
+          const every = s.kind === 'orbit' ? pr.dur / (s.hits || 10) : s.kind === 'storm' ? pr.rate : pr.tick;
+          em.push({ k: 'single', id: s.id, t: dur, every, acc: 0, hit: h, mult: 1, tg: s.kind === 'orbit' ? nT : 1, sk: s, src }); break; }
+        case 'vortex': { const mine = em.filter(e => e.id === s.id); if (mine.length >= (pr.max || 1)) em.splice(em.indexOf(mine[0]), 1);
+          em.push({ k: 'stack', id: s.id, t: dur, every: pr.tick, acc: 0, hit: h, mult: 1, tg: nT, sk: s, src }); break; }
+        case 'turret': { const mine = em.filter(e => e.id === s.id); if (mine.length >= (pr.max || 1)) em.splice(em.indexOf(mine[0]), 1);
+          em.push({ k: 'turret', id: s.id, t: dur, every: pr.rate, acc: 0, hit: h, mult: nProj(1), tg: Math.min(nT, 1 + (pr.pierce || 0)), sk: s, src }); break; }
+        case 'summon': { const max = (pr.max || 1) + (st.raw.minionCount || 0), mine = em.filter(e => e.id === s.id); if (mine.length >= max) em.splice(em.indexOf(mine[0]), 1);
+          em.push({ k: 'wisp', id: s.id, t: 1e9, every: pr.rate, acc: rng() * pr.rate, hit: h, mult: 1, tg: 1, sk: s, src }); break; }
+        case 'heal': heal(st.maxLife * pr.pct); P.heal = { t: pr.dur, per: st.maxLife * (pr.regen || 0) / (pr.dur || 1) }; break;
+        case 'buff': { if (pr.lifeCost) P.hp -= Math.min(P.hp - 1, P.hp * pr.lifeCost); buffs = buffs.filter(x => x.id !== s.id); buffs.push({ id: s.id, t: (pr.dur || 0) * st.durMult, stats: pr.stats || {} }); rederive(); break; }
+      }
+      if (isEcho) tot.echoes++; };
+    // ---- bar
+    const bar = (o.bar || b.bar || []).filter(Boolean).filter(id => S[id] && S[id].unlock <= b.lvl);
+    const prim = o.primary !== undefined ? o.primary : bar.find(id => S[id].primary) || (b.bar && b.bar[0]);
+    const main = o.main || null;
+    const maintain = bar.filter(id => !S[id].primary && id !== main && LASTING[S[id].kind] && S[id].kind !== 'zone' && S[id].dmg);   // ground zones stack: they are a 'main' (spammed), not kept up
+    const util = o.utility === false ? [] : bar.filter(id => !S[id].primary && (S[id].kind === 'buff' || S[id].kind === 'heal'));
+    // wisps persist across zones: assume they are already out
+    for (const id of maintain) if (S[id].kind === 'summon') { const s = sk(id), max = (s.params.max || 1) + (st.raw.minionCount || 0); for (let i = 0; i < max; i++) fire(s); }
+    const cost = s => B.skillCost(s, st);
+    const canPay = c => o.infinite || !c || (blood() ? P.hp - c >= Math.max(1, (o.floor || 0) * st.maxLife) : P.mp >= c);
+    const pay = c => { if (!c) return; tot.spent += c; if (o.infinite) return; if (blood()) P.hp = Math.max(1, P.hp - c); else P.mp -= c; };
+    const wantLasting = id => { const s = S[id], mine = em.filter(e => e.id === id), lock = (s.cast || 0) / st.castMult;
+      if (s.kind === 'summon') return mine.length < (s.params.max || 1) + (st.raw.minionCount || 0);
+      if (SINGLE[s.kind]) return !mine.length || mine[0].t <= lock + .1;
+      const max = s.params.max || 1; return mine.length < max || mine.some(e => e.t <= lock + .1); };
+    const tryCast = (id, starveCounts) => { const s = sk(id), c = cost(s); if ((P.cd[id] || 0) > 0) return false;
+      if (!canPay(c)) { if (starveCounts) { tot.starved++; if (firstStarve < 0) firstStarve = t; } return false; }
+      pay(c); tot.casts++; fire(s); if (s.cd) P.cd[id] = s.cd; if (s.cast) P.lockT = s.cast / st.castMult;
+      if (echoN() && s.kind !== 'buff' && s.kind !== 'heal' && s.kind !== 'summon' && !(s.tags || []).includes('move')) for (let i = 1; i <= echoN(); i++) echoQ.push({ t: .35 * i, s });
+      return true; };
+    let t = 0, sec = 0;
+    for (let step = 0; t < T; step++, t += dt) {
+      // regen / heal over time / buffs / cooldowns
+      const r0 = P.hp; tot.healPot += st.lifeRegen * dt; P.hp = Math.min(st.maxLife, P.hp + st.lifeRegen * dt); if (P.heal && P.heal.t > 0) { P.heal.t -= dt; heal(P.heal.per * dt); } tot.regen += P.hp - r0;
+      P.mp = Math.min(st.maxMana, P.mp + st.manaRegen * dt);
+      if (o.killsPerSec) { const k = o.killsPerSec * dt; heal(st.lifeOnKill * k); P.mp = Math.min(st.maxMana, P.mp + st.manaOnKill * k); }
+      if (buffs.length) { let ch = false; for (const x of buffs) if ((x.t -= dt) <= 0) ch = true; if (ch) { buffs = buffs.filter(x => x.t > 0); rederive(); } }
+      for (const id in P.cd) P.cd[id] -= dt; P.lockT -= dt; P.castT -= dt;
+      // decisions: utility -> maintain lasting -> main -> primary
+      if (P.lockT <= 0) {
+        let cast = false;
+        for (const id of util) { const s = S[id]; if ((P.cd[id] || 0) > 0) continue; if (s.kind === 'heal' && P.hp > st.maxLife * .7) continue; if (tryCast(id, false)) { cast = true; break; } }
+        if (!cast) for (const id of maintain) if (wantLasting(id) && tryCast(id, true)) { cast = true; break; }
+        if (!cast && main && (!LASTING[S[main].kind] || S[main].kind === 'zone' || wantLasting(main))) cast = tryCast(main, true);
+        if (!cast && prim && P.castT <= 0) { fire(sk(prim)); P.castT = (S[prim].cast || B.PRIMARY_CAST) / st.castMult; }
+      }
+      // echoes
+      for (let i = echoQ.length - 1; i >= 0; i--) if ((echoQ[i].t -= dt) <= 0) { const q = echoQ.splice(i, 1)[0]; fire(q.s, true); }
+      // emitters
+      let pools = 0;
+      for (let i = em.length - 1; i >= 0; i--) { const e = em[i];
+        if (e.k === 'once') { if ((e.t -= dt) <= 0) { deal(hitN(e.hit, e.mult, e.tg, e.sk), e.src); em.splice(i, 1); } continue; }
+        if (e.k === 'pool' || e.k === 'stack' || e.k === 'turret') pools++;
+        e.acc += dt; while (e.acc >= e.every) { e.acc -= e.every; deal(hitN(e.hit, e.mult, e.tg, e.sk), e.src); }
+        if ((e.t -= dt) <= 0) em.splice(i, 1); }
+      maxPools = Math.max(maxPools, pools); if (t > T / 2) { poolAcc += pools; poolN++; }
+      // ailments
+      for (const D of dum) { if (D.burn > 0) { D.burn -= dt; deal(D.burnDps * dt, 'burn'); } if (D.shock > 0) D.shock -= dt; }
+      if (t + dt >= sec + 1) { curve.push(Math.round(bucket)); resCurve.push(Math.round(100 * (blood() ? P.hp / st.maxLife : P.mp / st.maxMana))); poolsCurve.push(pools); bucket = 0; sec++; }
+    }
+    // steady state = last third
+    const tail = curve.slice(Math.floor(curve.length * 2 / 3)), steady = tail.reduce((a, v) => a + v, 0) / Math.max(1, tail.length);
+    return { steady, total: tot, firstStarve, burstDmg: Math.round(burstDmg), maxPools, avgPools: +(poolAcc / Math.max(1, poolN)).toFixed(1), curve, resCurve, poolsCurve, blood: blood(), st, T };
+  };
+
+  // ---------------------------------------------------------- analyze a build: every rotation
+  // -> { st, ehp, rows:[{main, max, sustained, sustainable, net, burstT, burstDmg, maxPools, avgPools, curve, resCurve, poolsCurve}], best, primary }
+  DL.analyze = (b, o = {}) => {
+    const S = SK(), bar = (o.bar || b.bar || []).filter(id => id && S[id] && S[id].unlock <= b.lvl), rows = [];
+    const mains = [null].concat(bar.filter(id => !S[id].primary && DL.isDamage(id) && S[id].kind !== 'summon' && !SINGLE[S[id].kind]));
+    const T = o.T || 120;
+    for (const main of mains) {
+      const base = Object.assign({}, o, { main, bar, T });
+      const mx = DL.sim(b, Object.assign({}, base, { infinite: true, T: Math.min(T, 60) }));
+      const lim = DL.sim(b, base);
+      const per = Math.max(1, mx.T), spendRate = mx.total.spent / per;
+      // net resource / s at full spam: gains (regen; for blood magic all life gained before the max-life clamp: regen + leech + heals) - spending. Measured on the infinite run.
+      const gain = mx.blood ? mx.total.healPot / per : mx.st.manaRegen + (o.killsPerSec || 0) * mx.st.manaOnKill;
+      const net = gain - spendRate, sustainable = lim.firstStarve < 0 || net >= 0;
+      rows.push({ main, max: Math.round(mx.steady), sustained: Math.round(sustainable ? mx.steady : lim.steady), sustainable, net: +net.toFixed(1),
+        burstT: lim.firstStarve < 0 ? null : +lim.firstStarve.toFixed(1), burstDmg: lim.firstStarve < 0 ? null : lim.burstDmg, maxPools: mx.maxPools, avgPools: mx.avgPools,
+        curve: lim.curve, resCurve: lim.resCurve, poolsCurve: lim.poolsCurve, maxCurve: mx.curve, casts: lim.total.casts, echoes: lim.total.echoes, leechPerSec: +(lim.total.leech / lim.T).toFixed(1), blood: lim.blood });
+    }
+    const st = DL.sheet(b, o.extra);
+    let best = rows[0]; for (const r of rows) if (r.sustained > best.sustained) best = r;
+    return { st, ehp: DL.ehp(st, o.areaLvl || b.lvl), rows, best, opts: { targets: o.targets || 1, res: o.res || 0, moving: !!o.moving, utility: o.utility !== false, floor: o.floor || 0 } };
+  };
+  // ---------------------------------------------------------- replay a recorded run (LW.Run log) under the CURRENT data (+ whatever patches were applied)
+  // For every recorded build: recompute DpsLab.summary now and compare to what was recorded. Then per area / boss fight:
+  //   bossNow  = recorded meet->kill time x (boss life now / then) / (sustained dps now / then)
+  //   areaNow  = walking time + combat time x (monster life ratio) / (dps ratio), where combat time = damage you dealt there / your sustained dps
+  //   survival = hits to die per element now vs then, and the worst 10 s of damage you took as a share of your effective hp pool
+  // flags: anything that moved by more than `tol` (default 15%), or a rotation that stopped (or started) being sustainable.
+  DL.replay = (run, o = {}) => {
+    const B = Bal(), tol = o.tol == null ? .15 : o.tol, items = run.items || {}, out = { builds: [], areas: [], bosses: [], flags: [] };
+    const resolve = b => { const eq = {}; for (const s in b.equip) eq[s] = items[b.equip[s]]; return Object.assign({}, b, { equip: eq }); };
+    const sopts = Object.assign({ T: 60, dt: .05 }, o.lab || {});
+    run.builds.forEach((b, i) => { const area = run.areas.filter(a => a.t0 <= b.t).pop(), L = area ? area.zlvl : b.lvl;
+      let now; try { now = DL.summary(resolve(b), Object.assign({ areaLvl: L }, sopts)); } catch (e) { now = { err: String(e) }; }
+      out.builds.push({ i, t: b.t, lvl: b.lvl, zid: b.zid, rec: b.sum || {}, now }); });
+    const sus = s => Math.max(1, (s && s.sustained) || 1);
+    // time-weighted ratios over the builds active inside [t0, t1]
+    const at = t => { let r = out.builds[0]; for (const x of out.builds) if (x.t <= t) r = x; return r; };
+    const seg = (t0, t1, f) => { const bs = out.builds; if (t1 - t0 < 1e-3) return f(at(t0)); let acc = 0, w = 0;
+      for (let i = 0; i < bs.length; i++) { const a = Math.max(t0, bs[i].t), z = Math.min(t1, i + 1 < bs.length ? bs[i + 1].t : Infinity); if (z > a) { acc += f(bs[i]) * (z - a); w += z - a; } }
+      return w ? acc / w : f(at(t0)); };
+    const dpsR = (t0, t1) => seg(t0, t1, x => sus(x.now) / sus(x.rec));
+    const EL = ['phys', 'fire', 'cold', 'light', 'shadow'];
+    for (const a of run.areas) { if (a.camp) continue; const dur = a.dur != null ? a.dur : run.t - a.t0, t1 = a.t0 + dur, cv = a.curves || {};
+      const lifeR = cv.mLife ? B.mLife(a.zlvl) / cv.mLife : 1, dmgR = cv.mDmg ? B.mDmg(a.zlvl) / cv.mDmg : 1, dr = dpsR(a.t0, t1), b0 = at(a.t0);
+      const combat = Math.min(dur, (a.dealt || 0) / sus(b0.rec)), walk = dur - combat, now = walk + combat * lifeR / dr;
+      // survival: element mix of the damage taken there
+      const tk = a.taken || {}, tot = EL.reduce((s, e) => s + ((tk[e] || [])[1] || 0), 0);
+      let ehpR = 1; if (tot > 0 && b0.rec.ehp && b0.now.ehp) { ehpR = 0; for (const e of EL) { const w = ((tk[e] || [])[1] || 0) / tot; if (w) ehpR += w * b0.now.ehp[e] / Math.max(1, b0.rec.ehp[e]); } }
+      const peak = Math.max(0, ...run.samples.filter(s => s.area === a.i).map(s => s.taken)), poolRec = b0.rec.ehp ? b0.rec.ehp.pool : 0;
+      const r = { i: a.i, zid: a.zid, act: a.act, zlvl: a.zlvl, lvl: a.lvl0, dur, now: +now.toFixed(1), change: now / Math.max(.1, dur) - 1, dpsRatio: +dr.toFixed(3), lifeRatio: +lifeR.toFixed(3), dmgRatio: +dmgR.toFixed(3),
+        ehpRatio: +ehpR.toFixed(3), peakRec: poolRec ? +(peak / poolRec).toFixed(2) : null, peakNow: poolRec ? +(peak * dmgR / ehpR / poolRec).toFixed(2) : null, deaths: a.deaths, layout: a.layout };
+      out.areas.push(r);
+      if (Math.abs(r.change) > tol) out.flags.push({ kind: 'area', i: a.i, zid: a.zid, msg: 'clear time ' + dur.toFixed(0) + 's -> ' + now.toFixed(0) + 's (' + (r.change > 0 ? '+' : '') + Math.round(r.change * 100) + '%)' });
+      if (ehpR / dmgR < 1 - tol) out.flags.push({ kind: 'survival', i: a.i, zid: a.zid, msg: 'effective hp vs the damage you took there ' + Math.round((ehpR / dmgR - 1) * 100) + '%' + (r.peakNow > 1 ? ' - your worst 10 s would now be ' + Math.round(r.peakNow * 100) + '% of your pool' : '') }); }
+    for (const f of run.bosses) { if (f.kill == null) continue; const area = run.areas[f.area] || {}, cv = area.curves || {}, b0 = at(f.meet);
+      const lifeR = cv.bossLife ? B.bossLife(f.zlvl) / cv.bossLife : 1, dr = dpsR(f.meet, f.kill), now = f.dur * lifeR / dr;
+      const theoRec = f.hp / sus(b0.rec), theoNow = f.hp * lifeR / sus(b0.now);
+      const r = { id: f.id, zid: f.zid, mini: f.mini, lvl: f.lvl, zlvl: f.zlvl, dur: f.dur, now: +now.toFixed(1), change: now / Math.max(.1, f.dur) - 1, theoRec: +theoRec.toFixed(1), theoNow: +theoNow.toFixed(1), deaths: f.deaths, dpsRatio: +dr.toFixed(3), lifeRatio: +lifeR.toFixed(3) };
+      out.bosses.push(r);
+      if (Math.abs(r.change) > tol) out.flags.push({ kind: 'boss', id: f.id, zid: f.zid, msg: (f.mini ? 'mini ' : 'boss ') + f.id + ' ' + f.dur.toFixed(0) + 's -> ' + now.toFixed(0) + 's (' + (r.change > 0 ? '+' : '') + Math.round(r.change * 100) + '%)' }); }
+    for (const x of out.builds) if (x.rec.sustainable != null && x.now.sustainable != null && x.rec.sustainable !== x.now.sustainable)
+      out.flags.push({ kind: 'sustain', t: x.t, msg: 'build #' + x.i + ' (lvl ' + x.lvl + ') ' + (x.now.sustainable ? 'now never runs dry' : 'now runs dry (' + x.now.burstT + 's from full)') });
+    return out; };
+  // compact numbers for logs: {max, sustained, sustainable, burstT, main, primaryOnly, ehp:{...}}
+  DL.summary = (b, o = {}) => { const a = DL.analyze(b, Object.assign({ T: 60, dt: .05 }, o)), bst = a.best, e = a.ehp;
+    return { main: bst.main, max: bst.max, sustained: bst.sustained, sustainable: bst.sustainable, burstT: bst.burstT, net: bst.net, pools: bst.maxPools, primaryOnly: a.rows[0].sustained,
+      ehp: { phys: e.phys, fire: e.fire, cold: e.cold, light: e.light, shadow: e.shadow, pool: Math.round(e.pool) }, life: a.st.maxLife, ward: a.st.maxWard, mana: a.st.maxMana,
+      res: a.st.res, armour: a.st.armour, manaRegen: +a.st.manaRegen.toFixed(1), lifeRegen: +a.st.lifeRegen.toFixed(1) }; };
+})();

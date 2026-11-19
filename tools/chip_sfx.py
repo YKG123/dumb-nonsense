@@ -38,8 +38,8 @@ def qtri(f): t = max(2, round(CPU / (32 * max(f, 1)) - 1)); return CPU / (32 * (
 class Voice:
     """kind: 'pulse' | 'tri' | 'noise'. f(t) -> Hz (pulse/tri) or noise period index 0..15; v(t) -> 0..15; duty(t) -> 12/25/50/75.
     t is seconds since the voice starts; all three are sampled once per tick."""
-    def __init__(s, kind, at, dur, f, v=lambda t: 15, duty=lambda t: 50, short=False):
-        s.kind, s.at, s.dur, s.f, s.v, s.duty, s.short = kind, at, dur, f, v, duty, short
+    def __init__(s, kind, at, dur, f, v=lambda t: 15, duty=lambda t: 50, short=False, tick=TICK):
+        s.kind, s.at, s.dur, s.f, s.v, s.duty, s.short, s.tick = kind, at, dur, f, v, duty, short, tick   # tick: per-voice update rate (crunch grains want > TICK)
 
 def render(voices):
     end = max(v.at + v.dur for v in voices) + .05
@@ -47,7 +47,7 @@ def render(voices):
     for vc in voices:
         i0, i1 = int(vc.at * SR), min(n, int((vc.at + vc.dur) * SR)); m = i1 - i0
         if m <= 0: continue
-        ts = np.arange(m) / SR; tick = np.floor(ts * TICK) / TICK       # step-held at the tick rate
+        ts = np.arange(m) / SR; tick = np.floor(ts * vc.tick) / vc.tick       # step-held at the tick rate
         ut = np.unique(tick); idx = np.searchsorted(ut, tick)
         F = np.array([vc.f(t) for t in ut])[idx]; V = np.clip(np.round(np.array([vc.v(t) for t in ut])), 0, 15)[idx]
         if vc.kind == 'pulse':
@@ -97,6 +97,9 @@ def S_cast():
 def S_ice():
     v = P(0, .16, arp(hz('E6'), [0, 7, 12, 4], 1 / 60), exd(11, 18), const(12))
     return [v, echo(v, .045, .45), Nz(0, .12, const(1), exd(6, 25), short=True)]
+def S_frostpulse():   # Freezing Pulse (auto-fired primary, plays every ~0.4 s): soft and low so it never nags. A breath of hiss
+    # that darkens as it fades, a faint low triangle 'whump' and one quiet muted pulse note - no bright arpeggio, no echo.
+    return [Nz(0, .2, slide(6, 10, .18), exd(9, 16)), T(0, .06, slide(260, 140, .06), const(15)), P(0, .09, slide(hz('E5'), hz('B4'), .09), exd(5, 30), const(50))]
 def S_zap():   return [Nz(0, .12, lambda t: 2 + (int(t * 240) * 7) % 4, exd(14, 22), short=True), P(0, .1, lambda t: 900 + (int(t * TICK) * 613) % 900, dec(9, .1), const(12))]
 def S_dark():  return [T(0, .24, slide(196, 98, .22), const(15)), P(0, .24, vib(slide(147, 73, .22), .4, 9), dec(9, .24), const(50)), Nz(0, .1, const(11), exd(6, 20))]
 def S_boom():  return [Nz(0, .55, slide(9, 15, .5), exd(15, 5.5)), T(0, .32, slide(110, 30, .28), const(15)), P(0, .08, slide(220, 55, .08), dec(12, .08), const(50))]
@@ -143,6 +146,27 @@ def S_roar():
 def S_die():
     return [P(0, .95, vib(slide(440, 55, .9), .5, 8), lambda t: 12 * max(0, 1 - t / .95), const(50)),
             P(.08, .9, vib(slide(330, 41, .85), .5, 8), lambda t: 7 * max(0, 1 - t / .9), const(25)), Nz(0, .3, const(12), exd(8, 8))]
+
+# Shatter (frozen enemy bursts): 3 variants with different grit / tinkle patterns, so 5 at once (LW.snd staggers + detunes them)
+# read as a cascade of crunches instead of one phased blob. Layers: bright snap -> gated noise grains re-pitched 400x/s (the crunch)
+# + a metallic short-mode rasp -> a falling pulse crack and triangle thump (body) -> scattered high glass tinkles (shards landing).
+def shatter(seed):
+    r = np.random.default_rng(seed); G = 400
+    per = r.integers(1, 7, 200); gate = r.random(200) ** .6
+    crunch = Nz(.004, .17, lambda t: per[int(t * G)], lambda t: 15 * np.exp(-t * 14) * (.35 + .65 * gate[int(t * G)]), tick=G)
+    v = [Nz(0, .045, const(0), exd(15, 75)), crunch,
+         Nz(.002, .07, const(int(r.integers(2, 5))), exd(11, 38), short=True),
+         P(0, .06, slide(1100 + 200 * seed, 180, .055), dec(13, .06), const(12)),
+         T(0, .09, slide(190, 42, .08), const(15)), Nz(0, .12, slide(9, 12, .1), exd(12, 26))]   # low rumble = body
+    hi = [hz(n) for n in ['B6', 'D7', 'E7', 'F#7', 'A7', 'B7', 'D7', 'E7']]
+    for at in sorted(r.uniform(.035, .34, 7)):
+        f = hi[int(r.integers(len(hi)))]; d = r.uniform(.025, .05)
+        v.append(P(at, d, const(f), exd(10 * (1 - at / .45) + 2, 60), const(12 if r.random() < .6 else 25)))
+    v.append(Nz(.2, .18, const(1), exd(4, 18), short=True))   # icy tail settling
+    return v
+def S_shatter1(): return shatter(1)
+def S_shatter2(): return shatter(2)
+def S_shatter3(): return shatter(3)
 
 SOUNDS = {k[2:]: v for k, v in globals().items() if k.startswith('S_')}
 

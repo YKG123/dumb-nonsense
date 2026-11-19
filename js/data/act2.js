@@ -1,4 +1,4 @@
-// ACT 2 "Frostfang" (levels 11-20): enemies, bosses, zones. Ids and numbers only; names/dialogue live in js/text/en_act2.js
+// ACT 6 "Frostfang" (levels 51-60; file keeps its old act2 name): enemies, bosses, zones. Ids and numbers only; names/dialogue live in js/text/en_act2.js
 (function () {
   const LW = window.LW;
   LW.ENEMIES = LW.ENEMIES || {}; LW.BOSSES = LW.BOSSES || {}; LW.ZONES = LW.ZONES || {};
@@ -105,27 +105,27 @@
         { use: 'slam', w: 2, cd: 2.4, at: 'player', r: 2.2, delay: .8, mult: 2.6, elem: 'shadow', shock: 2 } ] } ] };
 
   // ------------------------------------------------------------ zones
-  Z.a2camp = { act: 2, lvl: 11, theme: 'frostpine', next: 'a2z1', prev: 'a1boss',
+  Z.a2camp = { act: 6, lvl: 51, theme: 'frostpine', next: 'a2z1', prev: 'flutia',
     layout: { type: 'camp', size: 28, seed: 201 }, packs: null, mini: null, boss: null,
     story: { enter: 'a2camp_enter', clear: null }, music: 'camp',
     npcs: [{ id: 'bram', role: 'vendor', dlg: 'bram_a2' }, { id: 'odile', role: 'talk', dlg: 'odile_a2' }] };
-  Z.a2z1 = { act: 2, lvl: 11, theme: 'frostpine', next: 'a2z2', prev: 'a2camp',
-    layout: { type: 'path', size: 48, seed: 211, width: 4, rooms: 7 },
+  Z.a2z1 = { act: 6, lvl: 51, theme: 'frostpine', next: 'a2z2', prev: 'a2camp',
+    layout: { mapdef: 'pine_pass', type: 'path', size: 48, seed: 211, width: 4, rooms: 7 },
     packs: { n: 13, size: [3, 6], table: [['acolyte', 5], ['frosthound', 3], ['crossbowman', 3], ['frostsprite', 2], ['snowowl', 2]], magic: .16, rare: .05 },
     mini: null, boss: null, story: { enter: 'a2z1_enter', clear: 'a2z1_clear' }, music: 'frost' };
-  Z.a2z2 = { act: 2, lvl: 13, theme: 'mirrorlake', next: 'a2z3', prev: 'a2z1',
-    layout: { type: 'open', size: 50, seed: 223, rooms: 6, shapes: ['open', 'open', 'lakeside'] },   // the frozen lake: a wide open sheet of ice
+  Z.a2z2 = { act: 6, lvl: 53, theme: 'mirrorlake', next: 'a2z3', prev: 'a2z1',
+    layout: { mapdef: 'frozen_lake', type: 'open', size: 50, seed: 223, rooms: 6, shapes: ['open', 'open', 'lakeside'] },   // the frozen lake: a wide open sheet of ice
     packs: { n: 23, size: [3, 6], table: [['frozendead', 4], ['snowowl', 3], ['frosthound', 3], ['chanter', 3], ['frostsprite', 2]], magic: .16, rare: .05 },
     mini: null, boss: null, story: { enter: 'a2z2_enter', clear: 'a2z2_clear' }, music: 'lake' };
-  Z.a2z3 = { act: 2, lvl: 16, theme: 'monastery', next: 'a2z4', prev: 'a2z2',
-    layout: { type: 'rooms', size: 48, seed: 237, width: 3, rooms: 9 },
+  Z.a2z3 = { act: 6, lvl: 56, theme: 'monastery', next: 'a2z4', prev: 'a2z2',
+    layout: { mapdef: 'monastery', type: 'rooms', size: 48, seed: 237, width: 3, rooms: 9 },
     packs: { n: 13, size: [3, 6], table: [['acolyte', 5], ['chanter', 3], ['pyrecaller', 3], ['crossbowman', 3], ['zealot', 2], ['bannerman', 1]], magic: .16, rare: .05 },
     mini: 'inquisitor', boss: null, story: { enter: 'a2z3_enter', clear: 'a2z3_clear' }, music: 'chant' };
-  Z.a2z4 = { act: 2, lvl: 18, theme: 'glacier', next: 'a2boss', prev: 'a2z3',
-    layout: { type: 'cave', size: 52, seed: 241, width: 4, rooms: 8 },
+  Z.a2z4 = { act: 6, lvl: 58, theme: 'glacier', next: 'a2boss', prev: 'a2z3',
+    layout: { mapdef: 'cold_storage', type: 'cave', size: 52, seed: 241, width: 4, rooms: 8 },
     packs: { n: 12, size: [3, 6], table: [['icewraith', 4], ['yeti', 2], ['rimecore', 2], ['frozendead', 3], ['frostsprite', 3], ['chanter', 2]], magic: .16, rare: .05 },
     mini: 'icewyrm', boss: null, story: { enter: 'a2z4_enter', clear: 'a2z4_clear' }, music: 'glacier' };
-  Z.a2boss = { act: 2, lvl: 20, theme: 'summit', next: 'a3camp', prev: 'a2z4',
+  Z.a2boss = { act: 6, lvl: 60, theme: 'summit', next: 'a3camp', prev: 'a2z4',
     layout: { type: 'arena', size: 34, seed: 251 }, packs: null, mini: null, boss: 'yselde',
     story: { enter: 'a2boss_enter', clear: null }, music: 'summit' };
 })();

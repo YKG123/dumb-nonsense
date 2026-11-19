@@ -42,7 +42,7 @@ turn out to be impossible; numbers come from `js/data/balance.js` — do not inv
 
 ## Controls (final)
 WASD/arrows move · mouse aims · LMB hold = primary at cursor (auto-fire handles it otherwise) · Space/Shift/E/R/Q = slots 1–5 (hold to repeat) ·
-V flask · F interact / pick up · I or Tab inventory · K skills · P passive tree · M map · Esc close / pause. Touch: virtual stick bottom-left (`LW.touchJoy` hook in core), tap HUD skill icons.
+V flask · F interact / pick up · I inventory · Tab map overlay · K skills · P passive tree · M map · Esc close / pause. Touch: virtual stick bottom-left (`LW.touchJoy` hook in core), tap HUD skill icons.
 
 ## Testing recipe
 `node tools/shot.js "index.html?zone=a1z1&lvl=3&god=1" "until:LW.G&&LW.G.mode==='play',60000" wait:2000 shot:out.png eval:"LW.G.en.length"` then look at the PNG.

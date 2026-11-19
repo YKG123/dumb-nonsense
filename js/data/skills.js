@@ -20,6 +20,7 @@
 //     projSpeed -> x speed     st.areaMult -> x every radius (r, range of cone)     st.durMult -> x every `dur`
 //     (cooldowns are not scaled)  minionCount -> + params.max (summon)                 ks_echo -> repeat a damage skill after .35 s, once per ks_echo source (no cost; skills cost +50% mana; 'move'-tagged skills exempt from both)
 //   Optional params shared by all damaging kinds:
+//     snd: LW.snd id to play on cast (default by element)
 //     ail:{burn:+%chance, shock:+%chance, freeze:seconds (guaranteed freeze; bosses are only chilled), freezeCh:% + freezeDur:s (chance-based freeze)}
 //     proj only: falloff:0..1 = damage lost over the flight (mult goes 1 -> 1-falloff; ailment chances scale with it), gfx.kind 'pulse' = billowing frost cloud   leech:+% of damage as life
 //     gfx:{kind:'orb'|'shard'|'bolt', size, c?:[3 colours]}  (default colours = Combat.COL[elem])     kb: knockback impulse
@@ -59,6 +60,11 @@
 //           `barrier`: absorb shield = barrier x max life that soaks damage first and expires with the buff. `refillWard`: restore ward to full.
 //           `lifeCost`: fraction of CURRENT life paid on cast (cannot kill; this is the price, shown in the tooltip).
 //           `onHitChill`: enemies that strike the witch during the buff are chilled.
+//   vortex  Each cast adds one stack (up to `max`) of `per` icicles swirling around the witch, each stack lasting its own `dur` s.
+//           Every `tick` s, every enemy within `r` (+ e.r) of her takes one hit x the number of live stacks. `spin` rad/s. hits = dur / tick (per stack).
+//   proj extras: `focus:[near, far]` = spread between neighbours set by cursor distance (cursor within `focusD[0]` tiles -> near,
+//           beyond `focusD[1]` -> far). `burst:{range, half, mult}` = on hitting an enemy the projectile bursts into a forward cone of
+//           ice from the impact point (range x areaMult); the cone also hits the struck enemy; cone hit = `mult` x the projectile hit.
 //   turret  Place a lantern on the ground at the aim point (max `range` away). It lasts `dur` s and every `rate` s fires a
 //           `proj`-style shot (`speed`, `life`, `r`, `pierce`) at the nearest enemy within `seek` tiles. Maximum `max` alive (oldest expires).
 //           Untargetable. Light source. hits = dur / rate.
@@ -78,7 +84,7 @@
       params: { speed: 11, life: 0.9, r: 0.3, count: 1, spread: 0.2, pierce: 0, chain: 2, bounceChain: true, wobble: 0.5, kb: 0.1, gfx: { kind: 'bolt', size: 2 } } },
     // big slow billow of frost: passes through every enemy, its damage (and freeze chance) fades from 100% to 25% over its flight
     freezing_pulse: { kind: 'proj', elem: 'cold', tags: ['proj'], primary: true, unlock: 8, dmg: 1.3, cast: 0.4, cd: 0, mana: 0, icon: 'icon_skill_freezing_pulse',
-      params: { speed: 7, life: 1.15, r: 0.6, count: 1, spread: 0.18, pierce: 999, chain: 0, kb: 0.15, falloff: 0.75, ail: { freezeCh: 30, freezeDur: 0.9 }, gfx: { kind: 'pulse', size: 6, trail: false } } },
+      params: { speed: 7, life: 1.15, r: 0.6, count: 1, spread: 0.18, pierce: 999, chain: 0, kb: 0.15, falloff: 0.75, ail: { freezeCh: 30, freezeDur: 0.9 }, snd: 'frostpulse', gfx: { kind: 'pulse', size: 6, trail: false } } },
     hex_lance: { kind: 'proj', elem: 'shadow', tags: ['proj'], primary: true, unlock: 4, dmg: 1.5, cast: 0.55, cd: 0, mana: 0, icon: 'icon_skill_hex_lance',
       params: { speed: 10, life: 1.3, r: 0.42, count: 1, spread: 0.12, pierce: 1, chain: 0, kb: 0.5, leech: 2, gfx: { kind: 'shard', size: 4 } } },
     candlebreath: { kind: 'cone', elem: 'fire', tags: ['area'], primary: true, unlock: 14, dmg: 0.85, cast: 0.34, cd: 0, mana: 0, icon: 'icon_skill_candlebreath',
@@ -109,6 +115,13 @@
       params: { dur: 6, barrier: 0.25, refillWard: true, onHitChill: true, stats: { moreTaken: -20, resAll: 15 } } },
     winter_lantern: { kind: 'turret', elem: 'cold', tags: ['proj', 'minion'], unlock: 10, dmg: 0.55, hits: 16, cd: 0, cast: 0.6, mana: 3.0, icon: 'icon_skill_winter_lantern',
       params: { dur: 8, rate: 0.5, range: 6, seek: 7, max: 2, speed: 13, life: 0.9, r: 0.28, pierce: 1, gfx: { kind: 'shard', size: 3 } } },
+    // three shards that burst forward into cones of ice; cursor near the witch = wide fan, far = tight volley on one target
+    ice_shot: { kind: 'proj', elem: 'cold', tags: ['proj', 'area'], unlock: 6, dmg: 0.9, hits: 5.5, cd: 0, cast: 0.6, mana: 1.8, icon: 'icon_skill_ice_shot',
+      params: { speed: 15, life: 0.8, r: 0.3, count: 3, focus: [0.42, 0.035], focusD: [1.5, 7], pierce: 0, chain: 0, kb: 0.2,
+        burst: { range: 2.6, half: 0.5, mult: 0.85 }, ail: { freezeCh: 12, freezeDur: 0.6 }, gfx: { kind: 'shard', size: 4 } } },
+    // icicles swirl around the witch; every cast adds a stack (own duration), damage ticks scale with stacks
+    shard_vortex: { kind: 'vortex', elem: 'cold', tags: ['area'], unlock: 11, dmg: 0.25, hits: 12, cd: 0, cast: 0.4, mana: 1.1, icon: 'icon_skill_shard_vortex',
+      params: { max: 8, per: 3, dur: 6, tick: 0.5, r: 2.0, spin: 4.2, kb: 0.3 } },
     soul_siphon: { kind: 'beam', elem: 'shadow', tags: ['dot'], unlock: 9, dmg: 0.65, hits: 12, cd: 0, cast: 0.5, mana: 2.2, icon: 'icon_skill_soul_siphon',
       params: { range: 7, dur: 3, tick: 0.25, leech: 4 } },
     storm_call: { kind: 'storm', elem: 'light', tags: ['area'], unlock: 12, dmg: 0.75, hits: 15, cd: 0, cast: 0.7, mana: 3.9, crit: 4, icon: 'icon_skill_storm_call',

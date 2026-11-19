@@ -43,14 +43,14 @@ for (const id of ids) { const n = N[id]; cnt[n.kind] = (cnt[n.kind] || 0) + 1; (
   statOk(n.stats, 'tree ' + id);
   for (const l of n.links) { if (!N[l]) err('tree ' + id + ' links to missing ' + l); else if (!N[l].links.includes(id)) err('tree link not symmetric ' + id + ' -> ' + l); }
   if (n.kind !== 'small' && !(TX.tree[id] && TX.tree[id].name)) err('tree ' + id + ' (' + n.kind + ') has no text');
-  if (Math.abs(n.x) > 232 || Math.abs(n.y) > 127) err('tree ' + id + ' out of bounds ' + n.x + ',' + n.y);
+  if (Math.abs(n.x) > 300 || Math.abs(n.y) > 160) err('tree ' + id + ' out of bounds ' + n.x + ',' + n.y);   // the tree screen pans (bounds from LW.TREE.bounds)
   if (n.kind === 'keystone') for (const k in n.stats) if (k.startsWith('more') && k !== 'moreTaken' && n.stats[k] > 35) err('keystone ' + id + ' more > 35'); }
 let minD = 1e9, minP = ''; for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) { const a = N[ids[i]], b = N[ids[j]], d = Math.hypot(a.x - b.x, a.y - b.y); if (d < minD) { minD = d; minP = ids[i] + '/' + ids[j]; } if (d < 9) err('nodes overlap ' + ids[i] + ' ' + ids[j] + ' d=' + d.toFixed(1)); }
 const seen = new Set([T.start]), qu = [T.start]; while (qu.length) for (const l of N[qu.pop()].links) if (!seen.has(l)) { seen.add(l); qu.push(l); }
 if (seen.size !== ids.length) err('tree not connected: ' + ids.filter(i => !seen.has(i)).join(','));
 const ks = new Set(); for (const id of ids) for (const k in N[id].stats) if (k.startsWith('ks_')) ks.add(k);
 for (const k in TX.stat) if (k.startsWith('ks_') && !ks.has(k)) err('keystone flag unused: ' + k);
-if (ids.length < 110 || ids.length > 130) err('tree size ' + ids.length);
+if (ids.length < 190 || ids.length > 240) err('tree size ' + ids.length);   // level cap 100 + act boss points ~112: keep ~2x the points in nodes
 console.log('\n== TREE ' + ids.length + ' nodes', JSON.stringify(cnt), 'min distance ' + minD.toFixed(1) + ' (' + minP + ')');
 for (const w in wingCnt) console.log('  ' + w.padEnd(8), JSON.stringify(wingCnt[w]));
 

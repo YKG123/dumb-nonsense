@@ -95,9 +95,15 @@
     if (bs.busy > 0) { bs.busy -= dt * (e.slow || 1); e.moving = false; return; }
     // walk: keep a comfortable distance
     const sp = (bs.sp || 0) * bs.spM * (e.slow || 1);
-    if (sp > 0) { const want = 3.2; if (dist > want + 1) LW.AI.step(e, p.x, p.y, sp, dt); else if (dist < want - 1.5) LW.AI.step(e, p.x, p.y, sp * .6, dt, -1); else e.moving = false; } else e.moving = false;
+    // def.keep: preferred distance (default 3.2). Melee bosses (keep < 2) walk right up to you and never back off.
+    const melee = def.keep !== undefined && def.keep < 2, want = def.keep !== undefined ? def.keep : 3.2;
+    if (sp > 0) { if (dist > want + (melee ? .25 : 1)) LW.AI.step(e, p.x, p.y, sp, dt); else if (!melee && dist < want - 1.5) LW.AI.step(e, p.x, p.y, sp * .6, dt, -1); else e.moving = false; } else e.moving = false;
     bs.cd -= dt * (e.slow || 1);
-    if (bs.cd <= 0) { const ph = def.phases[bs.ph], list = ph.moves.filter(m => m.w > 0 && !m.once).map(m => [m, m.w]), m = LW.wpick(list);
+    // a melee boss only swings a self-centred slam once you are actually inside it (otherwise it keeps walking)
+    // (must be well inside the slam: it used to start at the slam's very edge, so it planted itself short and whiffed)
+    const inReach = m => !(melee && m.use === 'slam' && m.at === 'self' && dist > Math.min((m.r || 2) * .6, want + .45));
+    if (bs.cd <= 0) { const ph = def.phases[bs.ph], list = ph.moves.filter(m => m.w > 0 && !m.once && inReach(m)).map(m => [m, m.w]), m = list.length ? LW.wpick(list) : null;
+      if (!m && melee) { bs.cd = .15; return; }
       if (m) { bs.busy = M[m.use] ? M[m.use](e, m) : .3; bs.cd = Math.max(.35, (m.cd || 2) * bs.cdM - bs.busy); } else bs.cd = 1; }
   };
 })();

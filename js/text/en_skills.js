@@ -20,6 +20,8 @@ LW.addText({
     chain_lightning: { name: 'Chain Lightning', desc: '{dmg} lightning damage that leaps to five more enemies, weakening a little each time.' },
     glass_ward: { name: 'Glass Ward', desc: 'For 6 seconds: a barrier of 25% life, 20% less damage taken. Strikers are chilled.' },
     winter_lantern: { name: 'Winter Lantern', desc: 'Leave a cold lantern behind. For 8 seconds it throws shards for {dmg} cold damage.' },
+    ice_shot: { name: 'Ice Shot', desc: 'Three shards for {dmg} cold damage; each bursts into a cone of ice. Aim far to focus, near to fan out.' },
+    shard_vortex: { name: 'Shard Vortex', desc: 'Icicles swirl around you for 6 s, cutting for {dmg} cold damage. Each cast adds a stack, up to 8.' },
     soul_siphon: { name: 'Soul Siphon', desc: 'Tether a foe for 3 seconds: {dmg} shadow damage four times a second, leeched as life.' },
     storm_call: { name: 'Storm Call', desc: 'For 6 seconds lightning hunts enemies near you: {dmg} damage a strike.' },
     wick_burn: { name: 'Burn the Wick', desc: 'Pay 15% of your life to gain 30% more damage and 20% cast speed for 8 seconds.' },
@@ -27,8 +29,8 @@ LW.addText({
   },
   kind: {
     proj: 'Projectile', cone: 'Breath', nova: 'Nova', blink: 'Movement', orbit: 'Orbit', target: 'Strike', heal: 'Heal', arc: 'Chain',
-    storm: 'Storm', zone: 'Ground', summon: 'Summon', beam: 'Tether', buff: 'Buff', turret: 'Lantern',
+    storm: 'Storm', zone: 'Ground', summon: 'Summon', beam: 'Tether', buff: 'Buff', turret: 'Lantern', vortex: 'Vortex',
   },
   tag: { proj: 'Projectile', area: 'Area', dot: 'Damage over Time', minion: 'Minion', move: 'Movement', buff: 'Buff', heal: 'Heal', primary: 'Primary' },
-  skillUi: { ail: { fire: '{b}% chance to Burn: damage over time for 3 s.', cold: 'Always Chills: {cs}% slower. Cold crits Freeze.', light: '{s}% chance to Shock: the enemy takes {sa}% more damage for {sd} s.' }, cd: 'Cooldown {v} s', mana: 'Mana {v}', cast: 'Cast {v} s', unlock: 'Unlocks at level {n}', life: 'Costs {v}% Life' },
+  skillUi: { ail: { fire: '{b}% chance to Burn: damage over time for 3 s.', cold: 'Always Chills: {cs}% slower. Cold crits Freeze.', light: '{s}% chance to Shock: the enemy takes {sa}% more damage for {sd} s.' }, cd: 'Cooldown {v} s', mana: 'Mana {v}', cast: 'Cast {v} s', unlock: 'Unlocks at level {n}', life: 'Costs {v} Life' },
 });

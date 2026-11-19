@@ -5,7 +5,7 @@ LW.addText({
   slot: { weapon: 'Weapon', lantern: 'Lantern', hat: 'Hat', robe: 'Robe', gloves: 'Gloves', boots: 'Boots', amulet: 'Amulet', ring: 'Ring', ring1: 'Ring', ring2: 'Ring' },
   rarity: ['Normal', 'Magic', 'Rare', 'Unique'],
   itemType: { staff: 'Staff', wand: 'Wand', athame: 'Athame', flame: 'Flame Lantern', moth: 'Moth Lantern', cage: 'Wisp Cage', armour: 'Armour', ward: 'Ward', hybrid: 'Armour / Ward', ring: 'Ring', amulet: 'Amulet' },
-  itemUi: { ilvl: 'Item Level {n}', implicit: 'Implicit', tier: 'T{n}', unid: 'Unidentified', advHead: 'Affixes (best tier at this item level: {best})', prefix: 'Prefix', suffix: 'Suffix', altHint: 'Alt: affix tiers' },
+  itemUi: { ilvl: 'Item Level {n}', req: 'Requires Level {n}', tooLow: 'Requires level {n}', implicit: 'Implicit', tier: 'T{n}', unid: 'Unidentified', advHead: 'Affixes (best tier at this item level: {best})', prefix: 'Prefix', suffix: 'Suffix', altHint: 'Alt: affix tiers' },
   base: {
     staff_1: 'Ash Branch', staff_2: 'Crook Staff', staff_3: 'Gravewood Staff', staff_4: 'Pilgrim Stave', staff_5: 'Emberroot Staff', staff_6: 'Eclipse Stave',
     wand_1: 'Twig Wand', wand_2: 'Bone Wand', wand_3: 'Rowan Wand', wand_4: 'Icicle Wand', wand_5: 'Crystal Wand', wand_6: 'Dream Wand',
@@ -81,7 +81,6 @@ LW.addText({
     annul: { name: 'Brass Snuffer', desc: 'Removes one random affix from an item.' },
     scour: { name: 'Pinch of Ash', desc: 'Strips an item back to normal.' },
     divine: { name: 'Mirror Flame', desc: 'Re-rolls the values of an item\'s affixes.' },
-    kindle: { name: 'Kindling Shard', desc: 'Raises an item\'s level to yours and upgrades its affixes to the matching tiers.' },
   },
   rareName: {
     a: ['Dusk', 'Grim', 'Hollow', 'Ashen', 'Wraith', 'Gloom', 'Ember', 'Rime', 'Storm', 'Blood', 'Moth', 'Grave', 'Hex', 'Raven', 'Cinder', 'Sorrow',

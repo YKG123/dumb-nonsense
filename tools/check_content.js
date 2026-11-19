@@ -34,6 +34,7 @@ const ls = d => fs.readdirSync(path.join(root, d)).filter(f => f.endsWith('.js')
 for (const f of ls('js/text')) load('js/text/' + f);
 load('js/data/balance.js');
 for (const f of ls('js/data')) if (f !== 'balance.js') load('js/data/' + f);
+load('js/art/paint.js');
 for (const f of ls('js/art')) if (f.startsWith('sprites_')) load('js/art/' + f);
 for (const f of ls('js/art')) if (f.startsWith('themes_')) load('js/art/' + f);
 const missingThemeFiles = [1, 2, 3, 4].filter(n => !fs.existsSync(path.join(root, `js/art/themes_act${n}.js`)));
@@ -72,7 +73,7 @@ for (const id in B) { const b = B[id], w = 'boss ' + id;
   if (SPR[b.spr] && SPR[b.spr].n < 3 && !b.mini) warn(`${w}: sprite has ${SPR[b.spr].n} frames (bosses want an attack frame)`);
 }
 // ---------------------------------------------------------------- zones
-const LAYOUTS = ['path', 'cave', 'rooms', 'open', 'arena', 'camp'];
+const LAYOUTS = ['path', 'cave', 'rooms', 'open', 'arena', 'camp', 'tower', 'lanes', 'suburb'];
 const npcIds = new Set();
 for (const id in Z) { const z = Z[id], w = 'zone ' + id;
   if (!has(`zone.${id}.name`)) err(w + ': no text zone.' + id + '.name');
@@ -81,7 +82,7 @@ for (const id in Z) { const z = Z[id], w = 'zone ' + id;
   if (!z.layout || !LAYOUTS.includes(z.layout.type)) err(w + ': bad layout type');
   if (z.next && !Z[z.next]) err(`${w}: next '${z.next}' does not exist`); if (z.prev && !Z[z.prev]) err(`${w}: prev '${z.prev}' does not exist`);
   if (z.next && Z[z.next] && Z[z.next].prev !== id) err(`${w}: next ${z.next} has prev ${Z[z.next].prev}`);
-  if (!z.next && !z.final) err(`${w}: no next zone and not final`);
+  if (!z.next && !z.final && !z.hub) err(`${w}: no next zone and not final`);
   if (z.packs) { for (const [eid] of z.packs.table) spawnRef(eid, w + ' packs'); if (!(z.packs.n > 0)) err(w + ': packs.n'); }
   if (z.mini && !B[z.mini]) err(`${w}: mini '${z.mini}' unknown`); if (z.boss && !B[z.boss]) err(`${w}: boss '${z.boss}' unknown`);
   if (z.story) { dlgRef(z.story.enter, w + ' story.enter'); dlgRef(z.story.clear, w + ' story.clear'); }
@@ -91,10 +92,10 @@ for (const id in Z) { const z = Z[id], w = 'zone ' + id;
 }
 const acts = {}; for (const id in Z) (acts[Z[id].act] = acts[Z[id].act] || []).push(id);
 for (const a in acts) { const camp = acts[a].find(i => Z[i].layout.type === 'camp'); if (!camp) err('act ' + a + ': no camp'); }
-// reachability: walk next from a1camp
-{ const seen = new Set(); let c = 'a1camp'; while (c && Z[c] && !seen.has(c)) { seen.add(c); c = Z[c].next; } for (const id in Z) if (!seen.has(id)) err(`zone ${id}: not reachable by following next from a1camp`); }
+// reachability: walk next from the start zone (the Basin)
+{ const seen = new Set(); let c = 'basin'; while (c && Z[c] && !seen.has(c)) { seen.add(c); c = Z[c].next; } for (const id in Z) if (!seen.has(id)) { if (!Z[id].hub) err(`zone ${id}: not reachable by following next from basin`); } }
 // ---------------------------------------------------------------- dialogue
-const WHO = new Set(['wren', 'cinder', ...npcIds, ...Object.keys(B), 'morcant']);
+const WHO = new Set(['wren', 'cinder', ...npcIds, ...Object.keys(B), 'morcant', 'flutia']);
 for (const id in DLG) { const d = DLG[id]; if (!Array.isArray(d)) { err(`dlg ${id}: not an array`); continue; }
   d.forEach((l, i) => { if (!l || !l.text) err(`dlg ${id}[${i}]: no text`); else { glyphs(l.text, `dlg ${id}[${i}]`); if (l.text.length > 170) warn(`dlg ${id}[${i}]: ${l.text.length} chars`); } if (!WHO.has(l.who)) err(`dlg ${id}[${i}]: unknown speaker '${l.who}'`); });
   if (!usedDlg.has(id) && ![...usedDlg].some(u => id.startsWith(u + '_'))) warn(`dlg ${id}: never referenced by data`); }
@@ -107,7 +108,7 @@ for (const n of npcIds) sprRef('npc_' + n, 'engine');
 
 // ---------------------------------------------------------------- report
 const byAct = a => Object.keys(Z).filter(i => Z[i].act == a).length;
-console.log(`enemies ${Object.keys(E).length}  bosses ${Object.keys(B).length}  zones ${Object.keys(Z).length} (${[1, 2, 3, 4].map(byAct).join('/')})  dialogues ${Object.keys(DLG).length}  sprites ${Object.keys(SPR).length}  themes ${Object.keys(THEMES).length}`);
+console.log(`enemies ${Object.keys(E).length}  bosses ${Object.keys(B).length}  zones ${Object.keys(Z).length} (${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(byAct).join('/')})  dialogues ${Object.keys(DLG).length}  sprites ${Object.keys(SPR).length}  themes ${Object.keys(THEMES).length}`);
 if (missingThemeFiles.length) console.log('theme files not present yet: ' + missingThemeFiles.map(n => `themes_act${n}.js`).join(', '));
 if (warns.length) console.log(`\nWARNINGS (${warns.length}):\n  ` + warns.join('\n  '));
 if (errs.length) { console.log(`\nERRORS (${errs.length}):\n  ` + errs.join('\n  ')); process.exit(1); } else console.log('\ncontent OK');

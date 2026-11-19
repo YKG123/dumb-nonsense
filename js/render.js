@@ -8,12 +8,14 @@
   function vignette() { if (vign) return vign; vign = LW.mk(W, VH); const g = vign.getContext('2d'), gr = g.createRadialGradient(W / 2, VH / 2, 120, W / 2, VH / 2, 290); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.55)'); g.fillStyle = gr; g.fillRect(0, 0, W, VH); return vign; }
 
   // the witch (ported drawP from the legacy game)
-  function drawPlayer(c) { const g = G(), p = g.p, [sx, sy] = Wd.w2s(p.x, p.y), F = LW.SPR[p.back ? 'witch_back' : 'witch_front'], ST = LW.SPR.witch_staff; if (!F) return;
-    const fr = p.walk > 0 ? (Math.floor(p.walk) & 3) : 0, img = (p.dx > 0 ? F.ff : F.f)[fr % F.f.length];
+  // the witch, wearing her equipped gear (LW.Doll bakes the look from the items' icon palettes; see sprites_player.js)
+  function drawPlayer(c) { const g = G(), p = g.p, [sx, sy] = Wd.w2s(p.x, p.y), D = LW.Doll && LW.Doll.get(p); if (!D) return;
+    const fr = p.walk > 0 ? (Math.floor(p.walk) & 3) : 0, fl = p.dx > 0, V = p.back ? D.back : D.front, img = (fl ? V.ff : V.f)[fr], H = D.held;
     if (p.inv > 0 && Math.floor(g.t * 20) & 1) c.globalAlpha = .45;
-    const X = Math.round(sx) - 12, Y = Math.round(sy) - 30, st = ST ? (p.dx > 0 ? ST.ff[0] : ST.f[0]) : null, stx = p.dx > 0 ? X + 20 : X - 3, sty = Y + 7 - (p.cast > 0 ? 4 : 0) + (fr & 1 ? 0 : 1);
-    if (st && p.back) c.drawImage(st, stx, sty); c.drawImage(img, X, Y); if (st && !p.back) c.drawImage(st, stx, sty); c.globalAlpha = 1;
-    if (p.cast > 0) { LW.R(stx + 2, sty - 1, 3, 3, '#ffd080'); }
+    const X = Math.round(sx) - 12, Y = Math.round(sy) - 30, by = fr & 1 ? 0 : 1, lift = p.cast > 0 ? 4 : 0;
+    const hx = fl ? X + 24 - H.x - H.w : X + H.x, hy = Y + H.y + by - lift, held = fl ? H.ff : H.f;
+    if (p.back) c.drawImage(held, hx, hy); c.drawImage(img, X - 4, Y); if (!p.back) c.drawImage(held, hx, hy); c.globalAlpha = 1;
+    if (p.cast > 0) { const tx = fl ? hx + H.w - 1 - H.tx : hx + H.tx; LW.R(tx - 1, hy + H.ty - 1, 3, 3, H.glow); LW.R(tx, hy + H.ty, 1, 1, '#ffffff'); }
     p.topY = Y; }
   function drawNpc(n, c) { const S = LW.SPR[n.spr]; if (!S) return; const [sx, sy] = Wd.w2s(n.x, n.y), p = G().p, right = p.x - p.y > n.x - n.y, fi = S.f.length > 1 ? Math.floor(G().t * 1.5 + n.ph) % S.f.length : 0;
     c.drawImage((right ? S.ff : S.f)[fi], Math.round(sx) - (S.w >> 1), Math.round(sy) - S.h + (S.oy || 0)); }
@@ -27,14 +29,15 @@
     { const [sx, sy] = Wd.w2s(p.x, p.y); LW.ell(ctx, sx, sy, 6, 3, 'rgba(4,6,14,.45)'); }
     for (const n of g.npcs) { const [sx, sy] = Wd.w2s(n.x, n.y); LW.ell(ctx, sx, sy, 6, 3, 'rgba(4,6,14,.4)'); }
     // interact ring under the target
-    const dl = []; Wd.depth(dl); C.depth(dl);
+    const dl = []; Wd.depth(dl, g.mode === 'dead' ? null : p); C.depth(dl);
     if (g.mode !== 'dead') dl.push({ k: p.x + p.y, fn: drawPlayer });
     for (const n of g.npcs) dl.push({ k: n.x + n.y, fn: c => drawNpc(n, c) });
     dl.sort((a, b) => a.k - b.k);
-    for (const d of dl) { if (d.fn) d.fn(ctx); else ctx.drawImage(d.img, d.x, d.y); }
+    for (const d of dl) { if (d.fn) d.fn(ctx); else if (d.a !== undefined) { ctx.globalAlpha = d.a; ctx.drawImage(d.img, d.x, d.y); ctx.globalAlpha = 1; } else ctx.drawImage(d.img, d.x, d.y); }
     // lighting
     LW.Light.begin(Wd.cur.theme.ambient); Wd.lights(); C.lights();
     LW.Light.add(p.x, p.y, 1.2, 96, '#ffbe6e', .95); LW.Light.add(p.x, p.y, 1.2, 40, '#fff0d0', .5);
+    { const D = LW.Doll && LW.Doll.get(p); if (D && D.glow) LW.Light.add(p.x, p.y, .6, 34, D.glow, .45); }
     for (const n of g.npcs) LW.Light.add(n.x, n.y, 1, 30, '#ffbe6e', .35);
     if (g.flash > 0) LW.Light.addS(W / 2, VH / 2, 400, '#ffffff', g.flash * .6);
     LW.Light.apply(ctx);

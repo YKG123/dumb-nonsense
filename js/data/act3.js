@@ -1,4 +1,4 @@
-// ACT 3 — THE UNDERDEEP (levels 21-30): enemies, minibosses, boss, zones. Ids and numbers only; all text in js/text/en_act3.js.
+// ACT 7 — THE UNDERDEEP (levels 61-70; file keeps its old act3 name): enemies, minibosses, boss, zones. Ids and numbers only; all text in js/text/en_act3.js.
 (function () {
   const LW = window.LW;
   const E = LW.ENEMIES = LW.ENEMIES || {}, BS = LW.BOSSES = LW.BOSSES || {}, Z = LW.ZONES = LW.ZONES || {};
@@ -115,30 +115,30 @@
 
   // ================================================================== ZONES
   const NPCS = [{ id: 'bram', role: 'vendor', dlg: 'bram_a3' }, { id: 'odile', role: 'talk', dlg: 'odile_a3' }];
-  Z.a3camp = { act: 3, lvl: 21, theme: 'mine', prev: 'a2boss', next: 'a3z1', camp: true,
+  Z.a3camp = { act: 7, lvl: 61, theme: 'mine', prev: 'a2boss', next: 'a3z1', camp: true,
     layout: { type: 'camp', size: 28, seed: 301 }, packs: null, mini: null, boss: null,
     story: { enter: 'a3camp_enter', clear: null }, music: 'camp_deep', npcs: NPCS };
-  Z.a3z1 = { act: 3, lvl: 21, theme: 'mine', prev: 'a3camp', next: 'a3z2',
-    layout: { type: 'rooms', size: 48, seed: 311, width: 3, rooms: 9 },
+  Z.a3z1 = { act: 7, lvl: 61, theme: 'mine', prev: 'a3camp', next: 'a3z2',
+    layout: { mapdef: 'callander_mine', type: 'rooms', size: 48, seed: 311, width: 3, rooms: 9 },
     packs: { n: 18, size: [3, 6], table: [['kobold', 5], ['kbomber', 3], ['cavebat', 3], ['rockgolem', 1]], magic: .18, rare: .06 },
     mini: null, boss: null, story: { enter: 'a3z1_enter', clear: null }, music: 'mine' };
-  Z.a3z2 = { act: 3, lvl: 23, theme: 'fungal', prev: 'a3z1', next: 'a3z3',
-    layout: { type: 'cave', size: 52, seed: 322, width: 4, rooms: 8 },
+  Z.a3z2 = { act: 7, lvl: 63, theme: 'fungal', prev: 'a3z1', next: 'a3z3',
+    layout: { mapdef: 'fungal_grotto', type: 'cave', size: 52, seed: 322, width: 4, rooms: 8 },
     packs: { n: 16, size: [3, 7], table: [['myconid', 3], ['cavespider', 3], ['ooze', 3], ['spiderling', 2], ['cavebat', 1]], magic: .18, rare: .06 },
     mini: null, boss: null, story: { enter: 'a3z2_enter', clear: null }, music: 'grotto' };
-  Z.a3z3 = { act: 3, lvl: 25, theme: 'crystal', prev: 'a3z2', next: 'a3z4',
-    layout: { type: 'cave', size: 52, seed: 333, width: 4, rooms: 8 },
+  Z.a3z3 = { act: 7, lvl: 65, theme: 'crystal', prev: 'a3z2', next: 'a3z4',
+    layout: { mapdef: 'crystal_hollows', type: 'cave', size: 52, seed: 333, width: 4, rooms: 8 },
     packs: { n: 14, size: [3, 6], table: [['shardling', 4], ['glowworm', 4], ['rockgolem', 2], ['cavebat', 2]], magic: .18, rare: .06 },
     mini: 'colossus', boss: null, story: { enter: 'a3z3_enter', clear: 'a3z3_clear' }, music: 'crystal' };
-  Z.a3z4 = { act: 3, lvl: 27, theme: 'drowned', prev: 'a3z3', next: 'a3z5',
-    layout: { type: 'rooms', size: 54, seed: 344, width: 3, rooms: 10 },
+  Z.a3z4 = { act: 7, lvl: 67, theme: 'drowned', prev: 'a3z3', next: 'a3z5',
+    layout: { mapdef: 'drowned_halls', type: 'rooms', size: 54, seed: 344, width: 3, rooms: 10 },
     packs: { n: 16, size: [3, 6], table: [['revenant', 4], ['lurker', 4], ['ooze', 2], ['glowworm', 1], ['kbomber', 1]], magic: .18, rare: .06 },
     mini: null, boss: null, story: { enter: 'a3z4_enter', clear: null }, music: 'drowned' };
-  Z.a3z5 = { act: 3, lvl: 29, theme: 'cindermaw', prev: 'a3z4', next: 'a3boss',
-    layout: { type: 'cave', size: 56, seed: 355, width: 4, rooms: 9 },
+  Z.a3z5 = { act: 7, lvl: 69, theme: 'cindermaw', prev: 'a3z4', next: 'a3boss',
+    layout: { mapdef: 'lava_cave', type: 'cave', size: 56, seed: 355, width: 4, rooms: 9 },
     packs: { n: 10, size: [4, 7], table: [['cinderling', 5], ['magmaslug', 3], ['kbomber', 2], ['rockgolem', 1]], magic: .18, rare: .06 },
     mini: 'magmabrute', boss: null, story: { enter: 'a3z5_enter', clear: 'a3z5_clear' }, music: 'cinder' };
-  Z.a3boss = { act: 3, lvl: 30, theme: 'hellgate', prev: 'a3z5', next: 'a4camp',
+  Z.a3boss = { act: 7, lvl: 70, theme: 'hellgate', prev: 'a3z5', next: 'a4camp',
     layout: { type: 'arena', size: 36, seed: 366, pits: 4 }, packs: null, mini: null, boss: 'ignarok',
     story: { enter: 'a3boss_enter', clear: null }, music: 'boss_ignarok' };
 })();

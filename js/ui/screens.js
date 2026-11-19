@@ -73,10 +73,10 @@
     for (const k in n.stats || {}) parts.push(k.startsWith('ks_') ? LW.t('stat.' + k) : LW.statLine(k, n.stats[k]));
     if (LW.has('tree.' + id + '.desc')) parts.push(LW.t('tree.' + id + '.desc')); return (findText[id] = parts.join(' ').toLowerCase()); };
   UI.register('tree', {
-    open() { this.ox = 0; this.oy = 6; this.confirm = 0; this.drag = null; this.q = this.q || ''; this.focus = false; this.mi = -1; },
+    open() { this.ox = 0; this.oy = 6; this.zoom = this.zoom || 1; this.confirm = 0; this.drag = null; this.press = null; this.q = this.q || ''; this.focus = false; this.mi = -1; },
     close() { this.focus = false; LW.typing = false; },
     matches() { const q = this.q.trim().toLowerCase(); return q ? Object.keys(LW.TREE.nodes).filter(id => searchOf(id).includes(q)) : []; },
-    jump(dir = 1) { const m = this.matches(); if (!m.length) return; this.mi = (this.mi + dir + m.length) % m.length; const n = LW.TREE.nodes[m[this.mi]]; this.ox = -n.x; this.oy = -n.y; },
+    jump(dir = 1) { const m = this.matches(); if (!m.length) return; this.mi = (this.mi + dir + m.length) % m.length; const n = LW.TREE.nodes[m[this.mi]]; this.ox = -n.x * this.zoom; this.oy = -n.y * this.zoom; },
     update(dt) { const K = LW.K, sp = 160 * dt;
       // search box keyboard
       if (!this.focus && LW.typed.includes('/')) { this.focus = true; LW.typed.length = 0; }
@@ -84,15 +84,23 @@
       if (this.focus) { for (const k of LW.typed) { if (k === 'Backspace') this.q = this.q.slice(0, -1); else if (k === 'Enter') this.jump(1); else if (this.q.length < 18) this.q += k; this.mi = k === 'Enter' ? this.mi : -1; }
         if (LW.pressed.Escape) { this.focus = false; LW.typing = false; delete LW.pressed.Escape; } }
       else if (K.KeyA || K.ArrowLeft) this.ox += sp; if (!this.focus) { if (K.KeyD || K.ArrowRight) this.ox -= sp; if (K.KeyW || K.ArrowUp) this.oy += sp; if (K.KeyS || K.ArrowDown) this.oy -= sp; }
-      if (M.down[1] || (M.down[0] && this.drag)) { if (this.drag) { this.ox += M.x - this.drag[0]; this.oy += M.y - this.drag[1]; } this.drag = [M.x, M.y]; } else this.drag = null;
-      this.ox = LW.clamp(this.ox, -240, 240); this.oy = LW.clamp(this.oy, -130, 130); if (LW.pressed.Escape && !this.focus) UI.close(); },
-    draw(ctx) { const p = P(), T = LW.TREE.nodes, cx = W / 2 + Math.round(this.ox), cy = VH / 2 + Math.round(this.oy); ctx.fillStyle = 'rgba(6,4,12,.93)'; ctx.fillRect(0, 0, W, VH);
+      // middle-drag pans; left-drag pans too once the mouse moved > 3 px (a left click that does not move allocates, see draw)
+      if (M.down[1]) { if (this.drag) { this.ox += M.x - this.drag[0]; this.oy += M.y - this.drag[1]; } this.drag = [M.x, M.y]; } else this.drag = null;
+      if (M.click[0]) this.press = { x: M.x, y: M.y, ox: this.ox, oy: this.oy, moved: false };
+      if (this.press && M.down[0]) { const dx = M.x - this.press.x, dy = M.y - this.press.y; if (this.press.moved || Math.hypot(dx, dy) > 3) { this.press.moved = true; this.ox = this.press.ox + dx; this.oy = this.press.oy + dy; } }
+      // wheel zoom around the cursor
+      if (M.wheel) { const z0 = this.zoom, z1 = LW.clamp(z0 * (M.wheel < 0 ? 1.18 : 1 / 1.18), .5, 2.2), wx = (M.x - W / 2 - this.ox) / z0, wy = (M.y - VH / 2 - this.oy) / z0;
+        this.zoom = z1; this.ox = M.x - W / 2 - wx * z1; this.oy = M.y - VH / 2 - wy * z1; }
+      const tb = LW.TREE.bounds || { x: 240, y: 130 }, Z = this.zoom; this.ox = LW.clamp(this.ox, -tb.x * Z, tb.x * Z); this.oy = LW.clamp(this.oy, -tb.y * Z - 10, tb.y * Z + 10); if (LW.pressed.Escape && !this.focus) UI.close(); },
+    draw(ctx) { const p = P(), T = LW.TREE.nodes, cx = W / 2 + Math.round(this.ox), cy = VH / 2 + Math.round(this.oy), Z = this.zoom || 1, X = n => cx + Math.round(n.x * Z), Y = n => cy + Math.round(n.y * Z); ctx.fillStyle = 'rgba(6,4,12,.93)'; ctx.fillRect(0, 0, W, VH);
       for (let i = 0; i < 80; i++) LW.R((LW.hash(i, 9) * W + this.ox * .3 + W) % W, (LW.hash(i, 8) * VH + this.oy * .3 + VH) % VH, 1, 1, '#2a2040');
       let hover = null;
-      for (const id in T) { const a = T[id]; for (const l of a.links) if (l > id) { const b = T[l], on = p.tree[id] && p.tree[l], half = p.tree[id] || p.tree[l]; LW.pline(ctx, cx + a.x, cy + a.y, cx + b.x, cy + b.y, on ? U.goldHi : half ? '#6a5030' : '#2c2438'); } }
+      // the whole tree (links, discs, glyphs, rings) is drawn in tree space under one scale transform, so zoom scales everything alike
+      ctx.save(); ctx.translate(cx, cy); ctx.scale(Z, Z);
+      for (const id in T) { const a = T[id]; for (const l of a.links) if (l > id) { const b = T[l], on = p.tree[id] && p.tree[l], half = p.tree[id] || p.tree[l]; LW.pline(ctx, Math.round(a.x), Math.round(a.y), Math.round(b.x), Math.round(b.y), on ? U.goldHi : half ? '#6a5030' : '#2c2438'); } }
       const found = new Set(this.matches()), q = found.size || this.q.trim(), cur = this.mi >= 0 ? this.matches()[this.mi] : null;
-      for (const id in T) { const n = T[id], x = cx + n.x, y = cy + n.y, r = R[n.kind] || 3, on = p.tree[id], can = !on && n.links.some(l => p.tree[l]), c = WINGC[n.wing] || U.gold;
-        if (x < -10 || x > W + 10 || y < -10 || y > VH + 10) continue;
+      for (const id in T) { const n = T[id], sx = X(n), sy = Y(n), x = Math.round(n.x), y = Math.round(n.y), r = R[n.kind] || 3, on = p.tree[id], can = !on && n.links.some(l => p.tree[l]), c = WINGC[n.wing] || U.gold;
+        if (sx < -12 * Z || sx > W + 12 * Z || sy < -12 * Z || sy > VH + 12 * Z) continue;
         if (q && !found.has(id)) ctx.globalAlpha = .3;
         LW.disc(ctx, x, y, r + 1, on ? '#fff0c0' : can ? c : '#3a3048'); LW.disc(ctx, x, y, r, on ? '#2a1e14' : '#100c16');
         if (n.kind === 'keystone') { const kc = on ? '#fff0c0' : can ? c : shade(c, .5); LW.disc(ctx, x, y, 3, kc); LW.R(x - 5, y, 11, 1, kc); LW.R(x, y - 5, 1, 11, kc); LW.disc(ctx, x, y, 1, '#100c16'); }
@@ -103,7 +111,8 @@
         if (can && (!p.treePts || Math.floor(UI.t * 3) & 1)) { if (!p.treePts) ctx.globalAlpha *= .55; LW.ering(ctx, x, y, r + 3, r + 3, c); }
         ctx.globalAlpha = 1;
         if (found.has(id)) { const pu = 4 + (Math.floor(UI.t * 6) & 1); LW.ering(ctx, x, y, r + pu, r + pu, id === cur ? U.goldHi : '#ffffff', 2); }
-        if (Math.hypot(M.x - x, M.y - y) <= Math.max(r + 2, 6)) hover = id; }
+        if (Math.hypot(M.x - sx, M.y - sy) <= Math.max((r + 2) * Z, 5)) hover = id; }
+      ctx.restore();
       // overlays kept compact (top-left: title + search, bottom-left: undo + respec on one row) so they hide as few nodes as possible;
       // nodes under an overlay can't be hovered / clicked through it (pan them into view instead)
       const OV = [[0, 0, 138, 44], [0, VH - 20, 172, 20], [W - 30, 0, 30, 20]]; if (hover && OV.some(r => UI.hov(...r, true))) hover = null; if (hover && LW.Game.canAlloc(hover)) UI.wantHand = true;
@@ -118,31 +127,36 @@
       const cost = LW.Game.respecCost(); if (UI.btn(ctx, 58, VH - 17, 112, 13, this.confirm > 0 ? LW.t('ui.tree.confirm') : LW.t('ui.tree.respec', { n: cost }), p.gold < cost)) { if (this.confirm > 0) { LW.Game.respec(); this.confirm = 0; } else this.confirm = 3; }
       this.confirm = Math.max(0, this.confirm - 1 / 60);
       if (UI.btn(ctx, W - 28, 4, 24, 14, 'X')) UI.close();
-      if (hover && !M.down[1]) { const n = T[hover], L = [];
+      const dragging = this.press && this.press.moved;
+      if (hover && !M.down[1] && !dragging) { const n = T[hover], L = [];
         L.push({ t: LW.has('tree.' + hover + '.name') ? LW.t('tree.' + hover + '.name') : LW.t('treeUi.' + (n.kind === 'start' ? 'small' : n.kind)), c: WINGC[n.wing] });
         L.push({ t: LW.t('treeWing.' + n.wing) + ' - ' + LW.t('treeUi.' + (n.kind === 'start' ? 'small' : n.kind)), c: U.dim });
         for (const k in n.stats || {}) L.push({ t: k.startsWith('ks_') ? LW.t('stat.' + k) : LW.statLine(k, n.stats[k]), c: k.startsWith('ks_') || k.startsWith('more') ? U.goldHi : U.blue });
         if (LW.has('tree.' + hover + '.desc')) LW.wrap(LW.t('tree.' + hover + '.desc'), 44).forEach(s => L.push({ t: s, c: U.dim }));
         L.push({ t: p.tree[hover] ? LW.t('ui.tree.taken') : LW.Game.canAlloc(hover) ? LW.t('ui.tree.alloc') : n.links.some(l => p.tree[l]) ? LW.t('ui.tree.pts', { n: 0 }) : LW.t('ui.tree.far'), c: p.tree[hover] ? U.green : U.gold });
         UI.tip(ctx, L, M.x, M.y);
-        if (M.click[0] && LW.Game.canAlloc(hover)) LW.Game.alloc(hover); }
+        if (M.up[0] && this.press && !this.press.moved && LW.Game.canAlloc(hover)) LW.Game.alloc(hover); }
+      if (!M.down[0]) this.press = null;
     }
   });
 
   // ---------------------------------------------------------- map / travel
+  const END = 9;   // act number of the endgame town tab
   UI.register('map', {
-    open() { const z = LW.ZONES[G().zid]; this.act = z ? z.act : 1; },
+    open() { const z = LW.ZONES[G().zid]; this.act = z ? z.act : 1; if (this.act === END && (z.map || !G().prog.unlocked.endcamp)) this.act = G().prog.unlocked.endcamp ? END : END - 1; },
     update() { if (LW.pressed.Escape) UI.close(); },
     draw(ctx) { const g = G(), x0 = 60, y0 = 16; UI.dim(ctx); LW.panel(ctx, x0, y0, 360, 236, LW.t('ui.map.title'));
-      for (let a = 1; a <= 4; a++) { const x = x0 + 14 + (a - 1) * 84; if (UI.btn(ctx, x, y0 + 10, 78, 16, LW.t('ui.map.act', { n: a }) + (a === this.act ? ' *' : ''))) this.act = a; }
-      const zs = Object.keys(LW.ZONES).filter(id => LW.ZONES[id].act === this.act);
-      zs.forEach((id, i) => { const z = LW.ZONES[id], y = y0 + 36 + i * 26, x = x0 + 16, un = g.prog.unlocked[id], here = g.zid === id, hv = UI.hov(x, y, 328, 22) && un;
-        LW.R(x, y, 328, 22, here ? '#3a2c48' : hv ? '#2c2238' : '#140e1c'); LW.frame(ctx, x, y, 328, 22, here ? U.goldHi : hv ? U.gold : '#3a3048');
-        if (i < zs.length - 1) LW.R(x + 12, y + 22, 1, 4, U.goldLo);
-        LW.disc(ctx, x + 12, y + 11, 4, !un ? '#3a3048' : z.boss ? '#c82838' : z.layout.type === 'camp' ? '#80f060' : U.gold);
-        LW.tx(ctx, un ? LW.t('zone.' + id + '.name') : LW.t('ui.map.locked'), x + 24, y + 5, un ? U.text : '#5a5068');
-        LW.tx(ctx, (z.layout.type === 'camp' ? LW.t('ui.map.camp') + '  ' : '') + LW.t('ui.hud.lvl', { n: LW.Game.zoneLvl(z) }), x + 24, y + 13, U.dim);
-        if (here) LW.tx(ctx, LW.t('ui.map.here'), x + 320, y + 8, U.goldHi, 1, 2); else if (un) LW.tx(ctx, LW.t('ui.map.travel'), x + 320, y + 8, hv ? U.goldHi : U.gold, 1, 2);
+      // act tabs 1-8, plus 'Endgame' (the Dawnmere town, act 9) once it is unlocked
+      const tabs = g.prog.unlocked.endcamp ? END : END - 1, ts = Math.floor(332 / tabs), tw = ts - 2;
+      for (let a = 1; a <= tabs; a++) { const x = x0 + 14 + (a - 1) * ts, on = a === this.act; if (UI.btn(ctx, x, y0 + 10, tw, 16, a === END ? LW.t('ui.map.endgame') : LW.t('ui.map.act', { n: a }))) this.act = a; if (on) LW.R(x + 3, y0 + 23, tw - 6, 1, U.goldHi); }
+      const zs = Object.keys(LW.ZONES).filter(id => LW.ZONES[id].act === this.act && !LW.ZONES[id].map), rh = Math.min(26, Math.floor(184 / Math.max(1, zs.length))), bh = rh - 4;   // map areas are never waypoints
+      zs.forEach((id, i) => { const z = LW.ZONES[id], y = y0 + 34 + i * rh, x = x0 + 16, un = g.prog.unlocked[id], here = g.zid === id, hv = UI.hov(x, y, 328, bh) && un, ty = (bh - 16) >> 1;
+        LW.R(x, y, 328, bh, here ? '#3a2c48' : hv ? '#2c2238' : '#140e1c'); LW.frame(ctx, x, y, 328, bh, here ? U.goldHi : hv ? U.gold : '#3a3048');
+        if (i < zs.length - 1) LW.R(x + 12, y + bh, 1, 4, U.goldLo);
+        LW.disc(ctx, x + 12, y + (bh >> 1), 4, !un ? '#3a3048' : z.boss ? '#c82838' : z.layout.type === 'camp' ? '#80f060' : U.gold);
+        LW.tx(ctx, un ? LW.t('zone.' + id + '.name') : LW.t('ui.map.locked'), x + 24, y + ty + 3, un ? U.text : '#5a5068');
+        LW.tx(ctx, (z.layout.type === 'camp' ? LW.t('ui.map.camp') + '  ' : '') + LW.t('ui.hud.lvl', { n: LW.Game.zoneLvl(z) }), x + 24, y + ty + 11, U.dim);
+        if (here) LW.tx(ctx, LW.t('ui.map.here'), x + 320, y + (bh >> 1) - 2, U.goldHi, 1, 2); else if (un) LW.tx(ctx, LW.t('ui.map.travel'), x + 320, y + (bh >> 1) - 2, hv ? U.goldHi : U.gold, 1, 2);
         if (hv && !here && M.click[0]) { UI.close(); LW.Game.travel(id, 'map'); } });
       LW.tx(ctx, LW.t('tip.map'), x0 + 14, y0 + 222, '#6a5e78');
       if (UI.btn(ctx, x0 + 330, y0 + 218, 24, 14, 'X')) UI.close(); }

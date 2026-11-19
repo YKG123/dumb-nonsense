@@ -20,6 +20,10 @@ js/data/skills.js          LW.SKILLS            js/text/en_skills.js
 js/data/tree.js            LW.TREE              js/text/en_tree.js
 js/data/items.js           LW.ITEMDATA          js/text/en_items.js
 js/data/act{1..4}.js       LW.ENEMIES / LW.BOSSES / LW.ZONES entries for that act     js/text/en_act{1..4}.js
+                           NOTE the 8-act order: act_basin (1), act1 (2), act_ship (3), act_suburbs (4), act_sky (5), act2 (6), act3 (7), act4 (8);
+                           the old act1-4 files keep their names, their zones carry the new `act` numbers. Endgame town = act 9 (Dawnmere).
+js/data/act_{basin,ship,suburbs,sky}.js + js/text/en_{basin,ship,suburbs,sky}.js + js/art/{sprites,themes}_{basin,ship,suburbs,sky}.js   the new acts
+js/art/paint.js            LW.Paint {S, F, bob}: the shared char-grid sprite painter used by the new act sprite files
 js/art/sprites_act{1..4}.js   enemy/boss/prop/NPC sprites for that act (LW.Sprites.reg)
 js/art/sprites_common.js   item icons, currency icons, skill icons, shared props, UI glyphs
 js/art/themes_act{1..4}.js zone themes (LW.Themes.reg)
@@ -32,6 +36,10 @@ js/ui/camp.js              camp services: LW.Stash (shared stash, Maps tab) + th
 tools/chip_sfx.py          sound-chip (NES 2A03-style) sound effects -> tools/chip/<name>.wav; pick "chip" in tools/sfx_picks.json, then tools/pack_sfx.py
 tools/layout_lab.js        ASCII layouts in node; SHAPE=loop / PLAN='[...]' force a layout shape or an explicit segment plan (see world.js "plan layouts")
 tools/check_maps.js        validates runes / map mods / veils / remix pools          tools/runes_trace.py  rune PNGs -> js/data/runes_glyphs.js
+js/dpslab.js               LW.DpsLab: simulated cast loop -> max / sustained dps, burst from a full pool, pools, net mana|life per s, effective hp; replay(run)
+js/run.js                  LW.Run: run recorder (areas, builds, items, tree order, bosses, damage samples) per slot in localStorage; Pause -> Run log -> Dump
+js/ui/lab.js               screens 'dpslab' (Inventory -> DPS lab, or from the Run log) and 'runlog'
+tools/run_report.html      open a dumped run: charts + tables, replay it under a JS patch          tools/run_replay.js  same replay in node (--patch --layouts --strict)
 tools/gallery.html         sprite/icon gallery for eyeballing art (?f=js/art/sprites_act1.js&scale=3)
 ```
 
@@ -59,6 +67,7 @@ LW.Sprites.reg('ghoul', {
   oy: 0,           // px to shift down (sprites whose feet are not on the last row)
 });
 ```
+- `glow:'xX'` on a sprite: those palette chars are redrawn after lighting (eyes that shine at zero light, embers). Props use `glow:true`.
 - Sprites **face LEFT** (screen-left); the engine mirrors them. Anchor = bottom-centre (feet on the last row).
 - Sizes: fodder 12–16 px, normal 16–22, heavy 22–30, miniboss 32–44, act boss 44–64 (bosses may be up to 72 tall).
   The witch is 24x30. All frames of one sprite must be the same size.
@@ -145,6 +154,20 @@ LW.ZONES.a1z1 = { act:1, lvl:1, theme:'gloamwood', next:'a1z2', prev:'a1camp',
   npcs:[ {id:'bram', role:'vendor', dlg:'bram_a1'}, {id:'odile', role:'talk', dlg:'odile_a1'} ] };   // camps only
 ```
 
+### Campaign layouts = drawn templates (2026-11-19)
+Every campaign combat zone sets `layout.mapdef` (one template per zone, `js/data/mapdefs_campaign.js`; the format + legend is the
+header of `js/terrain.js`). Exceptions: subdivision (`suburb`), assembly (`lanes`), netsu (`tower`). The old `shapes`/`plan` keys
+on those zones are ignored while a mapdef is set. Rules the templates follow: one clear way to the boss, short chest detours,
+local side loops (no map-wide O / ring — the `loop` shape is endgame-map only, `layout.endgame`), braided module mazes.
+- Engine extras: `base:'pit'` (floating islands: everything is sky/water, rooms + corridors are carved in), edge kind `plank`
+  (wooden bridges, laid after water/chasm features), furnished rooms (racks pews cells pool crater tombs garden machines stalls
+  ruin spires island shrine pens), auto tile styles (racks bunks pool machine cave cells rubble), structures `on:'solid'`,
+  fixed-facing structures follow the drawing's mirror/rotation, template `beads` default, `sizeScale` / `thick` size tuning.
+- Sizes: `Bal.ZONE_GROW` 1.3 (side) on campaign zones AND endgame maps, templates tuned to ~1.6x the old walkable area.
+- Endgame maps: `MAPDEF_SHARE` (65%) of maps take a random campaign template (`LW.Maps.mapdefFor`, own rng; big open ones shrunk by
+  `MAPDEF_SIZE`), the rest keep `LAYOUTS` plans (cap 168 tiles for maps, fillPlan up to 28 segment pairs). Maps average ~1.6x the old area.
+  `node tools/layout_lab.js --fun [zones]` prints walkable area, route length and the longest dead end per zone.
+
 ## Theme contract (`LW.Themes.reg(id, theme)`) — implemented by js/world.js
 The world is a tile grid rendered once per zone by a per-pixel heightfield raymarch into an isometric image
 (1 tile = 32x16 px diamond, 1 height unit = 16 px), shaded through palette ramps with Bayer dithering, exactly like the legacy game.
@@ -175,10 +198,13 @@ Full list with display strings: `js/text/en.js → stat`. Formulas: `LW.Bal.deri
 Elements: fire (burn DoT) · cold (chill/freeze control) · light (shock: +20% damage taken) · shadow (leech). Enemies also deal `phys` (armour).
 
 ## Balance guard-rails (see js/data/balance.js for the curves)
-Campaign levels: Act 1 = 1–10, Act 2 = 11–20, Act 3 = 21–30, Act 4 = 31–42. Max level 60 (replay cycles).
+Campaign levels: Act 1 = 1–9, Act 2 = 11–20, Act 3 = 21–30, Act 4 = 31–40, Act 5 = 41–49, Act 6 = 51–60, Act 7 = 61–70, Act 8 = 71–82.
+Maps 83–100 (T1–T10). Max level 100. `xpToNext` x `Bal.XP_GROW` (1.65) at every level for the bigger areas and maps. Item affix tiers run to ilvl 92 (Bal.TIERS). `tools/balance_sim.js` walks basin -> a4boss2.
 - Normal monster dies in ~1 s of primary fire from an average build; magic x2.4 life, rare x6; act boss 60–90 s.
 - Player survives ~10 standard hits raw; armour / resists (cap 75%) / ward roughly double that.
-- Passive tree: ~45 points by end of campaign. Small node ≈ 8–10% increased damage of one kind, or 4–5% life, or ~6% of a utility stat.
+- Passive tree: 211 nodes (an outer ring per wing was added for the level-100 cap: mana, ward, armour, resists, flasks, move speed,
+  leech, loot, +skill levels on each wing's grand notable). ~112 points at level 100. The tree screen pans to LW.TREE.bounds.
+- (old guidance) ~45 points by end of the old 4-act campaign. Small node ≈ 8–10% increased damage of one kind, or 4–5% life, or ~6% of a utility stat.
   Notable ≈ 2.5 small nodes + a twist. Keystones: big `more` (≤35%) with a real drawback. A focused build should reach
   roughly +200–260% increased damage, +50–80% life from the tree by 45 points.
 - Gear: affix values come from `Bal.AFFIX` curves x a slot multiplier; never hand-type numbers that scale with level.
@@ -197,14 +223,13 @@ required). Shift held over an item shows the +/- comparison (requested by the pl
 defensive/self buffs) keeps a short cooldown. A spell's cast time locks everything (p.lockT); the primary's shot recovery (p.castT) only delays the primary. A press during a lock is buffered .6 s; any other failed press shows why.
 Auto-cast keeps 30% of the mana pool in reserve. The legacy `cdr` stat now reduces mana cost.
 
-## Endgame: Deeper Night + maps
-- **Deeper Night** (New Game+) replays the campaign starting at the player's level (`prog.ngBase`) and climbing to 60 by the finale
-  (`LW.Game.zoneLvl`). Monsters get only a small extra multiplier per cycle (the level does the work).
-- **Rune Gates** wake in every camp once the campaign is done (`prog.flags.campaignDone`, set by the final boss / Deeper Night).
+## Endgame: maps (Deeper Night was removed)
+- The finale's ending screen sends the player to **Dawnmere** (`endcamp`, the Endgame tab on the waypoints). Old saves with `prog.cycle` are cleaned on load.
+- **Rune Gates** wake in every camp once the campaign is done (`prog.flags.campaignDone`, set by the final boss).
   The gate is a fused sprite (ruin arch + altar + a carved rune) with the nine runes orbiting it. First wake hands over 3 T1 maps.
 - **Map items** are bag items `{map:true, slot:'map', tier 1-10, rar 0-2, seed, sigil, aff:[{id, rune, v, el?}]}`; `LW.Items.*` hands
   them to `LW.Maps`. Every mod is bound to one of the nine **runes** (the player's own glyphs, drawn as strokes by `LW.Runes.draw`).
-  Normal reagents craft them (Kindling Shard = +1 tier). Area level = 41 + 2 x tier (cap 60). Alt shows mod ranges + the remix recipe.
+  Normal reagents craft them (the Kindling Shard was removed 2026-11-19, so no +1 tier reagent). Area level = 81 + 2 x tier (cap 100). Alt shows mod ranges + the remix recipe.
 - **Remix**: each map's seed picks terrain theme A (void/floor/wall/low) x dressing theme B (path/pit/rock + props + weather + lights),
   a **veil** shader that recolours every ramp, light, prop and monster (`'<sprite>@<veil>'` variants), a layout, both themes' enemy tables,
   a ruler drafted from all bosses, 3 **fused props** (a base prop with small props growing from its silhouette) and 2 rune shrines.
@@ -214,7 +239,23 @@ Auto-cast keeps 30% of the mana pool in reserve. The legacy `cdr` stat now reduc
 - New runes: drop more PNGs into `ancient runes/`, add ids to `RUNE_IDS` in tools/runes_trace.py, rerun it, then give them text, a colour,
   a shrine boon and mods in js/data/maps.js. `node tools/check_maps.js` validates all of this.
 
-## Story bible
+## Story bible (8 acts — order: Basin, Dark Kingdom, Tranquility, Suburbs, Sky Realm, Frostfang, Underdeep, Pandemonium)
+- **Act 1 – The Basin** (new start; levels 1-9). Wren washes up on a great lake under a starry eternal night. Basin (slow drowned; boss Old Burnwater,
+  a fire-hearted brute that only walks and swings) -> Cinder bursts out of its lantern and lore-dumps -> Twilight Encampment (town; Bram, Marlo)
+  -> Jong Ai Campgrounds (spiders, converging trails) -> Head Lodge (boss: the Lodgemother) -> Fields of Regret (irradiated, mutants)
+  -> Mau Sung Reactor (miniboss: the Liquidator) -> Outer Darkness (glowing eyes; act boss: The Grasp, all hands) -> up into the Dark Kingdom.
+- **Act 2 – The Dark Kingdom** (the old act 1, levels 11-20; Odile is NOT in Lantern Camp). Morcant's shade -> "ask Odile, she was taken onto a cruise ship".
+- **Act 3 – The Tranquility** (21-30). Parking Lot Camp -> Whyi Shopping Center (mini: Mannequeen) -> Whyi Highway (overpasses) -> Amber Reef (docks)
+  -> the Tranquility decks -> Boiler Rooms (mini: Chief Engineer Haddox) -> 1F cabins -> 2F casino/banquets -> the Sun Deck: enthralled **Odile**
+  (boss with `spare`: she kneels where she falls and joins the camps from then on, npc `need:'boss_sundeck'`).
+- **Act 4 – The Darkened Suburbs** (31-40). The Boarded House (town) -> Lost Subdivision (`suburb` street-grid layout) -> Sascha Manor
+  (zombie cat maids, mini Head Maid Pellucia) -> Kitty Crypt (boss Lady Sascha) -> the Letter Factory -> Assembly Line (`lanes` layout:
+  two lanes, X crossovers, debris) -> Netsu Networks (`tower` layout: disjoint floors linked by stairs; fire elementals; boss Netsu on top).
+- **Act 5 – The Sky Realm** (41-49). The Alphabet Ruins (floating-island town of stone letters) -> Sky Realm (isles + `skybridge`s) -> Weeping Forest
+  -> Ghast Hive (boss: the Ghast Mother) -> Great Dungeon in the Sky (mini: the Windwarden) -> Castle Flutia (boss **Baron Flutia**, spared:
+  he gives up the lord's hiding place: north, Frostfang).
+- Acts 6-8 are the old acts 2-4 below (Frostfang, Underdeep, Pandemonium), levels +40.
+### Original 4-act bible (kept for reference)
 - **Wren Ashvale**, last lanternwitch of the Ashvale coven. Dry, stubborn, tired, kind underneath. Carries the Ember Lantern.
 - **Cinder**, the small sarcastic flame-spirit living in the lantern. Comic relief and guide. Calls Wren "boss" or "wick".
 - **Lord Morcant, the Crimson Sovereign** — vampire lord who drowned the kingdom of Ashvale in endless dusk. Courtly, amused, patient.
@@ -231,3 +272,17 @@ Auto-cast keeps 30% of the mana pool in reserve. The legacy `cdr` stat now reduc
   When Azgoroth falls, Morcant steps from the shadows, drinks the Demon King's heart and rises as **Morcant Ascendant** under a
   Blood Eclipse — final boss, wielding powers from every act (bats & blood, cult frost, magma, flesh, lasers, gazing eyes).
 - Tone: gothic adventure with gallows humour. Short lines. No modern slang, no fourth-wall jokes.
+
+## Run recording + the DPS lab (automated balance checks)
+- **LW.DpsLab** (js/dpslab.js, pure) simulates the real cast loop against immortal dummies instead of a formula: cast locks / cast speed, mana
+  regen or **life with ks_bloodMagic** (leech per hit, each source capped at 5% max life per hit, so it scales with pools x targets; heals; regen),
+  **stacking ground zones** (hexfire: one pool per cast AND per echo, for dur x durMult), vortex / turret caps, single orbit / storm / beam, wisps,
+  **ks_echo per source** (tree + Echo Bell = 3 casts), live ks_lastLight / ks_stillness, burn / shock, buffs and Mend on cooldown.
+  `analyze(build)` tries each damage skill on the bar as the spammed one (lasting skills kept up, primary in the gaps) -> max (infinite resource),
+  sustained (resource-limited), sustainable, seconds + damage from a full pool until resource-limited, max/avg pools, net resource/s.
+  If you change how a skill kind works in js/skills.js, mirror it in `fire()` in js/dpslab.js.
+- **LW.Run** (js/run.js) wraps Combat.hitEnemy / hitPlayer and Game.onKill / onDeath / gainXp / save / newGame / continueGame. New characters
+  record automatically (option in Run log). `?rec=1` records a debug `?zone=` session in memory only.
+- **Replay**: `LW.DpsLab.replay(run)` recomputes every recorded build under the current data (+ patch) and scales recorded boss / area times by the
+  dps and monster-life ratios; survival by effective hp vs the element mix you were hit by. Recorded layouts (seed, size, shape, walkable tiles)
+  can be rebuilt with `node tools/run_replay.js run.json --layouts` to catch generator changes.

@@ -50,20 +50,20 @@
     '.mmmmd.......',
     '.dddd........',
     '.............']);
-  skill('freezing_pulse', 'cold', [
-    '.............',
-    '.....lwwwl...',
-    '...llwwwwwll.',
-    '..mlwwwwwwwl.',
-    '..llwwwwwwwlm',
-    '..lwwwwwwlllm',
-    '.mllwwwlllmmd',
-    'm.mlllllmmmd.',
-    '.mmmlllmmmdd.',
-    'm..mmmmmddd..',
-    '.d...ddddd...',
-    'm.d..........',
-    '..m..........']);
+  skill('freezing_pulse', 'cold', [   // a frost crescent  )  flying right, frost specks trailing behind
+    '...dm........',
+    '.....mll.....',
+    '......mlww...',
+    '.d.....mlww..',
+    '.......mllww.',
+    '...m....mlww.',
+    '.d......mllww',
+    '...m....mlww.',
+    '.......mllww.',
+    '.d.....mlww..',
+    '......mlww...',
+    '.....mll.....',
+    '...dm........']);
   skill('spark', 'light', [
     '......w......',
     '......w......',
@@ -275,6 +275,36 @@
     '...dmmmmmd...',
     '..ddddddddd..',
     '.ddddddddddd.']);
+  // three shards flying up-right, the lead one bursting into a fan of ice
+  skill('ice_shot', 'cold', [
+    '.........l.w.',
+    '......l..lww.',
+    '.......lwwwww',
+    '....m..mlwwl.',
+    '.....mlwwl.l.',
+    '..m..mlwl..w.',
+    '...mlwl......',
+    '...mlwl......',
+    '.mlwl........',
+    '.mwl.........',
+    'mwl..........',
+    'dl...........',
+    'd............']);
+  // icicles spiralling around a cold centre
+  skill('shard_vortex', 'cold', [
+    '.....lww.....',
+    '...mm...wl...',
+    '..d.......w..',
+    '.d...mlm...l.',
+    '.m..l...l..m.',
+    'w..m..w..m..d',
+    'w..l.wwm.l..d',
+    'l..m..m..l..m',
+    '.m..l...m...m',
+    '.l...mmm...d.',
+    '..w.......d..',
+    '...lw...md...',
+    '.....wlm.....']);
   skill('soul_siphon', 'shadow', [
     '...lllllll...',
     '..lllllllll..',

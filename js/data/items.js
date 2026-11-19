@@ -38,8 +38,6 @@
 //   annul      magic or rare with >= 1 affix -> removes one affix at random (rarity unchanged).
 //   scour      magic or rare -> normal (no affixes). Implicits stay.
 //   divine     magic, rare or unique -> re-rolls every value inside its existing tier (affix: new rnd(.85,1.15); unique: new range rolls).
-//   kindle     any non-unique item with ilvl < character level -> ilvl = character level. Each existing affix climbs by the
-//              number of tiers the ilvl gained (value scaled to keep its roll quality); affixes added afterwards use the new tierFor(ilvl) and minIlvl gates. Base type does not change.
 //   Price: Bal.curPrice(currency.price, playerLevel). Drop: when a currency drop is rolled (Bal.DROP.cur), pick by `w` among
 //   currency with minLvl <= zone level.
 (function () {
@@ -106,8 +104,8 @@
   af('p_mana', 'p', 'mana', 'mana', 1, 'weapon lantern hat robe amulet ring', 70, 0, { sm: { ring: 0.7, weapon: 0.8 } });
   af('p_armour', 'p', 'armour', 'armour', 1, ARM, 80, 0, { sm: { robe: 1.5, hat: 0.8, gloves: 0.6, boots: 0.6 } });
   af('p_ward', 'p', 'ward', 'ward', 1, ARM + ' lantern amulet', 80, 0, { sm: { robe: 1.4, gloves: 0.7, boots: 0.7, lantern: 0.8, amulet: 0.6 } });
-  af('p_incArmour', 'p', 'incArmour', 'incArmour', 1, ARM, 50, 0, { sm: { robe: 1.2, gloves: 0.7, boots: 0.7 } });
-  af('p_incWard', 'p', 'incWard', 'incWard', 1, ARM, 50, 0, { sm: { robe: 1.2, gloves: 0.7, boots: 0.7 } });
+  af('p_incArmour', 'p', 'incArmour', 'incArmour', 1, ARM, 50, 0, { needBase: 'armour', sm: { robe: 1.2, gloves: 0.7, boots: 0.7 } });
+  af('p_incWard', 'p', 'incWard', 'incWard', 1, ARM, 50, 0, { needBase: 'ward', sm: { robe: 1.2, gloves: 0.7, boots: 0.7 } });
   af('p_incLife', 'p', 'incLife', 'incLife', 1, 'robe amulet', 35, 0, { minIlvl: 10 });
   af('p_incDamage', 'p', 'incDamage', 'incSpell', 1, 'weapon lantern amulet ring', 90, 0, { sm: { lantern: 0.5, amulet: 0.25, ring: 0.2 } });
   const ES = { lantern: 0.5, amulet: 0.25, ring: 0.2 };
@@ -180,35 +178,35 @@
   const R = (curve, l, mult) => { const v = val(curve, l, mult), dec = D.decCurves[curve] && Math.abs(v) < 10; const a = rd(v * 0.88, dec), b = rd(v * 1.12, dec); return a === b ? a : [Math.min(a, b), Math.max(a, b)]; };
   const F = (curve, l, mult) => rd(val(curve, l, mult));
   const U = D.uniques = {};
-  // ---- Act 1 (1-10)
-  U.firstspark = { base: 'wand_1', lvl: 3, mods: { flatFire: R('flat', 3, 1.7), castSpeed: R('castSpeed', 3, 1.6), igniteChance: [15, 20], manaOnKill: R('manaOnKill', 3, 1.5), resCold: -10 } };
-  U.mothcowl = { base: 'hat_w_1', lvl: 5, mods: { itemFind: R('itemFind', 5, 2.5), life: R('life', 5, 1.2), resShadow: R('res', 5, 2), resFire: -15 } };
-  U.gravewax = { base: 'ring_iron', lvl: 6, mods: { lifeOnKill: R('lifeOnKill', 6, 2.5), manaOnKill: R('manaOnKill', 6, 2), life: R('life', 6, 1), flaskHeal: -30 } };
-  U.scorchedheels = { base: 'boots_h_2', lvl: 9, mods: { moveSpeed: 35, resAll: -20, igniteChance: 10, life: R('life', 9, 0.8) } };
-  // ---- Act 2 (11-20)
-  U.splitbough = { base: 'staff_2', lvl: 12, mods: { projCount: 2, moreCast: -25, incProj: R('incTag', 12, 2), projSpeed: R('projSpeed', 12, 1.5) } };
-  U.candlesgrudge = { base: 'ring_ember', lvl: 14, mods: { moreFire: [22, 28], moreCold: -30, flatFire: R('flat', 14, 1), resFire: R('res', 14, 1.4) } };
-  U.rimeglass = { base: 'ring_frost', lvl: 15, mods: { moreCold: [22, 28], moreFire: -30, chillEffect: [20, 30], resCold: R('res', 15, 1.4) } };
-  U.redledger = { base: 'robe_h_3', lvl: 16, mods: { ks_bloodMagic: 1, life: R('life', 16, 3.2), lifeRegenPct: [1, 1.5], incDamage: R('incSpell', 16, 0.5) } };
-  U.zealotsgrasp = { base: 'gloves_w_3', lvl: 18, mods: { ks_lastLight: 1, castSpeed: R('castSpeed', 18, 1), leech: [0.8, 1.2], life: R('life', 18, 0.8), incHealing: -25 } };
-  U.mirrorlake = { base: 'amulet_eye', lvl: 20, mods: { ks_shatter: 1, incCold: R('incElem', 20, 0.5), freezeChance: [8, 12], resCold: R('res', 20, 1.5), resFire: -15 } };
-  // ---- Act 3 (21-30)
-  U.stormdebt = { base: 'ring_storm', lvl: 21, mods: { moreLight: [22, 28], moreShadow: -30, shockChance: [15, 20], resLight: R('res', 21, 1.4) } };
-  U.hivelamp = { base: 'lantern_w_3', lvl: 22, mods: { minionCount: 3, moreMinion: [15, 25], moreSelf: -35, ks_noCrit: 1, life: R('life', 22, 1) } };
-  U.kettle = { base: 'hat_a_4', lvl: 24, mods: { armour: R('armour', 24, 3), thorns: R('thorns', 24, 1.5), life: R('life', 24, 1.2), moveSpeed: -8 } };
-  U.stillwater = { base: 'robe_w_4', lvl: 25, mods: { ks_stillness: 1, ward: R('ward', 25, 2.6), incWard: R('incWard', 25, 1.2), resCold: R('res', 25, 1.2), moveSpeed: -10 } };
-  U.pyreheart = { base: 'amulet_ember', lvl: 26, mods: { ks_pyre: 1, incFire: R('incElem', 26, 0.5), igniteChance: [15, 25], life: R('life', 26, 0.9), resCold: -25 } };
-  U.stormneedle = { base: 'athame_4', lvl: 27, mods: { skillLevelLight: 2, flatLight: R('flat', 27, 1.2), critChance: R('critChance', 27, 1.5), shockEffect: [20, 30], chain: 1, moreTaken: 6 } };
-  U.echobell = { base: 'lantern_m_4', lvl: 29, mods: { ks_echo: 1, lessCost: R('cdr', 29, 1.5), incSecondary: R('incTag', 29, 1.5), incPrimary: -40, mana: R('mana', 29, 1) } };
-  U.magmatread = { base: 'boots_a_4', lvl: 30, mods: { resFire: R('res', 30, 2), moveSpeed: [12, 16], thorns: R('thorns', 30, 1), igniteChance: [10, 15], armour: R('armour', 30, 1), resCold: -15 } };
-  // ---- Act 4 (31-42)
-  U.fleshloom = { base: 'robe_a_5', lvl: 32, mods: { moreLife: [12, 16], lifeRegenPct: [1.5, 2.5], life: R('life', 32, 1.3), moreArmour: -50, resAll: R('resAll', 32, 1) } };
-  U.ironchoir = { base: 'gloves_a_5', lvl: 34, mods: { ks_noCrit: 1, moreDamage: [18, 24], castSpeed: R('castSpeed', 34, 0.6), armour: R('armour', 34, 1) } };
-  U.gazingeye = { base: 'amulet_eye', lvl: 36, mods: { skillLevel: 1, critChance: R('critChance', 36, 1.5), critMulti: R('critMulti', 36, 1.6), moreLife: -12 } };
-  U.dreamshard = { base: 'wand_5', lvl: 38, mods: { ks_manaShield: 1, mana: R('mana', 38, 2.5), incMana: R('incMana', 38, 1.5), castSpeed: R('castSpeed', 38, 1), incDamage: R('incSpell', 38, 0.7), life: -F('life', 38, 0.8) } };
-  U.eclipse = { base: 'staff_5', lvl: 40, mods: { skillLevelShadow: 3, moreShadow: [15, 20], incShadow: R('incElem', 40, 0.9), leech: [1, 1.5], moreFire: -30, moreCold: -30, moreLight: -30 } };
-  U.crimsoncoronet = { base: 'hat_h_5', lvl: 41, mods: { resCap: 4, resAll: R('resAll', 41, 1.5), life: R('life', 41, 1), ward: R('ward', 41, 1), leech: 0.5, incHealing: -30 } };
-  U.heartdrinker = { base: 'ring_blood', lvl: 42, mods: { leech: [2, 3], lifeOnKill: R('lifeOnKill', 42, 1.5), incDamage: R('incSpell', 42, 0.4), moreLife: -10 } };
+  // ---- levels 2-20 (unique lvls were rescaled x1.95 for the 100-level, 8-act campaign)
+  U.firstspark = { base: 'wand_1', lvl: 6, mods: { flatFire: R('flat', 6, 1.7), castSpeed: R('castSpeed', 6, 1.6), igniteChance: [15, 20], manaOnKill: R('manaOnKill', 6, 1.5), resCold: -10 } };
+  U.mothcowl = { base: 'hat_w_1', lvl: 10, mods: { itemFind: R('itemFind', 10, 2.5), life: R('life', 10, 1.2), resShadow: R('res', 10, 2), resFire: -15 } };
+  U.gravewax = { base: 'ring_iron', lvl: 12, mods: { lifeOnKill: R('lifeOnKill', 12, 2.5), manaOnKill: R('manaOnKill', 12, 2), life: R('life', 12, 1), flaskHeal: -30 } };
+  U.scorchedheels = { base: 'boots_h_2', lvl: 18, mods: { moveSpeed: 35, resAll: -20, igniteChance: 10, life: R('life', 18, 0.8) } };
+  // ---- levels 21-40
+  U.splitbough = { base: 'staff_2', lvl: 23, mods: { projCount: 2, moreCast: -25, incProj: R('incTag', 23, 2), projSpeed: R('projSpeed', 23, 1.5) } };
+  U.candlesgrudge = { base: 'ring_ember', lvl: 27, mods: { moreFire: [22, 28], moreCold: -30, flatFire: R('flat', 27, 1), resFire: R('res', 27, 1.4) } };
+  U.rimeglass = { base: 'ring_frost', lvl: 29, mods: { moreCold: [22, 28], moreFire: -30, chillEffect: [20, 30], resCold: R('res', 29, 1.4) } };
+  U.redledger = { base: 'robe_h_3', lvl: 31, mods: { ks_bloodMagic: 1, life: R('life', 31, 3.2), lifeRegenPct: [1, 1.5], incDamage: R('incSpell', 31, 0.5) } };
+  U.zealotsgrasp = { base: 'gloves_w_3', lvl: 35, mods: { ks_lastLight: 1, castSpeed: R('castSpeed', 35, 1), leech: [0.8, 1.2], life: R('life', 35, 0.8), incHealing: -25 } };
+  U.mirrorlake = { base: 'amulet_eye', lvl: 39, mods: { ks_shatter: 1, incCold: R('incElem', 39, 0.5), freezeChance: [8, 12], resCold: R('res', 39, 1.5), resFire: -15 } };
+  // ---- levels 41-60
+  U.stormdebt = { base: 'ring_storm', lvl: 41, mods: { moreLight: [22, 28], moreShadow: -30, shockChance: [15, 20], resLight: R('res', 41, 1.4) } };
+  U.hivelamp = { base: 'lantern_w_3', lvl: 43, mods: { minionCount: 3, moreMinion: [15, 25], moreSelf: -35, ks_noCrit: 1, life: R('life', 43, 1) } };
+  U.kettle = { base: 'hat_a_4', lvl: 47, mods: { armour: R('armour', 47, 3), thorns: R('thorns', 47, 1.5), life: R('life', 47, 1.2), moveSpeed: -8 } };
+  U.stillwater = { base: 'robe_w_4', lvl: 49, mods: { ks_stillness: 1, ward: R('ward', 49, 2.6), incWard: R('incWard', 49, 1.2), resCold: R('res', 49, 1.2), moveSpeed: -10 } };
+  U.pyreheart = { base: 'amulet_ember', lvl: 51, mods: { ks_pyre: 1, incFire: R('incElem', 51, 0.5), igniteChance: [15, 25], life: R('life', 51, 0.9), resCold: -25 } };
+  U.stormneedle = { base: 'athame_4', lvl: 53, mods: { skillLevelLight: 2, flatLight: R('flat', 53, 1.2), critChance: R('critChance', 53, 1.5), shockEffect: [20, 30], chain: 1, moreTaken: 6 } };
+  U.echobell = { base: 'lantern_m_4', lvl: 57, mods: { ks_echo: 1, lessCost: R('cdr', 57, 1.5), incSecondary: R('incTag', 57, 1.5), incPrimary: -40, mana: R('mana', 57, 1) } };
+  U.magmatread = { base: 'boots_a_4', lvl: 58, mods: { resFire: R('res', 58, 2), moveSpeed: [12, 16], thorns: R('thorns', 58, 1), igniteChance: [10, 15], armour: R('armour', 58, 1), resCold: -15 } };
+  // ---- levels 61-82
+  U.fleshloom = { base: 'robe_a_5', lvl: 62, mods: { moreLife: [12, 16], lifeRegenPct: [1.5, 2.5], life: R('life', 62, 1.3), moreArmour: -50, resAll: R('resAll', 62, 1) } };
+  U.ironchoir = { base: 'gloves_a_5', lvl: 66, mods: { ks_noCrit: 1, moreDamage: [18, 24], castSpeed: R('castSpeed', 66, 0.6), armour: R('armour', 66, 1) } };
+  U.gazingeye = { base: 'amulet_eye', lvl: 70, mods: { skillLevel: 1, critChance: R('critChance', 70, 1.5), critMulti: R('critMulti', 70, 1.6), moreLife: -12 } };
+  U.dreamshard = { base: 'wand_5', lvl: 74, mods: { ks_manaShield: 1, mana: R('mana', 74, 2.5), incMana: R('incMana', 74, 1.5), castSpeed: R('castSpeed', 74, 1), incDamage: R('incSpell', 74, 0.7), life: -F('life', 74, 0.8) } };
+  U.eclipse = { base: 'staff_5', lvl: 78, mods: { skillLevelShadow: 3, moreShadow: [15, 20], incShadow: R('incElem', 78, 0.9), leech: [1, 1.5], moreFire: -30, moreCold: -30, moreLight: -30 } };
+  U.crimsoncoronet = { base: 'hat_h_5', lvl: 80, mods: { resCap: 4, resAll: R('resAll', 80, 1.5), life: R('life', 80, 1), ward: R('ward', 80, 1), leech: 0.5, incHealing: -30 } };
+  U.heartdrinker = { base: 'ring_blood', lvl: 82, mods: { leech: [2, 3], lifeOnKill: R('lifeOnKill', 82, 1.5), incDamage: R('incSpell', 82, 0.4), moreLife: -10 } };
   for (const id in U) U[id].icon = 'icon_u_' + id;
 
   // ---------------------------------------------------------- currency
@@ -222,7 +220,6 @@
     annul: { price: 150, w: 12, minLvl: 10, icon: 'icon_cur_annul' },
     scour: { price: 40, w: 40, minLvl: 3, icon: 'icon_cur_scour' },
     divine: { price: 250, w: 9, minLvl: 16, icon: 'icon_cur_divine' },
-    kindle: { price: 300, w: 9, minLvl: 12, icon: 'icon_cur_kindle' },
   };
-  D.curOrder = ['transmute', 'augment', 'alchemy', 'regal', 'chaos', 'exalt', 'annul', 'scour', 'divine', 'kindle'];
+  D.curOrder = ['transmute', 'augment', 'alchemy', 'regal', 'chaos', 'exalt', 'annul', 'scour', 'divine'];
 })();

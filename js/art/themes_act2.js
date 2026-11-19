@@ -13,7 +13,7 @@
   const snowS = (x, y, o) => .52 + .2 * vn(x * .9, y * .9) + .07 * vn(x * 3.7, y * 3.7) + (o.hp > .965 ? .16 : 0);
 
   // ------------------------------------------------------------------ FROSTPINE PASS (and the waystation camp)
-  LW.Themes.reg('frostpine', {
+  LW.Themes.reg('frostpine', { portal: '#90e0ff',
     ramps: { snow: SNOW, ice: ICE, stone: SLATE, pine: PINE, road: ['#2a2a3c', '#40405a', '#5a5c78', '#7a8098', '#9aa2b8', '#b8c0d0'] },
     ambient: '#8494b8', bg: '#080c1a', fogCol: '#a8b8d8', blend: .9, frontScale: .35, smooth: { rock: true, wall: true, low: true },
     hgt: {
@@ -44,7 +44,7 @@
   });
 
   // ------------------------------------------------------------------ THE MIRROR LAKE
-  LW.Themes.reg('mirrorlake', {
+  LW.Themes.reg('mirrorlake', { portal: '#c8f6ff',
     ramps: { ice: ['#0c1e3c', '#16385e', '#235a86', '#3a80aa', '#62a8cc', '#98d0e6', '#cdeef8', '#f2fcff'], snow: SNOW, water: ['#02040c', '#060c1c', '#0c1a30', '#16304c', '#2a5070'], stone: SLATE, wood: BARK },
     ambient: '#7890b8', bg: '#040814', fogCol: '#88a8d0', blend: .7, frontScale: .35, smooth: { rock: true, wall: true, low: true },
     hgt: {
@@ -81,7 +81,7 @@
   });
 
   // ------------------------------------------------------------------ RED DAWN MONASTERY
-  LW.Themes.reg('monastery', {
+  LW.Themes.reg('monastery', { portal: '#ff5848',
     ramps: { stone: ['#12121e', '#20223a', '#323654', '#484e70', '#626a8c', '#808aa8', '#a2acc4'], rug: CRIM, gold: GOLD, wood: BARK, blood: ['#1a0410', '#3a0818', '#6a1024', '#981a2c', '#c83038'], snow: SNOW },
     ambient: '#6e6686', bg: '#06060e', fogCol: '#301828', blend: 0, frontScale: .3,
     hgt: { wall: (x, y, c) => 2.1, low: () => .45, pit: () => -.45, rock: (x, y, c) => P.pillar(x, y, c, .27, 2.1, .3) },
@@ -129,7 +129,7 @@
   });
 
   // ------------------------------------------------------------------ THE GLACIER VAULTS
-  LW.Themes.reg('glacier', {
+  LW.Themes.reg('glacier', { portal: '#5aa8ff',
     ramps: { ice: ['#061430', '#0c2856', '#14447e', '#2068a8', '#3c90cc', '#70bce6', '#b0e4f8', '#eafcff'], deep: ['#020614', '#041030', '#08204c', '#0e3468', '#1a4c88'], floor: ['#101c3a', '#1c3058', '#2c4878', '#44649a', '#6484b4', '#8ea8cc', '#bcd0e4'], glow: ['#1c6c9c', '#3ca4d0', '#7cdcf4', '#d8fcff'] },
     emissive: ['glow'], ambient: '#6880c0', bg: '#020612', fogCol: '#1c4880', blend: .8, frontScale: .3, smooth: { rock: true },
     hgt: {
@@ -175,7 +175,7 @@
   });
 
   // ------------------------------------------------------------------ THE SUMMIT ALTAR
-  LW.Themes.reg('summit', {
+  LW.Themes.reg('summit', { portal: '#f0d060',
     ramps: { rock: ['#120c1c', '#221830', '#362848', '#4e3c60', '#6a567c', '#8c789a', '#b4a4bc'], snow: ['#3a2850', '#5a4470', '#7e6a94', '#a492b4', '#c8bcd2', '#e6dfe8', '#faf4f4'], slab: ['#180e1c', '#2c1c30', '#44304a', '#604a66', '#806a84', '#a490a4'], rune: ['#6a0c1c', '#b01c28', '#f04030', '#ff8a58', '#ffd8a0'], sky: ['#0c0414', '#2a0818', '#5a1024', '#901c30', '#c83a3c'] },
     emissive: ['rune'], ambient: '#9078a0', bg: '#12050f', fogCol: '#7a1c30', blend: .35, frontScale: .3, smooth: { rock: true },
     hgt: {

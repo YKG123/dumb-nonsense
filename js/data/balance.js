@@ -7,7 +7,7 @@
 (function () {
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const B = LW.Bal = {};
-  B.MAXLVL = 60;
+  B.MAXLVL = 100;   // 8-act campaign ends ~82, maps climb to 100
 
   // ---------------------------------------------------------- monsters
   B.mLife = L => Math.round(28 + 8 * L + 0.42 * Math.pow(L, 2.2));        // normal monster life      L1 36, L10 175, L20 495, L30 1010, L40 1760, L60 3980 (raised: 'too easy')
@@ -16,7 +16,7 @@
   // rarity: 0 normal, 1 magic, 2 rare, 3 boss.  (boss life uses bossLife below, the 3rd entry is for xp/drops only)
   B.RAR = { life: [1, 2.4, 6, 1], dmg: [1, 1.1, 1.25, 1], xp: [1, 3, 7, 60], size: [1, 1, 1.15, 1] };
   // act boss life: tuned for a 60-90 s fight with an average build. def.hp scales it (miniboss ~0.3).
-  B.bossLife = L => Math.round(B.mLife(L) * Math.max(40, 115 - 1.5 * L));   // tapers: player dps outgrows mLife late (see tools/balance_sim.js)
+  B.bossLife = L => Math.round(B.mLife(L) * Math.max(95, 115 - 1.5 * L));   // flat x95 from L14 up: with the 8-act campaign the old taper (floor 40) left late bosses at ~25-35 s
   // a boss "standard hit" is mDmg x def.dmg; individual moves carry their own multiplier (0.6 light volley .. 3.0 slam)
 
   // ---------------------------------------------------------- zones: size + monster density, rolled per visit (LW.Game.travel)
@@ -24,8 +24,9 @@
   // Monster density grows logarithmically: thin, small packs early; crowded late without going silly at level 60.
   B.mobsPer100 = L => 3.2 * (1 + 0.4 * Math.log(Math.max(1, L)));    // monsters / 100 walkable tiles: L1 3.2, L5 5.3, L10 6.1, L20 7.0, L30 7.6, L42 8.0, L60 8.4
   B.packSize = L => { const l = Math.log(Math.max(1, L)), lo = 2 + Math.floor(0.45 * l); return [lo, lo + 2 + Math.floor(0.4 * l)]; };   // L1 2-4, L10 3-5, L20+ 3-6
+  B.ZONE_GROW = 1.3;   // 2026-11-19: campaign areas + endgame maps ~1.6x the walkable area (side x1.3, drawn templates tuned with sizeScale); xpToNext refit to match
   B.zoneLayout = (z, seed, L = z.lvl) => { const t = z.layout.type; if (t === 'camp' || t === 'arena') return {};
-    const r = ((seed * 9301 + 49297) % 233280) / 233280, size = clamp(Math.round(z.layout.size * 1.2 + 0.3 * L + (r - 0.5) * 12), 46, 84);
+    const r = ((seed * 9301 + 49297) % 233280) / 233280, size = clamp(Math.round((z.layout.size * 1.2 + 0.3 * L + (r - 0.5) * 12) * B.ZONE_GROW), 58, 120);
     const ps = B.packSize(L), dens = z.packs && z.packs.n ? clamp(z.packs.n / 15, 0.8, 1.25) : 1;   // the zone's hand-tuned pack count now only nudges density
     return { seed, size, packDensity: B.mobsPer100(L) * dens / ((ps[0] + ps[1]) / 2) }; };
 
@@ -33,7 +34,9 @@
   B.pLife = L => 70 + 10 * L;
   B.pMana = L => 60 + 5 * L;
   B.BASE = { manaRegenPct: 4, moveSpeed: 4.3, critChance: 5, critMulti: 150, resCap: 75, armourCap: 80, wardDelay: 4, wardRate: 0.25, flaskHeal: 0.4, flaskCharges: 3, flaskKills: 14 };
-  B.xpToNext = L => Math.round(B.mXp(L) * (26 + 3.4 * L));              // refit for the bigger per-visit zones + log density (tools/balance_sim.js): ~29 normal kills at L1, ~162 at L40               // xp needed to go from L to L+1
+  // x XP_GROW at every level: campaign areas and endgame maps both got ~1.6x bigger (2026-11-19; fit with tools/balance_sim.js XPG=)
+  B.XP_GROW = 1.65; B.xpGrow = L => B.XP_GROW;
+  B.xpToNext = L => Math.round(B.mXp(L) * (60 + 1.5 * L - 0.005 * L * L) * B.xpGrow(L));   // refit for the 8-act campaign (1..82, tools/balance_sim.js XPF=60,1.5,-0.005): xp to go from L to L+1
   // xp multiplier when the player out-levels (or under-levels) a monster
   B.xpScale = (pL, mL) => clamp(1 - 0.15 * Math.max(0, pL - mL - 2), 0.05, 1) * (mL > pL + 2 ? 1 + 0.05 * Math.min(6, mL - pL - 2) : 1);
 
@@ -100,6 +103,26 @@
   B.roll = hit => { const crit = Math.random() * 100 < hit.crit; const d = hit.min + Math.random() * (hit.max - hit.min); return { dmg: crit ? d * hit.critMulti / 100 : d, crit }; };
   // expected dps of a primary skill incl. crit and cast speed (for the character sheet + sim)
   B.skillDps = (skill, st, ctx) => { const h = B.skillHit(skill, st, ctx); const per = h.avg * (1 + h.crit / 100 * (h.critMulti / 100 - 1)); const rate = skill.primary || !skill.cd ? st.castMult / (skill.cast || B.PRIMARY_CAST) : 1 / Math.max(0.2, skill.cd * st.cdrMult); return per * rate * (skill.hits || 1); };   // mana skills (cd 0): rate = spam rate
+  // dpsOf(skill, st) -> damage per second against ONE target, before monster resists and ailments (burn / shock), following how
+  // js/skills.js actually deals each kind's damage. `hits` in the skill data = expected hits per cast on one target (lasting kinds:
+  // over their base duration). Instant kinds (proj, cone, nova, target, arc) = while spamming them; lasting kinds (orbit, zone, storm,
+  // beam, turret, vortex) = while one cast is up (x turret max, x vortex max stacks); summons = all wisps out. Twice Told / Echo Bell (ks_echo) repeats instant
+  // casts and stacks extra zones. Utility skills (no dmg) -> 0.
+  B.dpsOf = (skill, st, ctx) => { if (!skill.dmg) return 0;
+    const h = B.skillHit(skill, st, ctx), per = h.avg * (1 + h.crit / 100 * (h.critMulti / 100 - 1)), pr = skill.params || {}, raw = st.raw || {};
+    const hits = skill.hits || 1, rate = st.castMult / (skill.cast || B.PRIMARY_CAST), echo = 1 + (!skill.primary && raw.ks_echo ? +raw.ks_echo : 0);
+    const nProj = c => (c || 1) + (raw.projCount || 0);
+    switch (skill.kind) {
+      case 'proj': return per * hits * nProj(pr.count) / (pr.count || 1) * rate * echo;   // extra projectiles all land at close range
+      case 'cone': case 'arc': return per * hits * rate * echo;
+      case 'nova': return per * (pr.pulses || hits) * rate * echo;
+      case 'target': return per * (pr.count || 1) * rate * echo;
+      case 'zone': return per * hits / pr.dur * echo;                    // per second inside one zone; echoes drop a second zone
+      case 'orbit': case 'storm': case 'beam': return per * hits / pr.dur;
+      case 'vortex': return per * (pr.max || 1) / pr.tick;              // all stacks up
+      case 'turret': return per * nProj(1) / pr.rate * (pr.max || 1);
+      case 'summon': return per / pr.rate * ((pr.max || 1) + (raw.minionCount || 0));
+      default: return per * hits * rate; } };
   B.skillCost = (skill, st) => skill.mana ? Math.max(1, Math.round(B.manaCost(B.skillLevel(st, skill)) * skill.mana * st.costMult * (st.raw && st.raw.ks_echo && !skill.primary && !(skill.tags || []).includes('move') ? 1.5 : 1))) : 0;
 
   // damage the player takes. elem: 'phys'|'fire'|'cold'|'light'|'shadow'
@@ -112,7 +135,7 @@
   B.ELEM_OF = EL;
 
   // ---------------------------------------------------------- items
-  B.TIERS = [1, 4, 8, 13, 18, 24, 30, 37, 44, 52, 60];        // item-level thresholds of affix tiers 0..10
+  B.TIERS = [1, 4, 8, 13, 18, 24, 30, 37, 44, 52, 60, 68, 76, 84, 92];        // item-level thresholds of affix tiers 0..14
   B.tierFor = ilvl => { let t = 0; for (let i = 0; i < B.TIERS.length; i++) if (B.TIERS[i] <= ilvl) t = i; return t; };
   // Average affix value at item level l for multiplier 1. An affix def says {curve:'life', mult:1.3}; the value of
   // tier T is curve(B.TIERS[T]) * mult, rolled +-15%. Use these curves; do not hand-type affix numbers.

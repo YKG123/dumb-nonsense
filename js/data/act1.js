@@ -1,4 +1,4 @@
-// Lanternwitch — ACT 1 "The Dark Kingdom" (levels 1-10): enemies, bosses, zones. Ids + numbers only (text: js/text/en_act1.js).
+// Lanternwitch — ACT 2 "The Dark Kingdom" (levels 11-20; was act 1 before the Basin was added in front): enemies, bosses, zones. Ids + numbers only (text: js/text/en_act1.js).
 // Tutorial act. Archetypes are introduced one zone at a time:
 //   Gloamwood: melee + swarm, then the CHARGER (wolf)      Graveyard: RANGED (archer) + CASTER (wisp), miniboss teaches slams
 //   Ramparts:  EXPLODER (tick) + first heavy (gargoyle)    Halls: LEAPER (spawn) + SUMMONER (bone-caller) + brute (armour)
@@ -68,7 +68,7 @@
 
   // ---------------------------------------------------------------- act boss
   // Lord Morcant's blood-shade (lvl 10). P1 courtly: bats + fans. P2 blinks and bleeds the floor. P3 the hall itself turns on you.
-  B.morcant_shade = { act: 1, boss: true, mini: false, spr: 'boss_morcant', hp: 1, dmg: 1, sp: 2.1, r: .6, elem: 'shadow', res: { shadow: 40, fire: -10 },
+  B.morcant_shade = { act: 1, boss: true, mini: false, spr: 'boss_morcant', hp: .9, dmg: 1, sp: 2.1, r: .6, elem: 'shadow', res: { shadow: 40, fire: -10 },
     intro: 'a1_boss_intro', outro: 'a1_boss_outro',
     phases: [
       { at: 1, sp: 2.1, moves: [
@@ -94,27 +94,27 @@
         { use: 'summon', w: 1, cd: 2.4, id: 'spawn', n: 2, max: 3 } ] } ] };
 
   // ---------------------------------------------------------------- zones
-  Z.a1camp = { act: 1, lvl: 1, theme: 'gloamwood', next: 'a1z1', prev: null, camp: true,
+  Z.a1camp = { act: 2, lvl: 11, theme: 'gloamwood', next: 'a1z1', prev: 'outerdark', camp: true,
     layout: { type: 'camp', size: 28, seed: 101, radius: 6.5 },
     packs: null, mini: null, boss: null, story: { enter: 'a1camp_enter', clear: null }, music: 'hearth',
-    npcs: [{ id: 'bram', role: 'vendor', dlg: 'bram_a1' }, { id: 'odile', role: 'talk', dlg: 'odile_a1' }] };
-  Z.a1z1 = { act: 1, lvl: 1, theme: 'gloamwood', next: 'a1z2', prev: 'a1camp',
-    layout: { type: 'path', size: 44, seed: 111, width: 4, rooms: 7, spurs: 2, rocks: .03 },
+    npcs: [{ id: 'bram', role: 'vendor', dlg: 'bram_a1' }] };   // Odile is aboard the Tranquility until act 3
+  Z.a1z1 = { act: 2, lvl: 11, theme: 'gloamwood', next: 'a1z2', prev: 'a1camp',
+    layout: { mapdef: 'dark_forest', type: 'path', size: 44, seed: 111, width: 4, rooms: 7, spurs: 2, rocks: .03 },
     packs: { n: 16, size: [3, 5], table: [['husk', 6], ['bat', 3], ['wolf', 2]], magic: .14, rare: .04 },
     mini: null, boss: null, story: { enter: 'a1z1_enter', clear: 'a1z1_clear' }, music: 'dusk' };
-  Z.a1z2 = { act: 1, lvl: 3, theme: 'graveyard', next: 'a1z3', prev: 'a1z1',
-    layout: { type: 'open', size: 46, seed: 123, rocks: .05, lows: 10, clumps: 9, pits: 2, chests: 2 },
+  Z.a1z2 = { act: 2, lvl: 13, theme: 'graveyard', next: 'a1z3', prev: 'a1z1',
+    layout: { mapdef: 'graveyard_plots', type: 'open', size: 46, seed: 123, rocks: .05, lows: 10, clumps: 9, pits: 2, chests: 2 },
     packs: { n: 10, size: [3, 6], table: [['husk', 5], ['skelarcher', 3], ['wisp', 2], ['bat', 2], ['wolf', 1]], magic: .14, rare: .04 },
     mini: 'gravewarden', boss: null, story: { enter: 'a1z2_enter', clear: 'a1z2_clear' }, music: 'graves' };
-  Z.a1z3 = { act: 1, lvl: 5, theme: 'ramparts', next: 'a1z4', prev: 'a1z2',
-    layout: { type: 'rooms', size: 48, seed: 135, rooms: 8, width: 3, pits: 5, lows: 6, rocks: .015, chests: 2 },
+  Z.a1z3 = { act: 2, lvl: 15, theme: 'ramparts', next: 'a1z4', prev: 'a1z2',
+    layout: { mapdef: 'ramparts_switchback', type: 'rooms', size: 48, seed: 135, rooms: 8, width: 3, pits: 5, lows: 6, rocks: .015, chests: 2 },
     packs: { n: 22, size: [3, 6], table: [['skelarcher', 4], ['thrall', 4], ['leech', 3], ['gargoyle', 2], ['bat', 2]], magic: .14, rare: .04 },
     mini: null, boss: null, story: { enter: 'a1z3_enter', clear: 'a1z3_clear' }, music: 'redmoon' };
-  Z.a1z4 = { act: 1, lvl: 8, theme: 'halls', next: 'a1boss', prev: 'a1z3',
-    layout: { type: 'rooms', size: 52, seed: 147, rooms: 9, width: 3, pillars: true, lows: 5, chests: 3 },
+  Z.a1z4 = { act: 2, lvl: 18, theme: 'halls', next: 'a1boss', prev: 'a1z3',
+    layout: { mapdef: 'sanguine_halls', type: 'rooms', size: 52, seed: 147, rooms: 9, width: 3, pillars: true, lows: 5, chests: 3 },
     packs: { n: 10, size: [3, 6], table: [['thrall', 5], ['spawn', 3], ['armour', 2], ['necro', 2], ['leech', 2]], magic: .14, rare: .04 },
     mini: 'seneschal', boss: null, story: { enter: 'a1z4_enter', clear: 'a1z4_clear' }, music: 'waltz' };
-  Z.a1boss = { act: 1, lvl: 10, theme: 'throne', next: 'a2camp', prev: 'a1z4',
+  Z.a1boss = { act: 2, lvl: 20, theme: 'throne', next: 'lotcamp', prev: 'a1z4',
     layout: { type: 'arena', size: 34, seed: 159, radius: 10, pillars: 6, approach: 7, width: 4 },
     packs: null, mini: null, boss: 'morcant_shade', story: { enter: 'a1boss_enter', clear: 'a1_boss_outro' }, music: 'sovereign' };
 })();

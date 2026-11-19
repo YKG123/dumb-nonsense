@@ -57,6 +57,17 @@
     for (const L of hudLabels) if (UI.hov(L.x, L.y, L.w, 8)) { g.uiHover = true; if (M.click[0]) { const o = L.o, d = Math.hypot(p.x - o.x, p.y - o.y); if (d < 2.5) { if (LW.Game.pickup(o, true)) g.drops.splice(g.drops.indexOf(o), 1); } else LW.snd('deny'); } }
   }
   const MENU = [['inv', 'I'], ['skills', 'K'], ['tree', 'P'], ['map', 'M'], ['pause', '=']];
+  // Tab: big translucent map over the playfield (Diablo 2 / PoE style), centred on the witch, explored ground only. Play continues.
+  UI.drawOverlay = (ctx, Z) => { const g = G(), p = g.p, S = 2, [px, py] = Z.mm(p.x, p.y), ox = Math.round(W / 2 - px * S), oy = Math.round(VH / 2 - 8 - py * S);
+    const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.globalAlpha = .62; ctx.drawImage(Z.mmSeen, ox, oy, Z.mmSeen.width * S, Z.mmSeen.height * S); ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = sm;
+    const dot = (x, y, c, s = 3) => { const [a, b] = Z.mm(x, y); LW.R(ox + Math.round(a * S) - (s >> 1), oy + Math.round(b * S) - (s >> 1), s, s, c); };
+    const seenAt = (x, y) => { const [a, b] = Z.mm(x, y); const d = Z.mmSeen.getContext('2d').getImageData(Math.round(a), Math.round(b), 1, 1).data; return d[3] > 0; };
+    if (!g.exitLocked && seenAt(Z.exit.x, Z.exit.y)) dot(Z.exit.x, Z.exit.y, '#ffd060', 5); if (Z.entryGate) dot(Z.entryGate.x, Z.entryGate.y, '#7088c8', 5);
+    for (const l of Z.links || []) for (const e of [l.a, l.b]) if (seenAt(e.x, e.y)) dot(e.x, e.y, '#9fd8ff', 4);
+    if (g.gate) dot(g.gate.x, g.gate.y, '#c8a0ff', 4);
+    for (const e of g.en) if ((!e.asleep || e.seen) && Math.hypot(e.x - p.x, e.y - p.y) < 14) dot(e.x, e.y, e.boss ? '#ff8040' : e.rar === 2 ? '#f8d040' : '#e04038', e.boss ? 4 : 2);
+    for (const n of g.npcs) dot(n.x, n.y, '#80f060', 3); dot(p.x, p.y, '#ffffff', 3);
+    LW.txs(LW.t('ui.hud.overlay'), W / 2, VH - 52, U.dim, 1, 1); };
   let hudLabels = [];
   UI.drawHud = ctx => {
     const g = G(), p = g.p, st = p.st, Z = LW.World.cur;
@@ -66,11 +77,12 @@
       if (x < 0 || x + w > W || y < 0 || y > VH - 40) continue; ctx.fillStyle = 'rgba(8,6,12,.75)'; ctx.fillRect(x, y, w, 8); LW.tx(ctx, s, x + 2, y + 2, U.rar[o.v.rar]); hudLabels.push({ x, y, w, o }); }
     // zone + level (top-left)
     LW.txs(LW.t('ui.hud.zone', { name: LW.t('zone.' + g.zid + '.name'), n: LW.Game.zoneLvl(g.zone) }), 6, 5, U.dim);
-    if (g.prog.cycle) LW.txs(LW.t('ui.hud.cycle', { n: g.prog.cycle }), 6, 13, '#c06070');
-    if (g.prog.hc) LW.txs(LW.t('ui.chars.hc'), 6, g.prog.cycle ? 21 : 13, U.red);
+    if (g.prog.hc) LW.txs(LW.t('ui.chars.hc'), 6, 13, U.red);
     // minimap (top-right)
+    if (Z && Z.minimap) LW.World.reveal(Z, p.x, p.y);
+    if (Z && Z.minimap && g.overlay) UI.drawOverlay(ctx, Z);
     if (Z && Z.minimap) { const mw = 104, mh = 58, mx = W - mw - 4, my = 4, [px, py] = Z.mm(p.x, p.y); ctx.fillStyle = 'rgba(8,6,12,.6)'; ctx.fillRect(mx, my, mw, mh);
-      ctx.save(); ctx.beginPath(); ctx.rect(mx, my, mw, mh); ctx.clip(); ctx.globalAlpha = .85; ctx.drawImage(Z.minimap, Math.round(mx + mw / 2 - px), Math.round(my + mh / 2 - py)); ctx.globalAlpha = 1;
+      ctx.save(); ctx.beginPath(); ctx.rect(mx, my, mw, mh); ctx.clip(); ctx.globalAlpha = .85; ctx.drawImage(Z.mmSeen || Z.minimap, Math.round(mx + mw / 2 - px), Math.round(my + mh / 2 - py)); ctx.globalAlpha = 1;
       const dot = (x, y, c, s = 2) => { const [a, b] = Z.mm(x, y); LW.R(Math.round(mx + mw / 2 - px + a) - (s >> 1), Math.round(my + mh / 2 - py + b) - (s >> 1), s, s, c); };
       if (!g.exitLocked) dot(Z.exit.x, Z.exit.y, '#ffd060', 3); if (Z.entryGate) dot(Z.entryGate.x, Z.entryGate.y, '#7088c8', 3);
       for (const e of g.en) if (!e.asleep || e.seen) dot(e.x, e.y, e.boss ? '#ff8040' : e.rar === 2 ? '#f8d040' : '#e04038', e.boss ? 3 : 1);
@@ -107,7 +119,7 @@
       LW.txs(LW.Skills.slotKey(i), x + (BAR.s >> 1), y - 7, U.dim, 1, 1);
       if (!sk) continue; UI.icon(ctx, sk.icon, x + 2, y + 2);
       const cd = p.cd[id] || 0, full = LW.Skills.cdOf(Object.assign({ id }, sk)); if (cd > 0 && full > 0) { const h = Math.round((BAR.s - 2) * cd / full); ctx.globalAlpha = .7; LW.R(x + 1, y + BAR.s - 1 - h, BAR.s - 2, h, '#05040a'); ctx.globalAlpha = 1; if (cd > 1) LW.txs(String(Math.ceil(cd)), x + (BAR.s >> 1), y + 7, U.text, 1, 1); }
-      else if (!sk.primary && LW.Skills.cost(Object.assign({ id }, sk)) > p.mp && !st.raw.ks_bloodMagic) { ctx.globalAlpha = .5; LW.R(x + 1, y + 1, BAR.s - 2, BAR.s - 2, '#1a2a80'); ctx.globalAlpha = 1; }
+      else if (!sk.primary) { const c = LW.Skills.cost(Object.assign({ id }, sk)), bl = st.raw.ks_bloodMagic; if (bl ? c && p.hp - c < 1 : c > p.mp) { ctx.globalAlpha = .5; LW.R(x + 1, y + 1, BAR.s - 2, BAR.s - 2, bl ? '#801a1a' : '#1a2a80'); ctx.globalAlpha = 1; } }
       if ((i === 0 && LW.opts.autoFire) || (i > 0 && LW.opts.autoCast[id])) { LW.R(x + BAR.s - 4, y + 1, 3, 3, '#0a0810'); LW.R(x + BAR.s - 3, y + 2, 1, 1, '#80f060'); LW.R(x + BAR.s - 4, y + 2, 3, 1, '#80f060'); LW.R(x + BAR.s - 3, y + 1, 1, 3, '#80f060'); } }
     // hovered slot tooltip
     // (not while a menu covers the HUD)
@@ -131,7 +143,7 @@
   // ---------------------------------------------------------- dialog
   const PORT = { wren: 'witch_portrait' };
   const portraitOf = who => { if (PORT[who]) return LW.SPR[PORT[who]]; if (LW.SPR['npc_' + who]) return LW.SPR['npc_' + who]; const b = LW.BOSSES[who]; if (b) return LW.SPR[b.spr]; if (who === 'morcant') return LW.SPR.boss_morcant2 || LW.SPR.boss_morcant; return null; };
-  const nameOf = who => who === 'wren' ? LW.t('ui.inv.sheet') : LW.has('npc.' + who + '.name') ? LW.t('npc.' + who + '.name') : LW.has('boss.' + who + '.name') ? LW.t('boss.' + who + '.name') : LW.has('speaker.' + who) ? LW.t('speaker.' + who) : who;
+  const nameOf = who => who === 'wren' ? LW.Game.heroName() : LW.has('npc.' + who + '.name') ? LW.t('npc.' + who + '.name') : LW.has('boss.' + who + '.name') ? LW.t('boss.' + who + '.name') : LW.has('speaker.' + who) ? LW.t('speaker.' + who) : who;
   UI.register('dialog', {
     open(a) { this.i = 0; this.c = 0; this.lines = a.lines; this.done = a.done; },
     update(dt) { const l = this.lines[this.i]; if (!l) return this.finish(); this.c += dt * 70;
@@ -163,19 +175,31 @@
 
   // ---------------------------------------------------------- character slots (from the title)
   UI.register('chars', {
-    open() { this.L = LW.Store.list(); this.confirm = -1; },
-    update() { if (LW.pressed.Escape) UI.open('title'); },
+    open() { this.L = LW.Store.list(); this.confirm = -1; this.naming = null; LW.typing = false; },
+    // naming = {slot, hc, name}: the new-character name box (letters, digits, space, - and ')
+    update() { const nm = this.naming;
+      if (nm) { LW.typing = true; for (const k of LW.typed) { if (k === 'Backspace') nm.name = nm.name.slice(0, -1); else if (k === 'Enter') { this.begin(); return; } else if (nm.name.length < 14 && /^[a-zA-Z0-9 '\-]$/.test(k)) nm.name += k.toUpperCase(); }
+        if (LW.pressed.Escape) { this.naming = null; LW.typing = false; } return; }
+      if (LW.pressed.Escape) UI.open('title'); },
+    begin() { const nm = this.naming; if (!nm) return; const name = nm.name.trim().replace(/\s+/g, ' '); this.naming = null; LW.typing = false; LW.Game.start(false, nm.slot, nm.hc, name || LW.t('ui.chars.defName')); },
     draw(ctx) { ctx.fillStyle = '#07050c'; ctx.fillRect(0, 0, W, VH); const n = this.L.length, rh = 44, x = 50, w = W - 100, y0 = 26;
       LW.panel(ctx, x - 8, y0 - 16, w + 16, n * rh + 46, LW.t('ui.chars.title'));
       this.L.forEach((s, i) => { const y = y0 + i * rh; LW.R(x, y, w, rh - 4, '#120c1a'); LW.frame(ctx, x, y, w, rh - 4, i === LW.Store.last() ? U.gold : U.goldLo);
-        if (!s || !s.p || !s.prog) { LW.tx(ctx, LW.t('ui.chars.empty', { n: i + 1 }), x + 8, y + 16, U.dim);
-          if (UI.btn(ctx, x + w - 172, y + 12, 80, 16, LW.t('ui.chars.new'))) LW.Game.start(false, i, false);
-          if (UI.btn(ctx, x + w - 86, y + 12, 80, 16, LW.t('ui.chars.newHc'))) LW.Game.start(false, i, true);
+        if (!s || !s.p || !s.prog) {
+          const nm = this.naming && this.naming.slot === i ? this.naming : null;
+          if (nm) { const bx = x + 8, by = y + 22, bw = w - 196; LW.tx(ctx, LW.t(nm.hc ? 'ui.chars.nameHc' : 'ui.chars.name'), bx, y + 26 - 12, U.goldHi);
+            LW.R(bx, by, bw, 12, '#1c1428'); LW.frame(ctx, bx, by, bw, 12, U.goldHi); LW.tx(ctx, nm.name + (Math.floor(UI.t * 2) & 1 ? '_' : ''), bx + 4, by + 4, U.text);
+            if (UI.btn(ctx, x + w - 172, y + 12, 80, 16, LW.t('ui.chars.begin'))) this.begin();
+            if (UI.btn(ctx, x + w - 86, y + 12, 80, 16, LW.t('ui.back'))) { this.naming = null; LW.typing = false; }
+            return; }
+          LW.tx(ctx, LW.t('ui.chars.empty', { n: i + 1 }), x + 8, y + 16, U.dim);
+          if (UI.btn(ctx, x + w - 172, y + 12, 80, 16, LW.t('ui.chars.new'))) this.naming = { slot: i, hc: false, name: '' };
+          if (UI.btn(ctx, x + w - 86, y + 12, 80, 16, LW.t('ui.chars.newHc'))) this.naming = { slot: i, hc: true, name: '' };
           return; }
         const pr = s.prog, dead = pr.dead, zone = id => LW.has('zone.' + id + '.name') ? LW.t('zone.' + id + '.name') : id;
-        LW.tx(ctx, LW.t('ui.chars.row', { n: i + 1, lvl: dead ? dead.lvl : s.p.lvl }), x + 8, y + 7, dead ? '#8a7a8a' : U.goldHi);
-        if (pr.hc) LW.tx(ctx, LW.t('ui.chars.hc'), x + 8 + LW.textW(LW.t('ui.chars.row', { n: i + 1, lvl: dead ? dead.lvl : s.p.lvl })) + 6, y + 7, dead ? '#804040' : U.red);
-        LW.tx(ctx, dead ? LW.t('ui.chars.fallen', { zone: zone(dead.zone) }) : zone(pr.zone) + (pr.cycle ? '  -  ' + LW.t('ui.hud.cycle', { n: pr.cycle }) : ''), x + 8, y + 18, dead ? '#a05050' : U.text);
+        LW.tx(ctx, LW.t('ui.chars.row', { n: i + 1, name: pr.name || LW.t('ui.chars.defName'), lvl: dead ? dead.lvl : s.p.lvl }), x + 8, y + 7, dead ? '#8a7a8a' : U.goldHi);
+        if (pr.hc) LW.tx(ctx, LW.t('ui.chars.hc'), x + 8 + LW.textW(LW.t('ui.chars.row', { n: i + 1, name: pr.name || LW.t('ui.chars.defName'), lvl: dead ? dead.lvl : s.p.lvl })) + 6, y + 7, dead ? '#804040' : U.red);
+        LW.tx(ctx, dead ? LW.t('ui.chars.fallen', { zone: zone(dead.zone) }) : zone(pr.zone), x + 8, y + 18, dead ? '#a05050' : U.text);
         if (!pr.hc) LW.tx(ctx, LW.t('ui.chars.deaths', { n: (pr.flags && pr.flags.deaths) || 0 }), x + 8, y + 28, U.dim);
         if (!dead && UI.btn(ctx, x + w - 172, y + 12, 80, 16, LW.t('ui.chars.play'))) LW.Game.start(true, i);
         const c = this.confirm === i;
@@ -186,12 +210,13 @@
   // ---------------------------------------------------------- pause / options / controls
   UI.register('pause', {
     update() {},
-    draw(ctx) { UI.dim(ctx); const x = W / 2 - 70, y = 50; LW.panel(ctx, x, y, 140, 150, LW.t('ui.pause.title'));
+    draw(ctx) { UI.dim(ctx); const x = W / 2 - 70, y = 40; LW.panel(ctx, x, y, 140, 170, LW.t('ui.pause.title'));
       if (UI.btn(ctx, x + 15, y + 16, 110, 16, LW.t('ui.pause.resume'))) UI.close();
       if (UI.btn(ctx, x + 15, y + 38, 110, 16, LW.t('ui.pause.options'))) UI.open('options', { back: 'pause' });
       if (UI.btn(ctx, x + 15, y + 60, 110, 16, LW.t('ui.pause.controls'))) UI.open('controls');
       if (UI.btn(ctx, x + 15, y + 82, 110, 16, LW.t('ui.map.title'))) UI.open('map');
-      if (UI.btn(ctx, x + 15, y + 118, 110, 16, LW.t('ui.pause.save'))) { LW.Game.save(); UI.close(true); LW.G.mode = 'title'; UI.open('title'); } }
+      if (UI.btn(ctx, x + 15, y + 104, 110, 16, (LW.Run && LW.Run.on ? '* ' : '') + LW.t('ui.pause.runlog'))) UI.open('runlog');
+      if (UI.btn(ctx, x + 15, y + 140, 110, 16, LW.t('ui.pause.save'))) { LW.Game.save(); UI.close(true); LW.G.mode = 'title'; UI.open('title'); } }
   });
   const LOOTR = () => LW.TEXT.rarity || ['Normal', 'Magic', 'Rare', 'Unique'];
   UI.register('options', {
@@ -201,7 +226,7 @@
     draw(ctx) { if (G().mode === 'title') { ctx.fillStyle = '#07050c'; ctx.fillRect(0, 0, W, VH); } else UI.dim(ctx); const x = W / 2 - 110, y = 30, o = LW.opts; LW.panel(ctx, x, y, 220, 206, LW.t('ui.opt.title'));
       const row = (i, label, val, fn) => { const yy = y + 14 + i * 20; LW.tx(ctx, label, x + 12, yy + 5, U.text); if (UI.btn(ctx, x + 158, yy, 50, 16, val)) { fn(); LW.Game.saveOpts(); } };
       const on = v => LW.t(v ? 'ui.opt.on' : 'ui.opt.off');
-      row(0, LW.t('ui.opt.autoFire'), on(o.autoFire), () => o.autoFire = !o.autoFire);
+      row(0, LW.t('ui.opt.skipDlg'), on(o.skipDlg), () => o.skipDlg = !o.skipDlg);   // auto-fire is toggled by right-clicking the primary slot
       row(1, LW.t('ui.opt.autoLoot'), on(o.autoLoot), () => o.autoLoot = !o.autoLoot);
       row(2, LW.t('ui.opt.lootMin', { rar: LOOTR()[o.lootMin || 0] }), LOOTR()[o.lootMin || 0], () => o.lootMin = ((o.lootMin || 0) + 1) % 4);
       row(3, LW.t('ui.opt.autoFlask'), on(o.autoFlask), () => o.autoFlask = !o.autoFlask);
@@ -227,9 +252,10 @@
       E.lines.forEach((l, i) => { const a = LW.clamp(this.t - 1 - i * 1.2, 0, 1); if (a <= 0) return; ctx.globalAlpha = a; LW.wrap(l, 90).forEach((s, j) => LW.txs(s, W / 2, 44 + i * 18 + j * 7, U.text, 1, 1)); ctx.globalAlpha = 1; });
       const done = this.t > 2 + E.lines.length * 1.2; if (!done) { if (M.click[0] || LW.pressed.Enter) this.t = 99; return; }
       if (E.credits) LW.wrap(E.credits, 90).forEach((s, j) => LW.txs(s, W / 2, 200 + j * 7, U.dim, 1, 1));
-      const g = G(); if (UI.btn(ctx, W / 2 - 130, 230, 125, 16, LW.t('ui.end.again', { n: (g.prog.cycle || 0) + 1 }))) LW.Game.deeperNight();
-      LW.tx(ctx, LW.t('ui.end.hint'), W / 2, 252, U.dim, 1, 1);
-      if (UI.btn(ctx, W / 2 + 5, 230, 125, 16, LW.t('ui.end.stay'))) { UI.close(); g.mode = 'play'; LW.Game.travel('a4camp', 'map'); } }
+      const g = G();
+      // the campaign leads straight on to the endgame town (the Rune Gate / maps)
+      const name = LW.t('zone.endcamp.name'); if (UI.btn(ctx, W / 2 - 70, 230, 140, 16, LW.t('ui.end.town', { name }))) LW.Game.toEndgame();
+      LW.tx(ctx, LW.t('ui.end.townHint', { name }), W / 2, 252, U.dim, 1, 1); }
   });
   UI.init = () => {};
 })();

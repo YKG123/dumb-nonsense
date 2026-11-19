@@ -29,12 +29,14 @@
   // PoE-style tier label: T1 = the best tier in the game, T11 = the worst
   I.tierLabel = tier => 'T' + (B.TIERS.length - tier);
   const room = it => { const mx = B.MAXAFF[it.rar] || [0, 0], np = it.aff.filter(a => a.kind === 'p').length, ns = it.aff.length - np; return { p: mx[0] - np, s: mx[1] - ns }; };
+  // local-only affixes (needBase) can't roll on a base that lacks that defence: % armour on a ward-only robe would do nothing
+  I.affixFits = (a, base) => { if (!a.needBase) return true; const b = D.bases[base]; return !!(b && b.imp && b.imp[a.needBase]); };
   // add one affix of `kind` (or a random kind with room) -> bool
   I.addAffix = (it, kind) => {
     const rm = room(it); let kinds = kind ? [kind] : ['p', 's'].filter(k => rm[k] > 0); if (!kind && Math.random() < .5) kinds.reverse();
     for (const k of kinds) { if (rm[k] <= 0) continue;
       const groups = new Set(it.aff.map(a => D.affixes[a.id].group));
-      const pool = Object.keys(D.affixes).filter(id => { const a = D.affixes[id]; return a.kind === k && a.slots.includes(it.slot) && (a.minIlvl || 1) <= it.ilvl && !groups.has(a.group); });
+      const pool = Object.keys(D.affixes).filter(id => { const a = D.affixes[id]; return a.kind === k && a.slots.includes(it.slot) && I.affixFits(a, it.base) && (a.minIlvl || 1) <= it.ilvl && !groups.has(a.group); });
       if (!pool.length) continue;
       const id = wpick(pool.map(i => [i, D.affixes[i].w])), af = D.affixes[id];
       const tmax = B.tierFor(it.ilvl), tl = []; for (let d = 0; d < D.tierW.length && tmax - d >= 0; d++) tl.push([tmax - d, D.tierW[d]]);
@@ -47,13 +49,19 @@
   const rollMods = u => { const m = {}; for (const k in u.mods) { const v = u.mods[k]; if (Array.isArray(v)) { const dec = v[0] % 1 || v[1] % 1; m[k] = dec ? r1(rnd(v[0], v[1])) : Math.round(rnd(v[0], v[1])); } else m[k] = v; } return m; };
 
   // ---------------------------------------------------------- generation
+  // req(item) -> character level needed to equip: the highest of the base's level, the unique's level and, per affix, ~85% of the
+  // item level its tier unlocks at (B.TIERS) / its minIlvl. Stops high-tier stash gear from trivialising the early campaign.
+  I.req = it => { if (!it || it.map) return 1; let r = (D.bases[it.base] || {}).lvl || 1; if (it.uq && D.uniques[it.uq]) r = Math.max(r, D.uniques[it.uq].lvl);
+    for (const a of it.aff || []) { const d = D.affixes[a.id] || {}; r = Math.max(r, Math.ceil((B.TIERS[a.tier] || 1) * .85), Math.ceil((d.minIlvl || 1) * .85)); }
+    return Math.max(1, Math.min(B.MAXLVL, r)); };
+  I.canWear = (it, lvl) => I.req(it) <= lvl;
   // gen({ilvl, mf, minRar, slot?, rar?, base?, uq?}) -> item
   I.gen = (o = {}) => {
     const ilvl = Math.max(1, Math.min(B.MAXLVL, Math.round(o.ilvl || 1))), mf = 1 + (o.mf || 0) / 100;
     let slot = o.slot || (o.base && D.bases[o.base].slot) || I.pickSlot(), rar = o.rar;
     if (rar === undefined) { const w = D.rarW || B.DROP.rarW; const ws = [w[0], w[1] * mf, w[2] * mf, w[3] * mf].map((v, i) => [i, i < (o.minRar || 0) ? 0 : v]); rar = wpick(ws); }
     if (rar === 3 || o.uq) {
-      const uq = o.uq || wpick(Object.keys(D.uniques).filter(id => D.uniques[id].lvl <= ilvl && (o.slot ? D.bases[D.uniques[id].base].slot === slot : true)).map(id => [id, 1]));
+      const uq = o.uq || wpick(Object.keys(D.uniques).filter(id => D.uniques[id].lvl <= ilvl && (o.slot ? D.bases[D.uniques[id].base].slot === slot : true)).map(id => [id, ilvl - D.uniques[id].lvl <= 18 ? 6 : ilvl - D.uniques[id].lvl <= 36 ? 2 : 1]));   // mostly uniques of the local level band
       if (uq) { const u = D.uniques[uq]; return { uid: ++UID, base: u.base, slot: D.bases[u.base].slot, rar: 3, ilvl, imp: I.implicits(u.base), aff: [], uq, mods: rollMods(u) }; }
       rar = 2;
     }
@@ -79,7 +87,7 @@
     return [...m.values()]; };
   I.graft = (a, b, rng = Math.random) => {
     const base = rng() < .5 ? a.base : b.base, ilvl = Math.max(a.ilvl, b.ilvl), child = { uid: ++UID, base, slot: a.slot, rar: 2, ilvl, imp: I.implicits(base), aff: [], graft: 1 };
-    const pool = I.graftPool(a, b).map(e => Object.assign({ r: rng() }, e)).sort((x, y) => x.r - y.r), mx = B.MAXAFF[2], cnt = { p: 0, s: 0 }, take = e => { const af = e.a; if (cnt[af.kind] >= (af.kind === 'p' ? mx[0] : mx[1])) return false; cnt[af.kind]++; child.aff.push(Object.assign({}, af)); e.took = 1; return true; };
+    const pool = I.graftPool(a, b).map(e => Object.assign({ r: rng() }, e)).sort((x, y) => x.r - y.r), mx = B.MAXAFF[2], cnt = { p: 0, s: 0 }, take = e => { const af = e.a; if (!I.affixFits(D.affixes[af.id], base)) return false; if (cnt[af.kind] >= (af.kind === 'p' ? mx[0] : mx[1])) return false; cnt[af.kind]++; child.aff.push(Object.assign({}, af)); e.took = 1; return true; };
     for (const e of pool) if (rng() < (e.both ? I.GRAFT.both : I.GRAFT.inherit)) take(e);
     for (const e of pool) { if (child.aff.length >= I.GRAFT.min) break; if (!e.took) take(e); }
     const res = { child, mutated: null, wild: null };
@@ -89,7 +97,18 @@
     rareName(child); return res; };
 
   // maps (LW.Maps) are bag items too: every item function hands them over
-  I.stats = it => { if (it.map) return {}; const s = Object.assign({}, it.imp); for (const a of it.aff) s[a.stat] = (s[a.stat] || 0) + a.v; if (it.mods) for (const k in it.mods) { if (k.startsWith('ks_')) s[k] = it.mods[k]; else s[k] = (s[k] || 0) + it.mods[k]; } return s; };
+  // LOCAL defences: on an item whose base already has Armour / Ward, '+x to Armour' and 'x% increased Armour' (affix or unique mod)
+  // modify that base line instead of the character total: shown as one bigger number on the implicit, never as separate stats.
+  const LOCAL = { armour: 'incArmour', ward: 'incWard' };
+  I.localStats = it => { const out = {}; if (it.map || !it.imp) return out;
+    for (const d in LOCAL) { if (!it.imp[d]) continue; const inc = LOCAL[d]; let flat = it.imp[d], pct = 0, mod = false;
+      const add = (k, v) => { if (k === d) { flat += v; mod = true; } else if (k === inc) { pct += v; mod = true; } };
+      for (const a of it.aff) add(a.stat, a.v); if (it.mods) for (const k in it.mods) add(k, it.mods[k]);
+      out[d] = { v: Math.round(flat * (1 + pct / 100)), mod }; }
+    return out; };
+  I.isLocal = (it, stat) => { if (!it.imp) return false; for (const d in LOCAL) if ((stat === d || stat === LOCAL[d]) && it.imp[d]) return true; return false; };
+  I.stats = it => { if (it.map) return {}; const s = Object.assign({}, it.imp); for (const a of it.aff) s[a.stat] = (s[a.stat] || 0) + a.v; if (it.mods) for (const k in it.mods) { if (k.startsWith('ks_')) s[k] = it.mods[k]; else s[k] = (s[k] || 0) + it.mods[k]; }
+    const loc = I.localStats(it); for (const d in loc) { s[d] = loc[d].v; delete s[LOCAL[d]]; } return s; };
   I.baseName = it => LW.t('base.' + it.base);
   I.name = it => {
     if (it.map) return LW.Maps.name(it);
@@ -102,17 +121,20 @@
   I.buyPrice = it => B.itemValue(it) * 5;
   // tooltip lines [{t, c}]
   // adv (Alt held): each affix gets a line with prefix/suffix, its name, tier and the roll range of that tier; uniques show mod ranges
+  const LOCALC = '#4f86d8';   // darker blue: a base line raised by local mods
   I.tooltip = (it, adv) => {
     if (it.map) return LW.Maps.tooltip(it, adv);
     const U = LW.UIC, L = [], rc = U.rar[it.rar], fmt = r => r[0] === r[1] ? String(r[0]) : r[0] + ' to ' + r[1];
     L.push({ t: I.name(it), c: rc }); if (it.rar >= 2) L.push({ t: I.baseName(it), c: rc });
     L.push({ t: LW.t('slot.' + it.slot) + '  ' + LW.t('itemUi.ilvl', { n: it.ilvl }), c: U.dim });
-    const imp = Object.keys(it.imp); if (imp.length) { for (const k of imp) L.push({ t: LW.statLine(k, it.imp[k]), c: '#c8c0e0' }); L.push({ t: '-', c: U.goldLo, sep: 1 }); }
+    { const rq = I.req(it), pl = LW.G && LW.G.p ? LW.G.p.lvl : 999; if (rq > 1) L.push({ t: LW.t('itemUi.req', { n: rq }), c: rq > pl ? U.red : U.dim }); }
+    const imp = Object.keys(it.imp), loc = I.localStats(it); if (imp.length) { for (const k of imp) { const lc = loc[k]; L.push({ t: LW.statLine(k, lc ? lc.v : it.imp[k]), c: lc && lc.mod ? LOCALC : '#c8c0e0' }); } L.push({ t: '-', c: U.goldLo, sep: 1 }); }
     if (adv && it.aff.length) L.push({ t: LW.t('itemUi.advHead', { best: I.tierLabel(B.tierFor(it.ilvl)) }), c: U.dim });
     const affs = adv ? it.aff.slice().sort((a, b) => (a.kind === 'p' ? 0 : 1) - (b.kind === 'p' ? 0 : 1)) : it.aff;
-    for (const a of affs) { L.push({ t: LW.statLine(a.stat, a.v), c: U.blue }); const af = D.affixes[a.id];
+    for (const a of affs) { const lo = I.isLocal(it, a.stat); if (lo && !adv) continue;   // local defences are already folded into the base line (Alt still lists them)
+      L.push({ t: LW.statLine(a.stat, a.v), c: lo ? '#5a6a98' : U.blue }); const af = D.affixes[a.id];
       if (adv && af) L.push({ t: '  ' + LW.t(a.kind === 'p' ? 'itemUi.prefix' : 'itemUi.suffix') + ' "' + LW.t('affix.' + a.id) + '"  ' + (af.curve === 'one' ? '' : I.tierLabel(a.tier) + '  ') + '(' + fmt(I.affRange(af, a.tier, it.slot)) + ')', c: '#7a7090' }); }
-    if (it.mods) { const um = (D.uniques[it.uq] || {}).mods || {}; for (const k in it.mods) { L.push({ t: k.startsWith('ks_') ? LW.t('stat.' + k) : LW.statLine(k, it.mods[k]), c: k.startsWith('ks_') ? U.goldHi : '#f0a060' });
+    if (it.mods) { const um = (D.uniques[it.uq] || {}).mods || {}; for (const k in it.mods) { if (I.isLocal(it, k) && !adv) continue; L.push({ t: k.startsWith('ks_') ? LW.t('stat.' + k) : LW.statLine(k, it.mods[k]), c: k.startsWith('ks_') ? U.goldHi : '#f0a060' });
         if (adv && Array.isArray(um[k])) L.push({ t: '  (' + fmt(um[k]) + ')', c: '#7a7090' }); } L.push({ t: LW.t('unique.' + it.uq + '.flavor'), c: U.dim }); }
     return L;
   };
@@ -140,12 +162,6 @@
       case 'scour': if (it.rar !== 1 && it.rar !== 2) return no(T('needMagicRare')); it.rar = 0; it.aff = []; delete it.name; return ok(T('done'));
       case 'divine': if (u) { it.mods = rollMods(D.uniques[it.uq]); return ok(T('done')); } if (!it.aff.length) return no(T('needAffix'));
         for (const a of it.aff) { const af = D.affixes[a.id]; a.v = affVal(af, a.tier, it.slot); } return ok(T('done'));
-      case 'kindle': { if (it.ilvl >= plvl) return no(T('needLower'));
-        // every affix climbs as many tiers as the item level gained (keeping its roll quality), capped by its own minIlvl gate
-        const d = B.tierFor(plvl) - B.tierFor(it.ilvl); it.ilvl = plvl; let up = 0;
-        for (const a of it.aff) { const af = D.affixes[a.id]; if (!af || af.curve === 'one') continue; const nt = Math.min(B.TIERS.length - 1, a.tier + d); if (nt <= a.tier) continue;
-          const o = A[af.curve](B.TIERS[a.tier]), r = o ? roundCurve(af.curve, a.v * A[af.curve](B.TIERS[nt]) / o) : affVal(af, nt, it.slot); a.v = Math.abs(r) < 1 && !D.decCurves[af.curve] ? Math.sign(a.v) : r; a.tier = nt; up++; }
-        return ok(up ? T('kindled') : T('kindledLvl')); }
     }
     return no('?');
   };

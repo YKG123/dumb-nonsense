@@ -7,9 +7,56 @@
   const G = () => LW.G, P = () => LW.G.p;
   const CULT = { acolyte: 1, chanter: 1, pyrecaller: 1, crossbowman: 1, zealot: 1, bannerman: 1 };
 
+  // ---------------------------------------------------------- pathing
+  // Flow field on the collision grid (4 cells per tile): BFS distance to the player, rebuilt when the player changes tile.
+  // A cell counts as open only if every cell within 2 of it is free, i.e. an enemy body (up to ~.5 tiles) centred there touches no wall,
+  // so following the field never wedges an enemy on a corner. Enemies chasing the player follow it when they have no line of
+  // sight or keep bumping into a wall, so they walk around walls instead of grinding on them.
+  const FLOW = { Z: null };
+  const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+  const FLOW_MAX = 70 * 4;   // search radius: 70 tiles of walking
+  const PAD = []; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (dx * dx + dy * dy <= 5) PAD.push([dx, dy]);   // ~.6 tiles of clearance
+  function flowPass(Z) { const CG = Z.N * 4, COL = Z.COL, pass = new Uint8Array(CG * CG);
+    for (let y = 2; y < CG - 2; y++) for (let x = 2; x < CG - 2; x++) { let ok = 1; for (const [dx, dy] of PAD) if (COL[(y + dy) * CG + x + dx]) { ok = 0; break; } pass[y * CG + x] = ok; }
+    return pass; }
+  function flowUpdate() { const Z = LW.World.cur, p = P(); if (!Z || !Z.COL) return null; const CG = Z.N * 4;
+    if (FLOW.Z !== Z) { Object.assign(FLOW, { Z, CG, pass: flowPass(Z), dist: new Int16Array(CG * CG), q: new Int32Array(CG * CG), key: -1, n: 0 }); }
+    const key = Math.floor(p.y) * Z.N + Math.floor(p.x); if (key === FLOW.key) return FLOW;
+    FLOW.key = key; if (++FLOW.n % 10 === 0) FLOW.pass = flowPass(Z);   // props get broken / added: refresh now and then
+    const D = FLOW.dist, Q = FLOW.q, pass = FLOW.pass; D.fill(-1);
+    const sx = Math.floor(p.x * 4), sy = Math.floor(p.y * 4); if (sx < 0 || sy < 0 || sx >= CG || sy >= CG) return FLOW;
+    let h = 0, t = 0; D[sy * CG + sx] = 0; Q[t++] = sy * CG + sx;
+    while (h < t) { const i = Q[h++], x = i % CG, y = (i / CG) | 0, dn = D[i] + 1; if (dn > FLOW_MAX) continue;
+      for (let k = 0; k < 8; k++) { const nx = x + DIRS[k][0], ny = y + DIRS[k][1]; if (nx < 0 || ny < 0 || nx >= CG || ny >= CG) continue; const j = ny * CG + nx; if (D[j] >= 0 || !pass[j]) continue;
+        if (k >= 4 && (!pass[y * CG + nx] || !pass[ny * CG + x])) continue;   // no corner cutting
+        D[j] = dn; Q[t++] = j; } }
+    return FLOW; }
+  // next waypoint toward the player: walk down the field up to ~3 tiles and keep the farthest point reachable in a straight line
+  function flowTarget(e) { const F = flowUpdate(); if (!F) return null; const Z = F.Z, CG = F.CG, D = F.dist, pass = F.pass;
+    let x = Math.floor(e.x * 4), y = Math.floor(e.y * 4); if (x < 0 || y < 0 || x >= CG || y >= CG) return null;
+    if (D[y * CG + x] < 0) {   // off the field (wedged against a wall): head for a nearby field cell it can walk to in a straight line
+      let bw = null, bs = 1e9, nw = null, ns = 1e9;
+      for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= CG || ny >= CG) continue; const j = ny * CG + nx; if (D[j] < 0) continue;
+        const w = { x: (nx + .5) / 4, y: (ny + .5) / 4 }, sc = D[j] + 3 * Math.hypot(dx, dy); if (sc < ns) { ns = sc; nw = w; } if (sc < bs && clearPath(Z, e.x, e.y, w.x, w.y, e.r)) { bs = sc; bw = w; } }
+      return bw || nw; }
+    let first = null, best = null;
+    for (let s = 0; s < 12; s++) { const i = y * CG + x; let bi = -1, bd = D[i];
+      for (let k = 0; k < 8; k++) { const nx = x + DIRS[k][0], ny = y + DIRS[k][1]; if (nx < 0 || ny < 0 || nx >= CG || ny >= CG) continue; const j = ny * CG + nx, dj = D[j];
+        if (dj < 0 || dj >= bd) continue; if (k >= 4 && (!pass[y * CG + nx] || !pass[ny * CG + x])) continue; bd = dj; bi = j; }
+      if (bi < 0) break; x = bi % CG; y = (bi / CG) | 0; const w = { x: (x + .5) / 4, y: (y + .5) / 4 }; if (!first) first = w;
+      if ((s & 3) === 3 || D[bi] === 0) { if (clearPath(Z, e.x, e.y, w.x, w.y, e.r)) best = w; else break; }
+      if (D[bi] === 0) break; }
+    return best || first; }
+  function clearPath(Z, x0, y0, x1, y1, r) { const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d * 5); for (let i = 1; i <= n; i++) { const t = i / n; if (Z.blocked(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, r)) return false; } return true; }
+  AI.flowTarget = flowTarget;   // AI.noFlow = true turns the flow field off (debug / comparison)
+
   // ---------------------------------------------------------- movement
   // step toward (tx,ty) at speed sp (tiles/s); dir=-1 flees. Wall-slide with a remembered side (e.av) like the legacy game.
+  // Chasing the player without line of sight (or after bumping a wall) follows the flow field instead of the straight line.
   function step(e, tx, ty, sp, dt, dir = 1) {
+    if (dir === 1 && !e.phase && e.ai && !AI.noFlow) { const p = P(), near = Math.hypot(tx - p.x, ty - p.y) < 3;
+      e.flowT = Math.max(0, (e.flowT || 0) - dt);
+      if (near && (!e.ai.los || e.flowT > 0) && Math.hypot(p.x - e.x, p.y - e.y) > 1.2) { const w = flowTarget(e); if (w) { tx = w.x; ty = w.y; } } }
     let dx = (tx - e.x) * dir, dy = (ty - e.y) * dir; const l = Math.hypot(dx, dy); if (l < .01) return 0; dx /= l; dy /= l;
     // separation
     for (const o of G().en) { if (o === e || o.dead || o.spawnT > 0) continue; const ox = e.x - o.x, oy = e.y - o.y, d = Math.hypot(ox, oy), m = e.r + o.r; if (d < m && d > .001) { dx += ox / d * (m - d) / m * 1.5; dy += oy / d * (m - d) / m * 1.5; } }
@@ -17,6 +64,7 @@
     const s = sp * dt * (e.slow || 1) * (e.spMul || 1);
     if (e.phase) { const W = LW.World.cur; if (W.kindAt(e.x + dx * s, e.y + dy * s) !== 'void') { e.x += dx * s; e.y += dy * s; } e.moving = true; return s; }
     let mv = C.moveEnt(e, dx * s, dy * s, e.r);
+    if (mv < s * .3 && dir === 1) e.flowT = 1.5;   // bumped a wall: path around it for a while
     if (mv < s * .3) { e.av = e.av || (Math.random() < .5 ? 1 : -1); for (const a of [.8, 1.5]) { const ca = Math.cos(a * e.av), sa = Math.sin(a * e.av), rx = dx * ca - dy * sa, ry = dx * sa + dy * ca; mv = C.moveEnt(e, rx * s, ry * s, e.r); if (mv > s * .3) break; } if (mv < s * .3) e.av = -e.av; }
     e.moving = mv > 0.001; return mv;
   }

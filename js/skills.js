@@ -47,10 +47,10 @@
 
   // ---------------------------------------------------------- kinds
   const KIND = {};
-  function shootProj(sk, x0, y0, ang, P0, hit, extra) {
+  function shootProj(sk, x0, y0, ang, spread, hit, extra) {
     const pr = sk.params, r = raw(), n = (pr.count || 1) + (r.projCount || 0), sp = pspd(pr.speed);
     for (let i = 0; i < n; i++) {
-      const a = ang + (i - (n - 1) / 2) * (pr.spread || .14);
+      const a = ang + (i - (n - 1) / 2) * (spread == null ? (pr.spread || .14) : spread);
       let sx = x0, sy = y0; if (pr.side) { const s = (i % 2 ? 1 : -1) * pr.side; sx += -Math.sin(ang) * s; sy += Math.cos(ang) * s; }
       const q = C.shoot(Object.assign({ x: sx, y: sy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: pr.life, r: pr.r, hit, pierce: (pr.pierce || 0) + (r.pierce || 0), chain: (pr.chain || 0) + (r.chain || 0), kb: pr.kb || .25, gfx: pr.gfx,
         onHit: (q, e) => ail(e, sk, hit.avg * (q.mult || 1), q.mult || 1) }, extra || {}));
@@ -63,20 +63,51 @@
         q.vx = Math.cos(h) * s; q.vy = Math.sin(h) * s; }; }
     }
   }
-  // Freezing Pulse art: a soft billow of frost puffs that churn around the core, swell slightly, and thin out as the pulse weakens.
+  // Freezing Pulse art: a crescent of frost  )  bowed toward where it flies, thick in the middle and tapering to points,
+  // bright leading edge / dark trailing edge, rippling a little; it widens as it spreads and thins out as the pulse weakens.
   const PULSE = ['#ffffff', '#e4f8ff', '#b4e8fc', '#7cc8f0', '#4a90c8', '#2c5c94'];
-  function pulseInit(q) { q.puffs = []; for (let i = 0; i < 11; i++) q.puffs.push({ a: i / 11 * 6.283 + rnd(.4), d: rnd(.85, .35), r: rnd(1.25, .8), sp: rnd(3, 1.5) * (i & 1 ? 1 : -1) }); q.age = 0;
+  function pulseInit(q) { q.ph = rnd(6.283); q.age = 0;
     const up0 = q.upd; q.upd = (q, dt) => { if (up0) up0(q, dt); q.age += dt; const g = G(); if (g.pt.length < 600 && Math.random() < .9) { const a = rnd(6.283), d = rnd(q.r * .9); g.pt.push({ x: q.x + Math.cos(a) * d, y: q.y + Math.sin(a) * d, z: q.z + rnd(.4, -.3), vx: rnd(.5, -.5) - q.vx * .08, vy: rnd(.5, -.5) - q.vy * .08, vz: rnd(.6, -.2), l: rnd(.45, .2), c: PULSE[(Math.random() * 4) | 0], g: .5 }); } };
     q.draw = pulseDraw; }
-  function pulseDraw(q, ctx, X, Y) { const pow = q.mult === undefined ? 1 : q.mult, R = q.r * 17 * (.8 + .35 * pow) * Math.min(1, .45 + q.age * 6), t = q.age;
-    const pts = q.puffs.map(f => { const a = f.a + t * f.sp; return { x: X + Math.cos(a) * f.d * R, y: Y + Math.sin(a) * f.d * R * .62, r: Math.max(1.5, f.r * R * .55) }; }).sort((A, B) => A.y - B.y);
-    const al = .55 + .45 * pow; ctx.globalAlpha = al * .55; LW.ell(ctx, X, Y + Math.round(q.z * 16), Math.round(R * 1.1), Math.round(R * .5), '#1a3858'); // cold shadow on the ground
-    ctx.globalAlpha = al; for (const p of pts) LW.disc(ctx, Math.round(p.x + 1), Math.round(p.y + 1), Math.round(p.r), PULSE[4]);          // shaded underside
-    for (const p of pts) LW.disc(ctx, Math.round(p.x), Math.round(p.y), Math.round(p.r * .85), PULSE[3]);
-    for (const p of pts) LW.disc(ctx, Math.round(p.x - p.r * .2), Math.round(p.y - p.r * .25), Math.max(1, Math.round(p.r * .55)), PULSE[2]);
-    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .5 * al; LW.disc(ctx, X - 1, Y - 1, Math.max(1, Math.round(R * .45)), PULSE[1]); ctx.globalAlpha = .8 * al; LW.disc(ctx, X - 1, Y - 2, Math.max(1, Math.round(R * .2)), PULSE[0]);
+  function pulseDraw(q, ctx, X, Y) { const pow = q.mult === undefined ? 1 : q.mult, t = q.age, grow = Math.min(1, .45 + t * 6), R = q.r * 17 * (.75 + .4 * pow) * grow;
+    const a = Math.atan2((q.vx + q.vy) * .5, q.vx - q.vy), ca = Math.cos(a), sa = Math.sin(a), cx = X - ca * R * .85, cy = Y - sa * R * .85, al = .55 + .45 * pow;
+    const W = Math.max(1.5, R * .32 * (.7 + .3 * pow)), SPAN = 1.15, N = Math.max(9, Math.round(R * 1.4)), pts = [];
+    for (let i = 0; i <= N; i++) { const u = i / N * 2 - 1, th = a + u * SPAN, rr = R * (1 + .06 * Math.sin(t * 18 + u * 5 + q.ph));
+      pts.push({ x: cx + Math.cos(th) * rr, y: cy + Math.sin(th) * rr * .8, w: W * Math.pow(1 - u * u, .6) }); }
+    const pass = (off, k, col) => { for (const p of pts) if (p.w * k >= .5) LW.disc(ctx, Math.round(p.x + ca * off), Math.round(p.y + sa * off), Math.max(1, Math.round(p.w * k)), col); };
+    ctx.globalAlpha = al * .45; LW.ell(ctx, X - Math.round(ca * R * .2), Y + Math.round(q.z * 16), Math.round(R * .9), Math.round(R * .4), '#1a3858');   // cold shadow on the ground
+    ctx.globalAlpha = al; pass(-W * .55, .9, PULSE[5]); pass(-W * .25, .95, PULSE[4]); pass(0, .8, PULSE[3]); pass(W * .3, .55, PULSE[2]);
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .7 * al; pass(W * .55, .28, PULSE[1]); ctx.globalAlpha = .9 * al; pass(W * .7, .12, PULSE[0]);
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
-  KIND.proj = (sk, a) => { const p = P(); shootProj(sk, p.x, p.y, Math.atan2(a.y - p.y, a.x - p.x), null, K.hit(sk)); LW.snd(sndOf(sk.elem)); };
+  KIND.proj = (sk, a) => { const p = P(), pr = sk.params, hit = K.hit(sk); let spread = null, extra = null;
+    // focus: the closer the aim point is to the witch, the wider the fan
+    if (pr.focus) { const d = Math.hypot(a.x - p.x, a.y - p.y), u = clamp((d - pr.focusD[0]) / (pr.focusD[1] - pr.focusD[0]), 0, 1); spread = pr.focus[0] + (pr.focus[1] - pr.focus[0]) * u; }
+    if (pr.burst) extra = { onHit: (q, e) => { ail(e, sk, hit.avg); iceBurst(sk, q, e); } };
+    shootProj(sk, p.x, p.y, Math.atan2(a.y - p.y, a.x - p.x), spread, hit, extra); LW.snd(pr.snd || sndOf(sk.elem)); };
+  // Ice Shot burst: a forward cone of ice from the struck enemy along the shard's flight. The struck enemy is always inside it.
+  function iceBurst(sk, q, e0) { const b = sk.params.burst, ang = Math.atan2(q.vy, q.vx), co = Math.cos(ang), si = Math.sin(ang), R = area(b.range), ox = e0.x - co * .6, oy = e0.y - si * .6;
+    for (const e of C.enemiesIn(ox, oy, R + .6)) { if (e.spawnT > 0) continue;
+      if (e !== e0) { let d = Math.atan2(e.y - oy, e.x - ox) - ang; d = Math.abs(Math.atan2(Math.sin(d), Math.cos(d))); if (d > b.half + .12) continue; }
+      hitE(e, sk, q.hit, { mult: b.mult, kx: co * 2, ky: si * 2, quiet: e === e0 && Math.random() < .5 }); }
+    LW.Game.hitProp(e0.x + co * R * .5, e0.y + si * R * .5, R * .4);
+    C.addFx(spikeFx(ox, oy, ang, R + .6, b.half)); C.part(e0.x, e0.y, .5, 10, COL.cold, 3, .4); LW.snd('ice'); }
+  // a fan of ice spikes erupting from the ground, nearest first, leaning the way the cone points
+  const ICE = ['#ffffff', '#d8f4ff', '#a8e4fc', '#6ab8e8', '#3a78b8', '#1e4878'];
+  function spikeFx(x, y, ang, R, half) { const sp = [], n = Math.round(9 + 6 * R), D = .7;
+    for (let i = 0; i < n; i++) { const d = .5 + Math.sqrt(Math.random()) * (R - .5), a = ang + rnd(half, -half) * Math.min(1, d / 1.2 + .3);
+      sp.push({ dx: Math.cos(a) * d, dy: Math.sin(a) * d, del: d / R * .14, h: rnd(15, 8) * (1.1 - d / R * .45), w: rnd(1.8, 1.1) }); }
+    sp.sort((A, B) => A.dx + A.dy - B.dx - B.dy);
+    const lean = (Math.cos(ang) - Math.sin(ang)) * .35;
+    return { x, y, upd(f) { return f.t < D + .2; },
+      light(f) { LW.Light.add(x + Math.cos(ang) * R * .5, y + Math.sin(ang) * R * .5, .4, 26 + R * 10, '#8fd8f8', .8 * Math.max(0, 1 - f.t / D)); },
+      ground(f, ctx) { for (const s of sp) { const u = (f.t - s.del) / D; if (u <= 0 || u >= 1) continue; const [sx, sy] = LW.World.w2s(x + s.dx, y + s.dy); ctx.globalAlpha = .4 * (1 - u); LW.ell(ctx, Math.round(sx), Math.round(sy), Math.round(3 * s.w + 1), Math.round(1.5 * s.w + .5), '#bfeeff'); } ctx.globalAlpha = 1; },
+      over(f, ctx) { for (const s of sp) { const u = (f.t - s.del) / D; if (u <= 0 || u >= 1) continue;
+          const grow = Math.min(1, u * 7), shrink = u > .6 ? 1 - (u - .6) / .4 : 1, h = Math.max(1, Math.round(s.h * grow * (.4 + .6 * shrink))), [sx, sy] = LW.World.w2s(x + s.dx, y + s.dy), X = Math.round(sx), Y = Math.round(sy);
+          ctx.globalAlpha = u > .75 ? 1 - (u - .75) / .25 : 1;
+          for (let k = 0; k < h; k++) { const v = k / h, w = Math.max(1, Math.round(s.w * 2 * (1 - v))), cx = Math.round(X + lean * k - w / 2);
+            LW.R(cx, Y - k, w, 1, ICE[v > .8 ? 1 : 3]); if (w > 1) LW.R(cx + w - 1, Y - k, 1, 1, ICE[4]); if (v < .7) LW.R(cx, Y - k, 1, 1, ICE[2]); }
+          LW.R(Math.round(X + lean * h), Y - h, 1, 1, ICE[0]); }
+        ctx.globalAlpha = 1; } }; }
   KIND.cone = (sk, a) => { const p = P(), pr = sk.params, ang = Math.atan2(a.y - p.y, a.x - p.x), R = area(pr.range), hit = K.hit(sk);
     for (const e of C.enemiesIn(p.x, p.y, R)) { if (e.spawnT > 0) continue; let d = Math.atan2(e.y - p.y, e.x - p.x) - ang; d = Math.abs(Math.atan2(Math.sin(d), Math.cos(d))); if (d <= pr.half + .15) hitE(e, sk, hit, { kx: Math.cos(ang) * (pr.kb || 0) * 10, ky: Math.sin(ang) * (pr.kb || 0) * 10 }); }
     for (let i = 0; i < 9; i++) { const aa = ang + rnd(pr.half, -pr.half), v = rnd(R * 3.2, R * 1.6); G().pt.push({ x: p.x, y: p.y, z: .6, vx: Math.cos(aa) * v, vy: Math.sin(aa) * v, vz: rnd(1), l: .3, c: COL[sk.elem][(Math.random() * 3) | 0], g: -2 }); }
@@ -100,8 +131,10 @@
     pulse(); for (let i = 1; i < n; i++) K.active.push({ t: i * (pr.gap || .5), fn: pulse }); };
   KIND.blink = (sk, a) => { const p = P(), pr = sk.params, g = G(); let dx = p.mvx, dy = p.mvy;
     // mouse play: always toward the cursor (never toward the auto-target enemy). Touch / gamepad: movement direction, else aim.
-    const m = LW.mouse, cl = Math.hypot(g.aim.x - p.x, g.aim.y - p.y);
-    if (!m.touch && LW.joy.id === null && cl > .3) { dx = (g.aim.x - p.x) / cl; dy = (g.aim.y - p.y) / cl; }
+    // auto-cast: an escape, straight AWAY from the nearest enemy (the cursor usually sits on whatever you are fighting)
+    const m = LW.mouse, cl = Math.hypot(g.aim.x - p.x, g.aim.y - p.y), near = K.autoNow && K.autoTarget(4);
+    if (near) { const l = Math.hypot(p.x - near.x, p.y - near.y) || 1; dx = (p.x - near.x) / l; dy = (p.y - near.y) / l; }
+    else if (!m.touch && LW.joy.id === null && cl > .3) { dx = (g.aim.x - p.x) / cl; dy = (g.aim.y - p.y) / cl; }
     else if (!p.moving) { const l = Math.hypot(a.x - p.x, a.y - p.y) || 1; dx = (a.x - p.x) / l; dy = (a.y - p.y) / l; }
     const x0 = p.x, y0 = p.y, hit = sk.dmg ? K.hit(sk) : null; p.inv = Math.max(p.inv, pr.inv || .4);
     for (let k = 0; k < pr.dist / .2; k++) { C.part(p.x, p.y, .7, 2, COL.cold, 1, .4); if (!C.moveEnt(p, dx * .2, dy * .2, .28)) break; }
@@ -176,6 +209,12 @@
     LW.snd('zap'); };
   function bolt(ctx, a, b, c) { const [x0, y0] = LW.World.w2s(a[0], a[1], .7), [x1, y1] = LW.World.w2s(b[0], b[1], .7); let px = x0, py = y0; const n = 6; for (let i = 1; i <= n; i++) { const u = i / n, x = x0 + (x1 - x0) * u + (i < n ? rnd(4, -4) : 0), y = y0 + (y1 - y0) * u + (i < n ? rnd(4, -4) : 0); LW.pline(ctx, px, py, x, y, c[i & 1 ? 0 : 1]); px = x; py = y; } }
   K.bolt = bolt;
+  // Shard Vortex: every cast adds one stack (own timer) of `per` icicles; at `max` the oldest stack is replaced
+  KIND.vortex = (sk) => { const pr = sk.params, p = P(); let v = K.vortex; if (!v || v.sk.id !== sk.id) v = K.vortex = { sk, a: 0, acc: 0, st: [] };
+    const ics = []; for (let i = 0; i < pr.per; i++) ics.push({ ph: rnd(6.283), rr: rnd(1, .45), z: rnd(1.1, .45), sp: rnd(1.25, .8), bob: rnd(6.283) });
+    v.st.push({ t: dur(pr.dur), age: 0, ics }); while (v.st.length > pr.max) v.st.shift();
+    C.part(p.x, p.y, .7, 8, COL.cold, 2.5, .4); LW.snd('ice'); };
+  K.vortexStacks = () => K.vortex ? K.vortex.st.length : 0;
   KIND.storm = (sk) => { K.storm = { sk, t: dur(sk.params.dur), acc: 0 }; LW.snd('zap'); };
   KIND.zone = (sk, a) => { const p = P(), pr = sk.params; let tx = a.x, ty = a.y; const l = Math.hypot(tx - p.x, ty - p.y); if (l > pr.range) { tx = p.x + (tx - p.x) / l * pr.range; ty = p.y + (ty - p.y) / l * pr.range; }
     const hit = K.hit(sk), R = area(pr.r);
@@ -208,12 +247,12 @@
     if ((p.lockT || 0) > 0) { K.why = 'lock'; return false; }
     const cost = K.cost(sk), blood = raw().ks_bloodMagic;
     if (auto && cost && !blood && p.mp < cost + p.st.maxMana * .3) { K.why = 'reserve'; return false; }   // auto-cast keeps 30% of the pool in reserve
-    if (cost) { if (blood) { if (p.hp <= cost + 1) { K.why = 'life'; return false; } } else if (p.mp < cost) { K.why = 'mana'; if (!auto) say(LW.t('msg.noMana'), '#7fb8f0'); return false; } }
-    const a = K.aimPoint();
+    if (cost) { if (blood) { if (p.hp - cost < 1) { K.why = 'life'; if (!auto) say(LW.t('msg.noLife'), '#e05a5a'); return false; } } else if (p.mp < cost) { K.why = 'mana'; if (!auto) say(LW.t('msg.noMana'), '#7fb8f0'); return false; } }
+    const a = K.aimPoint(); K.autoNow = !!auto;
     if (KIND[sk.kind](sk, a) === false) { K.why = 'target'; return false; }
-    if (cost) { if (blood) p.hp -= cost; else p.mp -= cost; }
+    if (cost) { if (blood) p.hp = Math.max(1, p.hp - cost); else p.mp -= cost; }
     if (!sk.primary && sk.cast) p.lockT = sk.cast / p.st.castMult;
-    if (!sk.primary) { if (sk.cd) p.cd[id] = K.cdOf(sk); if (raw().ks_echo && sk.kind !== 'buff' && sk.kind !== 'heal' && sk.kind !== 'summon' && !(sk.tags || []).includes('move')) for (let i = 1; i <= +raw().ks_echo; i++) K.echo.push({ t: .35 * i, sk, a }); }   // each ks_echo source (tree, Echo Bell) adds a repeat
+    if (!sk.primary) { if (sk.cd) p.cd[id] = K.cdOf(sk); if (raw().ks_echo && sk.kind !== 'buff' && sk.kind !== 'heal' && sk.kind !== 'summon' && !(sk.tags || []).includes('move')) for (let i = 1; i <= +raw().ks_echo; i++) K.echo.push({ t: .35 * i, sk, a, mouse: G().aimMouse }); }   // each ks_echo source (tree, Echo Bell) adds a repeat
     p.cast = .2; const dx = a.x - p.x, dy = a.y - p.y; LW.Game.faceTo(dx, dy);
     return true;
   };
@@ -225,6 +264,7 @@
   const stillUp = (sk) => { const p = P();
     if (sk.kind === 'storm') return K.storm && K.storm.sk.id === sk.id && K.storm.t > ENDING;
     if (sk.kind === 'orbit') return K.orbit && K.orbit.sk.id === sk.id && K.orbit.t > ENDING;
+    if (sk.kind === 'vortex') { const v = K.vortex; return !!v && v.sk.id === sk.id && v.st.length >= sk.params.max && v.st[0].t > 1; }   // keep stacking until full, then top up as the oldest fades
     if (sk.kind === 'beam') return K.beam && K.beam.sk.id === sk.id && K.beam.t > ENDING && K.beam.tgt && !K.beam.tgt.dead;
     if (sk.kind === 'buff') return p.buffs.some(b => b.id === sk.id && b.t > ENDING);
     if (sk.kind === 'turret') { const mine = (K.turrets || []).filter(u => u.sk.id === sk.id); return mine.length >= sk.params.max && mine.every(u => u.t > ENDING); }
@@ -263,7 +303,7 @@
     }
     // timers
     for (let i = K.active.length - 1; i >= 0; i--) { const a = K.active[i]; a.t -= dt; if (a.t <= 0) { K.active.splice(i, 1); a.fn(); } }
-    for (let i = K.echo.length - 1; i >= 0; i--) { const e = K.echo[i]; e.t -= dt; if (e.t <= 0) { K.echo.splice(i, 1); KIND[e.sk.kind](e.sk, K.aimPoint()); } }
+    for (let i = K.echo.length - 1; i >= 0; i--) { const e = K.echo[i]; e.t -= dt; if (e.t <= 0) { K.echo.splice(i, 1); KIND[e.sk.kind](e.sk, e.mouse ? { x: g.aim.x, y: g.aim.y } : K.aimPoint()); } }   // a mouse-aimed cast echoes at the cursor even after the button is let go
     // buffs
     let changed = false; for (let i = p.buffs.length - 1; i >= 0; i--) { const b = p.buffs[i]; b.t -= dt; if (b.t <= 0) { p.buffs.splice(i, 1); changed = true; if (S[b.id] && S[b.id].params.barrier) p.barrier = 0; } }
     if (changed) LW.Game.recalc();
@@ -274,6 +314,15 @@
         for (const e of C.enemiesIn(x, y, pr.orbR)) { if (e.spawnT > 0) continue; const last = o.hitT.get(e) || -9; if (g.t - last < pr.tick) continue; o.hitT.set(e, g.t); hitE(e, o.sk, hit, { kx: Math.cos(a) * pr.kb, ky: Math.sin(a) * pr.kb }); }
         if (Math.random() < .5) g.pt.push({ x, y, z: .7, vx: 0, vy: 0, vz: .5, l: .25, c: COL.fire[(Math.random() * 3) | 0], g: 0 }); }
       if (o.t <= 0) K.orbit = null; }
+    // vortex: stacks tick down on their own; one area hit per tick x live stacks
+    const vx = K.vortex; if (vx) { const pr = vx.sk.params; vx.a += pr.spin * dt;
+      for (let i = vx.st.length - 1; i >= 0; i--) { const s = vx.st[i]; s.t -= dt; s.age += dt; if (s.t <= 0) vx.st.splice(i, 1); }
+      if (!vx.st.length) K.vortex = null;
+      else { vx.acc += dt; if (vx.acc >= pr.tick) { vx.acc -= pr.tick; const R = area(pr.r), n = vx.st.length, hit = K.hit(vx.sk);
+          for (const e of C.enemiesIn(p.x, p.y, R)) { if (e.spawnT > 0) continue; const l = Math.hypot(e.x - p.x, e.y - p.y) || 1;
+            hitE(e, vx.sk, hit, { mult: n, kx: (-(e.y - p.y) / l + (e.x - p.x) / l * .4) * pr.kb, ky: ((e.x - p.x) / l + (e.y - p.y) / l * .4) * pr.kb, quiet: Math.random() < .4 }); }
+          LW.Game.hitProp(p.x, p.y, R); }
+        if (g.pt.length < 600) for (const s of vx.st) if (Math.random() < .15) { const ic = s.ics[0], [x, y] = vortexPos(vx, s, ic, p); g.pt.push({ x, y, z: ic.z, vx: 0, vy: 0, vz: -.3, l: .3, c: COL.cold[(Math.random() * 2) | 0], g: 0 }); } } }
     // storm
     const sm = K.storm; if (sm) { sm.t -= dt; sm.acc += dt; const pr = sm.sk.params; while (sm.acc >= pr.rate) { sm.acc -= pr.rate;
         const c = C.enemiesIn(p.x, p.y, pr.range).filter(e => !e.asleep && e.spawnT <= 0), e = c.length ? LW.pick(c) : null, x = e ? e.x : p.x + rnd(pr.range, -pr.range), y = e ? e.y : p.y + rnd(pr.range, -pr.range);
@@ -296,11 +345,22 @@
       if (w.t >= pr.rate) { const t = nearestTo(w.x, w.y, pr.range); if (t) { w.t = 0; const an = Math.atan2(t.y - w.y, t.x - w.x), sk = w.sk;
           C.shoot({ x: w.x, y: w.y, z: 1, vx: Math.cos(an) * pspd(pr.speed), vy: Math.sin(an) * pspd(pr.speed), life: pr.life, r: pr.r, hit: K.hit(sk), gfx: pr.gfx }); } else w.t = pr.rate; } });
   };
-  K.reset = () => { K.active = []; K.echo = []; K.orbit = null; K.storm = null; K.beam = null; K.turrets = []; const p = P(); if (p) for (const w of K.wisps) { w.x = p.x; w.y = p.y; } };
+  K.reset = () => { K.active = []; K.echo = []; K.orbit = null; K.vortex = null; K.storm = null; K.beam = null; K.turrets = []; const p = P(); if (p) for (const w of K.wisps) { w.x = p.x; w.y = p.y; } };
   K.rebuildWisps = () => { const p = P(); K.wisps = K.wisps.filter(w => w.sk && S[w.sk.id]); };
 
   // ---------------------------------------------------------- drawing (registered as kernel hooks)
-  C.hooks.depth.push(dl => { const g = G();
+  // icicle position: fresh icicles fly out from the witch, fading ones drift outward and drop
+  function vortexPos(v, s, ic, p) { const R = area(v.sk.params.r), out = Math.min(1, s.age * 4), a = v.a * ic.sp + ic.ph, rr = R * ic.rr * (.92 + .08 * Math.sin(v.a * .7 + ic.bob)) * out * (s.t < .4 ? 1 + (.4 - s.t) : 1);
+    return [p.x + Math.cos(a) * rr, p.y + Math.sin(a) * rr, a]; }
+  // an icicle pointing along its flight: dark underside, 2px body thinning to a white tip, faint ground glint below
+  function drawIcicle(ctx, x, y, z, a, fade) { const [sx, sy] = LW.World.w2s(x, y, z), X = Math.round(sx), Y = Math.round(sy), tx = -Math.sin(a), ty = Math.cos(a), ux = (tx - ty) * .7, uy = (tx + ty) * .35, len = 6;
+    const [gx, gy] = LW.World.w2s(x, y); ctx.globalAlpha = .35 * fade; LW.R(Math.round(gx) - 1, Math.round(gy), 3, 1, ICE[4]);
+    ctx.globalAlpha = fade; LW.pline(ctx, X - ux * len, Y - uy * len + 1, X + ux * len * .5, Y + uy * len * .5 + 1, ICE[5]);
+    LW.pline(ctx, X - ux * len, Y - uy * len, X + ux * len * .7, Y + uy * len * .7, ICE[3]); LW.pline(ctx, X - ux * len * .6, Y - uy * len * .6 - 1, X + ux * len * .4, Y + uy * len * .4 - 1, ICE[2]);
+    LW.pline(ctx, X - ux * len * .1, Y - uy * len * .1, X + ux * len, Y + uy * len, ICE[1]); LW.R(Math.round(X + ux * len), Math.round(Y + uy * len), 1, 1, ICE[0]); ctx.globalAlpha = 1; }
+  C.hooks.depth.push(dl => { const g = G(), v = K.vortex, p = g.p;
+    if (v && p) for (const s of v.st) { const fade = s.t < .4 ? s.t / .4 : 1; for (const ic of s.ics) { const [x, y, a] = vortexPos(v, s, ic, p), z = ic.z + Math.sin(g.t * 3 + ic.bob) * .08 - (s.t < .4 ? (.4 - s.t) : 0);
+      dl.push({ k: x + y, fn: ctx => drawIcicle(ctx, x, y, z, a, fade) }); } }
     for (const w of K.wisps) dl.push({ k: w.x + w.y, fn: ctx => { const [sx, sy] = LW.World.w2s(w.x, w.y, 1.1 + Math.sin(g.t * 5 + w.ph) * .12); LW.disc(ctx, Math.round(sx), Math.round(sy), 3, '#c82820'); LW.disc(ctx, Math.round(sx), Math.round(sy), 2, '#ff7030'); LW.disc(ctx, Math.round(sx), Math.round(sy) - 1, 1, '#fff0b0'); } });
     for (const u of K.turrets || []) dl.push({ k: u.x + u.y, fn: ctx => { const [sx, sy] = LW.World.w2s(u.x, u.y), X = Math.round(sx), Y = Math.round(sy); LW.R(X - 3, Y - 12, 7, 10, '#2c5c94'); LW.R(X - 2, Y - 11, 5, 8, '#8fd8f8'); LW.R(X - 1, Y - 9, 3, 4, '#f0fcff'); LW.R(X - 4, Y - 13, 9, 2, '#1a2a40'); LW.R(X - 4, Y - 2, 9, 2, '#1a2a40'); LW.R(X, Y - 16, 1, 3, '#1a2a40'); } }); });
   C.hooks.over.push(ctx => { const g = G(), p = g.p; if (!p) return;
@@ -310,6 +370,7 @@
   C.hooks.lights.push(() => { const g = G(), p = g.p; if (!p) return; for (const w of K.wisps) LW.Light.add(w.x, w.y, 1.1, 26, '#ff9040', .55);
     for (const u of K.turrets || []) LW.Light.add(u.x, u.y, .6, 40, '#8fd8f8', .6);
     const o = K.orbit; if (o) LW.Light.add(p.x, p.y, .6, 50, '#ff7030', .5);
+    const v = K.vortex; if (v) LW.Light.add(p.x, p.y, .7, 30 + area(v.sk.params.r) * 8 + v.st.length * 3, '#8fd8f8', .25 + v.st.length * .05);
     const bm = K.beam; if (bm && bm.tgt) LW.Light.add(bm.tgt.x, bm.tgt.y, .6, 30, '#b88ae8', .6); });
 
   // ---------------------------------------------------------- tooltip text

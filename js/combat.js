@@ -29,7 +29,7 @@
   C.spawnEnemy = (id, x, y, lvl, rar = 0, o = {}) => {
     const def = LW.ENEMIES[id] || LW.BOSSES[id]; if (!def) { console.error('unknown enemy ' + id); return null; }
     const boss = !!def.boss || rar === 3; if (boss) rar = 3;
-    const cyc = G().zone && G().zone.map ? 1 : 1 + 0.25 * (G().prog ? G().prog.cycle || 0 : 0);   // Deeper Night: on top of the higher zone level
+    const cyc = 1;
     const mhp = Math.round((boss ? Bal.bossLife(lvl) : Bal.mLife(lvl) * Bal.RAR.life[rar]) * (def.hp || 1) * (o.hpMult || 1) * cyc);
     const e = { uid: uid++, id, def, x, y, lvl, rar, boss, hp: mhp, mhp, dmg: Bal.mDmg(lvl) * (def.dmg || 1) * Bal.RAR.dmg[rar] * (1 + 0.1 * (cyc - 1) / 0.25), sp: def.sp || 1.6, r: (def.r || .32) * Bal.RAR.size[rar],
       res: Object.assign({}, def.res), fl: 0, kx: 0, ky: 0, st: { burn: 0, burnDps: 0, chill: 0, freeze: 0, shock: 0 }, asleep: !o.awake, seen: !!o.awake, spawnT: o.spawnT || 0, ph: rnd(6.283), face: 1, ai: {}, mods: [], minion: !!o.minion, noLoot: !!o.noLoot, dead: false };
@@ -68,8 +68,8 @@
     if (!e.minion || e.def.xp) { LW.Game.gainXp(Bal.mXp(e.lvl) * Bal.RAR.xp[e.rar] * (e.def.xp === undefined ? 1 : e.def.xp) * (e.def.mini ? .35 : 1) * Bal.xpScale(p.lvl, e.lvl) * (e.minion ? .25 : 1)); }
     if (p.st.lifeOnKill) C.heal(p.st.lifeOnKill, true); if (p.st.manaOnKill) p.mp = Math.min(p.st.maxMana, p.mp + p.st.manaOnKill);
     // keystones: burning enemies explode / chilled enemies shatter
-    if (raw.ks_pyre && e.st.burn > 0) { C.addFx(C.ringFx(e.x, e.y, 2.2, '#ff7030')); C.aoe(e.x, e.y, 2.2, e.mhp * (e.rar ? .04 : .1), { elem: 'fire', noAil: false, kb: 2, quietSnd: true }); }
-    if (raw.ks_shatter && (e.st.chill > 0 || e.st.freeze > 0)) { C.addFx(C.ringFx(e.x, e.y, 2.2, '#8fd8f8')); C.aoe(e.x, e.y, 2.2, e.mhp * (e.rar ? .04 : .1), { elem: 'cold', kb: 2 }); }
+    if (raw.ks_pyre && e.st.burn > 0) { C.addFx(pyreFx(e, 2.2)); C.aoe(e.x, e.y, 2.2, e.mhp * (e.rar ? .04 : .1), { elem: 'fire', noAil: false, kb: 2, quietSnd: true }); }
+    if (raw.ks_shatter && (e.st.chill > 0 || e.st.freeze > 0)) { C.addFx(shatterFx(e, 2.2)); LW.snd('shatter'); C.aoe(e.x, e.y, 2.2, e.mhp * (e.rar ? .04 : .1), { elem: 'cold', kb: 2 }); }
     if (!e.noLoot) C.dropLoot(e);
     LW.AI && LW.AI.onDeath && LW.AI.onDeath(e);
     LW.Game.onKill(e);
@@ -128,6 +128,52 @@
   C.addFx = f => { f.t = f.t || 0; G().fx.push(f); return f; };
   const iso = (ctx, x, y, r, c, gap) => { const [sx, sy] = w2s(x, y); LW.ering(ctx, sx, sy, r * 22.6, r * 11.3, c, gap); };   // world-space circle -> iso ellipse (1 tile = 22.6px wide diag)
   C.isoRing = iso;
+  // ---- keystone death blasts (the player's own explosions: big and satisfying, never a hazard-style ring)
+  // Pyre: the corpse goes up as a billowing fireball + scorch (the Comet explosion, sized to the blast radius)
+  function pyreFx(e, R) { const F = LW.Skills && LW.Skills.fx; if (F) { C.addFx(F.scorch(e.x, e.y, R * .8)); C.shake(.08); return F.explode(e.x, e.y, R * .85, 'fire'); } return C.ringFx(e.x, e.y, R, '#ff7030'); }
+  // Shatter: the enemy's own sprite freezes over and bursts into tumbling ice chunks; shards fly out, a crown of ice spikes
+  // erupts around the body out to R, a cold flash at the core and a frost patch that melts away.
+  const ICEC = ['#ffffff', '#d8f4ff', '#a8e4fc', '#6ab8e8', '#3a78b8', '#1e4878'];
+  function iceChunks(e) { const S = LW.SPR[e.def.spr]; if (!S || e.def.draw || !S.f || !S.f[0]) return null;
+    const src = (e.face > 0 ? S.ff : S.f)[0], w = src.width, h = src.height;
+    const ice = LW.mk(w, h), g = ice.getContext('2d'); g.drawImage(src, 0, 0); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = .55; g.fillStyle = '#8fd8f8'; g.fillRect(0, 0, w, h);
+    g.globalAlpha = .35; g.fillStyle = '#ffffff'; for (let y = 0; y < h; y += 3) g.fillRect(0, y, w, 1);   // frosty sheen
+    const cs = Math.max(3, Math.round(Math.min(w, h) / 5)), data = g.getImageData(0, 0, w, h).data, out = [];
+    for (let y = 0; y < h; y += cs) for (let x = 0; x < w; x += cs) { let n = 0; for (let yy = y; yy < Math.min(h, y + cs); yy++) for (let xx = x; xx < Math.min(w, x + cs); xx++) if (data[(yy * w + xx) * 4 + 3] > 0) n++;
+      if (n < cs) continue; const ox = x + cs / 2 - w / 2, oy = h - (y + cs / 2), a = Math.atan2(-oy * .3, ox) + rnd(.8, -.8), sp = rnd(4.5, 1.8);
+      out.push({ sx: x, sy: y, w: Math.min(cs, w - x), h: Math.min(cs, h - y), x: ox / 32, y: -ox / 32, z: oy / 16, vx: Math.cos(a) * sp + rnd(.6, -.6), vy: Math.sin(a) * sp * .5 + rnd(1.5, -1.5), vz: rnd(4.5, 1.5) * (.5 + oy / h), bounce: 0 }); }
+    return { img: ice, S, ch: out }; }
+  function shatterFx(e, R) { const W3 = LW.World.w2s; const x = e.x, y = e.y, D = 1.3, bits = iceChunks(e), shards = [], spikes = [], S = bits && bits.S, cz = S ? S.h / 2 / 16 : .5;
+    for (let i = 0; i < 16; i++) { const a = rnd(6.283), sp = rnd(7, 3); shards.push({ x: 0, y: 0, z: cz, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rnd(5, 1), rot: rnd(6.283), vr: rnd(20, -20), l: rnd(5, 3) }); }
+    const n = Math.round(14 + 6 * R); for (let i = 0; i < n; i++) { const a = i / n * 6.283 + rnd(.2), d = R * rnd(1, .35); spikes.push({ dx: Math.cos(a) * d, dy: Math.sin(a) * d, del: d / R * .12, h: rnd(14, 7) * (1.15 - d / R * .5), w: rnd(1.8, 1.1), lean: Math.cos(a) - Math.sin(a) }); }
+    spikes.sort((A, B) => A.dx + A.dy - B.dx - B.dy);
+    C.part(x, y, cz, 18, COL.cold, 4, .6, 3);
+    return { x, y,
+      upd(f, dt) { for (const c of (bits ? bits.ch : []).concat(shards)) { if (c.z <= 0 && Math.abs(c.vz) < .5) { c.vx *= .8; c.vy *= .8; } c.x += c.vx * dt; c.y += c.vy * dt; c.vz -= 16 * dt; c.z += c.vz * dt;
+          if (c.z < 0) { c.z = 0; c.vz = c.bounce++ < 1 ? -c.vz * .35 : 0; c.vx *= .6; c.vy *= .6; } if (c.vr) c.rot += c.vr * dt * (c.z > 0 ? 1 : .1); } return f.t < D; },
+      light(f) { const u = f.t / D; LW.Light.add(x, y, .8, 50 + R * 14, '#8fd8f8', 1.2 * Math.max(0, 1 - u * 1.6)); },
+      ground(f, ctx) { const u = f.t / D, [sx, sy] = W3(x, y); ctx.globalAlpha = .18 * (1 - u); LW.ell(ctx, sx, sy, Math.round(R * 22.6 * .5 * Math.min(1, f.t * 8)), Math.round(R * 11.3 * .5 * Math.min(1, f.t * 8)), '#bfeeff');
+        ctx.globalAlpha = .3 * (1 - u); LW.ell(ctx, sx, sy, Math.round(R * 22.6 * .4), Math.round(R * 11.3 * .4), '#ffffff'); ctx.globalAlpha = 1; },
+      over(f, ctx) { const t = f.t, [sx, sy] = W3(x, y);
+        // spikes (ring around the body, nearest first)
+        for (const s of spikes) { const u = (t - s.del) / .75; if (u <= 0 || u >= 1) continue; const h = Math.max(1, Math.round(s.h * Math.min(1, u * 8) * (u > .55 ? 1 - (u - .55) / .45 * .6 : 1))), [px, py] = W3(x + s.dx, y + s.dy), X = Math.round(px), Y = Math.round(py), ln = s.lean * .3;
+          ctx.globalAlpha = u > .7 ? 1 - (u - .7) / .3 : 1;
+          for (let k = 0; k < h; k++) { const v = k / h, w = Math.max(1, Math.round(s.w * 2 * (1 - v))), cx = Math.round(X + ln * k - w / 2); LW.R(cx, Y - k, w, 1, ICEC[v > .8 ? 1 : 3]); if (w > 1) LW.R(cx + w - 1, Y - k, 1, 1, ICEC[4]); if (v < .7) LW.R(cx, Y - k, 1, 1, ICEC[2]); }
+          LW.R(Math.round(X + ln * h), Y - h, 1, 1, ICEC[0]); }
+        ctx.globalAlpha = 1;
+        // the body breaking apart (chunks of its own sprite, iced)
+        if (bits) { const fade = t > D - .35 ? (D - t) / .35 : 1; ctx.globalAlpha = Math.max(0, fade);
+          for (const c of bits.ch) { const [px, py] = W3(x + c.x, y + c.y, c.z); ctx.drawImage(bits.img, c.sx, c.sy, c.w, c.h, Math.round(px - c.w / 2), Math.round(py - c.h / 2), c.w, c.h); }
+          ctx.globalAlpha = 1; }
+        // tumbling shards
+        for (const c of shards) { const a = t < D - .3 ? 1 : (D - t) / .3, [px, py] = W3(x + c.x, y + c.y, c.z), dx = Math.cos(c.rot) * c.l * .5, dy = Math.sin(c.rot) * c.l * .5; ctx.globalAlpha = Math.max(0, a);
+          LW.pline(ctx, px - dx, py - dy, px + dx, py + dy, ICEC[2]); LW.R(Math.round(px + dx), Math.round(py + dy), 1, 1, ICEC[0]); }
+        ctx.globalAlpha = 1;
+        // core flash
+        if (t < .16) { const u = t / .16, [fx, fy] = W3(x, y, cz); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - u;
+          LW.disc(ctx, Math.round(fx), Math.round(fy), Math.round(6 + 14 * u), ICEC[3]); LW.disc(ctx, Math.round(fx), Math.round(fy), Math.round(3 + 8 * u), ICEC[0]);
+          ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; } } }; }
+  C.fx = { shatter: shatterFx, pyre: pyreFx };
   C.ringFx = (x, y, r, col = '#ffd080', dur = .35) => ({ x, y, upd(f, dt) { return f.t < dur; }, ground(f, ctx) { const u = f.t / dur; iso(ctx, x, y, r * (.2 + .8 * u), col); iso(ctx, x, y, r * (.2 + .8 * u) * .8, col); }, light(f) { LW.Light.add(x, y, .4, r * 30, col, .7 * (1 - f.t / dur)); } });
   // telegraph({x,y,r,t (delay s),col='#ff5040', follow:entity|null, fire(f) callback when it lands}) : warning circle on the ground
   C.telegraph = o => C.addFx({ x: o.x, y: o.y, r: o.r, d: o.t, col: o.col || '#ff5040', follow: o.follow, fire: o.fire,
@@ -197,7 +243,7 @@
     const right = e.face > 0, img = e.fl > 0 ? (right ? S.whf : S.wh)[fi] : (right ? S.ff : S.f)[fi];   // sprites are authored facing LEFT (screen)
     const X = Math.round(sx) - (S.w >> 1), Y = Math.round(sy) - S.h - fly - bob + (S.oy || 0) - Math.round((e.z || 0) * 16);
     if (e.faded) ctx.globalAlpha = .25; else if (e.invuln) ctx.globalAlpha = .8;
-    ctx.drawImage(img, X, Y); ctx.globalAlpha = 1;
+    ctx.drawImage(img, X, Y); ctx.globalAlpha = 1; e._gl = S.gf ? [(right ? S.gff : S.gf)[fi], X, Y] : null;
     if (e.invuln && !e.faded) LW.ering(ctx, sx, Y + S.h * .55, S.w * .6 + 2, S.h * .6 + 2, '#f0d060', 3);
     if (e.st.freeze > 0) { ctx.globalAlpha = .55; ctx.drawImage((right ? S.whf : S.wh)[fi], X, Y); ctx.globalAlpha = 1; LW.R(X + 2, Y + S.h - 3, S.w - 4, 3, 'rgba(143,216,248,.6)'); }
     else if (e.st.chill > 0 && e.fl <= 0) { ctx.globalAlpha = .25; ctx.drawImage((right ? S.whf : S.wh)[fi], X, Y); ctx.globalAlpha = 1; }
@@ -226,6 +272,7 @@
       else { LW.disc(ctx, X, Y, s, c[2]); LW.disc(ctx, X, Y, Math.max(1, s - 1), c[1]); LW.disc(ctx, X, Y, Math.max(0, s - 2), c[0]); } }
     for (const f of g.fx) if (f.over) f.over(f, ctx);
     for (const q of g.pt) { const [sx, sy] = w2s(q.x, q.y), s = q.l > .2 ? 2 : 1; ctx.fillStyle = q.c; ctx.fillRect(Math.round(sx), Math.round(sy - q.z * 16), s, s); }
+    for (const e of g.en) if (e._gl && e.spawnT <= 0 && !e.faded) ctx.drawImage(e._gl[0], e._gl[1], e._gl[2]);   // eyes that shine in the dark (sprite glow chars)
     for (const h of C.hooks.over) h(ctx);
     // enemy health bars (damaged or magic/rare) + rare names
     for (const e of g.en) { if (e.spawnT > 0 || e.boss && !e.def.mini || e.asleep || e.topY === undefined || (e.hp >= e.mhp && !e.rar)) continue; const [sx] = w2s(e.x, e.y), w = e.def.mini ? 30 : e.rar ? 18 : 12, X = Math.round(sx) - (w >> 1), Y = e.topY - 4; if (Y < -4 || Y > LW.VH) continue;

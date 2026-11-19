@@ -4,14 +4,15 @@
 (function () {
   const C = LW.Combat, Bal = LW.Bal, Wd = LW.World, S = LW.SKILLS, D = LW.ITEMDATA, Q = LW.Q;
   const Gm = LW.Game = {};
+  Gm.START = 'basin';   // a new character washes up on the Basin shore (act 1); the act 1 town comes after its boss
   const G = LW.G = { t: 0, mode: 'title', ui: null, p: null, en: [], pr: [], pt: [], fx: [], drops: [], txt: [], boss: null, shake: 0, flash: 0, hurt: 0, msg: '', msgT: 0,
     toasts: [], prog: null, zone: null, zid: null, npcs: [], aim: { x: 0, y: 0 }, aimMouse: false, interact: null, kills: 0, stock: null };
-  LW.opts = Object.assign({ autoFlask: true, lootMin: 0 }, LW.opts); LW.opts.autoCast = LW.opts.autoCast || {};
-  const OPTKEYS = ['binds', 'pixelFont', 'autoFire', 'autoLoot', 'autoFlask', 'lootMin', 'sound', 'shake', 'autoCast'];
+  LW.opts = Object.assign({ autoFlask: true, lootMin: 0, recordRuns: true }, LW.opts); LW.opts.autoCast = LW.opts.autoCast || {};
+  const OPTKEYS = ['recordRuns', 'binds', 'pixelFont', 'autoFire', 'skipDlg', 'autoLoot', 'autoFlask', 'lootMin', 'sound', 'shake', 'autoCast'];
   Gm.saveOpts = () => { const o = {}; for (const k of OPTKEYS) o[k] = LW.opts[k]; LW.Store.saveOpts(o); LW.audioOn = LW.opts.sound; };
 
   // ---------------------------------------------------------- player
-  const newProg = () => ({ zone: 'a1camp', unlocked: { a1camp: true }, flags: {}, cycle: 0 });
+  const newProg = () => ({ zone: Gm.START, unlocked: { [Gm.START]: true }, flags: {} });
   Gm.newPlayer = () => {
     const p = { x: 0, y: 0, dx: -1, back: false, walk: 0, cast: 0, inv: 0, mvx: .7, mvy: .7, moving: false, lvl: 1, xp: 0, hp: 1, mp: 1, ward: 0, wardT: 0, barrier: 0,
       equip: {}, bag: new Array(40).fill(null), gold: 0, cur: {}, tree: {}, treeOrder: [], treePts: 0, bar: LW.START_BAR.slice(), cd: {}, buffs: [], flask: { n: Bal.BASE.flaskCharges, acc: 0, t: 0, per: 0 }, st: null };
@@ -38,12 +39,20 @@
     const pal = { k, a, b, c, m, n, x: q.w || q.g || q.s || c };
     cursors = { arrow: bakeCursor(LW.HAND_ARROW, pal, false), hand: bakeCursor(LW.HAND_POINTER, pal, true) }; Gm.applyCursor(false); };
   Gm.applyCursor = hand => { if (!cursors) return; const c = hand ? cursors.hand : cursors.arrow; if (c !== cursorNow) { cursorNow = c; LW.cv.style.cursor = c; } };
+  // resistance penalty: -10% to all resistances for every act from act 3 on whose final boss is dead (act 3..8 -> up to -60%).
+  // An act's final boss = a boss zone whose `next` leads into a later act (or nowhere).
+  Gm.RES_PEN = { from: 3, per: 10 };
+  Gm.resPenalty = () => { const F = (G.prog && G.prog.flags) || {}, Z = LW.ZONES, done = new Set();
+    for (const k in F) { if (!F[k] || !k.startsWith('boss_')) continue; const z = Z[k.slice(5)]; if (!z || !z.boss || !(z.act >= Gm.RES_PEN.from)) continue;
+      const nx = z.next && Z[z.next]; if (!nx || (nx.act || 0) > z.act) done.add(z.act); }
+    return -Gm.RES_PEN.per * done.size; };
   Gm.recalc = () => {
     const p = G.p, src = [];
     for (const s of D.equip) if (p.equip[s]) src.push(LW.Items.stats(p.equip[s]));
     for (const id in p.tree) if (p.tree[id] && LW.TREE.nodes[id]) src.push(LW.TREE.nodes[id].stats);
     for (const b of p.buffs) src.push(b.stats);
     if (G.zone && G.zone.map && G.zone.pstats) src.push(G.zone.pstats);
+    const pen = Gm.resPenalty(); if (pen) src.push({ resAll: pen });
     p.st = Bal.derive(p.lvl, Bal.aggregate(src));
     p.hp = Math.min(p.hp, p.st.maxLife); p.mp = Math.min(p.mp, p.st.maxMana); p.ward = Math.min(p.ward, p.st.maxWard);
     p.flaskMax = Bal.BASE.flaskCharges + (p.st.raw.flaskCharges || 0); p.flask.n = Math.min(p.flask.n, p.flaskMax);
@@ -52,10 +61,8 @@
   const refill = () => { const p = G.p; p.hp = p.st.maxLife; p.mp = p.st.maxMana; p.ward = p.st.maxWard; };
   Gm.faceTo = (dx, dy) => { const p = G.p, s = dx - dy; if (Math.abs(s) > .05) p.dx = s < 0 ? -1 : 1; p.back = dx + dy < 0; };
   Gm.toast = (s, c = '#f0e4c8', t = 2.6) => { G.toasts.push({ s, c, t, max: t }); if (G.toasts.length > 4) G.toasts.shift(); };
-  // Deeper Night (cycle > 0) continues from the level the player started it at (prog.ngBase) and climbs to the cap by the finale
-  // (campaign levels 1..42 are squeezed into ngBase..MAXLVL). Maps carry their own level.
-  Gm.zoneLvl = def => { if (def.map) return def.lvl; const c = G.prog.cycle || 0, L = def.lvl || 1; if (!c) return L;
-    const base = G.prog.ngBase || Math.min(Bal.MAXLVL - 10, 1 + 20 * c), f = Math.max(.25, (Bal.MAXLVL - base) / 41); return Math.min(Bal.MAXLVL, Math.round(base + (L - 1) * f)); };
+  // 8 acts, levels 1..82; maps carry their own level (82+). (Deeper Night / prog.cycle is gone: old saves just ignore it.)
+  Gm.zoneLvl = def => def.lvl || 1;
   Gm.knownSkills = () => LW.SKILL_ORDER.filter(id => S[id].unlock <= G.p.lvl);
 
   // ---------------------------------------------------------- xp / kills / death (kernel hooks)
@@ -76,8 +83,10 @@
     const zid = G.zid, def = G.zone, F = G.prog.flags;
     if (e.def.mini) { Gm.say(e.def.outro); G.prog.flags['mini_' + zid] = 1; return; }
     // act boss
-    const first = !F['boss_' + zid]; F['boss_' + zid] = 1; G.bossDead = true; Gm.lockExit(false); LW.snd('roar');
+    const pen0 = Gm.resPenalty(), first = !F['boss_' + zid]; F['boss_' + zid] = 1; G.bossDead = true; Gm.lockExit(false); LW.snd('roar');
+    {
     if (first) { p.treePts++; Gm.toast(LW.t('msg.treePoint'), LW.UIC.goldHi, 3.5); }
+      const pen1 = Gm.resPenalty(); if (pen1 < pen0) { Gm.recalc(); Gm.toast(LW.t('msg.resPenalty', { n: pen1 }), LW.UIC.red, 5); } }
     if (def.next) G.prog.unlocked[def.next] = true;
     Gm.toast(LW.t('msg.zoneCleared'), LW.UIC.goldHi, 3.5);
     if (def.final) F.campaignDone = 1;
@@ -86,6 +95,8 @@
       G.winPortal = { x, y }; const S = LW.portalSprite('#ffe8a0'); G.winPortal.prop = Wd.addProp({ spr: S.id, S, x, y, r: 0, light: ['#ffe8a0', 64, .85], glow: true, fps: 3, dyn: true });
       C.part(x, y, 1, 40, ['#fff8d0', '#ffe8a0', '#f0b040'], 2.5, 1.2, -2); }
     const after = () => { Gm.save(); if (def.final) Gm.toast(LW.t('msg.winPortal'), LW.UIC.goldHi, 5); };
+    // spared bosses (def.spare): they yield instead of dying; their npc sprite stays kneeling where they fell
+    if (e.def.spare && LW.SPR[e.def.spare]) Wd.addProp({ spr: e.def.spare, x: e.x, y: e.y, r: .4, dyn: true });
     const ids = [e.def.outro]; if (def.story && def.story.clear && def.story.clear !== e.def.outro) ids.push(def.story.clear);
     Gm.sayAll(ids, after);
   };
@@ -117,7 +128,7 @@
 
   // ---------------------------------------------------------- equipment
   Gm.equipSlotFor = it => it.slot;
-  Gm.equip = (bagIdx, slot) => { const p = G.p, it = p.bag[bagIdx]; if (!it) return; if (it.map) { LW.snd('deny'); Gm.toast(LW.t('maps.tip.use'), LW.UIC.dim, 2); return; } slot = slot || Gm.equipSlotFor(it); const old = p.equip[slot]; p.equip[slot] = it; p.bag[bagIdx] = old || null; Gm.recalc(); LW.snd('equip'); };
+  Gm.equip = (bagIdx, slot) => { const p = G.p, it = p.bag[bagIdx]; if (!it) return; if (it.map) { LW.snd('deny'); Gm.toast(LW.t('maps.tip.use'), LW.UIC.dim, 2); return; } if (!LW.Items.canWear(it, p.lvl)) { LW.snd('deny'); Gm.toast(LW.t('itemUi.tooLow', { n: LW.Items.req(it) }), LW.UIC.red, 2); return; } slot = slot || Gm.equipSlotFor(it); const old = p.equip[slot]; p.equip[slot] = it; p.bag[bagIdx] = old || null; Gm.recalc(); LW.snd('equip'); };
   Gm.unequip = slot => { const p = G.p, i = Gm.bagFree(); if (i < 0 || !p.equip[slot]) { LW.snd('deny'); return; } p.bag[i] = p.equip[slot]; p.equip[slot] = null; Gm.recalc(); LW.snd('equip'); };
   // satchel sort: maps last, then by slot (doll order), best rarity first, highest item level first; empty cells at the end
   Gm.sortBag = () => { const p = G.p, so = D.slots, key = it => [it.map ? 1 : 0, it.map ? -(it.tier || 0) : so.indexOf(it.slot), -(it.rar || 0), -(it.ilvl || 0), it.base || ''];
@@ -140,7 +151,7 @@
   Gm.respec = () => { const p = G.p, c = Gm.respecCost(); if (p.gold < c) return false; p.gold -= c; const n = Object.keys(p.tree).filter(k => p.tree[k] && k !== LW.TREE.start).length; p.tree = { [LW.TREE.start]: true }; p.treeOrder = []; p.treePts += n; Gm.recalc(); return true; };
 
   // ---------------------------------------------------------- dialogue
-  Gm.say = (id, done) => { const d = id && LW.TEXT.dlg && LW.TEXT.dlg[id]; if (!Array.isArray(d) || !d.length) { done && done(); return; } LW.UI.open('dialog', { lines: d, done }); };
+  Gm.say = (id, done) => { const d = id && LW.TEXT.dlg && LW.TEXT.dlg[id]; if (!Array.isArray(d) || !d.length || LW.opts.skipDlg) { done && done(); return; } LW.UI.open('dialog', { lines: d, done }); };
   Gm.sayAll = (ids, done) => { ids = ids.filter(Boolean); const next = () => { if (!ids.length) { done && done(); return; } Gm.say(ids.shift(), next); }; next(); };
   Gm.bossWake = e => { const F = G.prog.flags, k = 'intro_' + e.id; if (e.def.intro && !F[k]) { F[k] = 1; Gm.say(e.def.intro); } LW.snd('roar'); };
 
@@ -158,7 +169,7 @@
   function enterZone() {
     const { id, def, how } = G.load, Z = Wd.cur, p = G.p, F = G.prog.flags; G.load = null;
     C.reset(); LW.Skills.reset(); G.npcs = []; G.chests = []; G.kills = 0; G.winPortal = null; G.bossDead = !!F['boss_' + id]; G.exitUsed = false;
-    for (let i = Z.props.length - 1; i >= 0; i--) if (Z.props[i].dyn) Z.props.splice(i, 1);
+    Wd.clearDyn(Z);
     const st = how === 'prev' ? Z.exit : (Z.entryGate || Z.entry);
     let sx = st.x, sy = st.y; if (how === 'prev') { const dx = Z.entry.x - Z.exit.x, dy = Z.entry.y - Z.exit.y, l = Math.hypot(dx, dy) || 1; for (let k = 1.5; k < 4; k += .5) { const x = st.x + dx / l * k, y = st.y + dy / l * k; if (!Z.blocked(x, y, .3)) { sx = x; sy = y; break; } } }
     else { const dx = Z.exit.x - st.x, dy = Z.exit.y - st.y, l = Math.hypot(dx, dy) || 1; for (let k = 1.2; k < 3; k += .4) { const x = st.x + dx / l * k, y = st.y + dy / l * k; if (!Z.blocked(x, y, .3)) { sx = x; sy = y; break; } } }
@@ -169,10 +180,11 @@
     // chests (not in camps: the camp chest is decor)
     for (const c of Z.chestSpots || []) { if (camp) continue; const ch = { x: c.x, y: c.y, opened: false }; ch.prop = Wd.addProp({ spr: 'prop_chest', x: c.x, y: c.y, r: .35, dyn: true, chest: true }); G.chests.push(ch); }
     // NPCs
-    (def.npcs || []).forEach((n, i) => { const s = (Z.npcSpots || [])[i] || Z.randomFloor(); G.npcs.push(Object.assign({}, n, { x: s.x, y: s.y, spr: 'npc_' + n.id, ph: i * 1.7 })); });
+    (def.npcs || []).filter(n => !n.need || F[n.need]).forEach((n, i) => { const s = (Z.npcSpots || [])[i] || Z.randomFloor(); G.npcs.push(Object.assign({}, n, { x: s.x, y: s.y, spr: 'npc_' + n.id, ph: i * 1.7 })); });
     // set-piece props
     if (id === 'a1boss' && LW.SPR.prop_throne && Z.bossSpot) { const b = Z.bossSpot, ex = Z.exit; Wd.addProp({ spr: 'prop_throne', x: b.x - 2.6, y: b.y, r: .6, dyn: true }); }
     if (id === 'a3boss' && LW.SPR.prop_gate && Z.bossSpot) Wd.addProp({ spr: 'prop_gate', x: Z.exit.x - 1.2, y: Z.exit.y, r: 0, dyn: true });
+    for (const l of Z.links || []) for (const e of [l.a, l.b]) Wd.addProp({ spr: e.up ? 'prop_stairs_up' : 'prop_stairs_down', x: e.x, y: e.y, r: 0, dyn: true, light: ['#9fd8ff', 34, .45] });
     // monsters
     if (def.packs && !camp) spawnPacks(def, Z, L);
     if (def.mini && LW.BOSSES[def.mini]) { const b = Z.bossSpot || Z.exit; C.spawnEnemy(def.mini, b.x, b.y, L + 1, 3); }
@@ -188,7 +200,7 @@
     Gm.toast(LW.t('zone.' + id + '.name'), LW.UIC.goldHi, 3); if (LW.has('zone.' + id + '.sub')) Gm.toast(LW.t('zone.' + id + '.sub'), LW.UIC.dim, 3);
     LW.snd('portal'); Gm.save();
     if (def.story && def.story.enter && !F['enter_' + id]) { F['enter_' + id] = 1; Gm.say(def.story.enter); }
-    else if (id === 'a1z1' && !F.tipFire) { F.tipFire = 1; Gm.toast(LW.t('tip.autofire'), LW.UIC.text, 6); }
+    else if (id === Gm.START && !F.tipFire) { F.tipFire = 1; Gm.toast(LW.t('tip.autofire'), LW.UIC.text, 6); }
   }
   function spawnPacks(def, Z, L) {
     // pack count comes from the layout (walkable area x Bal.mobsPer100), pack size from Bal.packSize; the zone gives the monster table
@@ -204,11 +216,9 @@
       }
     }
   }
-  // portals take the colour of the place they lead to
-  const PORTALCOL = { gloamwood: '#78d860', graveyard: '#a0f0c8', ramparts: '#ff9a40', halls: '#e83850', throne: '#d02040', frostpine: '#90e0ff', mirrorlake: '#c8f6ff',
-    monastery: '#ff5848', glacier: '#5aa8ff', summit: '#f0d060', mine: '#e8a858', fungal: '#40e8c0', crystal: '#ff60f0', drowned: '#3c88d8', cindermaw: '#ff7a20',
-    hellgate: '#ff3a14', flesh: '#ff7898', ironchoir: '#50ff90', garden: '#d8ff40', shattered: '#b080ff', dreamthrone: '#8a5cff', eclipse: '#ff2838' };
-  Gm.portalCol = zid => { const z = LW.ZONES[zid]; return (z && (z.portal || PORTALCOL[z.theme])) || '#ffb060'; };
+  // portals take the colour of the place they lead to: zone.portal override, else the destination theme's portal colour
+  // (theme.portal, or derived from its palette; see LW.Themes.portalCol in world.js)
+  Gm.portalCol = zid => { const z = LW.ZONES[zid]; return (z && (z.portal || LW.Themes.portalCol(z.theme))) || '#ffb060'; };
   function tintPortals(Z, def) { const set = (pr, zid, glow) => { if (!pr || !zid) return; const col = Gm.portalCol(zid), S = LW.portalSprite(col); pr.S = S; pr.spr = S.id; pr.light = [col, glow ? 56 : 34, glow ? .75 : .4]; };
     set(Z.exitProp, def.map ? def.prev : def.next, true); set(Z.entryProp, def.prev, false);
     if (G.exitLocked && Z.exitProp) { const S = LW.portalSprite('#6a6478'); Z.exitProp.S = S; Z.exitProp.spr = S.id; Z.exitProp.light = ['#6a6478', 30, .3]; } }   // sealed until the boss falls
@@ -225,14 +235,19 @@
     LW.Camp.interact(consider);
     if (G.winPortal) consider(G.winPortal.x, G.winPortal.y, { label: LW.t('msg.winPortalUse'), fn: () => { LW.snd('portal'); G.winPortal = null; G.mode = 'ending'; LW.UI.open('ending'); } });
     if (def.map) consider(Z.exit.x, Z.exit.y, { label: LW.t('msg.enter', { zone: LW.t('zone.' + def.prev + '.name') }), fn: useExit, exit: true });
-    else if ((def.next || def.final) && !G.exitLocked) consider(Z.exit.x, Z.exit.y, { label: def.next ? LW.t('msg.enter', { zone: LW.t('zone.' + def.next + '.name') }) : LW.t('ui.map.title'), fn: useExit, exit: true });
+    else if ((def.next || def.final || def.hub) && !G.exitLocked) consider(Z.exit.x, Z.exit.y, { label: def.next ? LW.t('msg.enter', { zone: LW.t('zone.' + def.next + '.name') }) : LW.t('ui.map.title'), fn: useExit, exit: true });
+    // tower stairs: step onto the partner landing on the floor above / below
+    for (const l of Z.links || []) for (const [s, t] of [[l.a, l.b], [l.b, l.a]]) consider(s.x, s.y, { label: LW.t(s.up ? 'msg.stairsUp' : 'msg.stairsDown', { n: t.f + 1 }), fn: () => useStairs(t) });
     if (def.prev && Z.entryGate) consider(Z.entryGate.x, Z.entryGate.y, { label: LW.t('msg.enter', { zone: LW.t('zone.' + def.prev + '.name') }), fn: () => Gm.travel(def.prev, 'prev') });
     return best;
   }
+  function useStairs(t) { const p = G.p, Z = Wd.cur; let x = t.x, y = t.y;
+    for (let k = 0; k < 12; k++) { const a = k * .785, r = 1.6; if (!Z.blocked(t.x + Math.cos(a) * r, t.y + Math.sin(a) * r, .3)) { x = t.x + Math.cos(a) * r; y = t.y + Math.sin(a) * r; break; } }
+    p.x = x; p.y = y; p.inv = Math.max(p.inv || 0, .8); G.flash = .5; LW.snd('portal'); Gm.toast(LW.t('msg.floor', { n: t.f + 1 }), LW.UIC.goldHi, 2); }
   function useExit() { const def = G.zone;
     if (def.map) { LW.Maps.leave(); return; }
     if (G.exitLocked) { Gm.toast(LW.t('msg.portalLocked'), LW.UIC.red); LW.snd('deny'); return; }
-    if (!def.next) { if (def.final) LW.UI.open('map'); return; }
+    if (!def.next) { if (def.final || def.hub) LW.UI.open('map'); return; }
     G.prog.unlocked[def.next] = true;
     const F = G.prog.flags, cl = def.story && def.story.clear; if (cl && !def.boss && !F['clear_' + G.zid]) { F['clear_' + G.zid] = 1; Gm.say(cl, () => Gm.travel(def.next, 'next')); return; }
     Gm.travel(def.next, 'next'); }
@@ -289,14 +304,15 @@
     for (const c of G.chests) if (!c.opened && Math.hypot(p.x - c.x, p.y - c.y) < .9) openChest(c);
   }
   function updatePlay(dt) {
-    G.t += dt; updatePlayer(dt); LW.Skills.update(dt); C.update(dt); LW.Maps.update(dt); Wd.updateWeather(dt);
+    G.t += dt; updatePlayer(dt); if (LW.Run) LW.Run.update(dt); LW.Skills.update(dt); C.update(dt); LW.Maps.update(dt); Wd.updateWeather(dt);
     G.shake = Math.max(0, G.shake - dt * 1.5); G.flash = Math.max(0, G.flash - dt * 2); G.hurt = Math.max(0, G.hurt - dt);
   }
 
   // ---------------------------------------------------------- hotkeys
-  const HOT = { KeyI: 'inv', Tab: 'inv', KeyK: 'skills', KeyP: 'tree', KeyM: 'map' };
+  const HOT = { KeyI: 'inv', KeyK: 'skills', KeyP: 'tree', KeyM: 'map' };   // Tab = map overlay (below), not a screen
   function hotkeys() {
     if (G.mode !== 'play' || G.ui === 'dialog' || LW.typing) return;   // a text box has the keyboard
+    if (LW.pressed.Tab && !G.ui) { G.overlay = !G.overlay; LW.snd('ui'); }
     for (const k in HOT) if (LW.pressed[k]) { if (G.ui === HOT[k]) LW.UI.close(); else if (!G.ui || G.ui !== 'dialog') { if (G.ui) LW.UI.close(); LW.UI.open(HOT[k]); } return; }
     if (LW.pressed.Escape) { if (G.ui) LW.UI.close(); else LW.UI.open('pause'); }
   }
@@ -307,17 +323,18 @@
   Gm.save = () => { const p = G.p; if (!p || Gm.noSave) return; LW.Store.save(Gm.slot, { v: 2, prog: G.prog, wisps: LW.Skills.wisps.length, p: { lvl: p.lvl, xp: p.xp, gold: p.gold, cur: p.cur, equip: p.equip, bag: p.bag, tree: p.tree, treeOrder: p.treeOrder, treePts: p.treePts, bar: p.bar } }); if (LW.Stash) LW.Stash.save(); };
   Gm.playable = s => !!(s && s.p && s.prog && !s.prog.dead);
   Gm.hasSave = () => { const i = LW.Store.last(); return i >= 0 && Gm.playable(LW.Store.load(i)); };
-  Gm.newGame = hc => { G.prog = newProg(); if (hc) G.prog.hc = 1; G.p = Gm.newPlayer(); LW.Skills.wisps = []; Gm.recalc(); refill(); G.stock = null; G.stockZone = null; };
+  Gm.heroName = () => (G.prog && G.prog.name) || LW.t('ui.chars.defName');
+  Gm.newGame = (hc, name) => { G.prog = newProg(); if (hc) G.prog.hc = 1; if (name) G.prog.name = name; G.p = Gm.newPlayer(); LW.Skills.wisps = []; Gm.recalc(); refill(); G.stock = null; G.stockZone = null; };
   Gm.continueGame = () => { const s = LW.Store.load(Gm.slot); if (!Gm.playable(s)) return Gm.newGame(); G.prog = Object.assign(newProg(), s.prog); G.p = Gm.newPlayer(); Object.assign(G.p, s.p); while (G.p.bag.length < 40) G.p.bag.push(null);
     migrateRings(G.p);
-    if (G.prog.cycle && !G.prog.ngBase) G.prog.ngBase = G.p.lvl;   // saves from before Deeper Night continued from the player's level
+    if (G.prog.cycle) { delete G.prog.cycle; delete G.prog.ngBase; }   // Deeper Night was removed
     LW.Skills.wisps = []; Gm.recalc(); refill(); for (let i = 0; i < (s.wisps || 0); i++) LW.Skills.wisps.push({ sk: Object.assign({ id: 'wisps' }, S.wisps), x: 0, y: 0, z: 1, t: 0, a: 0, ph: i }); };
   // saves from when there were two ring slots: keep the first ring worn, the second goes to the satchel (or is sold if it is full)
   function migrateRings(p) { const e = p.equip; if (!('ring1' in e) && !('ring2' in e)) return; const a = e.ring1, b = e.ring2; delete e.ring1; delete e.ring2;
     e.ring = e.ring || a || b || null; const spare = e.ring === a ? b : e.ring === b ? a : (a || b); if (!spare) return; const i = p.bag.indexOf(null); if (i >= 0) p.bag[i] = spare; else p.gold += LW.Items.value(spare); }
   // start(cont, slot = last played, hc): continue that slot, or begin a new (hardcore) character in it
-  Gm.start = (cont, slot, hc) => { Gm.slot = slot != null ? slot : Math.max(0, LW.Store.last()); LW.Store.setLast(Gm.slot); if (cont) Gm.continueGame(); else Gm.newGame(hc); LW.UI.close(); const z = G.prog.zone; Gm.travel(z && LW.ZONES[z] ? z : 'a1camp', 'map'); };
-  Gm.deeperNight = () => { G.prog.cycle = (G.prog.cycle || 0) + 1; G.prog.ngBase = G.p.lvl; G.prog.flags.campaignDone = 1; G.prog.unlocked = { a1camp: true }; for (const k of Object.keys(G.prog.flags)) if (/^(boss_|mini_|clear_)/.test(k)) delete G.prog.flags[k]; LW.UI.close(); Gm.travel('a1camp', 'map'); };
+  Gm.start = (cont, slot, hc, name) => { Gm.slot = slot != null ? slot : Math.max(0, LW.Store.last()); LW.Store.setLast(Gm.slot); if (cont) Gm.continueGame(); else Gm.newGame(hc, name); LW.UI.close(); const z = G.prog.zone; Gm.travel(z && LW.ZONES[z] ? z : Gm.START, 'map'); };
+  Gm.toEndgame = () => { G.prog.flags.nightDone = 1; G.prog.unlocked.endcamp = true; LW.UI.close(); G.mode = 'play'; Gm.travel('endcamp', 'map'); };
 
   // ---------------------------------------------------------- touch joystick
   LW.touchJoy = (x, y, id, move) => { if (!move) { if (G.mode !== 'play' || G.ui || x > 150 || y < 120) return false; LW.joy.id = id; LW.joy.ox = x; LW.joy.oy = y; LW.joy.x = LW.joy.y = 0; return true; }

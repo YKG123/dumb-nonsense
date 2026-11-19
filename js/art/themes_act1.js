@@ -5,7 +5,7 @@
 
   // ======================================================================================== GRAVEYARD
   // Moonlit moss and turned earth, pale headstones, a cold bog. Blue-green and silver; the lantern is the only warm thing.
-  LW.Themes.reg('graveyard', {
+  LW.Themes.reg('graveyard', { portal: '#a0f0c8',
     ramps: {
       grass: ['#0c1a1c', '#12282a', '#1a3a34', '#28503e', '#3c6a48', '#5a8656', '#84a66c', '#b4c68c'],
       earth: ['#120e1a', '#1e1826', '#2e2434', '#433344', '#5a4654', '#756068', '#927e80'],
@@ -58,7 +58,7 @@
 
   // ======================================================================================== RAMPARTS
   // Castle outer walls and bridges under a red moon. Cold slate masonry rim-lit crimson; the chasm glows like a wound.
-  LW.Themes.reg('ramparts', {
+  LW.Themes.reg('ramparts', { portal: '#ff9a40',
     ramps: {
       stone: ['#170f20', '#261a30', '#3a2a42', '#544058', '#705a6e', '#927a86', '#b8a0a0', '#dcc8b8'],
       brick: ['#120a18', '#1e1224', '#2e1c32', '#422a40', '#5a3c50', '#765264', '#946e7a'],
@@ -113,7 +113,7 @@
 
   // ======================================================================================== THRONE
   // The Crimson Throne: black-and-wine checker marble, a gold-edged blood carpet, tall glowing red windows.
-  LW.Themes.reg('throne', {
+  LW.Themes.reg('throne', { portal: '#d02040',
     ramps: {
       marble: ['#0e0a18', '#181226', '#261c38', '#382a4e', '#4e3e66', '#6a5a82', '#8c7ea0', '#b4a8c0'],
       wine: ['#12060e', '#200a16', '#341020', '#4c182c', '#682438', '#863648', '#a45060'],

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Campaign balance simulation (no DOM).   usage: node tools/balance_sim.js [--verbose]
-// Walks the zone chain a1z1 -> a4boss2 killing everything once (no farming), and per zone reports:
+// Walks the zone chain basin -> a4boss2 killing everything once (no farming), and per zone reports:
 //   player level on entry vs zone level, TTK of a normal / rare monster with the primary spell, boss TTK, hits to die.
 // Env: WALK=file.json reuses saved layout_lab --stats output; XPF=a,b,c tries xpToNext = mXp(L) x (a + bL + cL^2) (used to fit the curve).
 // "Average build": gear = mean stats of magic/rare items rolled at ilvl (L-2) for every slot, tree points spent along the
@@ -10,7 +10,7 @@ const path = require('path'), root = path.resolve(__dirname, '..');
 global.window = global;
 const merge = (d, s) => { for (const k in s) { if (s[k] && typeof s[k] === 'object' && !Array.isArray(s[k])) merge(d[k] = d[k] || {}, s[k]); else d[k] = s[k]; } return d; };
 global.LW = { TEXT: {}, addText(s, d) { merge(d || LW.TEXT, s); }, SPR: {}, Sprites: { reg() { } }, wpick: (l) => l[0][0] };
-for (const f of ['js/data/balance.js', 'js/text/en_items.js', 'js/data/items.js', 'js/data/skills.js', 'js/data/tree.js', 'js/data/mods.js', 'js/data/act1.js', 'js/data/act2.js', 'js/data/act3.js', 'js/data/act4.js', 'js/items.js']) require(path.join(root, f));
+for (const f of ['js/data/balance.js', 'js/text/en_items.js', 'js/data/items.js', 'js/data/skills.js', 'js/data/tree.js', 'js/data/mods.js', 'js/data/act_basin.js', 'js/data/act_ship.js', 'js/data/act_suburbs.js', 'js/data/act_sky.js', 'js/data/act1.js', 'js/data/act2.js', 'js/data/act3.js', 'js/data/act4.js', 'js/items.js']) require(path.join(root, f));
 const B = LW.Bal, I = LW.Items, D = LW.ITEMDATA, Z = LW.ZONES, E = LW.ENEMIES, BO = LW.BOSSES, S = LW.SKILLS, T = LW.TREE.nodes;
 const VERB = process.argv.includes('--verbose');
 const SEED = 7; let seed = SEED; Math.random = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
@@ -38,9 +38,10 @@ function packAvg(z) { const t = z.packs.table, tw = t.reduce((a, b) => a + b[1],
 // best unlocked primary against a resist profile -> [skill id, effective dps]
 const PRIM = Object.keys(S).filter(k => S[k].primary);
 function best(st, L, res) { let b = null, bd = 0; for (const id of PRIM) { if (S[id].unlock > L) continue; const d = B.skillDps(S[id], st) * (1 - (res[S[id].elem] || 0) / 100); if (d > bd) { bd = d; b = id; } } return [b, bd]; }
-const chain = []; { let c = 'a1camp'; while (c) { chain.push(c); c = Z[c].next; } }
+const chain = []; { let c = 'basin'; while (c) { chain.push(c); c = Z[c].next; } }
 // mean walkable tiles per zone instance, measured by building real layouts (tools/layout_lab.js --stats)
-if (process.env.XPF) { const [a, b, c] = process.env.XPF.split(',').map(Number); B.xpToNext = L => Math.round(B.mXp(L) * (a + b * L + c * L * L)); }
+if (process.env.XPF) { const [a, b, c] = process.env.XPF.split(',').map(Number); B.xpToNext = L => Math.round(B.mXp(L) * (a + b * L + c * L * L) * B.xpGrow(L)); }
+if (process.env.XPG) B.XP_GROW = +process.env.XPG;
 const WALK = process.env.WALK ? JSON.parse(require('fs').readFileSync(process.env.WALK, 'utf8')) : JSON.parse(require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'layout_lab.js'), '--stats']).toString().trim().split('\n').pop());
 // packs per instance and mean pack size, exactly as LW.Game spawns them
 const zonePacks = z => { const lay = B.zoneLayout(z, 1, z.lvl), ps = B.packSize(z.lvl); return { n: Math.max(3, WALK[Object.keys(Z).find(k => Z[k] === z)] * lay.packDensity / 100), size: (ps[0] + ps[1]) / 2 }; };

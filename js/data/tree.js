@@ -24,10 +24,16 @@
     b1: [43, 11], b2: [56, 18], b3: [70, 21], NB: [84, 20, 'notable'], b4: [96, 12],
     m: [64, 0], NC: [108, 0, 'notable'], e1: [123, 0], K1: [138, 0, 'keystone'],
     s1: [92, -34], s2: [104, -42], SE: [117, -48, 'notable'],
+    // ---- outer ring (added for the level-100 cap): a mirrored c-spur off NB, an outer arc on each side, a grand notable at the rim
+    c1: [92, 34], c2: [104, 42], NX: [117, 48, 'notable'],
+    o1: [118, -62], o2: [132, -61], OA: [146, -54, 'notable'], o5: [158, -36], o7: [168, -17],
+    o3: [118, 62], o4: [132, 61], OB: [146, 54, 'notable'], o6: [158, 36], o8: [168, 17], GM: [176, 0, 'notable'],
   };
   const EDGES = [['t1', 't2'], ['t2', 'a1'], ['a1', 'a2'], ['a2', 'a3'], ['a3', 'NA'], ['NA', 'a4'], ['a4', 'NC'],
     ['t2', 'b1'], ['b1', 'b2'], ['b2', 'b3'], ['b3', 'NB'], ['NB', 'b4'], ['b4', 'NC'], ['a2', 'm'], ['m', 'b2'],
-    ['NC', 'e1'], ['e1', 'K1'], ['NA', 's1'], ['s1', 's2'], ['s2', 'SE']];
+    ['NC', 'e1'], ['e1', 'K1'], ['NA', 's1'], ['s1', 's2'], ['s2', 'SE'],
+    ['NB', 'c1'], ['c1', 'c2'], ['c2', 'NX'], ['s2', 'o1'], ['o1', 'o2'], ['o2', 'OA'], ['c2', 'o3'], ['o3', 'o4'], ['o4', 'OB'],
+    ['OA', 'o5'], ['o5', 'o7'], ['o7', 'GM'], ['OB', 'o6'], ['o6', 'o8'], ['o8', 'GM']];
   const SX = 1.6, SY = 0.95;   // the plane is wider than tall
 
   // wing: [prefix, name, angle deg (screen, y down), SE kind, {slot: stats}]
@@ -69,6 +75,15 @@
       m: { incLife: 4 }, NC: { incMinion: 26, minionCount: 1 }, e1: { incMinion: 10 }, K1: { moreMinion: 25, minionCount: 1, moreSelf: -35 },
       s1: { lessCost: 6 }, s2: { lessCost: 5 }, SE: { ks_echo: 1, lessCost: -10 } }],
   ];
+  const OUTER = {
+    fi: { c1: { incArmour: 12 }, c2: { resFire: 12 }, NX: { incArmour: 20, resFire: 10, lifeRegenPct: .3 }, o1: { castSpeed: 4 }, o2: { incFire: 10 }, OA: { castSpeed: 6, incFire: 14, igniteChance: 6 }, o5: { incFire: 10 }, o7: { incDamage: 8 }, o3: { incArmour: 12 }, o4: { thorns: 15 }, OB: { incArmour: 24, resFire: 8, thorns: 30 }, o6: { incArmour: 12 }, o8: { incLife: 4 }, GM: { skillLevelFire: 1, incFire: 16 } },
+    li: { c1: { incMana: 8 }, c2: { incManaRegen: 12 }, NX: { incMana: 14, incManaRegen: 15, manaOnKill: 3 }, o1: { castSpeed: 4 }, o2: { critChance: 2 }, OA: { castSpeed: 8, critMulti: 15 }, o5: { incLight: 10 }, o7: { shockChance: 6 }, o3: { moveSpeed: 3 }, o4: { moveSpeed: 3 }, OB: { moveSpeed: 6, castSpeed: 4, projSpeed: 12 }, o6: { incProj: 10 }, o8: { incLight: 10 }, GM: { skillLevelLight: 1, incLight: 16 } },
+    co: { c1: { ward: 15 }, c2: { incWard: 12 }, NX: { ward: 30, incWard: 20, resCold: 10 }, o1: { incMana: 8 }, o2: { incManaRegen: 12 }, OA: { incMana: 12, incManaRegen: 20, mana: 30 }, o5: { incCold: 10 }, o7: { chillEffect: 8 }, o3: { incWard: 12 }, o4: { duration: 8 }, OB: { incWard: 25, ward: 40, resAll: 4 }, o6: { incWard: 10 }, o8: { freezeChance: 3 }, GM: { skillLevelCold: 1, incCold: 16 } },
+    he: { c1: { incArmour: 12 }, c2: { resAll: 4 }, NX: { incArmour: 20, resAll: 6, resCap: 1 }, o1: { flaskHeal: 10 }, o2: { flaskCharges: 1 }, OA: { flaskHeal: 20, flaskCharges: 1, incHealing: 10 }, o5: { resAll: 4 }, o7: { incLife: 5 }, o3: { lifeRegenPct: .3 }, o4: { incLife: 5 }, OB: { lifeRegenPct: .8, incLife: 8 }, o6: { incArmour: 12 }, o8: { resAll: 4 }, GM: { resCap: 2, resAll: 10, incLife: 8 } },
+    sh: { c1: { leech: .3 }, c2: { lifeOnKill: 5 }, NX: { leech: .8, lifeOnKill: 8, manaOnKill: 3 }, o1: { incDot: 10 }, o2: { duration: 8 }, OA: { incDot: 20, duration: 10, incShadow: 10 }, o5: { incShadow: 10 }, o7: { area: 5 }, o3: { resShadow: 10 }, o4: { incShadow: 10 }, OB: { resShadow: 15, leech: .5, incHealing: 10 }, o6: { incDot: 10 }, o8: { lifeOnKill: 5 }, GM: { skillLevelShadow: 1, incShadow: 16 } },
+    la: { c1: { goldFind: 12 }, c2: { itemFind: 8 }, NX: { goldFind: 20, itemFind: 14, xpGain: 5 }, o1: { incMinion: 10 }, o2: { incMinion: 10 }, OA: { incMinion: 20, minionCount: 1 }, o5: { incSecondary: 10 }, o7: { incPrimary: 10 }, o3: { cdr: 4 }, o4: { lessCost: 4 }, OB: { cdr: 8, lessCost: 6, duration: 8 }, o6: { xpGain: 3 }, o8: { itemFind: 6 }, GM: { skillLevel: 1, incDamage: 10 } },
+  };
+  WINGS.forEach(w => Object.assign(w[4], OUTER[w[0]]));
   // bridges between neighbouring wings (wing i b2 <-> wing i+1 a2)
   const BRIDGE = [{ incDamage: 8 }, { incDamage: 8 }, { incLife: 4 }, { incLife: 4 }, { incDamage: 8 }, { incDamage: 8 }];
 
@@ -87,5 +102,13 @@
     nodes[id] = { x, y, kind: 'small', wing: 'hub', stats: BRIDGE[i], links: [] };
     link(pre + '_b2', id); link(id, nx[0] + '_a2');
   });
-  LW.TREE = { start: 'start', nodes };
+  // outer bridges round the rim: wing i OB <-> wing i+1 OA (through one node)
+  const OBRIDGE = [{ resAll: 4, incLife: 4 }, { incMana: 8, ward: 15 }, { incArmour: 10, incWard: 10 }, { incLife: 5, lifeRegenPct: .2 }, { incDamage: 8, castSpeed: 3 }, { moveSpeed: 3, incDamage: 6 }];
+  WINGS.forEach(([pre, , deg], i) => {
+    const nx = WINGS[(i + 1) % WINGS.length], ang = (deg + 30) * Math.PI / 180, [x, y] = place(ang, 160, 0), id = 'ob_' + pre + '_' + nx[0];
+    nodes[id] = { x, y, kind: 'small', wing: 'hub', stats: OBRIDGE[i], links: [] };
+    link(pre + '_OB', id); link(id, nx[0] + '_OA');
+  });
+  let bx = 0, by = 0; for (const id in nodes) { bx = Math.max(bx, Math.abs(nodes[id].x)); by = Math.max(by, Math.abs(nodes[id].y)); }
+  LW.TREE = { start: 'start', nodes, bounds: { x: bx, y: by } };
 })();
