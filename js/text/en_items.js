@@ -42,7 +42,7 @@ LW.addText({
     s_incMana: 'of the Well', s_cdr: 'of the Hourglass', s_area: 'of Reach', s_projSpeed: 'of the Swift', s_duration: 'of Lingering',
     s_leech: 'of Thirst', s_lifeOnKill: 'of the Reaper', s_manaOnKill: 'of the Glutton', s_goldFind: 'of Greed', s_itemFind: 'of Fortune', s_xpGain: 'of Learning',
     s_pierce: 'of Piercing', s_chain: 'of Chaining', s_ignite: 'of Kindling', s_chill: 'of Winter', s_freeze: 'of Stillness', s_shock: 'of Static', s_shockEffect: 'of Thunder',
-    s_incHealing: 'of Comfort', s_lessCost: 'of Thrift', s_flaskCharges: 'of the Cellar', s_flaskHeal: 'of the Vintner', s_avoidBurn: 'of Damping', s_chillSelf: 'of Warm Blood', s_avoidFreeze: 'of Thaw', s_avoidShock: 'of Grounding', s_ailDurSelf: 'of Recovery',
+    s_incHealing: 'of Comfort', s_lessCost: 'of Thrift', s_flaskCharges: 'of the Cellar', s_flaskHeal: 'of the Vintner', s_avoidBurn: 'of Damping', s_chillSelf: 'of Warm Blood', s_avoidFreeze: 'of the Unfrozen', s_avoidShock: 'of Insulation', s_ailDurSelf: 'of Recovery',
   },
   unique: {
     firstspark: { name: 'First Spark', flavor: 'Every coven fire began as a bad idea.' },

@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Item Lab</title>
+<!-- Lanternwitch item lab: every affix, base, unique and currency with when it can roll, how likely it is and its ranges.
+     Loads the game's own data + js/items.js, so every number is the live rule (exact maths where possible, Monte Carlo via
+     LW.Items.gen where the rules interact). Works from file:// (no server). -->
+<style>
+:root { color-scheme: dark; --bg:#0d0a12; --surface:#16121d; --surface2:#1e1828; --line:#2e2638; --grid:#262030; --text:#ece6f4; --text2:#b7aec4; --muted:#7d7390;
+  --gold:#f0c060; --good:#5cc87a; --bad:#ef6a5a; --bar:#3987e5;
+  --r0:#c8c0b0; --r1:#7fa8ff; --r2:#f0d860; --r3:#ff9a40; }
+:root[data-theme="light"] { color-scheme: light; --bg:#f6f4f8; --surface:#fcfcfb; --surface2:#efecf3; --line:#d9d3e0; --grid:#e7e2ec; --text:#17121d; --text2:#4f4858; --muted:#7a7186;
+  --gold:#9a6a00; --good:#1f8a40; --bad:#c83a2c; --bar:#2a78d6; --r0:#6e6656; --r1:#2a5ad6; --r2:#9a7a00; --r3:#c85a10; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1400px; margin: 0 auto; padding: 18px 16px 60px; }
+h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 16px; margin: 22px 0 8px; color: var(--gold); } h3 { font-size: 14px; margin: 14px 0 6px; color: var(--text2); }
+.sub, .muted { color: var(--muted); } .good { color: var(--good); } .bad { color: var(--bad); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin: 10px 0; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+label { color: var(--text2); font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
+button, select, input { background: var(--surface2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; font: inherit; }
+button { cursor: pointer; } button:hover { border-color: var(--gold); } button.on { border-color: var(--gold); color: var(--gold); }
+input[type=number] { width: 72px; } input[type=range] { width: 160px; padding: 0; } input[type=search] { width: 200px; }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 14px 0 4px; position: sticky; top: 0; background: var(--bg); padding: 8px 0; z-index: 4; }
+.tablewrap { overflow-x: auto; } table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { padding: 4px 8px; border-bottom: 1px solid var(--grid); text-align: left; white-space: nowrap; vertical-align: top; }
+th { color: var(--text2); font-weight: 600; position: sticky; top: 0; background: var(--surface); cursor: pointer; user-select: none; }
+th.n, td.n { text-align: right; } tbody tr:hover td { background: var(--surface2); } tr.sel td { background: var(--surface2); }
+tr.off td { opacity: .42; } tr.click { cursor: pointer; }
+.chip { display: inline-block; padding: 0 6px; border-radius: 9px; background: var(--surface2); border: 1px solid var(--line); font-size: 11px; margin: 1px 2px 1px 0; color: var(--text2); }
+.chip.hi { border-color: var(--gold); color: var(--gold); }
+.pbar { display: inline-block; height: 8px; background: var(--bar); border-radius: 2px; vertical-align: middle; margin-right: 6px; min-width: 1px; }
+.r0 { color: var(--r0); } .r1 { color: var(--r1); } .r2 { color: var(--r2); } .r3 { color: var(--r3); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.item { background: var(--surface2); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font-size: 12.5px; }
+.item b { display: block; font-size: 13.5px; } .item .ln { color: var(--text2); } .item .imp { color: var(--muted); } .item .tag { color: var(--muted); font-size: 11px; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 2px 14px; font-size: 13px; } .kv span:nth-child(odd) { color: var(--text2); }
+code { color: var(--gold); font-size: 12px; } .note { color: var(--muted); font-size: 12.5px; margin: 6px 0; }
+.wrapcell { white-space: normal; min-width: 220px; max-width: 420px; }
+</style></head>
+<body><main>
+<h1>Lanternwitch item lab</h1>
+<div class="sub">Every affix, base, unique and currency: when it can roll, how likely it is, and its ranges. Numbers come straight from the game's data and <code>js/items.js</code>.</div>
+
+<div class="card"><div class="row">
+  <label>Area level <input type="range" id="lvlR" min="1" max="100"><input type="number" id="lvl" min="1" max="100"></label>
+  <label>Source <select id="src">
+    <option value="raw">Raw item roll (ilvl = level)</option><option value="m0">Normal monster</option><option value="m1">Magic monster</option>
+    <option value="m2" selected>Rare monster</option><option value="m3">Boss / unique monster</option><option value="chest">Chest</option><option value="vendor">Vendor stock</option></select></label>
+  <label>Item find % <input type="number" id="mf" value="0" step="10"></label>
+  <label>Slot <select id="slot"><option value="">all</option></select></label>
+  <label><input type="search" id="q" placeholder="Search name / stat / id"></label>
+  <button id="theme" title="Light / dark">Theme</button>
+</div><div class="note" id="srcinfo"></div></div>
+
+<div class="tabs" id="tabs"></div>
+<div id="view"></div>
+</main>
+
+<script>
+// ---- the game's pure modules need only this much of LW (same stub as tools/run_report.html)
+const merge = (d, s) => { for (const k in s) { if (s[k] && typeof s[k] === 'object' && !Array.isArray(s[k])) merge(d[k] = d[k] || {}, s[k]); else d[k] = s[k]; } return d; };
+window.LW = { TEXT: {}, addText(s, d) { merge(d || LW.TEXT, s); }, SPR: {}, Sprites: { reg() { } }, wpick: l => l[0][0], UIC: { rar: [] } };
+LW.has = k => k.split('.').reduce((o, p) => o && o[p], LW.TEXT) !== undefined;
+LW.t = (k, v) => { let s = k.split('.').reduce((o, p) => o && o[p], LW.TEXT); if (typeof s !== 'string') return k; if (v) s = s.replace(/\{(\w+)\}/g, (m, x) => v[x] !== undefined ? v[x] : m); return s; };
+// same as js/core.js LW.statLine (signed {v}, flips increased/reduced for negatives); v may be a [min,max] range
+LW.statLine = (k, v) => { if (k.startsWith('ks_')) return LW.t('stat.' + k); let tpl = LW.t('stat.' + k); if (tpl === 'stat.' + k) return k + ' ' + v;
+  const rng = Array.isArray(v), lo = rng ? v[0] : v, hi = rng ? v[1] : v, fl = LW.TEXT.statFlip || {}, neg = hi < 0;
+  const num = x => { const r = Math.abs(x) < 10 && x % 1 ? Math.round(x * 10) / 10 : Math.round(x); return r; };
+  const abs = rng ? (Math.abs(num(lo)) === Math.abs(num(hi)) ? Math.abs(num(lo)) : Math.min(Math.abs(num(lo)), Math.abs(num(hi))) + '–' + Math.max(Math.abs(num(lo)), Math.abs(num(hi)))) : Math.abs(num(v));
+  const sgn = rng ? (num(lo) === num(hi) ? (lo >= 0 ? '+' : '') + num(lo) : (lo >= 0 ? '+' : '') + num(lo) + '–' + num(hi)) : (v >= 0 ? '+' : '') + num(v);
+  tpl = tpl.replace(/\{v\}% (\w+)/, (m, w) => fl[w] ? '{a}% ' + (neg ? fl[w] : w) : m);
+  return tpl.replace(/\{(\w+)\}/g, (m, n) => n === 'v' ? sgn : n === 'a' ? abs : m); };
+</script>
+<script src="../js/text/en.js"></script><script src="../js/text/en_items.js"></script>
+<script src="../js/data/balance.js"></script><script src="../js/data/items.js"></script><script src="../js/items.js"></script>
+<script>
+'use strict';
+const B = LW.Bal, D = LW.ITEMDATA, I = LW.Items, A = B.AFFIX;
+const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const pct = (x, d) => x == null || isNaN(x) ? '–' : x === 0 ? '0%' : (x * 100 < 0.01 ? '<0.01' : (x * 100).toFixed(d != null ? d : x < .001 ? 3 : x < .01 ? 2 : x < .1 ? 1 : 1)) + '%';
+const pbar = (x, w = 80) => `<span class="pbar" style="width:${Math.max(1, Math.round(w * Math.min(1, x)))}px"></span>`;
+const RARN = ['Normal', 'Magic', 'Rare', 'Unique'];
+const T = (k, fb) => { const s = LW.t(k); return s === k ? (fb !== undefined ? fb : k) : s; };
+const affName = id => T('affix.' + id, id), baseName = id => T('base.' + id, id), uqName = id => T('unique.' + id + '.name', id), curName = id => T('cur.' + id + '.name', id);
+const curveFn = c => c === 'baseArmour' ? B.baseArmour : c === 'baseWard' ? B.baseWard : A[c];
+const NT = B.TIERS.length, tlabel = t => 'T' + (NT - t);
+
+// ---------------------------------------------------------- state
+const S = { lvl: 30, src: 'm2', mf: 0, slot: '', q: '', tab: 'overview', sel: null, sort: {} };
+try { Object.assign(S, JSON.parse(localStorage.getItem('lw.itemlab') || '{}'), { sel: null }); } catch (e) { }
+const save = () => { try { localStorage.setItem('lw.itemlab', JSON.stringify({ lvl: S.lvl, src: S.src, mf: S.mf, slot: S.slot, tab: S.tab })); } catch (e) { } };
+
+// source -> what LW.Items.gen is called with (mirrors C.dropLoot, Game chests, Items.vendorStock)
+const source = () => { const L = S.lvl, mf = +S.mf || 0;
+  switch (S.src) {
+    case 'm0': return { ilvl: L, mf, label: 'normal monster: ilvl = area level' };
+    case 'm1': return { ilvl: Math.min(B.MAXLVL, L + 1), mf, label: 'magic monster: ilvl = area level + 1' };
+    case 'm2': return { ilvl: Math.min(B.MAXLVL, L + 2), mf: mf + 60, label: 'rare monster: ilvl = area level + 2, +60% item find' };
+    case 'm3': return { ilvl: Math.min(B.MAXLVL, L + 2), mf: mf + 150, minRar1st: 2, label: 'boss: ilvl = area level + 2, +150% item find, first item rare or better' };
+    case 'chest': return { ilvl: L, mf: mf + 50, minRar: 1, label: 'chest: magic or better, +50% item find' };
+    case 'vendor': return { ilvl: L, vendor: true, label: 'vendor stock: ilvl = player level, 50% normal / 38% magic / 12% rare, never unique' };
+    default: return { ilvl: L, mf, label: 'raw LW.Items.gen at this item level' }; } };
+// rarity odds of one item from the source (gen: weights rarW, magic+ scaled by (1+mf/100), below minRar zeroed)
+const rarOdds = (src, first) => { if (src.vendor) return [.5, .38, .12, 0]; const f = 1 + (src.mf || 0) / 100, w = D.rarW || B.DROP.rarW, mr = first && src.minRar1st != null ? src.minRar1st : src.minRar || 0;
+  const ws = [w[0], w[1] * f, w[2] * f, w[3] * f].map((v, i) => i < mr ? 0 : v), t = ws.reduce((a, b) => a + b, 0);
+  const o = ws.map(v => v / t); const uqs = Object.keys(D.uniques).filter(id => D.uniques[id].lvl <= src.ilvl); if (!uqs.length) { o[2] += o[3]; o[3] = 0; } return o; };   // no unique available -> rare
+const slotShare = () => { const t = Object.values(D.slotW).reduce((a, b) => a + b, 0); const o = {}; for (const s in D.slotW) o[s] = D.slotW[s] / t; return o; };
+// exact base odds given slot (I.pickBase)
+const baseOdds = (slot, ilvl) => { const c = Object.keys(D.bases).filter(id => D.bases[id].slot === slot && D.bases[id].lvl <= ilvl), o = {};
+  if (!c.length) { const f = Object.keys(D.bases).find(id => D.bases[id].slot === slot); o[f] = 1; return o; }
+  if (slot === 'ring' || slot === 'amulet') { for (const id of c) o[id] = 1 / c.length; return o; }
+  const fams = {}; for (const id of c) (fams[D.bases[id].fam] = fams[D.bases[id].fam] || []).push(id);
+  const list = []; for (const f in fams) { const a = fams[f].sort((x, y) => D.bases[y].lvl - D.bases[x].lvl); list.push([a[0], 3]); if (a[1]) list.push([a[1], 1]); }
+  const t = list.reduce((s, e) => s + e[1], 0); for (const [id, w] of list) o[id] = w / t; return o; };
+// tier odds at an item level (I.addAffix)
+const tierOdds = ilvl => { const tmax = B.tierFor(ilvl), l = []; for (let d = 0; d < D.tierW.length && tmax - d >= 0; d++) l.push([tmax - d, D.tierW[d]]); const t = l.reduce((s, e) => s + e[1], 0); return l.map(([k, w]) => [k, w / t]); };
+// affix pool for a slot/base/kind at ilvl (ignoring groups already on the item) -> exact first-pick share
+const pool = (slot, kind, ilvl, base) => Object.keys(D.affixes).filter(id => { const a = D.affixes[id]; return a.kind === kind && a.slots.includes(slot) && (!base || I.affixFits(a, base)) && (a.minIlvl || 1) <= ilvl; });
+const firstPick = (id, slot, ilvl) => { const a = D.affixes[id]; if (!a.slots.includes(slot) || (a.minIlvl || 1) > ilvl) return 0;
+  // averaged over the bases that can drop (needBase affixes only fit some)
+  const bo = baseOdds(slot, ilvl); let p = 0; for (const b in bo) { if (!I.affixFits(a, b)) continue; const pl = pool(slot, a.kind, ilvl, b), t = pl.reduce((s, x) => s + D.affixes[x].w, 0); p += bo[b] * (t ? a.w / t : 0); } return p; };
+const uqOdds = ilvl => { const l = Object.keys(D.uniques).filter(id => D.uniques[id].lvl <= ilvl).map(id => [id, ilvl - D.uniques[id].lvl <= 18 ? 6 : ilvl - D.uniques[id].lvl <= 36 ? 2 : 1]), t = l.reduce((s, e) => s + e[1], 0), o = {}; for (const [id, w] of l) o[id] = w / t; return o; };
+const curOdds = lvl => { const l = D.curOrder.filter(id => D.currency[id].minLvl <= lvl), t = l.reduce((s, id) => s + D.currency[id].w, 0), o = {}; for (const id of l) o[id] = D.currency[id].w / t; return o; };
+const reqOfTier = t => Math.max(1, Math.ceil(B.TIERS[t] * .85));
+const lastIlvlOfBase = id => { const b = D.bases[id]; if (b.slot === 'ring' || b.slot === 'amulet') return B.MAXLVL; const fam = Object.values(D.bases).filter(x => x.fam === b.fam && x.lvl > b.lvl).map(x => x.lvl).sort((x, y) => x - y); return fam[1] ? fam[1] - 1 : B.MAXLVL; };
+
+// ---------------------------------------------------------- Monte Carlo (LW.Items.gen), cached per (ilvl, slot)
+const MC = {};
+const mc = (ilvl, slot) => { const k = ilvl + '|' + slot; if (MC[k]) return MC[k]; const N = 2500, r = { 1: {}, 2: {}, n: N, cnt: { 1: 0, 2: 0 } };
+  for (const rar of [1, 2]) for (let i = 0; i < N; i++) { const it = I.gen({ ilvl, slot, rar }); const seen = new Set(); for (const a of it.aff) if (!seen.has(a.id)) { seen.add(a.id); r[rar][a.id] = (r[rar][a.id] || 0) + 1; } r.cnt[rar] += it.aff.length; }
+  return MC[k] = r; };
+
+// ---------------------------------------------------------- tabs
+const TABS = { overview: 'Drop odds', affixes: 'Affixes', bases: 'Bases', uniques: 'Uniques', currency: 'Currency', sim: 'Simulator', rules: 'Rules' };
+function tabs() { $('tabs').innerHTML = Object.entries(TABS).map(([k, v]) => `<button data-t="${k}" class="${S.tab === k ? 'on' : ''}">${v}</button>`).join(''); }
+$('tabs').onclick = e => { const t = e.target.dataset.t; if (t) { S.tab = t; S.sel = null; save(); render(); } };
+
+// sortable table: cols [{h, n:numeric, v:row=>sortValue, c:row=>html}], rows
+function table(id, cols, rows, opt = {}) { const st = S.sort[id] || opt.sort || null;
+  if (st) { const c = cols[st[0]]; if (c && c.v) rows = rows.slice().sort((a, b) => { const x = c.v(a), y = c.v(b); return (x < y ? -1 : x > y ? 1 : 0) * st[1]; }); }
+  return `<div class="tablewrap"><table data-id="${id}"><thead><tr>${cols.map((c, i) => `<th class="${c.n ? 'n' : ''}" data-i="${i}" title="${esc(c.tip || 'Sort')}">${c.h}${st && st[0] === i ? (st[1] > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead><tbody>
+    ${rows.map(r => `<tr class="${opt.cls ? opt.cls(r) : ''}" ${opt.key ? `data-k="${esc(opt.key(r))}"` : ''}>${cols.map(c => `<td class="${c.n ? 'n' : ''} ${c.cls || ''}">${c.c(r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`; }
+$('view').addEventListener('click', e => { const th = e.target.closest('th'); if (th) { const id = th.closest('table').dataset.id, i = +th.dataset.i, cur = S.sort[id]; S.sort[id] = [i, cur && cur[0] === i ? -cur[1] : (i === 0 ? 1 : -1)]; render(); return; }
+  const tr = e.target.closest('tr[data-k]'); if (tr) { S.sel = S.sel === tr.dataset.k ? null : tr.dataset.k; render(); const el = $('detail'); if (el && S.sel) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+  const b = e.target.closest('[data-act]'); if (b) act(b.dataset.act); });
+const match = (...parts) => !S.q || parts.join(' ').toLowerCase().includes(S.q.toLowerCase());
+const slotChips = (slots, a) => slots.map(s => `<span class="chip ${S.slot === s ? 'hi' : ''}">${s}${a && a.sm && a.sm[s] ? ' ×' + a.sm[s] : ''}</span>`).join('');
+
+// ---------------------------------------------------------- overview
+function vOverview() { const src = source(), ro = rarOdds(src), ro1 = rarOdds(src, true), DR = B.DROP;
+  let h = `<h2>One item from this source</h2><div class="card">${table('ov-rar', [{ h: 'Rarity', c: r => `<span class="r${r}">${RARN[r]}</span>` }, { h: 'Chance', n: 1, c: r => pbar(ro[r]) + pct(ro[r]) },
+    ...(src.minRar1st != null ? [{ h: 'First boss item', n: 1, c: r => pct(ro1[r]) }] : []), { h: 'Affixes', c: r => r === 1 ? D.affixCount[1].map(([n, w]) => n + ' (' + w + '%)').join(', ') : r === 2 ? D.affixCount[2].map(([n, w]) => n + ' (' + w + '%)').join(', ') : r === 3 ? 'fixed mods' : 'none' },
+    { h: 'Max prefix / suffix', c: r => B.MAXAFF[r].join(' / ') }, { h: '1 in…', n: 1, c: r => ro[r] ? Math.round(1 / ro[r]).toLocaleString() : '–' }], [0, 1, 2, 3])}
+    <div class="note">Item level ${src.ilvl}, best affix tier there: <b>${tlabel(B.tierFor(src.ilvl))}</b>. Item find scales the magic, rare and unique weights (base weights ${B.DROP.rarW.join(' / ')}).</div></div>`;
+  const ss = slotShare(); h += `<h2>Slot</h2><div class="card">${table('ov-slot', [{ h: 'Slot', c: s => s }, { h: 'Weight', n: 1, c: s => D.slotW[s] }, { h: 'Chance', n: 1, c: s => pbar(ss[s]) + pct(ss[s]) },
+    { h: 'Bases that can drop here', c: s => Object.entries(baseOdds(s, src.ilvl)).sort((a, b) => b[1] - a[1]).map(([id, p]) => `<span class="chip">${esc(baseName(id))} ${pct(p, 0)}</span>`).join(''), cls: 'wrapcell' }], Object.keys(D.slotW))}</div>`;
+  const kinds = [0, 1, 2, 3], nm = ['Normal', 'Magic', 'Rare', 'Boss'];
+  h += `<h2>Per kill (area level ${S.lvl}, before loot multipliers)</h2><div class="card">${table('ov-kill', [{ h: 'Monster', c: r => nm[r] }, { h: 'Items', n: 1, c: r => (DR.item[r] + DR.extra[r]).toFixed(2), tip: 'item chance + extra' },
+    { h: 'Item ilvl', n: 1, c: r => Math.min(B.MAXLVL, S.lvl + (r ? r > 1 ? 2 : 1 : 0)) }, { h: '+Item find', n: 1, c: r => r === 3 ? '+150%' : r === 2 ? '+60%' : '–' },
+    { h: 'Currency', n: 1, c: r => (DR.cur[r] + (r === 3 ? DR.curExtra[r] : 0)).toFixed(3) }, { h: 'Gold chance', n: 1, c: r => pct(DR.gold[r], 0) }, { h: 'Gold ×', n: 1, c: r => DR.goldMult[r] },
+    { h: 'Lantern orb', n: 1, c: r => pct(DR.orb * (r + 1)) }], kinds)}
+    <div class="note">Minibosses get half the extra items and extra currency. A monster's <code>loot</code> factor and a map's quantity bonus scale the base item and currency chances; a map's rarity bonus adds to item find.</div></div>`;
+  return h; }
+
+// ---------------------------------------------------------- affixes
+function vAffixes() { const src = source(), il = src.ilvl, slot = S.slot, to = tierOdds(il), tmax = B.tierFor(il);
+  const ids = Object.keys(D.affixes).filter(id => { const a = D.affixes[id]; return (!slot || a.slots.includes(slot)) && match(id, affName(id), a.stat, LW.statLine(a.stat, 1), a.group, a.slots.join(' ')); });
+  const m = slot ? mc(il, slot) : null;
+  const rangeAt = (a, t) => { const s = slot && a.slots.includes(slot) ? slot : a.slots[0]; return I.affRange(a, t, s); };
+  const cols = [
+    { h: 'Affix', v: id => affName(id), c: id => `<b>${esc(affName(id))}</b><br><span class="muted">${id}</span>` },
+    { h: 'P/S', v: id => D.affixes[id].kind, c: id => D.affixes[id].kind === 'p' ? 'Prefix' : 'Suffix' },
+    { h: `Roll at ilvl ${il}`, v: id => D.affixes[id].stat, c: id => { const a = D.affixes[id]; return (a.minIlvl || 1) > il ? `<span class="muted">from ilvl ${a.minIlvl}</span>` : esc(LW.statLine(a.stat, [rangeAt(a, Math.max(0, tmax - D.tierW.length + 1))[0], rangeAt(a, a.curve === 'one' ? 0 : tmax)[1]])); }, tip: 'whole range that can roll at this ilvl (all reachable tiers)' },
+    { h: `Best (${tlabel(NT - 1)})`, v: id => rangeAt(D.affixes[id], NT - 1)[1], c: id => { const a = D.affixes[id]; return esc(LW.statLine(a.stat, rangeAt(a, a.curve === 'one' ? 0 : NT - 1))); } },
+    { h: 'Slots', c: id => slotChips(D.affixes[id].slots, D.affixes[id]), cls: 'wrapcell' },
+    { h: 'Weight', n: 1, v: id => D.affixes[id].w, c: id => D.affixes[id].w },
+    { h: 'Min ilvl', n: 1, v: id => D.affixes[id].minIlvl || 1, c: id => D.affixes[id].minIlvl || 1 },
+    { h: 'Group', v: id => D.affixes[id].group, c: id => { const g = D.affixes[id].group; return g === id ? '<span class="muted">own</span>' : esc(g); }, tip: 'one affix per group per item' },
+    { h: 'Curve', v: id => D.affixes[id].curve, c: id => { const a = D.affixes[id]; return `<span class="muted">${a.curve} ×${a.mult}${a.needBase ? ' · needs ' + a.needBase : ''}</span>`; } },
+  ];
+  if (slot) cols.push({ h: 'First-pick share', n: 1, v: id => firstPick(id, slot, il), c: id => { const p = firstPick(id, slot, il); return pbar(p, 50) + pct(p); }, tip: 'chance this affix is chosen when one ' + 'affix of its kind is added to a ' + slot },
+    { h: 'On a magic', n: 1, v: id => (m[1][id] || 0) / m.n, c: id => pct((m[1][id] || 0) / m.n) }, { h: 'On a rare', n: 1, v: id => (m[2][id] || 0) / m.n, c: id => pct((m[2][id] || 0) / m.n) });
+  let h = `<h2>Affixes ${slot ? 'on ' + slot : '(pick a slot for odds)'} · ilvl ${il} · ${ids.length} shown</h2>`;
+  h += `<div class="card"><div class="note">Tier odds at ilvl ${il}: ${to.map(([t, p]) => `<span class="chip">${tlabel(t)} (ilvl ${B.TIERS[t]}+) ${pct(p, 0)}</span>`).join('')}. Each roll is ±${D.rollSpread * 100}% around its tier value. ${slot ? `"On a magic / rare" = share of ${m.n} simulated ${slot} items of that rarity carrying the affix (avg ${(m.cnt[1] / m.n).toFixed(2)} / ${(m.cnt[2] / m.n).toFixed(2)} affixes).` : ''} Click a row for its full tier table.</div>`;
+  h += table('aff', cols, ids, { key: id => id, cls: id => 'click ' + (S.sel === id ? 'sel ' : '') + ((D.affixes[id].minIlvl || 1) > il ? 'off' : ''), sort: slot ? [9, -1] : null }) + '</div>';
+  if (S.sel && D.affixes[S.sel]) h += affDetail(S.sel, il);
+  return h; }
+function affDetail(id, il) { const a = D.affixes[id], tmax = B.tierFor(il), to = Object.fromEntries(tierOdds(il)), tiers = a.curve === 'one' ? [0] : [...Array(NT).keys()].reverse();
+  let h = `<div class="card" id="detail"><h3>${esc(affName(id))} <span class="muted">${id} · ${a.kind === 'p' ? 'prefix' : 'suffix'} · stat <code>${a.stat}</code> · curve ${a.curve} ×${a.mult} · weight ${a.w}${a.minIlvl ? ' · min ilvl ' + a.minIlvl : ''}${a.needBase ? ' · only on bases with ' + a.needBase : ''}</span></h3>`;
+  if (LW.has('statNote.' + a.stat)) h += `<div class="note">${esc(LW.t('statNote.' + a.stat))}</div>`;
+  h += table('affd', [{ h: 'Tier', c: t => a.curve === 'one' ? 'fixed' : tlabel(t) }, { h: 'From ilvl', n: 1, c: t => Math.max(B.TIERS[t], a.minIlvl || 1) }, { h: 'Req lvl', n: 1, c: t => Math.max(reqOfTier(t), Math.ceil((a.minIlvl || 1) * .85)), tip: 'equip level this tier adds (85% of its ilvl)' },
+    { h: `Odds at ilvl ${il}`, n: 1, c: t => a.curve === 'one' ? (il >= (a.minIlvl || 1) ? '100%' : '–') : to[t] ? pct(to[t], 0) : '–' },
+    ...a.slots.map(s => ({ h: s + (a.sm && a.sm[s] ? ' ×' + a.sm[s] : ''), c: t => { const r = I.affRange(a, t, s); return r[0] === r[1] ? r[0] : r[0] + '–' + r[1]; } }))], tiers, { cls: t => t === tmax ? 'sel' : '' });
+  // first-pick share by slot across levels
+  const L = [1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
+  h += `<h3>First-pick share by slot and item level</h3>` + table('affl', [{ h: 'Slot', c: s => s }, ...L.map(l => ({ h: 'ilvl ' + l, n: 1, c: s => { const p = firstPick(id, s, l); return p ? pct(p) : '<span class="muted">–</span>'; } }))], a.slots);
+  return h + '</div>'; }
+
+// ---------------------------------------------------------- bases
+function vBases() { const src = source(), il = src.ilvl, ss = slotShare(), ro = rarOdds(src), nonU = 1 - ro[3];
+  const ids = Object.keys(D.bases).filter(id => { const b = D.bases[id]; return (!S.slot || b.slot === S.slot) && match(id, baseName(id), b.slot, b.type, b.fam, Object.keys(b.imp).join(' ')); });
+  const cols = [{ h: 'Base', v: id => baseName(id), c: id => `<b>${esc(baseName(id))}</b><br><span class="muted">${id}</span>` }, { h: 'Slot', v: id => D.bases[id].slot, c: id => D.bases[id].slot },
+    { h: 'Type', v: id => D.bases[id].type, c: id => esc(D.bases[id].type) + (D.bases[id].fam !== id ? ` <span class="muted">· tier ${D.bases[id].tier}</span>` : '') },
+    { h: 'Level', n: 1, v: id => D.bases[id].lvl, c: id => D.bases[id].lvl, tip: 'base level = earliest ilvl and equip level' },
+    { h: 'Drops at ilvl', v: id => D.bases[id].lvl, c: id => { const b = D.bases[id], e = lastIlvlOfBase(id); return b.lvl + (e >= B.MAXLVL ? '+' : '–' + e); }, tip: 'armour/weapon families only drop their newest two bases (3:1)' },
+    { h: 'Implicit', c: id => Object.entries(I.implicits(id)).map(([k, v]) => esc(LW.statLine(k, v))).join('<br>') || '<span class="muted">–</span>' },
+    { h: `In slot at ilvl ${il}`, n: 1, v: id => baseOdds(D.bases[id].slot, il)[id] || 0, c: id => { const p = baseOdds(D.bases[id].slot, il)[id] || 0; return p ? pbar(p, 50) + pct(p) : '<span class="muted">–</span>'; } },
+    { h: 'Per non-unique item', n: 1, v: id => (baseOdds(D.bases[id].slot, il)[id] || 0) * ss[D.bases[id].slot], c: id => pct((baseOdds(D.bases[id].slot, il)[id] || 0) * ss[D.bases[id].slot] * nonU) }];
+  return `<h2>Bases · ilvl ${il} · ${ids.length} shown</h2><div class="card"><div class="note">Families (weapons, lanterns, armour) drop only their highest base at or below the item level (weight 3) and the one below it (weight 1). Rings and amulets: every unlocked base, equal weight. Implicits are fixed and use the base's own level, not the item level.</div>
+    ${table('bases', cols, ids, { cls: id => D.bases[id].lvl > il || lastIlvlOfBase(id) < il ? 'off' : '' })}</div>`; }
+
+// ---------------------------------------------------------- uniques
+function vUniques() { const src = source(), il = src.ilvl, uo = uqOdds(il), ro = rarOdds(src);
+  const ids = Object.keys(D.uniques).filter(id => { const u = D.uniques[id]; return (!S.slot || D.bases[u.base].slot === S.slot) && match(id, uqName(id), u.base, baseName(u.base), Object.keys(u.mods).join(' ')); });
+  const cols = [{ h: 'Unique', v: id => uqName(id), c: id => `<b class="r3">${esc(uqName(id))}</b><br><span class="muted">${id}</span>` },
+    { h: 'Base', v: id => D.uniques[id].base, c: id => esc(baseName(D.uniques[id].base)) + `<br><span class="muted">${D.bases[D.uniques[id].base].slot}</span>` },
+    { h: 'Level', n: 1, v: id => D.uniques[id].lvl, c: id => D.uniques[id].lvl },
+    { h: 'Mods (roll ranges)', cls: 'wrapcell', c: id => { const u = D.uniques[id]; return Object.entries(I.implicits(u.base)).map(([k, v]) => `<span class="muted">${esc(LW.statLine(k, v))} (implicit)</span>`).concat(Object.entries(u.mods).map(([k, v]) => esc(LW.statLine(k, v)))).join('<br>') + (LW.has('unique.' + id + '.flavor') ? `<br><i class="muted">${esc(LW.t('unique.' + id + '.flavor'))}</i>` : ''); } },
+    { h: 'Band weight', n: 1, v: id => uo[id] || 0, c: id => { const u = D.uniques[id]; if (u.lvl > il) return '<span class="muted">locked</span>'; const d = il - u.lvl; return d <= 18 ? '6' : d <= 36 ? '2' : '1'; }, tip: '6 within 18 levels of the item level, 2 within 36, else 1' },
+    { h: 'Given a unique', n: 1, v: id => uo[id] || 0, c: id => uo[id] ? pbar(uo[id], 50) + pct(uo[id]) : '–' },
+    { h: 'Per item', n: 1, v: id => uo[id] || 0, c: id => uo[id] ? pct(uo[id] * ro[3]) : '–' }, { h: '1 in… items', n: 1, v: id => uo[id] || 0, c: id => uo[id] ? Math.round(1 / (uo[id] * ro[3])).toLocaleString() : '–' }];
+  return `<h2>Uniques · ilvl ${il} · ${ids.length} shown</h2><div class="card"><div class="note">A unique roll (${pct(ro[3])} of items from this source) picks among uniques with level ≤ item level, weighted by how close they are. No slot filter applies to monster drops. Uniques have no affixes; only Divine re-rolls their ranges.</div>
+    ${table('uq', cols, ids, { cls: id => D.uniques[id].lvl > il ? 'off' : '', sort: [5, -1] })}</div>`; }
+
+// ---------------------------------------------------------- currency
+function vCurrency() { const L = S.lvl, co = curOdds(L), DR = B.DROP;
+  const cols = [{ h: 'Currency', v: id => curName(id), c: id => `<b>${esc(curName(id))}</b><br><span class="muted">${id}</span>` }, { h: 'Does', cls: 'wrapcell', c: id => esc(T('cur.' + id + '.desc', '')) },
+    { h: 'Min level', n: 1, v: id => D.currency[id].minLvl, c: id => D.currency[id].minLvl }, { h: 'Weight', n: 1, v: id => D.currency[id].w, c: id => D.currency[id].w },
+    { h: `Share at lvl ${L}`, n: 1, v: id => co[id] || 0, c: id => co[id] ? pbar(co[id], 50) + pct(co[id]) : '<span class="muted">locked</span>' },
+    ...[0, 1, 2, 3].map(r => ({ h: ['Normal', 'Magic', 'Rare', 'Boss'][r] + ' kill', n: 1, v: id => co[id] || 0, c: id => co[id] ? pct(co[id] * (DR.cur[r] + (r === 3 ? DR.curExtra[r] : 0))) : '–', tip: 'expected drops of this currency per kill' })),
+    { h: `Vendor price (lvl ${L})`, n: 1, v: id => I.curPrice(id, L), c: id => I.curPrice(id, L).toLocaleString() + ' g' }, { h: 'Base price', n: 1, v: id => D.currency[id].price, c: id => D.currency[id].price }];
+  return `<h2>Currency · level ${L}</h2><div class="card"><div class="note">Drops pick by weight among currencies with min level ≤ area level. Vendor price = base × (1 + level / 20). The Grafting Loom costs ${I.GRAFT.cur ? curName(I.GRAFT.cur) : '?'} + ${I.GRAFT.goldX}× its price in gold (${(I.curPrice(I.GRAFT.cur, L) * I.GRAFT.goldX).toLocaleString()} g now).</div>
+    ${table('cur', cols, D.curOrder.filter(id => match(id, curName(id), T('cur.' + id + '.desc', ''))))}</div>`; }
+
+// ---------------------------------------------------------- simulator
+let SIM = null;
+function act(a) { if (a === 'sim') runSim(+$('simN').value || 2000); if (a === 'samples') { SIM = SIM || {}; SIM.samples = samples(12); render(); } }
+function genFrom(src, first) { if (src.vendor) { const r = Math.random(); return I.gen({ ilvl: src.ilvl, rar: r < .5 ? 0 : r < .88 ? 1 : 2, slot: S.slot || undefined }); }
+  return I.gen({ ilvl: src.ilvl, mf: src.mf, minRar: first && src.minRar1st != null ? src.minRar1st : src.minRar || 0, slot: S.slot || undefined }); }
+function samples(n) { const src = source(); return [...Array(n)].map((_, i) => genFrom(src, i === 0)); }
+function runSim(N) { const src = source(), r = { N, rar: [0, 0, 0, 0], slot: {}, aff: {}, base: {}, uq: {}, nAff: [0, 0, 0, 0], tiers: {}, best: {} };
+  for (let i = 0; i < N; i++) { const it = genFrom(src, false); r.rar[it.rar]++; r.slot[it.slot] = (r.slot[it.slot] || 0) + 1; r.base[it.base] = (r.base[it.base] || 0) + 1; if (it.uq) r.uq[it.uq] = (r.uq[it.uq] || 0) + 1; r.nAff[it.rar] += it.aff.length;
+    for (const a of it.aff) { r.aff[a.id] = (r.aff[a.id] || 0) + 1; r.tiers[tlabel(a.tier)] = (r.tiers[tlabel(a.tier)] || 0) + 1; } }
+  SIM = Object.assign(SIM || {}, { res: r, key: JSON.stringify([src, S.slot]) }); render(); }
+function itemCard(it) { const L = [`<b class="r${it.rar}">${esc(I.name(it))}</b>`, `<span class="tag">${esc(baseName(it.base))} · ${it.slot} · ilvl ${it.ilvl} · req ${I.req(it)}</span>`];
+  for (const k in it.imp) L.push(`<div class="imp">${esc(LW.statLine(k, it.imp[k]))}</div>`);
+  for (const a of it.aff.slice().sort((x, y) => (x.kind === 'p' ? 0 : 1) - (y.kind === 'p' ? 0 : 1))) { const af = D.affixes[a.id], rg = I.affRange(af, a.tier, it.slot); L.push(`<div class="ln">${esc(LW.statLine(a.stat, a.v))} <span class="tag">${a.kind === 'p' ? 'P' : 'S'} ${af.curve === 'one' ? '' : tlabel(a.tier)} (${rg[0] === rg[1] ? rg[0] : rg[0] + '–' + rg[1]}) ${esc(affName(a.id))}</span></div>`); }
+  if (it.mods) for (const k in it.mods) L.push(`<div class="r3">${esc(LW.statLine(k, it.mods[k]))}</div>`);
+  return `<div class="item">${L.join('')}</div>`; }
+function vSim() { const src = source(); let h = `<h2>Simulator · ${esc(src.label)}${S.slot ? ' · ' + S.slot + ' only' : ''}</h2><div class="card"><div class="row"><label>Items <input type="number" id="simN" value="${SIM && SIM.res ? SIM.res.N : 5000}" step="1000"></label><button class="on" data-act="sim">Roll</button><button data-act="samples">Show 12 samples</button><span class="muted">uses LW.Items.gen with this source's settings</span></div></div>`;
+  if (SIM && SIM.samples) h += `<div class="grid">${SIM.samples.map(itemCard).join('')}</div>`;
+  const r = SIM && SIM.res; if (!r) return h;
+  if (SIM.key !== JSON.stringify([src, S.slot])) h += `<div class="note bad">Settings changed since this roll. Press Roll again.</div>`;
+  const N = r.N, top = (o, n) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n);
+  h += `<div class="card"><div class="kv">${[0, 1, 2, 3].map(i => `<span class="r${i}">${RARN[i]}</span><span>${pbar(r.rar[i] / N, 120)}${pct(r.rar[i] / N)} · ${r.rar[i]}${i === 1 || i === 2 ? ` · avg ${(r.nAff[i] / Math.max(1, r.rar[i])).toFixed(2)} affixes` : ''}</span>`).join('')}</div></div>`;
+  h += `<h3>Affix tiers rolled</h3><div class="card">${Object.entries(r.tiers).sort((a, b) => +a[0].slice(1) - +b[0].slice(1)).map(([t, n]) => `<span class="chip">${t} ${pct(n / Object.values(r.tiers).reduce((s, x) => s + x, 0))}</span>`).join('')}</div>`;
+  h += `<h3>Affixes (per item)</h3><div class="card">${table('sim-aff', [{ h: 'Affix', c: e => esc(affName(e[0])) + ` <span class="muted">${e[0]}</span>` }, { h: 'Items', n: 1, c: e => e[1] }, { h: 'Share', n: 1, c: e => pbar(e[1] / N) + pct(e[1] / N) }], top(r.aff, 200))}</div>`;
+  h += `<h3>Bases</h3><div class="card">${table('sim-base', [{ h: 'Base', c: e => esc(baseName(e[0])) + ` <span class="muted">${e[0]}</span>` }, { h: 'Items', n: 1, c: e => e[1] }, { h: 'Share', n: 1, c: e => pbar(e[1] / N) + pct(e[1] / N) }], top(r.base, 80))}</div>`;
+  if (Object.keys(r.uq).length) h += `<h3>Uniques</h3><div class="card">${table('sim-uq', [{ h: 'Unique', c: e => `<span class="r3">${esc(uqName(e[0]))}</span>` }, { h: 'Items', n: 1, c: e => e[1] }, { h: 'Share', n: 1, c: e => pct(e[1] / N) }], top(r.uq, 80))}</div>`;
+  return h; }
+
+// ---------------------------------------------------------- rules
+function vRules() { const ss = slotShare();
+  return `<h2>Generation rules</h2><div class="card kv">
+  <span>Affix tiers</span><span>${NT} tiers unlock at ilvl ${B.TIERS.join(', ')}. Labels: ${tlabel(NT - 1)} = best, ${tlabel(0)} = worst.</span>
+  <span>Tier pick</span><span>Best reachable tier and up to ${D.tierW.length - 1} below it, weights ${D.tierW.join(' / ')}.</span>
+  <span>Roll value</span><span>curve(tier ilvl) × mult × slot factor × (1 ± ${D.rollSpread}); integers (min 1), except ${Object.keys(D.decCurves).join(', ')} keep one decimal below 10.</span>
+  <span>Affix count</span><span>Magic ${D.affixCount[1].map(([n, w]) => n + ':' + w).join(', ')}; Rare ${D.affixCount[2].map(([n, w]) => n + ':' + w).join(', ')} (weights). Max prefix/suffix by rarity: ${B.MAXAFF.map(m => m.join('/')).join(', ')}.</span>
+  <span>Affix pick</span><span>Prefix or suffix 50/50 among kinds with room; pool = that kind, allowed on the slot, fits the base (needBase), min ilvl met, group not already on the item; weighted by weight.</span>
+  <span>Equip level</span><span>max(base level, unique level, ceil(0.85 × each affix's tier ilvl / min ilvl)), capped at ${B.MAXLVL}.</span>
+  <span>Slot weights</span><span>${Object.entries(D.slotW).map(([s, w]) => `${s} ${w} (${pct(ss[s], 0)})`).join(', ')}</span>
+  <span>Base tiers</span><span>Families unlock tiers 1–6 at ilvl ${D.TIERLVL.join(', ')}.</span>
+  <span>Rarity</span><span>Weights ${B.DROP.rarW.join(' / ')} (normal / magic / rare / unique); magic+ × (1 + item find / 100).</span>
+  <span>Local stats</span><span>Flat and % armour / ward on a base that has that defence fold into the base line (shown under Alt in game).</span>
+  <span>Grafting</span><span>inherit ${I.GRAFT.inherit}, both parents ${I.GRAFT.both}, min ${I.GRAFT.min} affixes, mutate ${I.GRAFT.mutate}, wild ${I.GRAFT.wild}; costs 1 ${curName(I.GRAFT.cur)} + ${I.GRAFT.goldX}× its price in gold.</span>
+  <span>Sell / buy</span><span>Sell = (3 + ilvl) × ${[1, 2.5, 6, 15].join(' / ')} by rarity; buy = sell × 5.</span>
+  </div>`; }
+
+// ---------------------------------------------------------- wiring
+function render() { tabs(); const src = source(); $('srcinfo').textContent = `Item level ${src.ilvl} · ${src.label}${src.mf ? ' · total item find ' + src.mf + '%' : ''}`;
+  $('view').innerHTML = ({ overview: vOverview, affixes: vAffixes, bases: vBases, uniques: vUniques, currency: vCurrency, sim: vSim, rules: vRules }[S.tab] || vOverview)(); }
+for (const s of D.slots) $('slot').insertAdjacentHTML('beforeend', `<option>${s}</option>`);
+const sync = () => { $('lvl').value = $('lvlR').value = S.lvl; $('src').value = S.src; $('mf').value = S.mf; $('slot').value = S.slot; };
+sync();
+const upd = (k, v) => { S[k] = v; save(); sync(); render(); };
+$('lvlR').oninput = e => upd('lvl', +e.target.value); $('lvl').onchange = e => upd('lvl', Math.max(1, Math.min(B.MAXLVL, +e.target.value || 1)));
+$('src').onchange = e => upd('src', e.target.value); $('mf').onchange = e => upd('mf', +e.target.value || 0); $('slot').onchange = e => upd('slot', e.target.value);
+$('q').oninput = e => { S.q = e.target.value; render(); };
+$('theme').onclick = () => { const r = document.documentElement, t = r.dataset.theme === 'light' ? 'dark' : 'light'; r.dataset.theme = t; try { localStorage.setItem('lw.theme', t); } catch (e) { } };
+try { const t = localStorage.getItem('lw.theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) { }
+render();
+</script>
+</body></html>
