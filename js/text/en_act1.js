@@ -18,16 +18,16 @@
     },
     boss: {
       gravewarden: { name: 'The Gravewarden', title: 'Keeper of the Hollow Plots', p2: 'KILLING TIME.' },
-      seneschal: { name: 'Ser Vael', title: 'Seneschal of the Sanguine Halls', p2: 'Im vamping out dude.' },
-      morcant_shade: { name: 'Lord Morcant', title: 'The Crimson Sovereign', p2: 'You\'ll never match my vamp power',
+      seneschal: { name: 'Ser {vael}', title: 'Seneschal of the Sanguine Halls', p2: 'Im vamping out dude.' },
+      morcant_shade: { name: 'Lord {vamplord}', title: 'The Crimson Sovereign', p2: 'You\'ll never match my vamp power',
         p3: 'I am literally immortal.' }
     },
-    npc: { bram: { name: 'Old Bram' }, odile: { name: 'Sister Odile' }, cinder: { name: 'Cinder' }, wren: { name: 'Wren' } },
+    npc: { bram: { name: 'Old {bram}' }, odile: { name: 'Sister {odile}' }, cinder: { name: '{cinder}' }, wren: { name: '{hero}' } },
     dlg: {
       // ---------------- camp
       a1camp_enter: [
         { who: 'cinder', text: 'this is the lanterncamp, they should know a thing or two about curselifting.' },
-        { who: 'wren', text: 'Yeah maybe its the vampire lord' },
+        { who: 'wren', text: 'Yeah maybe its {vamplord.title}' },
         { who: 'cinder', text: 'Good idea.' }
       ],
       bram_a1: [
@@ -38,13 +38,13 @@
         { who: 'bram', text: 'I\'m chilling.' }
       ],
       odile_a1: [
-        { who: 'odile', text: 'You better go kill the vampire lord.' },
+        { who: 'odile', text: 'You better go kill {vamplord.title}.' },
       ],
       odile_a1_teach: [
         { who: 'odile', text: 'Just uh do whatever thats the tutorial' }
       ],
       odile_a1_morcant: [
-        { who: 'wren', text: 'Do you know the vampire lord?' },
+        { who: 'wren', text: 'Do you know {vamplord.title}?' },
         { who: 'odile', text: 'They ressurected him at a ritual site.' },
         { who: 'odile', text: 'That sucks man.' }
       ],
@@ -84,26 +84,26 @@
       a1z4_enter: [
         { who: 'wren', text:'Okay so THIS is the castle'},
         { who: 'cinder', text:'correct'},
-        { who: 'cinder', text:'The vampire lord should be here'}
+        { who: 'cinder', text:'{Vamplord.title} should be here'}
       ],
       a1_sen_intro: [
         { who: 'seneschal', text:'Do you dare distrub my master?'},
-        { who: 'wren', text:'Is your master the vampire lord?'},
+        { who: 'wren', text:'Is your master {vamplord.title}?'},
         { who: 'seneschal', text:'But enough talk, DIE!'}
       ],
       a1_sen_outro: [
         { who: 'seneschal', text:'Shit'},
         { who: 'cinder', text:'Hmmm'},
-        { who: 'wren', text:'Yeah that wasn\'t the vampire lord'}
+        { who: 'wren', text:'Yeah that wasn\'t {vamplord.title}'}
       ],
       a1z4_clear: [
-        { who: 'wren', text:'So where is the vampire lord?'},
+        { who: 'wren', text:'So where is {vamplord.title}?'},
         { who: 'cinder', text:'Lets try this next room.'}
       ],
       // ---------------- boss
       a1boss_enter: [
-        { who: 'cinder', text:'Holy crap, it\'s the vampire lord!!!!'},
-        { who: 'wren', text:'We have to stop the vampire lord!!!'},
+        { who: 'cinder', text:'Holy crap, it\'s {vamplord.title}!!!!'},
+        { who: 'wren', text:'We have to stop {vamplord.title}!!!'},
         { who: 'cinder', text:'True!!!'}
       ],
       a1_boss_intro: [
@@ -115,7 +115,7 @@
         { who: 'wren', text:'What?'}
       ],
       a1_boss_outro: [
-        { who: 'wren', text:'We did it we stopped the vampire lord!'},
+        { who: 'wren', text:'We did it we stopped {vamplord.title}!'},
         { who: 'cinder', text:'Yes! Wait what?'},
         { who: 'morcant_shade', text:'You fools.. it was a hologram...'},
         { who: 'wren', text:'Shit, its a vampire trick'},
@@ -124,7 +124,7 @@
         { who: 'wren', text:'So where is he actually.'},
         { who: 'cinder', text:'Sister Odile would know. She tracks every vamp in the kingdom.'},
         { who: 'cinder', text:'Last I heard the vamps dragged her onto a cruise ship. The Tranquility. Its beached past Whyi.'},
-        { who: 'wren', text:'A cruise ship. Sure. We gotta stop the vampire lord.'}
+        { who: 'wren', text:'A cruise ship. Sure. We gotta stop {vamplord.title}.'}
       ]
     }
   });

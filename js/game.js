@@ -151,7 +151,7 @@
   Gm.respec = () => { const p = G.p, c = Gm.respecCost(); if (p.gold < c) return false; p.gold -= c; const n = Object.keys(p.tree).filter(k => p.tree[k] && k !== LW.TREE.start).length; p.tree = { [LW.TREE.start]: true }; p.treeOrder = []; p.treePts += n; Gm.recalc(); return true; };
 
   // ---------------------------------------------------------- dialogue
-  Gm.say = (id, done) => { const d = id && LW.TEXT.dlg && LW.TEXT.dlg[id]; if (!Array.isArray(d) || !d.length || LW.opts.skipDlg) { done && done(); return; } LW.UI.open('dialog', { lines: d, done }); };
+  Gm.say = (id, done) => { const d = id && LW.TEXT.dlg && LW.TEXT.dlg[id]; if (!Array.isArray(d) || !d.length || LW.opts.skipDlg) { done && done(); return; } LW.UI.open('dialog', { lines: d.map(l => Object.assign({}, l, { text: LW.cast(l.text) })), done }); };   // {cast} tokens -> names (js/cast.js)
   Gm.sayAll = (ids, done) => { ids = ids.filter(Boolean); const next = () => { if (!ids.length) { done && done(); return; } Gm.say(ids.shift(), next); }; next(); };
   Gm.bossWake = e => { const F = G.prog.flags, k = 'intro_' + e.id; if (e.def.intro && !F[k]) { F[k] = 1; Gm.say(e.def.intro); } LW.snd('roar'); };
 

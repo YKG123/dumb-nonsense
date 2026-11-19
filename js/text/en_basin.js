@@ -23,9 +23,9 @@
       burnwater: { name: 'Bloatmonster', title: 'The Thing in the Lake', p2: 'It burns!' },
       lodgemother: { name: 'The Lodgemother', title: 'Blight of the Head Lodge', p2: 'Hssssssk.' },
       liquidator: { name: 'The Liquidator', title: 'Last Man on Shift', p2: 'Busy rn' },
-      thegrasp: { name: 'Xythylin', title: 'Hands of the Outer Darkness', p2: '...!', p3: '...' }
+      thegrasp: { name: '{xythylin}', title: 'Hands of the Outer Darkness', p2: '...!', p3: '...' }
     },
-    npc: { marlo: { name: 'Marlo' } },
+    npc: { marlo: { name: '{marlo}' } },
     dlg: {
       // ---------------- the Basin
       basin_enter: [

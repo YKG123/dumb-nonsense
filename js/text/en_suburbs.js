@@ -5,11 +5,11 @@
     zone: {
       safehouse: { name: 'The Boarded House', sub: 'Knock three times' },
       subdivision: { name: 'Lost Subdivision', sub: 'Every house looks the same' },
-      manor: { name: 'Sascha Manor', sub: 'The staff never left' },
+      manor: { name: '{sascha} Manor', sub: 'The staff never left' },
       crypt: { name: 'Kitty Crypt', sub: 'Nine lives, all used' },
       letters: { name: 'The Letter Factory', sub: 'Proudly making letters since forever' },
       assembly: { name: 'Assembly Line', sub: 'Two lanes, no waiting' },
-      netsu: { name: 'Netsu Networks', sub: 'Your call is important to us' }
+      netsu: { name: '{netsu} Networks', sub: 'Your call is important to us' }
     },
     enemy: {
       streetghoul: { name: 'Street Ghoul' }, skinwalker: { name: 'Skinwalker' }, porchmoth: { name: 'Porchlight Moth' }, nightdog: { name: 'Night Dog' },
@@ -20,10 +20,10 @@
       flameclerk: { name: 'Flame Clerk' }, emberintern: { name: 'Ember Intern' }, firewall: { name: 'Firewall' }, heatsink: { name: 'Heat Sink' }, pyrotech: { name: 'Pyro Tech Support' }
     },
     boss: {
-      headmaid: { name: 'Head Maid Neko-chan', title: 'Catgirl Matriarch', p2: 'Nya~' },
-      sascha: { name: 'Lady Sascha', title: 'Countess of the Kitty Crypt', p2: 'Meow (derogatory)', p3: 'HISSSSSS!' },
+      headmaid: { name: 'Head Maid {neko}', title: 'Catgirl Matriarch', p2: 'Nya~' },
+      sascha: { name: 'Lady {sascha}', title: 'Countess of the Kitty Crypt', p2: 'Meow (derogatory)', p3: 'HISSSSSS!' },
       foreman: { name: 'Man Alphabeticist', title: 'Alphabet', p2: 'QWERTYDVORAK' },
-      netsu: { name: 'Netsu', title: 'Chief Infernal Officer', p2: 'Circle of flame!', p3: 'Im gonna fire you  LOOOOOL get it like fire lmfaoooo' }
+      netsu: { name: '{netsu}', title: 'Chief Infernal Officer', p2: 'Circle of flame!', p3: 'Im gonna fire you  LOOOOOL get it like fire lmfaoooo' }
     },
     dlg: {
       safehouse_enter: [

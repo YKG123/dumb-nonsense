@@ -25,13 +25,13 @@
       rimecore: { name: 'Rime Core' }
     },
     boss: {
-      inquisitor: { name: 'Inquisitor Varn', title: 'Brand of the Red Dawn', p2: 'Im inquisiting out dude!' },
+      inquisitor: { name: 'Inquisitor {varn}', title: 'Brand of the Red Dawn', p2: 'Im inquisiting out dude!' },
       icewyrm: { name: 'The Rime Wyrm', title: 'Every vault has its wyrm', p2: 'Im wyrming out dude!' },
-      yselde: { name: 'Hierophant Yselde', title: 'Voice of the Vampire Cult',
+      yselde: { name: 'Hierophant {yselde}', title: 'Voice of the Vampire Cult',
         p2: 'Vamp it up boys!',
         p3: 'Im blushing vampire red.' }
     },
-    npc: { bram: { name: 'Old Bram' }, odile: { name: 'Sister Odile' } },
+    npc: { bram: { name: 'Old {bram}' }, odile: { name: 'Sister {odile}' } },
     bark: {
       cult: ['Eternal night!', 'No more bedtime!', 'He descends!', 'Kill the witch!', 'Night it up!',
         'Kneel, ember-witch!', 'Yarg!', 'Fresh meat!'],
@@ -40,7 +40,7 @@
     dlg: {
       a2camp_enter: [
         { who: 'cinder', text:'Flutia said north. This is extremely north.'},
-        { who: 'wren', text:'Frostfang. The vampire lord is up here somewhere, with his cult.'},
+        { who: 'wren', text:'Frostfang. {Vamplord.title} is up here somewhere, with his cult.'},
         { who: 'cinder', text:'This act is gonna be cold, ill keep you warm'},
         { who: 'wren', text:'Aww, how sweet'},
         { who: 'cinder', text:':)'}
@@ -51,7 +51,7 @@
       odile_a2: [
         { who: 'odile', text:'Ive never seen snow before'},
         { who: 'odile', text:'This place is cold'},
-        { who: 'odile', text:'Have you killed the vampire lord yet?'},
+        { who: 'odile', text:'Have you killed {vamplord.title} yet?'},
         { who: 'wren', text:'Working on it'},
         { who: 'odile', text:'Gotcha'}
       ],

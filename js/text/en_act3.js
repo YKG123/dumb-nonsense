@@ -30,8 +30,8 @@
     },
     boss: {
       colossus: { name: 'The Geode Colossus', title: 'Heart of the Hollows', p2: 'asdasd.' },
-      magmabrute: { name: 'Slagmaw', title: 'Gatekeeper of the Maw', p2: 'Raaarhg!' },
-      ignarok: { name: 'Ignarok', title: 'The Molten Warden',
+      magmabrute: { name: '{slagmaw}', title: 'Gatekeeper of the Maw', p2: 'Raaarhg!' },
+      ignarok: { name: '{ignarok}', title: 'The Molten Warden',
         p2: 'Welcome to the forge of the world, baby.',
         p3: 'Burn! Burn! Burn!' }
     },
@@ -45,7 +45,7 @@
         { who: 'bram', text:'Yea its still me dude'}
       ],
       odile_a3: [
-        { who: 'odile', text:'Please kill the vampire lord imo'},
+        { who: 'odile', text:'Please kill {vamplord.title} imo'},
         { who: 'wren', text:'Yea working on it'}
       ],
       a3z1_enter: [

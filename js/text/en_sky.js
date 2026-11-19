@@ -8,7 +8,7 @@
       weeping: { name: 'The Weeping Forest', sub: 'TT_TT' },
       ghasthive: { name: 'Ghast Hive', sub: 'A den of misery' },
       skydungeon: { name: 'Great Dungeon in the Sky', sub: 'Lovely view from the cells' },
-      flutia: { name: 'Castle Flutia', sub: 'Residence of the Dark Baron' }
+      flutia: { name: 'Castle {flutia}', sub: 'Residence of the Dark Baron' }
     },
     enemy: {
       harpy: { name: 'Harpy' }, skyray: { name: 'Sky Ray' }, cloudling: { name: 'Cloudling' }, galecaller: { name: 'Gale Caller' },
@@ -20,9 +20,9 @@
     boss: {
       ghastmother: { name: 'The Ghast Mother', title: 'Source of All Weeping', p2: '*cries*', p3: 'you are making me cry btw.' },
       windwarden: { name: 'The Windwarden', title: 'Jailer of the Floating Cells', p2: 'Im jailing out dude.' },
-      baron_flutia: { name: 'Baron Flutia', title: 'Merchant of the Long Night', p2: 'Hey! Get lost!', p3: 'I hate poor people so much its unreal.' }
+      baron_flutia: { name: 'Baron {flutia}', title: 'Merchant of the Long Night', p2: 'Hey! Get lost!', p3: 'I hate poor people so much its unreal.' }
     },
-    npc: { flutia: { name: 'Baron Flutia' } },
+    npc: { flutia: { name: 'Baron {flutia}' } },
     dlg: {
       alphabet_enter: [
         { who: 'wren', text:'Ohhh, so thats what all those letters were for'},
@@ -82,7 +82,7 @@
       flutia_outro: [
         { who: 'flutia', text:'Wait, spare me and ill drop fat loot!'},
         { who: 'wren', text:'Fat loot? I could use someathat.'},
-        { who: 'flutia', text:'I didnt do the curse btw it was the vampire lord and his cult'},
+        { who: 'flutia', text:'I didnt do the curse btw it was {vamplord.title} and his cult'},
         { who: 'flutia', text:'They live in a cold area'},
         { who: 'cinder', text:'I know what hes talking about. Lets go to the north (where its cold)'}
       ],

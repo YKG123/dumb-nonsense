@@ -251,7 +251,7 @@
     open() { this.t = 0; },
     update(dt) { this.t += dt; },
     draw(ctx) { ctx.globalAlpha = Math.min(.9, this.t * .5); ctx.fillStyle = '#07040a'; ctx.fillRect(0, 0, W, VH); ctx.globalAlpha = 1;
-      const E = LW.TEXT.ending || { lines: [] }; LW.txs(LW.t('ui.end.title'), W / 2, 20, U.goldHi, 2, 1);
+      const E0 = LW.TEXT.ending || { lines: [] }, E = { lines: LW.cast(E0.lines || []), credits: LW.cast(E0.credits) }; LW.txs(LW.t('ui.end.title'), W / 2, 20, U.goldHi, 2, 1);
       E.lines.forEach((l, i) => { const a = LW.clamp(this.t - 1 - i * 1.2, 0, 1); if (a <= 0) return; ctx.globalAlpha = a; LW.wrap(l, 90).forEach((s, j) => LW.txs(s, W / 2, 44 + i * 18 + j * 7, U.text, 1, 1)); ctx.globalAlpha = 1; });
       const done = this.t > 2 + E.lines.length * 1.2; if (!done) { if (M.click[0] || LW.pressed.Enter) this.t = 99; return; }
       if (E.credits) LW.wrap(E.credits, 90).forEach((s, j) => LW.txs(s, W / 2, 200 + j * 7, U.dim, 1, 1));

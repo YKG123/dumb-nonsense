@@ -32,6 +32,7 @@ const load = f => { const p = path.join(root, f); if (!fs.existsSync(p)) return 
 
 const ls = d => fs.readdirSync(path.join(root, d)).filter(f => f.endsWith('.js')).sort();
 for (const f of ls('js/text')) load('js/text/' + f);
+load('js/cast.js');   // LW.cast: {character} tokens -> names (js/text/en_cast.js)
 load('js/data/balance.js');
 for (const f of ls('js/data')) if (f !== 'balance.js') load('js/data/' + f);
 load('js/art/paint.js');
@@ -42,7 +43,10 @@ const missingThemeFiles = [1, 2, 3, 4].filter(n => !fs.existsSync(path.join(root
 const TX = LW.TEXT, E = LW.ENEMIES || {}, B = LW.BOSSES || {}, Z = LW.ZONES || {}, DLG = TX.dlg || {};
 const has = k => { let o = TX; for (const p of k.split('.')) o = o && o[p]; return o !== undefined && o !== null; };
 const FONTOK = /^[A-Za-z0-9 .!:\-+/%',()?<>=*"[\]_#;&\n{}]*$/;
-const glyphs = (s, where) => { if (typeof s === 'string' && !FONTOK.test(s)) warn(`${where}: characters outside the pixel font: ${JSON.stringify(s.replace(/[A-Za-z0-9 .!:\-+/%',()?<>=*"[\]_#;&\n{}]/g, ''))}`); };
+// cast tokens: {key} / {key.field} must resolve (LW.cast leaves unknown ones as-is, so a typo would show up in game)
+const CASTOK = /\{([A-Za-z_]\w*)(?:\.([A-Za-z_]\w*))?\}/g;
+const castCheck = (s, where) => { if (typeof s !== 'string' || !LW.cast) return s; for (const m of s.matchAll(CASTOK)) { if (LW.cast(m[0]) === m[0]) err(`${where}: unknown cast token ${m[0]} (add it to js/text/en_cast.js)`); } return LW.cast(s); };
+const glyphs = (s, where) => { if (typeof s === 'string') s = LW.cast ? LW.cast(s) : s; if (typeof s === 'string' && !FONTOK.test(s)) warn(`${where}: characters outside the pixel font: ${JSON.stringify(s.replace(/[A-Za-z0-9 .!:\-+/%',()?<>=*"[\]_#;&\n{}]/g, ''))}`); };
 const usedDlg = new Set(), dlgRef = (id, where) => { if (!id) return; usedDlg.add(id); if (!Array.isArray(DLG[id])) err(`${where}: dialogue '${id}' missing`); };
 const spawnRef = (id, where) => { if (!E[id] && !B[id]) err(`${where}: unknown enemy id '${id}'`); };
 const sprRef = (id, where) => { if (!SPR[id]) err(`${where}: sprite '${id}' not registered`); };
@@ -100,10 +104,11 @@ for (const a in acts) { const camp = acts[a].find(i => Z[i].layout.type === 'cam
 // ---------------------------------------------------------------- dialogue
 const WHO = new Set(['wren', 'cinder', ...npcIds, ...Object.keys(B), 'morcant', 'flutia']);
 for (const id in DLG) { const d = DLG[id]; if (!Array.isArray(d)) { err(`dlg ${id}: not an array`); continue; }
-  d.forEach((l, i) => { if (!l || !l.text) err(`dlg ${id}[${i}]: no text`); else { glyphs(l.text, `dlg ${id}[${i}]`); if (l.text.length > 170) warn(`dlg ${id}[${i}]: ${l.text.length} chars`); } if (!WHO.has(l.who)) err(`dlg ${id}[${i}]: unknown speaker '${l.who}'`); });
+  d.forEach((l, i) => { if (!l || !l.text) err(`dlg ${id}[${i}]: no text`); else { const tx = castCheck(l.text, `dlg ${id}[${i}]`); glyphs(tx, `dlg ${id}[${i}]`); if (tx.length > 170) warn(`dlg ${id}[${i}]: ${l.text.length} chars`); } if (!WHO.has(l.who)) err(`dlg ${id}[${i}]: unknown speaker '${l.who}'`); });
   if (!usedDlg.has(id) && ![...usedDlg].some(u => id.startsWith(u + '_'))) warn(`dlg ${id}: never referenced by data`); }
 for (const k of ['enemy', 'boss', 'zone']) for (const id in TX[k] || {}) if (!(k === 'enemy' ? E : k === 'boss' ? B : Z)[id]) warn(`text ${k}.${id}: no such data id`);
-for (const k of ['enemy', 'boss', 'zone', 'npc']) for (const id in TX[k] || {}) for (const f in TX[k][id]) glyphs(TX[k][id][f], `${k}.${id}.${f}`);
+for (const k of ['enemy', 'boss', 'zone', 'npc']) for (const id in TX[k] || {}) for (const f in TX[k][id]) { castCheck(TX[k][id][f], `${k}.${id}.${f}`); glyphs(TX[k][id][f], `${k}.${id}.${f}`); }
+for (const id in TX.speaker || {}) castCheck(TX.speaker[id], `speaker.${id}`);
 if (!TX.ending || !Array.isArray(TX.ending.lines)) err('text ending.lines missing');
 // player / world sprites the engine needs
 for (const s of ['witch_front', 'witch_back', 'witch_staff', 'witch_portrait', 'prop_portal', 'prop_campfire', 'prop_chest', 'prop_chest_open', 'prop_urn', 'prop_crate', 'prop_tent']) sprRef(s, 'engine');

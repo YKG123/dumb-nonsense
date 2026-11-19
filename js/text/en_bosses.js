@@ -6,8 +6,8 @@ LW.addText({
     dark: 'LIGHTS OUT', quartet: 'FOUR OF A KIND!', vessel: 'VESSEL SHATTERED!', lives: '{n} LIVES LEFT',
   },
   enemy: {
-    grasp_hand: { name: 'Hand of Xythylin' },
-    vael_double: { name: 'Ser Vael' },
+    grasp_hand: { name: 'Hand of {xythylin}' },
+    vael_double: { name: 'Ser {vael}' },
     ghast_egg: { name: 'Weeping Egg' },
   },
   boss: { yselde: { cong: 'She lives in the anointed one. Kill the glowing deacon!' } },

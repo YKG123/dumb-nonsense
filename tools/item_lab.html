@@ -72,7 +72,7 @@ LW.statLine = (k, v) => { if (k.startsWith('ks_')) return LW.t('stat.' + k); let
   tpl = tpl.replace(/\{v\}% (\w+)/, (m, w) => fl[w] ? '{a}% ' + (neg ? fl[w] : w) : m);
   return tpl.replace(/\{(\w+)\}/g, (m, n) => n === 'v' ? sgn : n === 'a' ? abs : m); };
 </script>
-<script src="../js/text/en.js"></script><script src="../js/text/en_items.js"></script>
+<script src="../js/text/en.js"></script><script src="../js/text/en_cast.js"></script><script src="../js/cast.js"></script><script src="../js/text/en_items.js"></script>
 <script src="../js/data/balance.js"></script><script src="../js/data/items.js"></script><script src="../js/items.js"></script>
 <script>
 'use strict';

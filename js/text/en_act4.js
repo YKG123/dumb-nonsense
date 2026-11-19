@@ -21,8 +21,8 @@
       amalgam: { name: 'The Amalgam', title: 'Gross Abomination', p2: 'WERDHHDSAAAAFDASDSDVNgh' },
       overseer: { name: 'Overseer', title: 'Root Orchestrator', p2: 'This incident will be reported.' },
       bloom: { name: 'The Ocululous', title: 'Psychic Watcher', p2: 'BEHOLD' },
-      azgoroth: { name: 'Azgoroth', title: 'The Dreaming King', p2: 'You will know me.', p3: 'I AWAKEN' },
-      morcant_ascendant: { name: 'Morcant, Vampire Lord', title: 'Eternal Night Vampire Lord Ascendant',
+      azgoroth: { name: '{azgoroth}', title: 'The Dreaming King', p2: 'You will know me.', p3: 'I AWAKEN' },
+      morcant_ascendant: { name: '{vamplord}, {vamplord.rank}', title: 'Eternal Night {vamplord.rank} Ascendant',
         p2: 'Let it be NIGHT',
         p3: 'I\'m vamping out, dude!!',
         p4: 'Nightmare prevails!' },
@@ -51,7 +51,7 @@
         { who: 'bram', text: 'Mate, this place smells insane.' },
       ],
       odile_a4: [
-        { who: 'odile', text: 'Have you killed the vampire lord yet? I\'ve been asking you to do that for like 4 acts now.' }
+        { who: 'odile', text: 'Have you killed {vamplord.title} yet? I\'ve been asking you to do that for like 4 acts now.' }
       ],
       // ---- the Flesh Pits
       a4z1_enter: [
@@ -115,12 +115,12 @@
       // ---- Azgoroth
       a4boss1_enter: [
         { who: 'cinder', text:'Its him'},
-        { who: 'wren', text:'The vampire lord?'},
+        { who: 'wren', text:'{Vamplord.title}?'},
         { who: 'cinder', text:'No I dont know who this is actually but lets stop him.'},
       ],
       azgoroth_intro: [
         { who: 'azgoroth', text:'IM THE BOSS'},
-        { who: 'wren', text:'This isnt the vampire lord, who is this guy?'},
+        { who: 'wren', text:'This isnt {vamplord.title}, who is this guy?'},
         { who: 'azgoroth', text:'IM AZGOROTH'},
         { who: 'cinder', text:'Okay...'},
       ],
@@ -130,13 +130,13 @@
         { who: 'wren', text:'HOLY CRAP thats the vamp we gotta get him'},
         { who: 'morcant', text:'Im literally immportal HAHAHAAHAHA'},
         { who: 'morcant', text:'HAHAHAHAAAA'},
-        { who: 'cinder', text:'We gotta stop the vampire lord'},
+        { who: 'cinder', text:'We gotta stop {vamplord.title}'},
         { who: 'morcant', text:'ETERNAL NIGHT BITCHES'},
         { who: 'wren', text:'Ill handle this.'},
       ],
       // ---- Morcant Ascendant
       a4boss2_enter: [
-        { who: 'cinder', text:'We have to stop the vampire lord'},
+        { who: 'cinder', text:'We have to stop {vamplord.title}'},
         { who: 'wren', text:'True, hes in this room'},
       ],
       morcant2_intro: [

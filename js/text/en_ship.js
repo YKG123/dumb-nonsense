@@ -24,7 +24,7 @@
     boss: {
       mannequeen: { name: 'The Mannequeen', title: 'Window Display of the Damned', p2: 'Hahahaha!' },
       chiefeng: { name: 'Chief Engineer', title: 'Keeper of the Boilers', p2: 'Steam it up!.' },
-      odile_thrall: { name: 'Sister Odile', title: 'Oracle of the Long Night', p2: 'Yoooo.', p3: 'Yearrrghhhhh.' }
+      odile_thrall: { name: 'Sister {odile}', title: 'Oracle of the Long Night', p2: 'Yoooo.', p3: 'Yearrrghhhhh.' }
     },
     dlg: {
       // ---------------- camp
@@ -97,7 +97,7 @@
         { who: 'odile', text:''}
       ],
       sundeck_clear: [
-        { who: 'odile', text:'Im sorry for siding with the vampire lord'},
+        { who: 'odile', text:'Im sorry for siding with {vamplord.title}'},
         { who: 'odile', text:'I just thought im blind anyways so what difference did eternal night make?'},
         { who: 'odile', text:'Ill be on your side from now on trust'}
       ]
