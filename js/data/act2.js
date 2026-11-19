@@ -43,52 +43,56 @@
 
   // ------------------------------------------------------------ minibosses
   // Inquisitor Varn (lvl 16): teaches "step out of the brand" - slow, heavy, burning ground, calls zealots.
-  B.inquisitor = { act: 2, boss: true, mini: true, spr: 'inquisitor', hp: .32, dmg: 1, sp: 1.8, r: .55, elem: 'fire', res: { fire: 40, cold: -15 },
+  B.inquisitor = { act: 2, boss: true, idle: 'flicker', mini: true, spr: 'inquisitor', hp: .32, dmg: 1, sp: 1.8, r: .55, elem: 'fire', res: { fire: 40, cold: -15 },
     intro: 'a2_inq_intro', outro: 'a2_inq_outro', light: ['#ff8a40', 30, .5], blood: BLOOD,
     phases: [
       { at: 1, sp: 1.8, moves: [
-        { use: 'slam', w: 3, cd: 2.4, at: 'player', r: 1.6, delay: .85, mult: 2, elem: 'fire' },
-        { use: 'volley', w: 3, cd: 2, n: 5, spread: .6, speed: 6, mult: .7, elem: 'fire' },
-        { use: 'charge', w: 2, cd: 2.6, windup: .8, speed: 11, mult: 1.6, trail: { elem: 'fire', dur: 2.5, mult: .4 } } ] },
+        { use: 'brand', w: 3, cd: 2.6, follow: 2.2, lock: .6, r: 2, mult: 2.2, elem: 'fire' },
+        { use: 'slam', w: 2, cd: 2.4, at: 'player', r: 1.6, delay: .85, mult: 2, elem: 'fire' },
+        { use: 'volley', w: 2, cd: 2, n: 5, spread: .6, speed: 6, mult: .7, elem: 'fire' },
+        { use: 'charge', w: 1, cd: 2.6, windup: .8, speed: 11, mult: 1.6, trail: { elem: 'fire', dur: 2.5, mult: .4 } } ] },
       { at: .5, say: 'boss.inquisitor.p2', sp: 2.1, moves: [
-        { use: 'slam', w: 3, cd: 2, at: 'self', r: 2.4, delay: .9, mult: 2.4, elem: 'fire', shock: 1 },
-        { use: 'pools', w: 2, cd: 2.2, n: 4, r: 1.2, dur: 5, mult: .5, elem: 'fire', at: 'player' },
-        { use: 'summon', w: 2, cd: 2.5, id: 'zealot', n: 3, max: 5 },
-        { use: 'volley', w: 3, cd: 1.7, n: 7, spread: .8, speed: 6.5, mult: .7, elem: 'fire', bursts: 2, gap: .3 },
-        { use: 'charge', w: 2, cd: 2.2, windup: .7, speed: 12, mult: 1.7, trail: { elem: 'fire', dur: 3, mult: .4 } } ] } ] };
+        { use: 'brand', w: 3, cd: 2.6, n: 2, gap: 1, follow: 2, lock: .55, r: 2, mult: 2.3, elem: 'fire', pool: { dur: 4, mult: .45 } },
+        { use: 'slam', w: 2, cd: 2, at: 'self', r: 2.4, delay: .9, mult: 2.4, elem: 'fire', shock: 1 },
+        { use: 'summon', w: 1, cd: 2.5, id: 'zealot', n: 3, max: 5 },
+        { use: 'volley', w: 2, cd: 1.7, n: 7, spread: .8, speed: 6.5, mult: .7, elem: 'fire', bursts: 2, gap: .3 },
+        { use: 'charge', w: 1, cd: 2.2, windup: .7, speed: 12, mult: 1.7, trail: { elem: 'fire', dur: 3, mult: .4 } } ] } ] };
 
   // The Rime Wyrm (lvl 18): teaches "blink through the nova" before Yselde asks it for real.
-  B.icewyrm = { act: 2, boss: true, mini: true, spr: 'icewyrm', hp: .36, dmg: 1, sp: 1.6, r: .7, elem: 'cold', res: { cold: 75, fire: -25 },
+  B.icewyrm = { act: 2, boss: true, idle: 'sway', mini: true, spr: 'icewyrm', hp: .36, dmg: 1, sp: 1.6, r: .7, elem: 'cold', res: { cold: 75, fire: -25 },
     intro: 'a2_wyrm_intro', outro: 'a2_wyrm_outro', light: ['#8fd8f8', 30, .4], blood: SHARD,
     phases: [
       { at: 1, sp: 1.6, moves: [
-        { use: 'volley', w: 3, cd: 2, n: 7, spread: .9, speed: 6, mult: .7, elem: 'cold' },
+        { use: 'burrow', w: 3, cd: 2.6, dur: 1.8, speed: 4.6, r: 2, delay: .75, mult: 2, elem: 'cold', ring: 10, ringMult: .6 },
+        { use: 'volley', w: 2, cd: 2, n: 7, spread: .9, speed: 6, mult: .7, elem: 'cold' },
         { use: 'nova', w: 2, cd: 2.8, speed: 4.5, width: .8, mult: 1.6, elem: 'cold' },
-        { use: 'rain', w: 2, cd: 2.6, n: 6, r: 1.1, delay: .9, spreadR: 4, dur: 1.5, mult: 1.5, elem: 'cold', track: true } ] },
+        { use: 'rain', w: 1, cd: 2.6, n: 6, r: 1.1, delay: .9, spreadR: 4, dur: 1.5, mult: 1.5, elem: 'cold', track: true } ] },
       { at: .5, say: 'boss.icewyrm.p2', sp: 2, moves: [
-        { use: 'charge', w: 3, cd: 2.2, windup: .75, speed: 13, mult: 1.8, trail: { elem: 'cold', dur: 3, mult: .4 } },
-        { use: 'nova', w: 3, cd: 2.6, speed: 5, width: .8, mult: 1.6, elem: 'cold', n: 2, gap: .7 },
-        { use: 'beam', w: 2, cd: 3, beams: 1, len: 9, dur: 2.5, rotSpeed: .9, windup: .9, mult: 1.6, elem: 'cold' },
-        { use: 'summon', w: 1, cd: 2, id: 'frostsprite', n: 4, max: 8 },
-        { use: 'rain', w: 2, cd: 2.4, n: 9, r: 1.1, delay: .85, spreadR: 5, dur: 2, mult: 1.5, elem: 'cold', track: true } ] } ] };
+        { use: 'burrow', w: 3, cd: 2.4, dur: 1.6, speed: 5.2, r: 2.2, delay: .7, mult: 2.2, elem: 'cold', ring: 14, ringMult: .6 },
+        { use: 'charge', w: 2, cd: 2.2, windup: .75, speed: 13, mult: 1.8, trail: { elem: 'cold', dur: 3, mult: .4 } },
+        { use: 'nova', w: 2, cd: 2.6, speed: 5, width: .8, mult: 1.6, elem: 'cold', n: 2, gap: .7 },
+        { use: 'beam', w: 1, cd: 3, beams: 1, len: 9, dur: 2.5, rotSpeed: .9, windup: .9, mult: 1.6, elem: 'cold' },
+        { use: 'summon', w: 1, cd: 2, id: 'frostsprite', n: 4, max: 8 } ] } ] };
 
   // ------------------------------------------------------------ act boss: Hierophant Yselde (lvl 20)
   // P1 Sermon: fans + icicle rain + single nova -> keep moving.  P2 Ritual: adds, double novas, pools, shield -> blink through.
   // P3 Red Dawn: sweeping blood beam, walls, triple novas, enrage -> everything at once, always with a gap.
-  B.yselde = { act: 2, boss: true, mini: false, spr: 'boss_yselde', hp: 1, dmg: 1, sp: 1.9, r: .65, elem: 'cold', res: { cold: 50, shadow: 25, fire: -10 },
+  B.yselde = { act: 2, boss: true, idle: 'float', mini: false, spr: 'boss_yselde', hp: 1, dmg: 1, sp: 1.9, r: .65, elem: 'cold', res: { cold: 50, shadow: 25, fire: -10 },
     intro: 'a2_boss_intro', outro: 'a2_boss_outro', light: ['#ff4838', 44, .5], blood: BLOOD,
     phases: [
-      { at: 1, sp: 1.9, moves: [
-        { use: 'volley', w: 4, cd: 1.9, n: 5, spread: .55, speed: 6, mult: .7, elem: 'cold' },
-        { use: 'rain', w: 3, cd: 2.6, n: 8, r: 1.1, delay: .9, spreadR: 4.5, dur: 2, mult: 1.6, elem: 'cold', track: true },
-        { use: 'nova', w: 3, cd: 2.8, speed: 4.5, width: .8, mult: 1.8, elem: 'cold' },
-        { use: 'summon', w: 1, cd: 2, id: 'acolyte', n: 3, max: 5 },
-        { use: 'teleport', w: 1, cd: 1.6, to: 'far', then: { use: 'ring', n: 12, speed: 4.5, mult: .7, elem: 'cold' } } ] },
+      // P1 THE CONGREGATION: she preaches from the back, shielded; her deacons flood the hall. One is ANOINTED (golden halo + pillar of light) and carries
+      // her life: hurt it and you hurt her; kill it and a piece of her shatters, then the blessing hops to another. (Deacons of the Deep.)
+      { at: 1, sp: 0, moves: [
+        { use: 'congregation', w: 0, once: true, ids: [['acolyte', 4], ['chanter', 1]], n: 10, min: 8, max: 14, batch: 3, every: 2.4, hpMult: .7, vessel: .05, shatter: .03, splash: .1, wait: 1.3 },
+        { use: 'sermon', w: 3, cd: 3.4, speed: 3.2, mult: .45, elem: 'cold', max: 12 },
+        { use: 'rain', w: 2, cd: 2.8, n: 8, r: 1.1, delay: .9, spreadR: 4.5, dur: 2, mult: 1.5, elem: 'cold', track: true },
+        { use: 'nova', w: 1, cd: 3, speed: 4.5, width: .8, mult: 1.6, elem: 'cold' } ] },
+      // P2 she steps down from the pulpit herself
       { at: .66, say: 'boss.yselde.p2', sp: 2.1, moves: [
         { use: 'shield', w: 1, cd: 3, dur: 8, summon: { id: 'chanter', n: 2 } },
         { use: 'nova', w: 4, cd: 2.8, speed: 5, width: .8, mult: 1.8, elem: 'cold', n: 2, gap: .7 },
         { use: 'rain', w: 3, cd: 2.4, n: 12, r: 1.1, delay: .85, spreadR: 5.5, dur: 2.5, mult: 1.6, elem: 'cold', track: true },
-        { use: 'pools', w: 2, cd: 2, n: 4, r: 1.3, dur: 6, mult: .5, elem: 'shadow', at: 'player' },
+        { use: 'sermon', w: 2, cd: 3.2, speed: 3.4, mult: .45, elem: 'cold', max: 10 },
         { use: 'orbs', w: 2, cd: 2.2, n: 3, speed: 2.6, life: 6, mult: 1.2, elem: 'shadow' },
         { use: 'spiral', w: 2, cd: 3, arms: 3, rate: 7, speed: 4.5, dur: 3, mult: .6, elem: 'cold' },
         { use: 'summon', w: 2, cd: 2, id: 'zealot', n: 2, max: 6 },
@@ -100,7 +104,7 @@
         { use: 'wall', w: 3, cd: 3, gapW: 2.5, speed: 4, mult: 2.2, elem: 'shadow', dir: 'aim' },
         { use: 'rain', w: 3, cd: 2.2, n: 16, r: 1.1, delay: .8, spreadR: 6.5, dur: 3, mult: 1.7, elem: 'cold', track: true },
         { use: 'teleport', w: 3, cd: 1.6, to: 'center', then: { use: 'beam', beams: 2, len: 14, dur: 4.5, rotSpeed: .6, windup: 1.1, mult: 2.2, elem: 'shadow' } },
-        { use: 'ring', w: 2, cd: 2, n: 16, speed: 4.5, mult: .7, elem: 'cold', rings: 3, gap: .5, twist: .2 },
+        { use: 'sermon', w: 2, cd: 3, speed: 3.6, mult: .45, elem: 'shadow', max: 10 },
         { use: 'summon', w: 2, cd: 2, id: 'bannerman', n: 1, max: 4 },
         { use: 'slam', w: 2, cd: 2.4, at: 'player', r: 2.2, delay: .8, mult: 2.6, elem: 'shadow', shock: 2 } ] } ] };
 

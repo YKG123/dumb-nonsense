@@ -64,70 +64,87 @@
 
   // ---------------------------------------------------------------- bosses
   // Head Maid Pellucia (lvl 33, manor miniboss): spotless and furious. Sweeps (walls of suds), thrown silverware, more maids.
-  B.headmaid = { act: 4, boss: true, mini: true, spr: 'headmaid', hp: .32, dmg: 1, sp: 2.3, r: .6, elem: 'phys', res: { shadow: 30 },
+  B.headmaid = { act: 4, boss: true, idle: 'sway', mini: true, spr: 'headmaid', hp: .32, dmg: 1, sp: 2.3, r: .6, elem: 'phys', res: { shadow: 30 },
     intro: 'maid_intro', outro: 'maid_outro',
     phases: [
       { at: 1, sp: 2.3, moves: [
         { use: 'volley', w: 3, cd: 2, n: 5, spread: .7, speed: 7, mult: .7, elem: 'phys' },
-        { use: 'charge', w: 2, cd: 2.4, windup: .7, speed: 12, mult: 1.9 },
+        { use: 'whirl', w: 2, cd: 2.4, dur: 2, speed: 2.8, r: 1.4, mult: .7, spit: .5, spitMult: .55 },
+        { use: 'charge', w: 1, cd: 2.4, windup: .7, speed: 12, mult: 1.9 },
         { use: 'summon', w: 1, cd: 3, id: 'catmaid', n: 2, max: 4 } ] },
       { at: .5, say: 'boss.headmaid.p2', sp: 2.6, moves: [
+        { use: 'whirl', w: 3, cd: 2.2, dur: 2.6, speed: 3.2, r: 1.5, mult: .75, spit: .35, spitMult: .55 },
         { use: 'wall', w: 2, cd: 3, gapW: 3, speed: 4.2, mult: 2.1, elem: 'cold', dir: 'aim' },
         { use: 'volley', w: 2, cd: 1.8, n: 7, spread: .9, speed: 7, mult: .7, elem: 'phys', bursts: 2, gap: .3 },
-        { use: 'summon', w: 2, cd: 2.6, id: 'dustbunny', n: 3, max: 5 } ] } ] };
+        { use: 'summon', w: 1, cd: 2.6, id: 'dustbunny', n: 3, max: 5 } ] } ] };
 
   // Lady Sascha (lvl 35, boss, Kitty Crypt): the manor's mistress, a vampire countess gone feral. Pounces, nine lives, a ring of ferals.
-  B.sascha = { act: 4, boss: true, mini: false, spr: 'boss_sascha', hp: .9, dmg: 1, sp: 2.4, r: .6, elem: 'shadow', res: { shadow: 40, fire: -15 },
+  B.sascha = { act: 4, boss: true, idle: 'breathe', laugh: { snd: 'hiss', p: .18 }, mini: false, spr: 'boss_sascha', hp: .9, dmg: 1, sp: 2.4, r: .6, elem: 'shadow', res: { shadow: 40, fire: -15 },
     intro: 'sascha_intro', outro: 'sascha_outro',
     phases: [
       { at: 1, sp: 2.4, moves: [
-        { use: 'charge', w: 3, cd: 2.2, windup: .7, speed: 13, mult: 2 },
+        { use: 'pounce', w: 3, cd: 2.4, n: 3, windup: .5, air: .55, r: 1.6, mult: 1.9, elem: 'shadow' },
         { use: 'volley', w: 2, cd: 2, n: 5, spread: .6, speed: 6.5, mult: .7, elem: 'shadow' },
-        { use: 'summon', w: 2, cd: 2.6, id: 'feral', n: 4, max: 8 } ] },
+        { use: 'summon', w: 2, cd: 2.6, id: 'feral', n: 4, max: 8 },
+        { use: 'charge', w: 1, cd: 2.2, windup: .7, speed: 13, mult: 2 } ] },
+      // nine lives: at each phase she drops dead... and gets back up
       { at: .66, say: 'boss.sascha.p2', sp: 2.7, moves: [
-        { use: 'teleport', w: 3, cd: 2, to: 'near', then: { use: 'slam', at: 'self', r: 2.4, delay: .8, mult: 2.3, elem: 'shadow' } },
-        { use: 'ring', w: 2, cd: 2.4, n: 14, speed: 4.6, mult: .7, elem: 'shadow', rings: 2, gap: .6, twist: .25 },
-        { use: 'charge', w: 2, cd: 2, windup: .65, speed: 14, mult: 2.1, trail: { elem: 'shadow', dur: 3, mult: .5 } },
+        { use: 'ninelives', w: 0, once: true, dur: 2, id: 'cryptcat', n: 2 },
+        { use: 'pounce', w: 3, cd: 2.2, n: 3, windup: .45, air: .5, r: 1.8, mult: 2, elem: 'shadow' },
+        { use: 'batform', w: 2, cd: 2.2, to: 'behind', n: 9, mult: .5, then: { use: 'slam', at: 'self', r: 2.4, delay: .7, mult: 2.3, elem: 'shadow' } },
+        { use: 'drain', w: 1, cd: 3, windup: .6, dur: 2.5, len: 6.5, mult: 1.2, heal: .003 },
+        { use: 'ring', w: 1, cd: 2.4, n: 14, speed: 4.6, mult: .7, elem: 'shadow', rings: 2, gap: .6, twist: .25 },
         { use: 'summon', w: 1, cd: 2.6, id: 'cryptcat', n: 2, max: 4 } ] },
       { at: .33, say: 'boss.sascha.p3', sp: 3, moves: [
+        { use: 'ninelives', w: 0, once: true, dur: 1.8, id: 'feral', n: 4 },
         { use: 'enrage', w: 0, once: true, sp: 1.15, cdMult: .85, dmgMult: 1.1 },
-        { use: 'rain', w: 2, cd: 2.8, n: 8, r: 1.3, delay: 1, spreadR: 5, dur: 2, mult: 1.6, elem: 'shadow', track: true },
+        { use: 'pounce', w: 3, cd: 2, n: 4, windup: .4, air: .5, r: 1.8, mult: 2.1, elem: 'shadow', shock: 1 },
         { use: 'nova', w: 2, cd: 2.6, speed: 5.2, width: .8, mult: 2, elem: 'shadow', n: 2, gap: .9 },
-        { use: 'charge', w: 3, cd: 1.8, windup: .6, speed: 14, mult: 2.1 },
+        { use: 'batform', w: 2, cd: 2, to: 'far', n: 10, mult: .5, then: { use: 'volley', n: 7, spread: .9, speed: 7, mult: .7, elem: 'shadow', bursts: 2, gap: .3 } },
+        { use: 'rain', w: 1, cd: 2.8, n: 8, r: 1.3, delay: 1, spreadR: 5, dur: 2, mult: 1.6, elem: 'shadow', track: true },
         { use: 'summon', w: 1, cd: 2.4, id: 'feral', n: 5, max: 10 } ] } ] };
 
   // The Foreman (lvl 38, assembly-line miniboss): a press with a hard hat. Stamps the floor in lines.
-  B.foreman = { act: 4, boss: true, mini: true, spr: 'foreman', hp: .34, dmg: 1, sp: 1.6, r: .65, elem: 'phys', res: { cold: 25, light: -20 },
+  B.foreman = { act: 4, boss: true, idle: 'jitter', mini: true, spr: 'foreman', hp: .34, dmg: 1, sp: 1.6, r: .65, elem: 'phys', res: { cold: 25, light: -20 },
     intro: 'foreman_intro', outro: 'foreman_outro',
     phases: [
       { at: 1, sp: 1.6, moves: [
-        { use: 'slam', w: 3, cd: 2.4, at: 'self', r: 2.5, delay: .9, mult: 2.2, elem: 'phys', shock: 1 },
-        { use: 'wall', w: 2, cd: 3.2, gapW: 3, speed: 3.8, mult: 2, elem: 'phys', dir: 'aim' },
+        { use: 'typewriter', w: 3, cd: 2.8, rows: 2, cols: 10, rowGap: 2.4, mult: 1.6, elem: 'phys' },
+        { use: 'toss', w: 2, cd: 2.4, obj: 'letter', n: 3, r: 1, mult: 1.4, elem: 'phys', air: .8 },
+        { use: 'slam', w: 2, cd: 2.4, at: 'self', r: 2.5, delay: .9, mult: 2.2, elem: 'phys', shock: 1 },
         { use: 'summon', w: 1, cd: 3, id: 'letterling', n: 4, max: 8 } ] },
       { at: .5, say: 'boss.foreman.p2', sp: 1.9, moves: [
-        { use: 'rain', w: 3, cd: 2.8, n: 7, r: 1.3, delay: 1, spreadR: 5, dur: 2, mult: 1.6, elem: 'phys', track: true },
-        { use: 'charge', w: 2, cd: 2.4, windup: .8, speed: 10, mult: 2 },
+        { use: 'typewriter', w: 3, cd: 2.6, rows: 3, cols: 11, rowGap: 2.3, gap: .075, mult: 1.6, elem: 'phys' },
+        { use: 'toss', w: 2, cd: 2.2, obj: 'letter', n: 5, r: 1, mult: 1.4, elem: 'phys', air: .8, gap: .12 },
+        { use: 'wall', w: 1, cd: 3.2, gapW: 3, speed: 3.8, mult: 2, elem: 'phys', dir: 'aim' },
+        { use: 'charge', w: 1, cd: 2.4, windup: .8, speed: 10, mult: 2 },
         { use: 'summon', w: 1, cd: 3, id: 'forkbot', n: 1, max: 2 } ] } ] };
 
   // Netsu, Chief Executive Flame (lvl 40, boss, top floor of Netsu Networks): a bonfire in a suit. Quarterly firestorm.
-  B.netsu = { act: 4, boss: true, mini: false, spr: 'boss_netsu', hp: 1, dmg: 1, sp: 2.1, r: .65, elem: 'fire', res: { fire: 60, cold: -20 },
+  B.netsu = { act: 4, boss: true, idle: 'flicker', laugh: { p: .2, cd: 8 }, mini: false, spr: 'boss_netsu', hp: 1, dmg: 1, sp: 2.1, r: .65, elem: 'fire', res: { fire: 60, cold: -20 },
     intro: 'netsu_intro', outro: 'netsu_outro',
     phases: [
       { at: 1, sp: 2.1, moves: [
         { use: 'volley', w: 3, cd: 2.1, n: 5, spread: .6, speed: 6.5, mult: .75, elem: 'fire' },
         { use: 'slam', w: 2, cd: 2.4, at: 'player', r: 1.8, delay: .9, mult: 2.1, elem: 'fire' },
+        { use: 'brand', w: 1, cd: 2.6, follow: 2, lock: .6, r: 1.8, mult: 2, elem: 'fire' },
         { use: 'summon', w: 1, cd: 2.8, id: 'emberintern', n: 4, max: 8 } ] },
+      // P2 hostile takeover: drags you in, then the flames go out in a ring
       { at: .66, say: 'boss.netsu.p2', sp: 2.4, moves: [
-        { use: 'beam', w: 3, cd: 3.2, beams: 3, len: 9, dur: 2.6, rotSpeed: 1.2, windup: .9, mult: 1.6, elem: 'fire' },
-        { use: 'pools', w: 2, cd: 2.2, n: 3, r: 1.4, dur: 6, mult: .6, elem: 'fire', at: 'player' },
+        { use: 'pull', w: 3, cd: 2.8, dur: 1.8, str: 2.1, elem: 'fire', then: { use: 'nova', n: 2, speed: 5, mult: 1.8, elem: 'fire', gap: .7 } },
+        { use: 'beam', w: 2, cd: 3.2, beams: 3, len: 9, dur: 2.6, rotSpeed: 1.2, windup: .9, mult: 1.6, elem: 'fire' },
         { use: 'teleport', w: 2, cd: 2.2, to: 'far', then: { use: 'volley', n: 7, spread: .9, speed: 7, mult: .7, elem: 'fire', bursts: 2, gap: .35 } },
+        { use: 'pools', w: 1, cd: 2.2, n: 3, r: 1.4, dur: 6, mult: .6, elem: 'fire', at: 'player' },
         { use: 'summon', w: 1, cd: 2.6, id: 'flameclerk', n: 2, max: 4 } ] },
+      // P3 the quarterly firestorm
       { at: .33, say: 'boss.netsu.p3', sp: 2.7, moves: [
         { use: 'enrage', w: 0, once: true, sp: 1.1, cdMult: .85, dmgMult: 1.1 },
-        { use: 'teleport', w: 3, cd: 2, to: 'center', then: { use: 'spiral', arms: 4, rate: 7, speed: 4.6, dur: 3.5, mult: .6, elem: 'fire' } },
-        { use: 'nova', w: 2, cd: 2.6, speed: 5, width: .8, mult: 2, elem: 'fire', n: 2, gap: .9 },
-        { use: 'wall', w: 2, cd: 3, gapW: 3, speed: 4.2, mult: 2.4, elem: 'fire', dir: 'aim' },
-        { use: 'rain', w: 2, cd: 2.8, n: 8, r: 1.3, delay: 1, spreadR: 5, dur: 2, mult: 1.6, elem: 'fire', track: true },
+        { use: 'laugh', w: 0, once: true },
+        { use: 'meteor', w: 3, cd: 2.6, n: 3, gap: .5, delay: 1.5, r: 2.4, mult: 2.6, elem: 'fire', pool: { dur: 6, mult: .5 } },
+        { use: 'pull', w: 2, cd: 2.8, dur: 1.6, str: 2.3, elem: 'fire', then: { use: 'ring', n: 18, speed: 4.6, mult: .7, elem: 'fire', rings: 2, gap: .45, twist: .2 } },
+        { use: 'teleport', w: 2, cd: 2, to: 'center', then: { use: 'spiral', arms: 4, rate: 7, speed: 4.6, dur: 3.5, mult: .6, elem: 'fire' } },
+        { use: 'nova', w: 1, cd: 2.6, speed: 5, width: .8, mult: 2, elem: 'fire', n: 2, gap: .9 },
+        { use: 'wall', w: 1, cd: 3, gapW: 3, speed: 4.2, mult: 2.4, elem: 'fire', dir: 'aim' },
         { use: 'summon', w: 1, cd: 2.4, id: 'heatsink', n: 1, max: 2 } ] } ] };
 
   // ---------------------------------------------------------------- zones

@@ -279,7 +279,7 @@
   // ---------------------------------------------------------- per-frame play update
   function updatePlayer(dt) {
     const p = G.p, st = p.st, K = LW.K, M = LW.mouse;
-    p.inv = Math.max(0, p.inv - dt); p.cast = Math.max(0, p.cast - dt);
+    p.inv = Math.max(0, p.inv - dt); p.cast = Math.max(0, p.cast - dt); if (p.slowT > 0) p.slowT -= dt;   // slowT/slowAmt: webs, wails (js/boss_moves.js)
     // regen
     if (p.hp > 0) p.hp = Math.min(st.maxLife, p.hp + st.lifeRegen * dt);
     p.mp = Math.min(st.maxMana, p.mp + st.manaRegen * dt);
@@ -292,7 +292,7 @@
     const ml = Math.hypot(mx, my);
     if (ml > .15) { // same ON-SCREEN speed in every direction (iso squash would otherwise make left/right ~2x faster than up/down).
       // screen dir (ux,uy) -> world: x = sx/32 + sy/16, y = sy/16 - sx/32 ; screen speed 16 px per moveSpeed unit
-      const ux = mx / ml, uy = my / ml, sp = st.moveSpeed * Math.min(ml, 1), wx = ux / 2 + uy, wy = uy - ux / 2, wl = Math.hypot(wx, wy); p.mvx = wx / wl; p.mvy = wy / wl; Gm.movePlayer(wx * sp * dt, wy * sp * dt);   // NOT normalised: (wx,wy) is already sized for equal on-screen speed p.walk += dt * 9 * st.moveSpeed / 4.3; p.moving = true;
+      const ux = mx / ml, uy = my / ml, sp = st.moveSpeed * Math.min(ml, 1) * (p.slowT > 0 ? 1 - (p.slowAmt || .4) : 1), wx = ux / 2 + uy, wy = uy - ux / 2, wl = Math.hypot(wx, wy); p.mvx = wx / wl; p.mvy = wy / wl; Gm.movePlayer(wx * sp * dt, wy * sp * dt);   // NOT normalised: (wx,wy) is already sized for equal on-screen speed p.walk += dt * 9 * st.moveSpeed / 4.3; p.moving = true;
       if (p.cast <= 0) { if (mx < -.1) p.dx = -1; else if (mx > .1) p.dx = 1; p.back = my < -.1; } }
     else { p.walk = 0; p.moving = false; }
     // aim

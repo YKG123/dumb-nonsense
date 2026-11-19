@@ -205,17 +205,31 @@
   }), { light: ['#d8f070', 30, .4], glow: 'lX' });
   // The Grasp: crouching pale giant, a small head with burning eyes between two huge hands planted on the ground.
   // Frames: 0/1 idle (hands shift), 2 = SQUASH (one hand raised high).
-  reg('boss_grasp', F(60, 56, 3, (g, f) => {
-    const up = f === 2, d = f === 1 ? 1 : 0;
+  // bare = hands torn off (phase 2+): the arms end in dripping stumps, the hands fly about on their own ('grasp_hand').
+  const grasp = bare => (g, f) => {
+    const up = f === 2 && !bare, d = f === 1 ? 1 : 0;
     g.e(31, 26, 14, 12, 'ACB').rim('ACB').e(30, 13, 7, 6.6, 'ACB');
     const arm = (x0, y0, x1, y1, c) => { for (let k = -2; k <= 1; k++) g.l(x0 + k, y0, x1 + k, y1, c); };
-    arm(21, 28, 12, 42 + d, 'C'); if (!up) arm(42, 28, 50, 42 - d, 'B');
     const hand = (cx, cy, s) => { g.e(cx, cy, 9, 6.4, 'wvu').rim('wvu'); for (let k = 0; k < 4; k++) g.e(cx - 6 + k * 4, cy + 4, 1.8, 3, 'wvu'); g.e(cx + 8 * s, cy - 1, 2.4, 1.8, 'wvu').d(cx - 5, cy - 2, 'u u u'); };
-    hand(11, 45 + d, -1); if (!up) hand(50, 45 - d, 1); else { arm(42, 24, 52, 8, 'B'); hand(52, 6, 1); }
+    if (bare) { const lift = f === 2 ? -6 : 0; arm(21, 28, 14, 38 + d + lift, 'C'); arm(42, 28, 48, 38 - d + lift, 'B'); g.e(14, 39 + d + lift, 3, 2.4, 'ACB').e(48, 39 - d + lift, 3, 2.4, 'ACB'); }
+    else { arm(21, 28, 12, 42 + d, 'C'); if (!up) arm(42, 28, 50, 42 - d, 'B');
+      hand(11, 45 + d, -1); if (!up) hand(50, 45 - d, 1); else { arm(42, 24, 52, 8, 'B'); hand(52, 6, 1); } }
     g.o('z');
     g.px(27, 13, 'x').px(28, 13, 'X').px(32, 13, 'x').px(33, 13, 'X').d(27, 17, 'xzzzzx').px(29, 18, 'x').px(31, 18, 'x');
-    g.px(7, 43 + d, 'X').px(46, up ? 4 : 43 - d, 'X');
-  }), { glow: 'xX', light: ['#b88ae8', 40, .25] });
+    if (bare) { const lift = f === 2 ? -6 : 0; g.px(14, 41 + d + lift, 'z').px(13, 43 + d + lift, 'z').px(48, 41 - d + lift, 'z').px(49, 44 - d + lift, 'z').px(14, 39 + d + lift, 'x').px(48, 39 - d + lift, 'x'); }
+    else g.px(7, 43 + d, 'X').px(46, up ? 4 : 43 - d, 'X');
+  };
+  reg('boss_grasp', F(60, 56, 3, grasp(false)), { glow: 'xX', light: ['#b88ae8', 40, .25] });
+  reg('boss_grasp_bare', F(60, 56, 3, grasp(true)), { glow: 'xX', light: ['#b88ae8', 40, .25] });
+  // a severed hand of the Grasp: floats palm-down, fingers dangling; an eye opens on its back. Frame 2 = clenched fist (slam / clap).
+  reg('grasp_hand', F(24, 17, 3, (g, f) => {
+    const fist = f === 2, c = f === 1 ? 1 : 0;
+    g.e(19, 6, 3.4, 2.8, 'ACB').px(21, 6, 'z');                          // the torn wrist
+    g.e(11, 6, 9, 5.6, 'wvu').rim('wvu');
+    for (let k = 0; k < 4; k++) fist ? g.e(4 + k * 4, 10, 2, 2, 'wvu') : g.e(4 + k * 4, 11 + (k % 2 ? c : -c) * .5, 1.8, 3.4 - (k === 0 ? .6 : 0), 'wvu');
+    g.e(3, 4, 2.4, 1.8, 'wvu').o('z');
+    g.d(7, 4, 'u u u').px(11, 6, 'x').px(12, 6, 'X').px(11, 5, 'z').px(12, 7, 'z');
+  }), { glow: 'xX', fly: 8 });
 
   // ===================================================================================== NPCs
   // Marlo: Twilight Encampment's watch, a big parka and a hunting lantern

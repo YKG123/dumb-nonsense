@@ -65,53 +65,60 @@
 
   // ---------------------------------------------------------------- bosses
   // The Mannequeen (lvl 22, mall miniboss): a display-window queen made of spare mannequin parts. Blinks between poses.
-  B.mannequeen = { act: 3, boss: true, mini: true, spr: 'mannequeen', hp: .3, dmg: 1, sp: 2.2, r: .6, elem: 'phys', res: { shadow: 30 },
+  B.mannequeen = { act: 3, boss: true, idle: 'jitter', laugh: { p: .2 }, mini: true, spr: 'mannequeen', hp: .3, dmg: 1, sp: 2.2, r: .6, elem: 'phys', res: { shadow: 30 },
     intro: 'mq_intro', outro: 'mq_outro',
     phases: [
       { at: 1, sp: 2.2, moves: [
-        { use: 'teleport', w: 3, cd: 2.2, to: 'near', then: { use: 'slam', at: 'self', r: 2.2, delay: .8, mult: 2, elem: 'phys' } },
-        { use: 'volley', w: 2, cd: 2, n: 5, spread: .7, speed: 6.5, mult: .7, elem: 'phys' },
-        { use: 'summon', w: 1, cd: 3, id: 'mannequin', n: 2, max: 4 } ] },
+        { use: 'display', w: 3, cd: 2.6, r: 4, windup: 1.25, mult: 1.8, id: 'mannequin' },
+        { use: 'teleport', w: 2, cd: 2.2, to: 'near', then: { use: 'slam', at: 'self', r: 2.2, delay: .8, mult: 2, elem: 'phys' } },
+        { use: 'volley', w: 2, cd: 2, n: 5, spread: .7, speed: 6.5, mult: .7, elem: 'phys' } ] },
       { at: .5, say: 'boss.mannequeen.p2', sp: 2.6, moves: [
-        { use: 'teleport', w: 3, cd: 2, to: 'far', then: { use: 'volley', n: 7, spread: .9, speed: 6.5, mult: .7, elem: 'phys', bursts: 2, gap: .35 } },
-        { use: 'ring', w: 2, cd: 2.4, n: 14, speed: 4.5, mult: .7, elem: 'phys', rings: 2, gap: .6, twist: .25 },
-        { use: 'summon', w: 2, cd: 2.6, id: 'mannequin', n: 3, max: 5 } ] } ] };
+        { use: 'laugh', w: 0, once: true },
+        { use: 'display', w: 3, cd: 2.2, r: 4.2, windup: 1, mult: 1.9, id: 'mannequin' },
+        { use: 'teleport', w: 2, cd: 2, to: 'far', then: { use: 'volley', n: 7, spread: .9, speed: 6.5, mult: .7, elem: 'phys', bursts: 2, gap: .35 } },
+        { use: 'ring', w: 2, cd: 2.4, n: 14, speed: 4.5, mult: .7, elem: 'phys', rings: 2, gap: .6, twist: .25 } ] } ] };
 
   // Chief Engineer Haddox (lvl 26, boiler miniboss): steam valves, scalding floor.
-  B.chiefeng = { act: 3, boss: true, mini: true, spr: 'chiefeng', hp: .32, dmg: 1, sp: 1.7, r: .6, elem: 'fire', res: { fire: 50, cold: -20 },
+  B.chiefeng = { act: 3, boss: true, idle: 'breathe', mini: true, spr: 'chiefeng', hp: .32, dmg: 1, sp: 1.7, r: .6, elem: 'fire', res: { fire: 50, cold: -20 },
     intro: 'eng_intro', outro: 'eng_outro',
     phases: [
       { at: 1, sp: 1.7, moves: [
+        { use: 'checker', w: 3, cd: 2.8, size: 3, cell: 1.7, gap: 1.05, delay: 1, mult: 1.5, elem: 'fire' },
         { use: 'beam', w: 2, cd: 3.2, beams: 2, len: 7, dur: 2.2, rotSpeed: 1.1, windup: .9, mult: 1.4, elem: 'fire' },
-        { use: 'slam', w: 3, cd: 2.4, at: 'player', r: 1.8, delay: .9, mult: 2, elem: 'fire' },
+        { use: 'slam', w: 1, cd: 2.4, at: 'player', r: 1.8, delay: .9, mult: 2, elem: 'fire' },
         { use: 'summon', w: 1, cd: 3, id: 'bilgerat', n: 4, max: 8 } ] },
       { at: .5, say: 'boss.chiefeng.p2', sp: 2, moves: [
-        { use: 'pools', w: 2, cd: 2.2, n: 3, r: 1.3, dur: 5, mult: .55, elem: 'fire', at: 'player' },
+        { use: 'checker', w: 3, cd: 2.6, size: 4, cell: 1.7, gap: .9, delay: .95, mult: 1.6, elem: 'fire' },
+        { use: 'hose', w: 2, cd: 2.6, arc: 1.6, dur: 2, len: 6.5, mult: .32, elem: 'fire', col: 'phys' },     // live steam
         { use: 'beam', w: 2, cd: 3, beams: 3, len: 8, dur: 2.4, rotSpeed: 1.3, windup: .9, mult: 1.5, elem: 'fire' },
-        { use: 'rain', w: 2, cd: 2.8, n: 6, r: 1.2, delay: 1, spreadR: 5, dur: 2, mult: 1.5, elem: 'fire', track: true },
         { use: 'summon', w: 1, cd: 3, id: 'steamwraith', n: 1, max: 2 } ] } ] };
 
   // Sister Odile, enthralled (lvl 30, act boss, the Sun Deck): blind archivist turned the vampires' oracle. Pages, ink and bats.
   // spare: she is not killed -- the thrall breaks, she kneels where she fell and joins the camp.
-  B.odile_thrall = { act: 3, boss: true, mini: false, spr: 'boss_odile', hp: 1, dmg: 1, sp: 2, r: .6, elem: 'shadow', res: { shadow: 40, fire: -10 },
+  B.odile_thrall = { act: 3, boss: true, idle: 'float', mini: false, spr: 'boss_odile', hp: 1, dmg: 1, sp: 2, r: .6, elem: 'shadow', res: { shadow: 40, fire: -10 },
     intro: 'odile_boss_intro', outro: 'odile_boss_outro', spare: 'npc_odile',
     phases: [
       { at: 1, sp: 2, moves: [
-        { use: 'volley', w: 3, cd: 2.1, n: 5, spread: .6, speed: 6, mult: .7, elem: 'shadow' },
-        { use: 'orbs', w: 2, cd: 2.6, n: 3, speed: 2.4, life: 6, mult: 1, elem: 'shadow' },
-        { use: 'rain', w: 2, cd: 2.8, n: 5, r: 1.3, delay: 1, spreadR: 4, dur: 1.5, mult: 1.5, elem: 'shadow', track: false },
+        { use: 'pages', w: 3, cd: 2.4, n: 4, speed: 2.6, life: 6, mult: .9 },
+        { use: 'volley', w: 2, cd: 2.1, n: 5, spread: .6, speed: 6, mult: .7, elem: 'shadow' },
+        { use: 'rain', w: 1, cd: 2.8, n: 5, r: 1.3, delay: 1, spreadR: 4, dur: 1.5, mult: 1.5, elem: 'shadow', track: false },
         { use: 'summon', w: 1, cd: 2.8, id: 'bat', n: 4, max: 8 } ] },
+      // P2: the blind oracle puts the lights out — now you are as blind as she is
       { at: .66, say: 'boss.odile_thrall.p2', sp: 2.3, moves: [
-        { use: 'teleport', w: 3, cd: 2.2, to: 'far', then: { use: 'spiral', arms: 3, rate: 6, speed: 4.4, dur: 3, mult: .6, elem: 'shadow' } },
-        { use: 'beam', w: 2, cd: 3.2, beams: 2, len: 8, dur: 2.5, rotSpeed: 1.2, windup: .9, mult: 1.5, elem: 'shadow' },
-        { use: 'pools', w: 2, cd: 2.2, n: 3, r: 1.4, dur: 6, mult: .6, elem: 'shadow', at: 'player' },
-        { use: 'volley', w: 2, cd: 1.9, n: 7, spread: .9, speed: 6.5, mult: .7, elem: 'shadow', bursts: 2, gap: .35 } ] },
+        { use: 'lightsout', w: 0, once: true, dur: 6 },
+        { use: 'lightsout', w: 1, cd: 2, dur: 5 },
+        { use: 'pages', w: 3, cd: 2.2, n: 5, speed: 2.8, life: 6, mult: .9 },
+        { use: 'teleport', w: 2, cd: 2.2, to: 'far', then: { use: 'spiral', arms: 3, rate: 6, speed: 4.4, dur: 3, mult: .6, elem: 'shadow' } },
+        { use: 'beam', w: 1, cd: 3.2, beams: 2, len: 8, dur: 2.5, rotSpeed: 1.2, windup: .9, mult: 1.5, elem: 'shadow' },
+        { use: 'pools', w: 1, cd: 2.2, n: 3, r: 1.4, dur: 6, mult: .6, elem: 'shadow', at: 'player' } ] },
       { at: .33, say: 'boss.odile_thrall.p3', sp: 2.6, moves: [
         { use: 'enrage', w: 0, once: true, sp: 1.1, cdMult: .85, dmgMult: 1.1 },
+        { use: 'lightsout', w: 0, once: true, dur: 8 },
+        { use: 'batform', w: 2, cd: 2.2, to: 'far', n: 10, mult: .5, then: { use: 'ring', n: 16, speed: 4.6, mult: .7, elem: 'shadow', rings: 2, gap: .5, twist: .22 } },
+        { use: 'pages', w: 3, cd: 2.2, n: 6, speed: 3, life: 6, mult: .9 },
+        { use: 'lightsout', w: 1, cd: 2, dur: 5 },
         { use: 'nova', w: 2, cd: 2.6, speed: 5, width: .8, mult: 2, elem: 'shadow', n: 2, gap: .9 },
-        { use: 'wall', w: 2, cd: 3, gapW: 3, speed: 4, mult: 2.3, elem: 'shadow', dir: 'aim' },
-        { use: 'teleport', w: 2, cd: 2, to: 'center', then: { use: 'ring', n: 16, speed: 4.6, mult: .7, elem: 'shadow', rings: 3, gap: .5, twist: .22 } },
-        { use: 'orbs', w: 1, cd: 2.4, n: 4, speed: 2.6, life: 6, mult: 1, elem: 'shadow' },
+        { use: 'wall', w: 1, cd: 3, gapW: 3, speed: 4, mult: 2.3, elem: 'shadow', dir: 'aim' },
         { use: 'summon', w: 1, cd: 2.6, id: 'lostguest', n: 2, max: 4 } ] } ] };
 
   // ---------------------------------------------------------------- zones

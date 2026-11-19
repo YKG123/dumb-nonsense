@@ -16,7 +16,7 @@
   M.volley = (e, m) => { const b = m.bursts || 1; for (let k = 0; k < b; k++) later(e, k * (m.gap || .25), () => { const a0 = aimAt(e), n = m.n || 5; for (let i = 0; i < n; i++) proj(e, e.x, e.y, a0 + (n > 1 ? (i / (n - 1) - .5) * 2 * (m.spread || .5) : 0), m.speed || 6, m.mult, m.elem || e.def.elem); LW.snd('cast'); e.atkAnim = .3; }); return .3 + b * (m.gap || .25); };
   M.ring = (e, m) => { const r = m.rings || 1; for (let k = 0; k < r; k++) later(e, k * (m.gap || .5), () => { const n = m.n || 12, o = (e.bs.twist = (e.bs.twist || 0) + (m.twist || 0)) + (k % 2 ? Math.PI / n : 0); for (let i = 0; i < n; i++) proj(e, e.x, e.y, o + i / n * 6.283, m.speed || 4.5, m.mult, m.elem || e.def.elem); LW.snd('nova'); e.atkAnim = .3; }); return .3 + r * (m.gap || .5); };
   M.spiral = (e, m) => { const n = Math.round((m.dur || 3) * (m.rate || 7)), dir = Math.random() < .5 ? 1 : -1, a0 = rnd(6.28); for (let k = 0; k < n; k++) later(e, k / (m.rate || 7), () => { for (let j = 0; j < (m.arms || 3); j++) proj(e, e.x, e.y, a0 + dir * k * .32 + j / (m.arms || 3) * 6.283, m.speed || 4.5, m.mult, m.elem || e.def.elem); e.atkAnim = .2; }); return m.dur || 3; };
-  M.charge = (e, m) => { const p = P(), a = aimAt(e), dx = Math.cos(a), dy = Math.sin(a), len = 9, wu = m.windup || .8;
+  M.charge = (e, m) => { const p = P(), a = aimAt(e), dx = Math.cos(a), dy = Math.sin(a), len = m.len || 9, wu = m.windup || .8;
     C.addFx({ dur: wu, upd(f) { return f.t < f.dur && !e.dead; }, ground(f, ctx) { const [x0, y0] = LW.World.w2s(e.x, e.y), [x1, y1] = LW.World.w2s(e.x + dx * len, e.y + dy * len); ctx.globalAlpha = .3 + .5 * f.t / f.dur; for (let o = -2; o <= 2; o++) LW.pline(ctx, x0, y0 + o, x1, y1 + o, '#ff5040'); ctx.globalAlpha = 1; } });
     later(e, wu, () => { e.bs.dash = { dx, dy, t: len / (m.speed || 12), sp: m.speed || 12, hit: false, m, acc: 0 }; e.atkAnim = .5; LW.snd('roar'); });
     return wu + len / (m.speed || 12) + .2; };
@@ -53,7 +53,7 @@
     for (let t = 0; t < 20 && !to; t++) { let x, y; if (m.to === 'center') { x = c.x + rnd(.5, -.5); y = c.y + rnd(.5, -.5); } else if (m.to === 'near') { const a = rnd(6.28); x = p.x + Math.cos(a) * 2.2; y = p.y + Math.sin(a) * 2.2; } else { const a = rnd(6.28), r = rnd(9, 5); x = c.x + Math.cos(a) * r; y = c.y + Math.sin(a) * r; if (Math.hypot(x - p.x, y - p.y) < 5) continue; }
       if (!W().blocked(x, y, e.r)) to = { x, y }; }
     if (!to) return .2; C.part(e.x, e.y, .8, 24, e.def.blood || COL.shadow, 3, .5); const fx = e.x, fy = e.y; e.x = to.x; e.y = to.y; e.fl = .15; C.part(e.x, e.y, .8, 24, e.def.blood || COL.shadow, 3, .5); LW.snd('blink');
-    let busy = .35; if (m.then) { const nm = m.then; later(e, .45, () => { const b = M[nm.use] ? M[nm.use](e, nm) : 0; e.bs.busy = Math.max(e.bs.busy, b); }); busy = .5; } return busy; };
+    let busy = .35; if (m.then) { const nm = m.then; later(e, .45, () => { const b = Bo.run(e, nm); e.bs.busy = Math.max(e.bs.busy, b); }); busy = .5; } return busy; };
   M.pools = (e, m) => { const p = P(), c = center(); for (let i = 0; i < (m.n || 3); i++) { const o = m.at === 'player' ? p : c, sr = m.at === 'player' ? 2.5 : 8, x = o.x + rnd(sr, -sr) * (i ? 1 : .2), y = o.y + rnd(sr, -sr) * (i ? 1 : .2), R = m.r || 1.2, el = m.elem || e.def.elem;
       if (W().kindAt(x, y) === 'void') continue; C.telegraph({ x, y, r: R, t: .8, col: UE[el], fire: () => C.zone({ x, y, r: R, dur: m.dur || 5, friendly: false, dmg: hurt(e, m.mult), elem: el, col: UE[el] }) }); } e.atkAnim = .4; return .5; };
   M.orbs = (e, m) => { for (let i = 0; i < (m.n || 3); i++) { const a = i / (m.n || 3) * 6.283 + rnd(.5), el = m.elem || e.def.elem, sp = m.speed || 2.5;
@@ -70,16 +70,23 @@
   M.shield = (e, m) => { e.invuln = true; e.bs.shieldT = m.dur || 6; e.bs.shieldAdds = []; if (m.summon) for (let i = 0; i < (m.summon.n || 2); i++) { const o = LW.AI.spawnNear(m.summon.id, e, { master: e }); if (o) e.bs.shieldAdds.push(o); } LW.snd('warn'); return .6; };
   M.enrage = (e, m) => { e.bs.spM *= (m.sp || 1); e.bs.cdM *= (m.cdMult || 1); e.dmgMul = (e.dmgMul || 1) * (m.dmgMult || 1); C.part(e.x, e.y, 1, 40, COL.blood, 4, .8); LW.snd('roar'); C.shake(.4); return .4; };
   Bo.MOVES = M;
+  Bo.H = { proj, later, hurt, aimAt, center, wave };   // shared with js/boss_moves.js
+  // run a move: + a body pose for it (Bo.autoPose, unless the move set its own) + the boss's taunt (def.laugh) now and then
+  Bo.run = (e, m) => { const f = M[m.use]; if (!f) return .3; const had = e.bs.pz, b = f(e, m) || 0;
+    if (e.bs.pz === had && Bo.autoPose) Bo.autoPose(e, m, b);
+    const L = e.def.laugh; if (L && !m.noLaugh && m.use !== 'laugh' && G().t - (e.bs.laughT || -99) > (L.cd || 6) && Math.random() < (L.p || .2)) { e.bs.laughT = G().t; later(e, Math.max(.2, b * .7), () => M.laugh(e, L)); }
+    return b; };
 
   // ---------------------------------------------------------- phase machine
   function enterPhase(e, i) { const ph = e.def.phases[i]; e.bs.ph = i; e.bs.sp = ph.sp !== undefined ? ph.sp : (e.def.sp || 0);
     if (i > 0) { if (ph.say) { const s = LW.t(ph.say); LW.Game.toast(s, '#ff9080', 3.5); C.text(e.x, e.y, '', '#fff'); } C.part(e.x, e.y, 1, 30, e.def.blood || COL.blood, 4, .7); C.shake(.3); }
-    for (const m of ph.moves) if (!(m.w > 0) || m.once) { const b = M[m.use] ? M[m.use](e, m) : 0; e.bs.busy = Math.max(e.bs.busy, b); } }
+    for (const m of ph.moves) if (!(m.w > 0) || m.once) { const b = Bo.run(e, m); e.bs.busy = Math.max(e.bs.busy, b); } }
   Bo.init = e => { e.bs = { ph: -1, cd: 1.5, busy: 0, q: [], spM: 1, cdM: 1 }; enterPhase(e, 0); };
   Bo.update = (e, dt, dist) => {
     if (!e.bs) Bo.init(e); const bs = e.bs, p = P(), def = e.def;
-    if (!e.introDone) { e.introDone = true; LW.Game.bossWake(e); }
-    const s = (p.x - e.x) - (p.y - e.y); if (Math.abs(s) > .05 && !bs.dash) e.face = s > 0 ? 1 : -1;
+    if (!e.introDone) { e.introDone = true; if (e.boss) LW.Game.bossWake(e); }
+    if (Bo.poseTick) Bo.poseTick(e, dt);
+    const s = (p.x - e.x) - (p.y - e.y); if (Math.abs(s) > .05 && !bs.dash && !bs.faceLock) e.face = s > 0 ? 1 : -1;
     if (e.atkAnim > 0) e.atkAnim -= dt;
     // phase transitions
     while (bs.ph + 1 < def.phases.length && e.hp / e.mhp <= def.phases[bs.ph + 1].at) enterPhase(e, bs.ph + 1);
@@ -87,6 +94,8 @@
     for (let i = bs.q.length - 1; i >= 0; i--) { const a = bs.q[i]; a.t -= dt; if (a.t <= 0) { bs.q.splice(i, 1); if (!e.dead) a.fn(); } }
     // shield
     if (bs.shieldT > 0) { bs.shieldT -= dt; const adds = bs.shieldAdds.filter(o => !o.dead); if (bs.shieldT <= 0 || (bs.shieldAdds.length && !adds.length)) { bs.shieldT = 0; e.invuln = false; C.part(e.x, e.y, 1, 30, COL.gold, 3, .6); } }
+    // special states from js/boss_moves.js (leaps, burrowing, bat form, spinning, fleeing, ...): they drive the body themselves
+    if (Bo.pre && Bo.pre(e, dt, dist)) { bs.busy -= dt; bs.cd -= dt * .5; return; }
     // dash
     if (bs.dash) { const d = bs.dash, st = d.sp * dt; d.t -= dt; const mv = C.moveEnt(e, d.dx * st, d.dy * st, e.r); e.moving = true; d.acc += dt;
       if (d.m.trail && d.acc > .15) { d.acc = 0; const t = d.m.trail; C.zone({ x: e.x, y: e.y, r: .9, dur: t.dur || 3, friendly: false, dmg: hurt(e, t.mult || .4), elem: t.elem || 'fire', col: UE[t.elem || 'fire'] }); }
@@ -104,6 +113,6 @@
     const inReach = m => !(melee && m.use === 'slam' && m.at === 'self' && dist > Math.min((m.r || 2) * .6, want + .45));
     if (bs.cd <= 0) { const ph = def.phases[bs.ph], list = ph.moves.filter(m => m.w > 0 && !m.once && inReach(m)).map(m => [m, m.w]), m = list.length ? LW.wpick(list) : null;
       if (!m && melee) { bs.cd = .15; return; }
-      if (m) { bs.busy = M[m.use] ? M[m.use](e, m) : .3; bs.cd = Math.max(.35, (m.cd || 2) * bs.cdM - bs.busy); } else bs.cd = 1; }
+      if (m) { bs.busy = Bo.run(e, m); bs.cd = Math.max(.35, (m.cd || 2) * bs.cdM - bs.busy); } else bs.cd = 1; }
   };
 })();

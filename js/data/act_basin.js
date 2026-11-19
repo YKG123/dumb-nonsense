@@ -60,67 +60,81 @@
   // ---------------------------------------------------------------- bosses
   // Old Burnwater (lvl 1, the Basin): a huge drowned thing with a fire in its chest. It ONLY walks at you and swings; it never runs.
   // Everything is a slow, telegraphed melee slam. P2 its footsteps start to burn.
-  B.burnwater = { act: 1, boss: true, mini: false, spr: 'boss_burnwater', hp: .18, dmg: .9, sp: 1.15, r: .7, keep: .8, elem: 'fire', res: { fire: 50, cold: -25 },
+  B.burnwater = { act: 1, boss: true, idle: 'heave', mini: false, spr: 'boss_burnwater', hp: .18, dmg: .9, sp: 1.15, r: .7, keep: .8, elem: 'fire', res: { fire: 50, cold: -25 },
     intro: 'basin_boss_intro', outro: 'basin_boss_outro',
     phases: [
       { at: 1, sp: 1.15, moves: [
         { use: 'slam', w: 4, cd: 1.6, at: 'self', r: 1.9, delay: 1.0, mult: 1.6, elem: 'fire' },
-        { use: 'slam', w: 1, cd: 2.2, at: 'player', r: 1.4, delay: 1.2, mult: 1.4, elem: 'fire' } ] },
+        { use: 'slam', w: 1, cd: 2.2, at: 'player', r: 1.4, delay: 1.2, mult: 1.4, elem: 'fire' },
+        { use: 'bloat', w: 1, cd: 2.6, windup: 1.5, r: 2, n: 8, speed: 3.2, mult: 1.5, pmult: .5, elem: 'fire' } ] },
       { at: .5, say: 'boss.burnwater.p2', sp: 1.3, moves: [
-        { use: 'slam', w: 4, cd: 1.5, at: 'self', r: 2.1, delay: .95, mult: 1.7, elem: 'fire' },
-        { use: 'pools', w: 2, cd: 2, n: 2, r: 1.1, dur: 4, mult: .4, elem: 'fire', at: 'player' },
-        { use: 'slam', w: 1, cd: 2, at: 'player', r: 1.5, delay: 1.1, mult: 1.5, elem: 'fire' } ] } ] };
+        { use: 'bloat', w: 0, once: true, windup: 1.3, r: 2.2, n: 12, speed: 3.5, mult: 1.6, pmult: .55, elem: 'fire', pools: 2 },
+        { use: 'slam', w: 3, cd: 1.5, at: 'self', r: 2.1, delay: .95, mult: 1.7, elem: 'fire' },
+        { use: 'bloat', w: 2, cd: 2.4, windup: 1.3, r: 2.2, n: 12, speed: 3.5, mult: 1.6, pmult: .55, elem: 'fire', pools: 2 },
+        { use: 'burrow', w: 1, cd: 2.6, dur: 1.4, speed: 3.6, r: 1.8, delay: .95, mult: 1.6, elem: 'fire' },
+        { use: 'pools', w: 1, cd: 2, n: 2, r: 1.1, dur: 4, mult: .4, elem: 'fire', at: 'player' } ] } ] };
 
   // The Lodgemother (lvl 5, Head Lodge): the blight that nested in the camp's head lodge. Spiders, webbing, sickly fans.
-  B.lodgemother = { act: 1, boss: true, mini: false, spr: 'boss_lodgemother', hp: .45, dmg: 1, sp: 1.8, r: .7, elem: 'phys', res: { cold: 30, fire: -20 },
+  B.lodgemother = { act: 1, boss: true, idle: 'breathe', mini: false, spr: 'boss_lodgemother', hp: .45, dmg: 1, sp: 1.8, r: .7, elem: 'phys', res: { cold: 30, fire: -20 },
     intro: 'lodge_boss_intro', outro: 'lodge_boss_outro',
     phases: [
       { at: 1, sp: 1.8, moves: [
-        { use: 'volley', w: 3, cd: 2.2, n: 5, spread: .6, speed: 5.5, mult: .7, elem: 'cold' },
+        { use: 'web', w: 2, cd: 2.4, n: 2, r: 1.5, dur: 5 },
+        { use: 'volley', w: 2, cd: 2.2, n: 5, spread: .6, speed: 5.5, mult: .7, elem: 'cold' },
         { use: 'summon', w: 2, cd: 2.8, id: 'hatchling', n: 4, max: 8 },
         { use: 'slam', w: 2, cd: 2.4, at: 'self', r: 2.2, delay: .9, mult: 1.9, elem: 'phys' } ] },
       { at: .55, say: 'boss.lodgemother.p2', sp: 2.1, moves: [
-        { use: 'pools', w: 2, cd: 2.2, n: 3, r: 1.3, dur: 5, mult: .5, elem: 'cold', at: 'player' },
-        { use: 'charge', w: 2, cd: 2.4, windup: .8, speed: 10, mult: 1.8 },
-        { use: 'ring', w: 2, cd: 2.4, n: 12, speed: 4.2, mult: .7, elem: 'cold', rings: 2, gap: .6, twist: .2 },
+        { use: 'drop', w: 0, once: true, track: 1.6, fall: .6, r: 2, mult: 2.1, elem: 'phys', ring: 10, ringMult: .55 },
+        { use: 'drop', w: 3, cd: 2.6, track: 1.5, fall: .55, r: 2, mult: 2.1, elem: 'phys', ring: 10, ringMult: .55 },
+        { use: 'web', w: 2, cd: 2.2, n: 3, r: 1.6, dur: 6 },
+        { use: 'ring', w: 1, cd: 2.4, n: 12, speed: 4.2, mult: .7, elem: 'cold', rings: 2, gap: .6, twist: .2 },
         { use: 'summon', w: 2, cd: 2.6, id: 'campspider', n: 3, max: 6 },
-        { use: 'volley', w: 2, cd: 2, n: 5, spread: .7, speed: 6, mult: .7, elem: 'cold', bursts: 2, gap: .35 } ] } ] };
+        { use: 'volley', w: 1, cd: 2, n: 5, spread: .7, speed: 6, mult: .7, elem: 'cold', bursts: 2, gap: .35 } ] } ] };
 
   // The Liquidator (lvl 8, reactor miniboss): a cleanup man fused to his suit. Rains hot slurry.
-  B.liquidator = { act: 1, boss: true, mini: true, spr: 'liquidator', hp: .32, dmg: 1, sp: 1.7, r: .6, elem: 'light', res: { light: 50 },
+  B.liquidator = { act: 1, boss: true, idle: 'breathe', mini: true, spr: 'liquidator', hp: .32, dmg: 1, sp: 1.7, r: .6, elem: 'light', res: { light: 50 },
     intro: 'liq_intro', outro: 'liq_outro',
     phases: [
       { at: 1, sp: 1.7, moves: [
-        { use: 'rain', w: 3, cd: 2.8, n: 5, r: 1.2, delay: 1, spreadR: 4, dur: 1.5, mult: 1.4, elem: 'light', track: false },
-        { use: 'volley', w: 2, cd: 2, n: 3, spread: .4, speed: 6, mult: .75, elem: 'light' },
+        { use: 'hose', w: 3, cd: 2.4, arc: 1.3, dur: 1.6, len: 6, mult: .3, elem: 'light', col: 'green' },
+        { use: 'toss', w: 2, cd: 2.6, obj: 'barrel', n: 2, r: 1.3, mult: 1.4, elem: 'light', col: 'green', air: .9, snd: 'boom', pool: { r: 1.2, dur: 5, mult: .4 } },
+        { use: 'volley', w: 1, cd: 2, n: 3, spread: .4, speed: 6, mult: .75, elem: 'light' },
         { use: 'summon', w: 1, cd: 3, id: 'coreling', n: 2, max: 4 } ] },
       { at: .5, say: 'boss.liquidator.p2', sp: 2, moves: [
-        { use: 'pools', w: 2, cd: 2.2, n: 3, r: 1.3, dur: 5, mult: .55, elem: 'light', at: 'player' },
+        { use: 'hose', w: 3, cd: 2.2, arc: 1.9, dur: 2.2, len: 7, mult: .32, elem: 'light', col: 'green' },
+        { use: 'toss', w: 2, cd: 2.4, obj: 'barrel', n: 3, r: 1.3, mult: 1.4, elem: 'light', col: 'green', air: .9, snd: 'boom', pool: { r: 1.3, dur: 6, mult: .45 } },
         { use: 'charge', w: 2, cd: 2.5, windup: .8, speed: 9, mult: 1.8, trail: { elem: 'light', dur: 3, mult: .45 } },
-        { use: 'rain', w: 2, cd: 2.8, n: 7, r: 1.2, delay: 1, spreadR: 5, dur: 2, mult: 1.4, elem: 'light', track: true },
+        { use: 'rain', w: 1, cd: 2.8, n: 7, r: 1.2, delay: 1, spreadR: 5, dur: 2, mult: 1.4, elem: 'light', track: true },
         { use: 'summon', w: 1, cd: 3, id: 'coreling', n: 3, max: 5 } ] } ] };
 
   // The Grasp (lvl 10, act boss, Outer Darkness): a pale crouching thing that is mostly HANDS. It punches (dash),
   // squashes (big slow slams on you), and sweeps the floor flat (walls). Only its eyes and knuckles catch the light.
-  B.thegrasp = { act: 1, boss: true, mini: false, spr: 'boss_grasp', hp: 1, dmg: 1, sp: 1.9, r: .75, elem: 'shadow', res: { shadow: 40, light: -15 },
+  B.thegrasp = { act: 1, boss: true, idle: 'breathe', mini: false, spr: 'boss_grasp', hp: 1, dmg: 1, sp: 1.9, r: .75, elem: 'shadow', res: { shadow: 40, light: -15 },
     intro: 'grasp_intro', outro: 'grasp_outro',
     phases: [
       { at: 1, sp: 1.9, moves: [
         { use: 'slam', w: 3, cd: 2.2, at: 'player', r: 1.9, delay: 1, mult: 2.2, elem: 'phys' },                 // SQUASH
         { use: 'charge', w: 3, cd: 2.3, windup: .75, speed: 12, mult: 1.9 },                                      // PUNCH
         { use: 'volley', w: 1, cd: 2, n: 5, spread: .6, speed: 6, mult: .7, elem: 'shadow' } ] },
-      { at: .66, say: 'boss.thegrasp.p2', sp: 2.2, moves: [
-        { use: 'slam', w: 3, cd: 2, at: 'player', r: 2.1, delay: .95, mult: 2.3, elem: 'phys', shock: 1 },
-        { use: 'wall', w: 2, cd: 3, gapW: 3, speed: 4, mult: 2.2, elem: 'phys', dir: 'aim' },                    // the sweep
-        { use: 'charge', w: 2, cd: 2.2, windup: .7, speed: 13, mult: 2 },
-        { use: 'summon', w: 2, cd: 2.6, id: 'clawling', n: 3, max: 6 } ] },
-      { at: .33, say: 'boss.thegrasp.p3', sp: 2.5, moves: [
+      // P2: the hands tear off and hunt you on their own (squash / swipe / clap); kill one = a chunk off the boss, it regrows
+      { at: .66, say: 'boss.thegrasp.p2', sp: 1.4, moves: [
+        { use: 'detach', w: 0, once: true, n: 2, hp: .07, link: .35, chunk: .05, regrow: 12 },
+        { use: 'clap', w: 3, cd: 2.6, r: 3.2, windup: 1.05, mult: 2.2 },
+        { use: 'volley', w: 2, cd: 2, n: 5, spread: .6, speed: 6, mult: .7, elem: 'shadow' },
+        { use: 'nova', w: 1, cd: 2.6, speed: 4.6, width: .8, mult: 1.8, elem: 'shadow' },
+        { use: 'summon', w: 1, cd: 2.6, id: 'clawling', n: 3, max: 6 } ] },
+      // P3: it grows more hands
+      { at: .33, say: 'boss.thegrasp.p3', sp: 1.6, moves: [
         { use: 'enrage', w: 0, once: true, sp: 1.1, cdMult: .85, dmgMult: 1.1 },
-        { use: 'rain', w: 3, cd: 2.8, n: 6, r: 1.6, delay: 1.05, spreadR: 5, dur: 2, mult: 2, elem: 'phys', track: true },   // hands everywhere
-        { use: 'teleport', w: 2, cd: 2.2, to: 'near', then: { use: 'slam', at: 'self', r: 2.8, delay: .85, mult: 2.6, elem: 'phys', shock: 1 } },
-        { use: 'wall', w: 2, cd: 2.8, gapW: 3, speed: 4.5, mult: 2.3, elem: 'phys', dir: 'aim' },
-        { use: 'nova', w: 1, cd: 2.6, speed: 5, width: .8, mult: 2, elem: 'shadow', n: 2, gap: .9 },
+        { use: 'detach', w: 0, once: true, n: 4, hp: .06, link: .35, chunk: .04, regrow: 9 },
+        { use: 'clap', w: 3, cd: 2.4, r: 3.4, windup: .95, mult: 2.4 },
+        { use: 'rain', w: 2, cd: 2.8, n: 6, r: 1.6, delay: 1.05, spreadR: 5, dur: 2, mult: 2, elem: 'phys', track: true },   // hands everywhere
+        { use: 'nova', w: 2, cd: 2.6, speed: 5, width: .8, mult: 2, elem: 'shadow', n: 2, gap: .9 },
+        { use: 'volley', w: 1, cd: 2, n: 7, spread: .8, speed: 6.5, mult: .7, elem: 'shadow', bursts: 2, gap: .35 },
         { use: 'summon', w: 1, cd: 2.4, id: 'creeper', n: 2, max: 4 } ] } ] };
+
+  // a severed hand of the Grasp (spawned by its 'detach' move; brain in js/boss_moves.js). HP/damage are set from the boss.
+  E.grasp_hand = { act: 1, spr: 'grasp_hand', brain: 'hand', ai: 'melee', hp: 1, dmg: 1, sp: 3, r: .45, elem: 'phys', heavy: true, res: { shadow: 40, light: -15 }, xp: 0, loot: 0, blood: INK };
 
   // ---------------------------------------------------------------- zones
   Z.basin = { act: 1, lvl: 1, theme: 'basin', next: 'twilight', prev: null,

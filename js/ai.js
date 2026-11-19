@@ -140,6 +140,8 @@
       if (!W.blocked(x, y, .3)) { const m = C.spawnEnemy(id, x, y, src.lvl, 0, { awake: true, minion: true, noLoot: true, spawnT: .45 }); if (m) { m.master = o.master || null; m.asleep = false; m.seen = true; } return m; } } return null; };
   AI.update = (e, dt, d) => {
     const A = e.ai, def = e.def, a = def.atk || {}; e.slow = e.slow || 1;
+    if (e.held > 0) { e.held -= dt; e.moving = false; return; }                                   // puppeted by a boss move (Mannequeen's display)
+    if (def.brain && LW.Boss.BRAINS && LW.Boss.BRAINS[def.brain]) { LW.Boss.BRAINS[def.brain](e, dt, d); return; }   // boss minions with their own script (js/boss_moves.js)
     A.cd -= dt * e.slow; if (e.atkAnim > 0) e.atkAnim -= dt;
     A.losT -= dt; if (A.losT <= 0) { A.losT = .3; A.los = C.los(e.x, e.y, P().x, P().y); }
     faceP(e);
@@ -154,7 +156,7 @@
       else if (M.fx === 'blink') { A.mt[m] = (A.mt[m] === undefined ? M.cd : A.mt[m]) - dt; if (A.mt[m] <= 0 && d > 2.5) { A.mt[m] = M.cd; const p = P(); for (let t = 0; t < 8; t++) { const an = rnd(6.28), x = p.x + Math.cos(an) * 1.6, y = p.y + Math.sin(an) * 1.6; if (!LW.World.cur.blocked(x, y, e.r)) { C.part(e.x, e.y, .6, 10, COL.shadow, 2, .4); e.x = x; e.y = y; C.part(x, y, .6, 10, COL.shadow, 2, .4); break; } } } } }
     if (e.auraT > 0) { e.auraT -= dt; e.spMul = e.auraSp; e.dmgMul = e.auraDmg; } else { e.spMul = 1; e.dmgMul = 1; }
   };
-  AI.onDeath = e => { const od = e.def.onDeath || {}, el = elemOf(e);
+  AI.onDeath = e => { const od = e.def.onDeath || {}, el = elemOf(e); if (LW.Boss.died) LW.Boss.died(e);
     if (od.explode) { const R = od.explode.r || 1.5; C.telegraph({ x: e.x, y: e.y, r: R, t: .55, fire: () => { C.enemyAoe(e.x, e.y, R, hurt(e, od.explode.mult || 1), el, null); C.addFx(C.ringFx(e.x, e.y, R, LW.UIC.elem[el] || '#ff7030', .3)); C.part(e.x, e.y, .3, 16, COL[el] || COL.fire, 3, .5); LW.snd('boom'); } }); }
     if (od.spawn) for (let i = 0; i < (od.spawn.n || 2); i++) AI.spawnNear(od.spawn.id, e);
     if (od.pool) C.zone({ x: e.x, y: e.y, r: od.pool.r || 1.2, dur: od.pool.dur || 3, friendly: false, dmg: hurt(e, od.pool.mult || .4), elem: el === 'phys' ? 'shadow' : el, col: LW.UIC.elem[el === 'phys' ? 'shadow' : el] });

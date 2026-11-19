@@ -66,59 +66,71 @@
 
   // ---------------------------------------------------------------- bosses
   // The Ghast Mother (lvl 45, boss, Ghast Hive): the pale demon all the weeping comes from. Tears fall as rain; the hive bleeds.
-  B.ghastmother = { act: 5, boss: true, mini: false, spr: 'boss_ghastmother', hp: 1, dmg: 1, sp: 1.9, r: .75, elem: 'shadow', res: { shadow: 40, light: -15 },
+  B.ghastmother = { act: 5, boss: true, idle: 'float', mini: false, spr: 'boss_ghastmother', hp: 1, dmg: 1, sp: 1.9, r: .75, elem: 'shadow', res: { shadow: 40, light: -15 },
     intro: 'ghast_intro', outro: 'ghast_outro',
     phases: [
       { at: 1, sp: 1.9, moves: [
-        { use: 'rain', w: 3, cd: 2.8, n: 6, r: 1.3, delay: 1, spreadR: 5, dur: 2, mult: 1.5, elem: 'cold', track: false },
+        { use: 'brood', w: 3, cd: 2.8, n: 2, max: 5, hatch: 5, id: 'ghastdrone', into: 2 },
+        { use: 'rain', w: 2, cd: 2.8, n: 6, r: 1.3, delay: 1, spreadR: 5, dur: 2, mult: 1.5, elem: 'cold', track: false },
         { use: 'volley', w: 2, cd: 2.1, n: 5, spread: .6, speed: 6, mult: .7, elem: 'shadow' },
-        { use: 'summon', w: 2, cd: 2.6, id: 'ghastdrone', n: 4, max: 8 } ] },
+        { use: 'wail', w: 1, cd: 3, n: 1, mult: 1.4, slow: .3, slowDur: 1.5 } ] },
       { at: .66, say: 'boss.ghastmother.p2', sp: 2.2, moves: [
-        { use: 'pools', w: 2, cd: 2.2, n: 3, r: 1.4, dur: 6, mult: .6, elem: 'phys', at: 'player' },
-        { use: 'ring', w: 2, cd: 2.4, n: 16, speed: 4.4, mult: .7, elem: 'cold', rings: 2, gap: .6, twist: .22 },
-        { use: 'charge', w: 2, cd: 2.4, windup: .8, speed: 11, mult: 2, trail: { elem: 'phys', dur: 3, mult: .5 } },
-        { use: 'summon', w: 2, cd: 2.6, id: 'ghast', n: 1, max: 2 } ] },
+        { use: 'wail', w: 0, once: true, n: 2, mult: 1.5, slow: .35, slowDur: 2 },
+        { use: 'brood', w: 3, cd: 2.6, n: 3, max: 6, hatch: 4.5, id: 'ghastdrone', into: 2 },
+        { use: 'wail', w: 2, cd: 3, n: 2, mult: 1.5, slow: .35, slowDur: 2 },
+        { use: 'ring', w: 1, cd: 2.4, n: 16, speed: 4.4, mult: .7, elem: 'cold', rings: 2, gap: .6, twist: .22 },
+        { use: 'charge', w: 1, cd: 2.4, windup: .8, speed: 11, mult: 2, trail: { elem: 'phys', dur: 3, mult: .5 } },
+        { use: 'summon', w: 1, cd: 2.6, id: 'ghast', n: 1, max: 2 } ] },
       { at: .33, say: 'boss.ghastmother.p3', sp: 2.5, moves: [
         { use: 'enrage', w: 0, once: true, sp: 1.1, cdMult: .85, dmgMult: 1.1 },
+        { use: 'wail', w: 2, cd: 2.8, n: 3, mult: 1.6, slow: .4, slowDur: 2 },
+        { use: 'brood', w: 2, cd: 2.4, n: 3, max: 7, hatch: 4, id: 'ghast', into: 1 },
         { use: 'beam', w: 2, cd: 3.2, beams: 4, len: 9, dur: 2.8, rotSpeed: 1.1, windup: 1, mult: 1.6, elem: 'cold' },
-        { use: 'nova', w: 2, cd: 2.6, speed: 5, width: .8, mult: 2, elem: 'shadow', n: 2, gap: .9 },
         { use: 'rain', w: 2, cd: 2.6, n: 9, r: 1.3, delay: 1, spreadR: 5.5, dur: 2.2, mult: 1.6, elem: 'cold', track: true },
         { use: 'summon', w: 1, cd: 2.4, id: 'hivenurse', n: 1, max: 2 } ] } ] };
 
   // The Windwarden (lvl 47, sky dungeon miniboss): jailer of the floating cells. Gusts sweep the bridges.
-  B.windwarden = { act: 5, boss: true, mini: true, spr: 'windwarden', hp: .34, dmg: 1, sp: 2, r: .6, elem: 'cold', res: { cold: 40 },
+  B.windwarden = { act: 5, boss: true, idle: 'float', mini: true, spr: 'windwarden', hp: .34, dmg: 1, sp: 2, r: .6, elem: 'cold', res: { cold: 40 },
     intro: 'ww_intro', outro: 'ww_outro',
     phases: [
       { at: 1, sp: 2, moves: [
+        { use: 'gust', w: 2, cd: 2.8, dur: 2, str: 2.2 },
         { use: 'wall', w: 2, cd: 3, gapW: 3, speed: 4, mult: 2, elem: 'cold', dir: 'aim' },
         { use: 'volley', w: 3, cd: 2, n: 5, spread: .7, speed: 7, mult: .7, elem: 'cold' },
         { use: 'summon', w: 1, cd: 3, id: 'chainghost', n: 2, max: 3 } ] },
       { at: .5, say: 'boss.windwarden.p2', sp: 2.3, moves: [
+        { use: 'gust', w: 3, cd: 2.6, dur: 2.4, str: 2.6 },
         { use: 'spiral', w: 2, cd: 3, arms: 3, rate: 6, speed: 4.5, dur: 3, mult: .6, elem: 'cold' },
         { use: 'teleport', w: 2, cd: 2.2, to: 'near', then: { use: 'slam', at: 'self', r: 2.4, delay: .8, mult: 2.2, elem: 'cold' } },
         { use: 'wall', w: 2, cd: 2.8, gapW: 3, speed: 4.4, mult: 2.2, elem: 'cold', dir: 'aim' } ] } ] };
 
   // Baron Flutia (lvl 50, boss, Castle Flutia): a perfumed coward who sold the night by the bottle. Poison everywhere.
   // spare: at 0 life he grovels instead of dying, and gives up the vampire lord's hiding place (Frostfang -> act 6).
-  B.baron_flutia = { act: 5, boss: true, mini: false, spr: 'boss_flutia', hp: 1, dmg: 1, sp: 2.2, r: .6, elem: 'shadow', res: { shadow: 40, fire: -15 },
+  B.baron_flutia = { act: 5, boss: true, idle: 'sway', laugh: { snd: 'cackle', col: '#d8a0f0', p: .22 }, mini: false, spr: 'boss_flutia', hp: 1, dmg: 1, sp: 2.2, r: .6, elem: 'shadow', res: { shadow: 40, fire: -15 },
     intro: 'flutia_intro', outro: 'flutia_outro', spare: 'npc_flutia',
     phases: [
       { at: 1, sp: 2.2, moves: [
         { use: 'volley', w: 3, cd: 2, n: 5, spread: .6, speed: 7, mult: .7, elem: 'shadow' },
-        { use: 'pools', w: 2, cd: 2.4, n: 3, r: 1.4, dur: 6, mult: .55, elem: 'shadow', at: 'player' },
+        { use: 'toss', w: 2, cd: 2.4, obj: 'bottle', col: 'green', n: 3, r: 1.1, mult: 1.2, elem: 'shadow', snd: 'shatter', pool: { r: 1.2, dur: 5, mult: .45 } },
+        { use: 'flee', w: 1, cd: 2.4, dur: 1.6, speed: 4, every: .45 },
         { use: 'summon', w: 1, cd: 2.8, id: 'mosquito', n: 5, max: 10 } ] },
       { at: .66, say: 'boss.baron_flutia.p2', sp: 2.5, moves: [
-        { use: 'teleport', w: 3, cd: 2.2, to: 'far', then: { use: 'volley', n: 7, spread: .9, speed: 7, mult: .7, elem: 'shadow', bursts: 2, gap: .35 } },
-        { use: 'orbs', w: 2, cd: 2.6, n: 3, speed: 2.5, life: 6, mult: 1, elem: 'shadow' },
-        { use: 'rain', w: 2, cd: 2.8, n: 7, r: 1.3, delay: 1, spreadR: 5, dur: 2, mult: 1.5, elem: 'shadow', track: true },
+        { use: 'flee', w: 3, cd: 2.2, dur: 2, speed: 4.4, every: .35 },
+        { use: 'teleport', w: 2, cd: 2.2, to: 'far', then: { use: 'volley', n: 7, spread: .9, speed: 7, mult: .7, elem: 'shadow', bursts: 2, gap: .35 } },
+        { use: 'toss', w: 2, cd: 2.2, obj: 'bottle', col: 'green', n: 4, r: 1.1, mult: 1.2, elem: 'shadow', snd: 'shatter', pool: { r: 1.3, dur: 6, mult: .5 } },
+        { use: 'orbs', w: 1, cd: 2.6, n: 3, speed: 2.5, life: 6, mult: 1, elem: 'shadow' },
         { use: 'summon', w: 1, cd: 2.6, id: 'toadguard', n: 2, max: 3 } ] },
       { at: .33, say: 'boss.baron_flutia.p3', sp: 2.8, moves: [
         { use: 'enrage', w: 0, once: true, sp: 1.1, cdMult: .85, dmgMult: 1.1 },
-        { use: 'teleport', w: 3, cd: 2, to: 'center', then: { use: 'spiral', arms: 3, rate: 7, speed: 4.6, dur: 3.5, mult: .6, elem: 'shadow' } },
-        { use: 'wall', w: 2, cd: 3, gapW: 3, speed: 4.2, mult: 2.3, elem: 'shadow', dir: 'aim' },
-        { use: 'pools', w: 2, cd: 2, n: 4, r: 1.4, dur: 6, mult: .6, elem: 'shadow', at: 'random' },
+        { use: 'flee', w: 2, cd: 2, dur: 2.2, speed: 4.8, every: .3 },
+        { use: 'teleport', w: 2, cd: 2, to: 'center', then: { use: 'spiral', arms: 3, rate: 7, speed: 4.6, dur: 3.5, mult: .6, elem: 'shadow' } },
+        { use: 'toss', w: 2, cd: 2, obj: 'bottle', col: 'green', n: 5, r: 1.1, mult: 1.2, elem: 'shadow', snd: 'shatter', pool: { r: 1.3, dur: 6, mult: .5 } },
+        { use: 'wall', w: 1, cd: 3, gapW: 3, speed: 4.2, mult: 2.3, elem: 'shadow', dir: 'aim' },
         { use: 'nova', w: 1, cd: 2.6, speed: 5, width: .8, mult: 2, elem: 'shadow', n: 2, gap: .9 },
         { use: 'shield', w: 1, cd: 3, dur: 4, summon: { id: 'plagueknight', n: 1 } } ] } ] };
+
+  // the Ghast Mother's eggs (her 'brood' move): hatch into ghasts if left alone (brain in js/boss_moves.js)
+  E.ghast_egg = { act: 5, spr: 'ghast_egg', brain: 'egg', ai: 'melee', hp: .6, dmg: 0, sp: 0, r: .35, elem: 'phys', heavy: true, xp: 0, loot: 0 };
 
   // ---------------------------------------------------------------- zones
   const NPCS = tag => [{ id: 'bram', role: 'vendor', dlg: 'bram_' + tag }, { id: 'odile', role: 'talk', dlg: 'odile_' + tag }];

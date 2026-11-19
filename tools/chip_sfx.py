@@ -168,6 +168,56 @@ def S_shatter1(): return shatter(1)
 def S_shatter2(): return shatter(2)
 def S_shatter3(): return shatter(3)
 
+# ---------------------------------------------------------------- boss voices & signature moves (js/boss_moves.js)
+def _ha(at, f0, dur, vol, duty=50, drop=.82):  # one "HA": a vowel-ish pulse with a breathy noise attack, pitch falls a little
+    return [P(at, dur, vib(slide(f0, f0 * drop, dur), .5, 11), lambda t: vol * min(1, t / .012) * max(0, 1 - t / dur) ** .6, const(duty)),
+            P(at, dur, vib(slide(f0 * 1.5, f0 * 1.5 * drop, dur), .5, 11), lambda t: vol * .45 * max(0, 1 - t / dur), const(12)),
+            Nz(at, .035, const(3), exd(vol * .7, 60))]
+def S_laugh():  # the vampire's MWAHAHAHA: a low swelling "mwa", then descending HA-HA-HAs with tremolo, and a long final HAAA
+    v = [P(0, .22, vib(slide(hz('D3'), hz('A3'), .2), .7, 8), lambda t: 11 * min(1, t / .1), const(50)), T(0, .22, slide(hz('D2'), hz('A2'), .2), const(15))]
+    t, notes = .24, ['A3', 'G3', 'F3', 'E3', 'D3']
+    for i, n in enumerate(notes): v += _ha(t, hz(n), .13, 13 - i * .6); t += .16
+    v += [P(t, .55, vib(slide(hz('D3'), hz('A2'), .55), 1.1, 7), lambda x: 12 * max(0, 1 - x / .55) ** .7, const(50)), T(t, .5, slide(hz('D2'), hz('A1'), .5), const(15)),
+          P(t, .55, vib(slide(hz('A3'), hz('E3'), .55), 1.1, 7), lambda x: 5 * max(0, 1 - x / .55), const(12))]
+    return v
+def S_cackle():  # a high, nasal, giggly hee-hee-hee (cowards and catgirls)
+    v, t = [], 0.0
+    for i, n in enumerate(['A5', 'B5', 'A5', 'G5', 'A5', 'F5']): v += _ha(t, hz(n), .075, 11 - i * .5, duty=12, drop=.9); t += .09
+    return v + [P(t, .2, vib(slide(hz('E5'), hz('C5'), .2), 1, 14), dec(9, .2), const(12))]
+def S_bats():  # a swarm taking off: fast fluttering noise bursts + scattered high squeaks
+    r = np.random.default_rng(3); v = [Nz(0, .5, lambda t: 9 + 2 * ((int(t * 60)) % 2), lambda t: 10 * (.5 + .5 * ((int(t * 34)) % 2)) * max(0, 1 - t / .5), tick=240)]
+    for at in sorted(r.uniform(0, .4, 7)): f = r.uniform(2400, 3600); v.append(P(at, .04, slide(f, f * 1.3, .04), dec(8, .04), const(12)))
+    return v
+def S_retch():  # heaving, then a gurgling gush (vomit)
+    return [P(0, .16, vib(slide(180, 120, .16), 1.5, 18), lambda t: 11 * max(0, 1 - t / .16), const(25)),
+            P(.2, .14, vib(slide(200, 130, .14), 1.5, 18), lambda t: 11 * max(0, 1 - t / .14), const(25)),
+            Nz(.36, .5, lambda t: 10 + 3 * np.sin(t * 40), lambda t: 13 * min(1, t / .03) * max(0, 1 - t / .5), tick=240),
+            T(.36, .4, vib(slide(110, 55, .4), 2, 22), const(15))]
+def S_clap():  # a giant hand slap: a sharp crack and a meaty thump
+    return [Nz(0, .14, const(2), exd(15, 30)), Nz(0, .3, slide(7, 12, .3), exd(12, 9)), T(0, .14, slide(150, 45, .14), const(15)), P(0, .04, slide(800, 200, .04), dec(12, .04), const(50))]
+def S_bell():  # a deep church bell toll with a beating overtone
+    return [T(0, 1.2, const(hz('C3')), lambda t: 15 if t < 1.1 else 0), P(0, 1.3, const(hz('C4')), exd(13, 2.4), const(50)),
+            P(0, 1.1, const(hz('C4') * 2.41), exd(9, 3.5), const(12)), P(.01, 1.2, const(hz('C4') * 1.005), exd(6, 2.6), const(25)), Nz(0, .05, const(3), exd(10, 40))]
+def S_hiss():  # an angry cat hiss: a bright noise swell that spits and fades
+    return [Nz(0, .5, lambda t: 1 + (t > .1) * 1, lambda t: 13 * min(1, t / .06) * max(0, 1 - t / .5), short=False), Nz(0, .3, const(0), lambda t: 6 * max(0, 1 - t / .3), short=True),
+            P(0, .08, slide(1400, 900, .08), dec(7, .08), const(12))]
+def S_wail():  # sobbing: falling, wobbling cries
+    v, t = [], 0.0
+    for i, (a, b) in enumerate([('E5', 'B4'), ('D5', 'A4'), ('E5', 'G4')]):
+        d = .28 if i < 2 else .55; v.append(P(t, d, vib(slide(hz(a), hz(b), d), 1.4, 6), lambda x, d=d: 11 * min(1, x / .04) * max(0, 1 - x / d), const(25)))
+        v.append(P(t, d, vib(slide(hz(a) * 1.003, hz(b), d), 1.4, 6.5), lambda x, d=d: 5 * max(0, 1 - x / d), const(12))); t += d + .05
+    return v
+def S_ding():  # typewriter carriage-return bell
+    return [P(0, .5, const(hz('E6')), exd(12, 6), const(50)), P(0, .45, const(hz('E6') * 2.76), exd(6, 9), const(12)), Nz(0, .02, const(1), exd(8, 80))]
+def S_steam():  # a burst of high-pressure steam
+    return [Nz(0, .65, slide(1, 3, .6), lambda t: 13 * min(1, t / .02) * max(0, 1 - t / .65) ** .5), Nz(0, .4, const(0), lambda t: 5 * max(0, 1 - t / .4), short=True)]
+def S_chant():  # a congregation's low chant: two pulse voices a fifth apart, slow vibrato, swelling and fading
+    env = lambda v: (lambda t: v * min(1, t / .25) * max(0, 1 - max(0, t - .7) / .35))
+    return [P(0, 1.05, vib(seq([hz('D3'), hz('D3'), hz('F3'), hz('E3')], .26), .3, 5), env(10), const(50)),
+            P(0, 1.05, vib(seq([hz('A3'), hz('A3'), hz('C4'), hz('A3')], .26), .3, 5.4), env(7), const(25)), T(0, 1.05, const(hz('D2')), lambda t: 15 if t < 1 else 0)]
+def S_slurp():  # a wet drinking draw (blood drain)
+    return [Nz(0, .45, lambda t: 6 + 4 * t / .45, lambda t: 10 * min(1, t / .1) * max(0, 1 - t / .45)), P(0, .4, vib(slide(160, 420, .4), 2, 25), lambda t: 7 * max(0, 1 - t / .4), const(25))]
+
 SOUNDS = {k[2:]: v for k, v in globals().items() if k.startswith('S_')}
 
 if __name__ == '__main__':

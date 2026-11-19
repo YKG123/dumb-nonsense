@@ -38,60 +38,74 @@
 
   // ---------------------------------------------------------------- minibosses
   // The Gravewarden (lvl 3): slow, all telegraphed circles + a lumbering charge. Teaches "step out of the ring".
-  B.gravewarden = { act: 1, boss: true, mini: true, spr: 'gravewarden', hp: .3, dmg: 1, sp: 1.5, r: .7, elem: 'cold', res: { cold: 40, fire: -20 },
+  B.gravewarden = { act: 1, boss: true, idle: 'sway', mini: true, spr: 'gravewarden', hp: .3, dmg: 1, sp: 1.5, r: .7, elem: 'cold', res: { cold: 40, fire: -20 },
     intro: 'a1_warden_intro', outro: 'a1_warden_outro',
     phases: [
       { at: 1, sp: 1.5, moves: [
         { use: 'slam', w: 3, cd: 2.6, at: 'self', r: 2.4, delay: .9, mult: 2, elem: 'phys' },
-        { use: 'volley', w: 2, cd: 2.2, n: 3, spread: .5, speed: 5, mult: .7, elem: 'cold' },
-        { use: 'summon', w: 1, cd: 3, id: 'husk', n: 2, max: 4 } ] },
+        { use: 'fissure', w: 2, cd: 2.4, lines: 1, len: 9, r: .75, mult: 1.6, elem: 'cold', col: 'phys' },     // bony hands clawing up in a line
+        { use: 'toll', w: 1, cd: 3.2, n: 1, mult: 1.5, elem: 'cold', id: 'husk', raise: 2, max: 5 },
+        { use: 'volley', w: 2, cd: 2.2, n: 3, spread: .5, speed: 5, mult: .7, elem: 'cold' } ] },
       { at: .5, say: 'boss.gravewarden.p2', sp: 1.8, moves: [
+        { use: 'toll', w: 0, once: true, n: 2, mult: 1.6, elem: 'cold', id: 'husk', raise: 3, max: 6 },
         { use: 'slam', w: 3, cd: 2.3, at: 'self', r: 2.6, delay: .85, mult: 2.2, elem: 'phys', shock: 1 },
-        { use: 'rain', w: 2, cd: 3, n: 5, r: 1.2, delay: 1, spreadR: 4, dur: 1.5, mult: 1.4, elem: 'cold', track: false },
-        { use: 'charge', w: 2, cd: 2.6, windup: .8, speed: 9, mult: 1.8 },
-        { use: 'summon', w: 1, cd: 3, id: 'husk', n: 3, max: 5 } ] } ] };
+        { use: 'fissure', w: 2, cd: 2.4, lines: 3, fan: .45, len: 9, r: .75, mult: 1.7, elem: 'cold', col: 'phys' },
+        { use: 'toll', w: 2, cd: 3, n: 2, mult: 1.6, elem: 'cold', id: 'husk', raise: 3, max: 6 },
+        { use: 'charge', w: 1, cd: 2.6, windup: .8, speed: 9, mult: 1.8 },
+        { use: 'rain', w: 1, cd: 3, n: 5, r: 1.2, delay: 1, spreadR: 4, dur: 1.5, mult: 1.4, elem: 'cold', track: false } ] } ] };
 
   // The Seneschal (lvl 8): fast duellist. Charges, blade fans, a bleeding floor.
-  B.seneschal = { act: 1, boss: true, mini: true, spr: 'seneschal', hp: .32, dmg: 1, sp: 2.3, r: .6, elem: 'phys', res: { shadow: 25 },
+  B.seneschal = { act: 1, boss: true, idle: 'sway', laugh: { p: .2 }, mini: true, spr: 'seneschal', hp: .32, dmg: 1, sp: 2.3, r: .6, elem: 'phys', res: { shadow: 25 },
     intro: 'a1_sen_intro', outro: 'a1_sen_outro',
     phases: [
       { at: 1, sp: 2.3, moves: [
-        { use: 'charge', w: 3, cd: 2.4, windup: .7, speed: 12, mult: 2 },
+        { use: 'flurry', w: 3, cd: 2.4, n: 2, windup: .65, speed: 14, len: 5.5, mult: 1.8 },
         { use: 'volley', w: 3, cd: 2, n: 5, spread: .7, speed: 6.5, mult: .7, elem: 'phys' },
-        { use: 'slam', w: 2, cd: 2.4, at: 'self', r: 2.2, delay: .75, mult: 2.2, elem: 'phys' } ] },
-      { at: .5, say: 'boss.seneschal.p2', sp: 2.7, moves: [
-        { use: 'charge', w: 3, cd: 2, windup: .7, speed: 13, mult: 2.1, trail: { elem: 'shadow', dur: 3, mult: .5 } },
+        { use: 'slam', w: 1, cd: 2.4, at: 'self', r: 2.2, delay: .75, mult: 2.2, elem: 'phys' } ] },
+      // P2: FOUR OF A KIND. Three doubles, every one real enough to cut you; damage to them carries over to him
+      { at: .5, say: 'boss.seneschal.p2', sp: 2.6, moves: [
+        { use: 'quartet', w: 0, once: true, id: 'vael_double', n: 3, hp: .1, link: .5, dmg: .75, every: 9, r: 4.5 },
+        { use: 'flurry', w: 3, cd: 2.2, n: 3, windup: .6, speed: 14, len: 5, mult: 1.9, trail: { elem: 'shadow', dur: 2.5, mult: .4 } },
         { use: 'volley', w: 2, cd: 2, n: 5, spread: .7, speed: 7, mult: .7, elem: 'phys', bursts: 2, gap: .35 },
-        { use: 'pools', w: 2, cd: 2.2, n: 3, r: 1.3, dur: 5, mult: .6, elem: 'shadow', at: 'player' },
-        { use: 'teleport', w: 2, cd: 2.2, to: 'near', then: { use: 'slam', at: 'self', r: 2.4, delay: .8, mult: 2.4, elem: 'phys' } },
-        { use: 'summon', w: 1, cd: 2.5, id: 'thrall', n: 2, max: 4 } ] } ] };
+        { use: 'batform', w: 1, cd: 2.4, to: 'behind', n: 8, mult: .45, then: { use: 'slam', at: 'self', r: 2.2, delay: .7, mult: 2.2, elem: 'phys' } },
+        { use: 'pools', w: 1, cd: 2.2, n: 3, r: 1.3, dur: 5, mult: .6, elem: 'shadow', at: 'player' } ] } ] };
 
   // ---------------------------------------------------------------- act boss
   // Lord Morcant's blood-shade (lvl 10). P1 courtly: bats + fans. P2 blinks and bleeds the floor. P3 the hall itself turns on you.
-  B.morcant_shade = { act: 1, boss: true, mini: false, spr: 'boss_morcant', hp: .9, dmg: 1, sp: 2.1, r: .6, elem: 'shadow', res: { shadow: 40, fire: -10 },
+  B.morcant_shade = { act: 1, boss: true, idle: 'float', laugh: { p: .22, cd: 7 }, mini: false, spr: 'boss_morcant', hp: .9, dmg: 1, sp: 2.1, r: .6, elem: 'shadow', res: { shadow: 40, fire: -10 },
     intro: 'a1_boss_intro', outro: 'a1_boss_outro',
     phases: [
       { at: 1, sp: 2.1, moves: [
-        { use: 'volley', w: 4, cd: 2.2, n: 5, spread: .6, speed: 6, mult: .7, elem: 'shadow' },
-        { use: 'summon', w: 2, cd: 2.5, id: 'bat', n: 4, max: 8 },
-        { use: 'slam', w: 2, cd: 2.6, at: 'player', r: 1.8, delay: .9, mult: 2.2, elem: 'shadow' },
-        { use: 'orbs', w: 1, cd: 2.5, n: 2, speed: 2.4, life: 6, mult: 1, elem: 'shadow' } ] },
+        { use: 'laugh', w: 0, once: true },
+        { use: 'volley', w: 3, cd: 2.2, n: 5, spread: .6, speed: 6, mult: .7, elem: 'shadow' },
+        { use: 'batform', w: 2, cd: 2.4, to: 'near', n: 10, mult: .5, then: { use: 'volley', n: 5, spread: .6, speed: 6.5, mult: .7, elem: 'shadow' } },
+        { use: 'drain', w: 2, cd: 3, windup: .6, dur: 2.6, len: 7, mult: 1.2, heal: .003 },
+        { use: 'summon', w: 1, cd: 2.5, id: 'bat', n: 4, max: 8 },
+        { use: 'slam', w: 1, cd: 2.6, at: 'player', r: 1.8, delay: .9, mult: 2.2, elem: 'shadow' } ] },
       { at: .66, say: 'boss.morcant_shade.p2', sp: 2.4, moves: [
-        { use: 'teleport', w: 3, cd: 2.2, to: 'far', then: { use: 'volley', n: 7, spread: .9, speed: 6.5, mult: .7, elem: 'shadow', bursts: 2, gap: .4 } },
+        { use: 'batform', w: 3, cd: 2.2, to: 'far', n: 12, mult: .5, then: { use: 'volley', n: 7, spread: .9, speed: 6.5, mult: .7, elem: 'shadow', bursts: 2, gap: .4 } },
+        { use: 'batform', w: 2, cd: 2.2, to: 'behind', n: 10, mult: .5, then: { use: 'slam', at: 'self', r: 2.4, delay: .75, mult: 2.4, elem: 'shadow' } },
+        { use: 'drain', w: 2, cd: 3, windup: .55, dur: 3, len: 7, mult: 1.3, heal: .0035 },
         { use: 'ring', w: 2, cd: 2.4, n: 14, speed: 4.5, mult: .7, elem: 'shadow', rings: 2, gap: .6, twist: .22 },
-        { use: 'rain', w: 2, cd: 3, n: 7, r: 1.3, delay: 1, spreadR: 5, dur: 2, mult: 1.6, elem: 'shadow', track: true },
-        { use: 'pools', w: 2, cd: 2.2, n: 3, r: 1.4, dur: 6, mult: .6, elem: 'shadow', at: 'player' },
-        { use: 'summon', w: 2, cd: 2.4, id: 'thrall', n: 3, max: 6 },
-        { use: 'charge', w: 1, cd: 2.4, windup: .8, speed: 12, mult: 2.2, trail: { elem: 'shadow', dur: 3, mult: .5 } } ] },
+        { use: 'rain', w: 1, cd: 3, n: 7, r: 1.3, delay: 1, spreadR: 5, dur: 2, mult: 1.6, elem: 'shadow', track: true },
+        { use: 'summon', w: 1, cd: 2.4, id: 'thrall', n: 3, max: 6 } ] },
       { at: .33, say: 'boss.morcant_shade.p3', sp: 2.7, moves: [
         { use: 'enrage', w: 0, once: true, sp: 1.1, cdMult: .85, dmgMult: 1.1 },
-        { use: 'teleport', w: 3, cd: 2, to: 'center', then: { use: 'spiral', arms: 3, rate: 7, speed: 4.5, dur: 3.5, mult: .6, elem: 'shadow' } },
+        { use: 'laugh', w: 0, once: true },
+        { use: 'batform', w: 3, cd: 2, to: 'far', n: 14, mult: .55, then: { use: 'spiral', arms: 3, rate: 7, speed: 4.5, dur: 3, mult: .6, elem: 'shadow' } },
+        { use: 'batform', w: 2, cd: 2, to: 'behind', n: 12, mult: .55, then: { use: 'slam', at: 'self', r: 2.8, delay: .75, mult: 2.8, elem: 'shadow', shock: 1 } },
+        { use: 'drain', w: 2, cd: 2.8, windup: .5, dur: 3.5, len: 7.5, mult: 1.4, heal: .004 },
         { use: 'nova', w: 2, cd: 2.6, speed: 5, width: .8, mult: 2, elem: 'shadow', n: 2, gap: .9 },
-        { use: 'wall', w: 2, cd: 3, gapW: 3, speed: 4, mult: 2.4, elem: 'shadow', dir: 'aim' },
-        { use: 'teleport', w: 2, cd: 2, to: 'near', then: { use: 'slam', at: 'self', r: 2.8, delay: .8, mult: 2.8, elem: 'shadow', shock: 1 } },
-        { use: 'volley', w: 2, cd: 1.8, n: 7, spread: .9, speed: 7, mult: .7, elem: 'shadow', bursts: 3, gap: .3 },
+        { use: 'wall', w: 1, cd: 3, gapW: 3, speed: 4, mult: 2.4, elem: 'shadow', dir: 'aim' },
         { use: 'summon', w: 2, cd: 2.2, id: 'bat', n: 6, max: 10 },
         { use: 'summon', w: 1, cd: 2.4, id: 'spawn', n: 2, max: 3 } ] } ] };
+
+  // Ser Vael's doubles (FOUR OF A KIND, his 'quartet' move): same blade, same face. Run their own little boss script.
+  E.vael_double = { act: 2, spr: 'seneschal', double: true, idle: 'sway', hp: .5, dmg: .8, sp: 2.4, r: .6, elem: 'phys', res: { shadow: 25 }, xp: 0, loot: 0,
+    phases: [ { at: 1, sp: 2.4, moves: [
+      { use: 'flurry', w: 3, cd: 3, n: 2, windup: .7, speed: 13, len: 5, mult: 1.6, noLaugh: true },
+      { use: 'volley', w: 2, cd: 2.6, n: 3, spread: .5, speed: 6.5, mult: .65, elem: 'phys' },
+      { use: 'charge', w: 1, cd: 3, windup: .8, speed: 12, mult: 1.7 } ] } ] };
 
   // ---------------------------------------------------------------- zones
   Z.a1camp = { act: 2, lvl: 11, theme: 'gloamwood', next: 'a1z1', prev: 'outerdark', camp: true,

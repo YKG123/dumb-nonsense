@@ -55,62 +55,68 @@
 
   // ================================================================== MINIBOSSES
   // The Geode Colossus (Crystal Hollows, L25): slow, hits like a rockfall, grows turrets. Punish it between slams.
-  BS.colossus = { act: 3, boss: true, mini: true, spr: 'colossus', hp: .32, dmg: 1, sp: 1.5, r: .9, elem: 'light', res: { light: 50, cold: 20, fire: -20 },
+  BS.colossus = { act: 3, boss: true, idle: 'breathe', mini: true, spr: 'colossus', hp: .32, dmg: 1, sp: 1.5, r: .9, elem: 'light', res: { light: 50, cold: 20, fire: -20 },
     intro: 'colossus_intro', outro: 'colossus_outro', light: ['#c070f0', 44, .45], blood: SHARD,
     phases: [
       { at: 1, sp: 1.5, moves: [
         { use: 'slam', w: 3, cd: 2.4, at: 'self', r: 2.3, delay: .9, mult: 2.2, elem: 'phys', shock: 1 },
-        { use: 'volley', w: 3, cd: 2, n: 5, spread: .6, speed: 6, mult: .7, elem: 'light' },
-        { use: 'ring', w: 2, cd: 2.6, n: 10, speed: 4, mult: .7, elem: 'light' } ] },
+        { use: 'fissure', w: 3, cd: 2.4, lines: 3, fan: .5, len: 9, r: .7, mult: 1.6, elem: 'light', h: 14 },   // crystal spikes
+        { use: 'volley', w: 2, cd: 2, n: 5, spread: .6, speed: 6, mult: .7, elem: 'light' },
+        { use: 'ring', w: 1, cd: 2.6, n: 10, speed: 4, mult: .7, elem: 'light' } ] },
       { at: .5, sp: 1.8, say: 'boss.colossus.p2', moves: [
-        { use: 'slam', w: 3, cd: 2.1, at: 'player', r: 1.8, delay: .8, mult: 2.2, elem: 'phys', shock: 1 },
-        { use: 'rain', w: 3, cd: 3, n: 7, r: 1.1, delay: .9, spreadR: 5, dur: 1.6, mult: 1.5, elem: 'light', track: false },
-        { use: 'summon', w: 2, cd: 2, id: 'shardling', n: 2, max: 4 },
+        { use: 'fissure', w: 3, cd: 2.4, lines: 5, fan: 1.2566, len: 8, r: .7, mult: 1.7, elem: 'light', h: 16 },
+        { use: 'slam', w: 2, cd: 2.1, at: 'player', r: 1.8, delay: .8, mult: 2.2, elem: 'phys', shock: 1 },
         { use: 'beam', w: 2, cd: 3.2, beams: 2, len: 9, dur: 3, rotSpeed: .9, windup: .9, mult: 1.2, elem: 'light' },
-        { use: 'ring', w: 2, cd: 2.2, n: 12, speed: 4.5, mult: .7, elem: 'light', rings: 2, gap: .5, twist: .2 } ] } ] };
+        { use: 'summon', w: 1, cd: 2, id: 'shardling', n: 2, max: 4 },
+        { use: 'rain', w: 1, cd: 3, n: 7, r: 1.1, delay: .9, spreadR: 5, dur: 1.6, mult: 1.5, elem: 'light', track: false } ] } ] };
 
   // Slagmaw (Cinder Maw, L29): a rehearsal for the Warden — charges with burning trails and floods the floor.
-  BS.magmabrute = { act: 3, boss: true, mini: true, spr: 'magmabrute', hp: .34, dmg: 1, sp: 2.2, r: .9, elem: 'fire', res: { fire: 75, cold: -35 },
+  BS.magmabrute = { act: 3, boss: true, idle: 'heave', mini: true, spr: 'magmabrute', hp: .34, dmg: 1, sp: 2.2, r: .9, elem: 'fire', res: { fire: 75, cold: -35 },
     intro: 'magmabrute_intro', outro: 'magmabrute_outro', light: ['#ff7a30', 48, .5], blood: EMBER,
     phases: [
       { at: 1, sp: 2.2, moves: [
-        { use: 'charge', w: 3, cd: 2.6, windup: .8, speed: 12, mult: 2, trail: { elem: 'fire', dur: 3, mult: .5 } },
-        { use: 'slam', w: 3, cd: 2.2, at: 'self', r: 2.2, delay: .8, mult: 2.2, elem: 'fire' },
-        { use: 'volley', w: 2, cd: 2, n: 3, spread: .4, speed: 6.5, mult: .8, elem: 'fire', bursts: 2, gap: .3 } ] },
+        { use: 'leap', w: 3, cd: 2.4, windup: .55, air: .75, h: 2.6, r: 2, mult: 2.2, elem: 'fire', pool: { r: 1.6, dur: 5, mult: .5 } },   // belly flop
+        { use: 'charge', w: 2, cd: 2.6, windup: .8, speed: 12, mult: 2, trail: { elem: 'fire', dur: 3, mult: .5 } },
+        { use: 'slam', w: 2, cd: 2.2, at: 'self', r: 2.2, delay: .8, mult: 2.2, elem: 'fire' },
+        { use: 'volley', w: 1, cd: 2, n: 3, spread: .4, speed: 6.5, mult: .8, elem: 'fire', bursts: 2, gap: .3 } ] },
       { at: .5, sp: 2.5, say: 'boss.magmabrute.p2', moves: [
-        { use: 'charge', w: 3, cd: 2.2, windup: .7, speed: 13, mult: 2.2, trail: { elem: 'fire', dur: 4, mult: .5 } },
-        { use: 'slam', w: 3, cd: 2, at: 'self', r: 2.4, delay: .8, mult: 2.4, elem: 'fire', shock: 1 },
-        { use: 'pools', w: 2, cd: 2, n: 3, r: 1.3, dur: 8, mult: .5, elem: 'fire', at: 'player' },
-        { use: 'summon', w: 2, cd: 1.8, id: 'cinderling', n: 4, max: 8 },
-        { use: 'nova', w: 2, cd: 2.8, speed: 5, width: .8, mult: 1.5, elem: 'fire' } ] } ] };
+        { use: 'leap', w: 3, cd: 2.2, windup: .45, air: .7, h: 2.8, r: 2.2, mult: 2.3, elem: 'fire', pool: { r: 1.8, dur: 6, mult: .5 }, ring: 10, ringMult: .6 },
+        { use: 'charge', w: 2, cd: 2.2, windup: .7, speed: 13, mult: 2.2, trail: { elem: 'fire', dur: 4, mult: .5 } },
+        { use: 'slam', w: 2, cd: 2, at: 'self', r: 2.4, delay: .8, mult: 2.4, elem: 'fire', shock: 1 },
+        { use: 'summon', w: 1, cd: 1.8, id: 'cinderling', n: 4, max: 8 },
+        { use: 'nova', w: 1, cd: 2.8, speed: 5, width: .8, mult: 1.5, elem: 'fire' } ] } ] };
 
   // ================================================================== IGNAROK, THE MOLTEN WARDEN (L30)
   // Slow and inevitable. P1 teaches the slam + shockwave. P2 adds the charge with a burning trail and magma rain.
   // P3: he stops holding back — the lava pools linger so long the platform effectively shrinks.
-  BS.ignarok = { act: 3, boss: true, mini: false, spr: 'boss_ignarok', hp: 1, dmg: 1, sp: 1.8, r: 1.15, elem: 'fire', res: { fire: 75, light: 15, cold: -25 },
+  BS.ignarok = { act: 3, boss: true, idle: 'breathe', mini: false, spr: 'boss_ignarok', hp: 1, dmg: 1, sp: 1.8, r: 1.15, elem: 'fire', res: { fire: 75, light: 15, cold: -25 },
     intro: 'a3_boss_intro', outro: 'a3_boss_outro', light: ['#ff7a30', 76, .55], blood: EMBER, atkFrame: 2,
     phases: [
       { at: 1, sp: 1.8, moves: [
         { use: 'slam', w: 4, cd: 2.6, at: 'self', r: 2.6, delay: .9, mult: 2.4, elem: 'fire', shock: 1 },
-        { use: 'slam', w: 3, cd: 2.2, at: 'player', r: 1.8, delay: .85, mult: 2, elem: 'fire' },
-        { use: 'volley', w: 3, cd: 2, n: 5, spread: .7, speed: 5.5, mult: .7, elem: 'fire' },
-        { use: 'pools', w: 2, cd: 2, n: 2, r: 1.4, dur: 10, mult: .5, elem: 'fire', at: 'random' },
+        { use: 'fissure', w: 3, cd: 2.4, lines: 3, fan: .5, len: 10, r: .8, mult: 1.8, elem: 'fire', h: 14 },
+        { use: 'slam', w: 2, cd: 2.2, at: 'player', r: 1.8, delay: .85, mult: 2, elem: 'fire' },
+        { use: 'volley', w: 2, cd: 2, n: 5, spread: .7, speed: 5.5, mult: .7, elem: 'fire' },
+        { use: 'pools', w: 1, cd: 2, n: 2, r: 1.4, dur: 10, mult: .5, elem: 'fire', at: 'random' },
         { use: 'summon', w: 1, cd: 2, id: 'cinderling', n: 3, max: 6 } ] },
       { at: .66, sp: 2.1, say: 'boss.ignarok.p2', moves: [
-        { use: 'charge', w: 4, cd: 2.6, windup: .8, speed: 12, mult: 2.2, trail: { elem: 'fire', dur: 5, mult: .5 } },
-        { use: 'slam', w: 4, cd: 2.4, at: 'self', r: 2.8, delay: .9, mult: 2.5, elem: 'fire', shock: 2 },
-        { use: 'rain', w: 3, cd: 3, n: 8, r: 1.2, delay: .9, spreadR: 6, dur: 2, mult: 1.6, elem: 'fire', track: false },
-        { use: 'ring', w: 2, cd: 2.2, n: 14, speed: 4.5, mult: .7, elem: 'fire', rings: 2, gap: .6, twist: .22 },
-        { use: 'pools', w: 2, cd: 1.8, n: 3, r: 1.5, dur: 14, mult: .55, elem: 'fire', at: 'player' },
+        { use: 'charge', w: 3, cd: 2.6, windup: .8, speed: 12, mult: 2.2, trail: { elem: 'fire', dur: 5, mult: .5 } },
+        { use: 'slam', w: 3, cd: 2.4, at: 'self', r: 2.8, delay: .9, mult: 2.5, elem: 'fire', shock: 2 },
+        { use: 'fissure', w: 3, cd: 2.4, lines: 4, fan: 1.5708, len: 10, r: .8, mult: 1.9, elem: 'fire', h: 16 },
+        { use: 'meteor', w: 2, cd: 2.6, n: 1, delay: 1.6, r: 3, mult: 3, elem: 'fire', pool: { dur: 10, mult: .5 } },
+        { use: 'ring', w: 1, cd: 2.2, n: 14, speed: 4.5, mult: .7, elem: 'fire', rings: 2, gap: .6, twist: .22 },
+        { use: 'pools', w: 1, cd: 1.8, n: 3, r: 1.5, dur: 14, mult: .55, elem: 'fire', at: 'player' },
         { use: 'summon', w: 1, cd: 1.8, id: 'cinderling', n: 4, max: 8 } ] },
       { at: .33, sp: 2.4, say: 'boss.ignarok.p3', moves: [
         { use: 'enrage', w: 0, once: true, sp: 1.1, cdMult: .85, dmgMult: 1.1 },
-        { use: 'slam', w: 4, cd: 2.4, at: 'self', r: 3, delay: .9, mult: 2.8, elem: 'fire', shock: 3 },
-        { use: 'charge', w: 4, cd: 2.2, windup: .7, speed: 13.5, mult: 2.4, trail: { elem: 'fire', dur: 7, mult: .55 } },
-        { use: 'rain', w: 3, cd: 3, n: 12, r: 1.2, delay: .85, spreadR: 7, dur: 2.6, mult: 1.7, elem: 'fire', track: true },
-        { use: 'wall', w: 3, cd: 3.2, gapW: 3, speed: 4, mult: 2, elem: 'fire', dir: 'aim' },
-        { use: 'nova', w: 3, cd: 2.8, speed: 5.5, width: .8, mult: 1.6, elem: 'fire', n: 2, gap: .7 },
-        { use: 'pools', w: 3, cd: 1.6, n: 4, r: 1.8, dur: 22, mult: .6, elem: 'fire', at: 'random' },
+        { use: 'meteor', w: 0, once: true, n: 3, gap: .45, delay: 1.5, r: 2.8, mult: 3, elem: 'fire', pool: { dur: 14, mult: .55 } },
+        { use: 'slam', w: 3, cd: 2.4, at: 'self', r: 3, delay: .9, mult: 2.8, elem: 'fire', shock: 3 },
+        { use: 'charge', w: 3, cd: 2.2, windup: .7, speed: 13.5, mult: 2.4, trail: { elem: 'fire', dur: 7, mult: .55 } },
+        { use: 'meteor', w: 3, cd: 2.6, n: 3, gap: .45, delay: 1.5, r: 2.8, mult: 3, elem: 'fire', pool: { dur: 14, mult: .55 } },
+        { use: 'fissure', w: 2, cd: 2.4, lines: 6, fan: 1.0472, len: 10, r: .8, mult: 2, elem: 'fire', h: 18 },
+        { use: 'nova', w: 2, cd: 2.8, speed: 5.5, width: .8, mult: 1.6, elem: 'fire', n: 2, gap: .7 },
+        { use: 'wall', w: 1, cd: 3.2, gapW: 3, speed: 4, mult: 2, elem: 'fire', dir: 'aim' },
+        { use: 'pools', w: 2, cd: 1.6, n: 4, r: 1.8, dur: 22, mult: .6, elem: 'fire', at: 'random' },
         { use: 'summon', w: 1, cd: 1.6, id: 'cinderling', n: 5, max: 10, rar: 0 } ] } ] };
 
   // ================================================================== ZONES

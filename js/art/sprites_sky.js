@@ -116,6 +116,11 @@
 
   // ===================================================================================== bosses
   // The Ghast Mother: an enormous pale demon queen hanging in a cradle of comb, weeping red, many arms
+  // ghast egg (the Ghast Mother's brood): a waxy weeping sac with something curled inside. Hatches if left alone.
+  reg('ghast_egg', F(14, 16, 2, (g, f) => {
+    g.e(7, 9, 6, 6.6 + (f ? .4 : 0), 'chH').rim('chH').e(7, 9.5, 3.4, 3.8, 'nno').px(6, 8, 'R').px(8, 9, 'r').o();
+    g.px(3, 6, 'i').px(4, 7, 'I').px(10, 12, 'i');
+  }), { glow: 'r' });
   reg('boss_ghastmother', F(56, 58, 3, (g, f) => {
     const s = f === 1 ? 1 : 0, atk = f === 2;
     g.p([[8, 57], [12, 30], [44, 30], [48, 57]], 'H').rim('hHJ'); for (let y = 33; y < 57; y += 5) for (let x = 13 + (y % 2) * 3; x < 45; x += 6) g.e(x, y, 2.2, 1.8, 'RRQ');
