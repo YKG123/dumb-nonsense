@@ -131,9 +131,12 @@
       if (hover && !M.down[1] && !dragging) { const n = T[hover], L = [];
         L.push({ t: LW.has('tree.' + hover + '.name') ? LW.t('tree.' + hover + '.name') : LW.t('treeUi.' + (n.kind === 'start' ? 'small' : n.kind)), c: WINGC[n.wing] });
         L.push({ t: LW.t('treeWing.' + n.wing) + ' - ' + LW.t('treeUi.' + (n.kind === 'start' ? 'small' : n.kind)), c: U.dim });
-        for (const k in n.stats || {}) L.push({ t: k.startsWith('ks_') ? LW.t('stat.' + k) : LW.statLine(k, n.stats[k]), c: k.startsWith('ks_') || k.startsWith('more') ? U.goldHi : U.blue });
+        const alt = LW.altHeld(); let hasNote = false;
+        for (const k in n.stats || {}) { L.push({ t: k.startsWith('ks_') ? LW.t('stat.' + k) : LW.statLine(k, n.stats[k]), c: k.startsWith('ks_') || k.startsWith('more') ? U.goldHi : U.blue });
+          const nt = LW.statNote(k); if (nt) { hasNote = true; if (alt) L.push({ t: '  ' + nt, c: U.dim }); } }
         if (LW.has('tree.' + hover + '.desc')) LW.wrap(LW.t('tree.' + hover + '.desc'), 44).forEach(s => L.push({ t: s, c: U.dim }));
         L.push({ t: p.tree[hover] ? LW.t('ui.tree.taken') : LW.Game.canAlloc(hover) ? LW.t('ui.tree.alloc') : n.links.some(l => p.tree[l]) ? LW.t('ui.tree.pts', { n: 0 }) : LW.t('ui.tree.far'), c: p.tree[hover] ? U.green : U.gold });
+        if (hasNote && !alt) L.push({ t: LW.t('altDetails'), c: U.dim });
         UI.tip(ctx, L, M.x, M.y);
         if (M.up[0] && this.press && !this.press.moved && LW.Game.canAlloc(hover)) LW.Game.alloc(hover); }
       if (!M.down[0]) this.press = null;

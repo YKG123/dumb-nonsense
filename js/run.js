@@ -4,7 +4,10 @@
 // What is logged (times are PLAY seconds = unpaused game time, plus wall-clock ms):
 //   items   every item ever worn, keyed '<uid>_<hash>' (a crafted item gets a new key)        builds  every distinct build: lvl, equip keys,
 //   tree order, spell bar, resist penalty, map stats + a DpsLab.summary (max / sustained dps, burst, pools, ehp per element) at that moment
-//   events  [t, type, ...]: lvl, tree+, tree-, respec, equip, unequip, bar, death, area, boss_meet, boss_kill, boss_reset, rec_start
+//   events  [t, type, ...]: lvl, tree+, tree-, respec, equip, unequip, bar, death, area, boss_meet, boss_kill, boss_reset, rec_start,
+//           cur_buy [id, gold, zid, lvl], cur_use [id, n, what ('craft'|'map'|'graft'), target base/slot, zid, lvl]
+//   ail     ailments suffered: { burn, chill, freeze, freezeAvoid, shock } (run total; areas keep the same tally)
+//   cur     currency totals by id: { found, bought, gold (spent buying), used }; areas also keep a cur tally of the same shape
 //   areas   every area visit: zone id/act/level, layout (seed, size, shape, walkable tiles, pack density, theme), monsters spawned by id and
 //           rarity, entry/exit time + level, xp, kills, deaths, damage dealt (hits; burn excluded), damage taken by element (raw / after
 //           mitigation / life lost), the build at entry
@@ -63,12 +66,22 @@
       layout: { type: lay.type, seed: lay.seed || (g.inst && g.inst.seed) || null, size: lay.size || null, N: Z.N, shape: Z.shape || lay.shape || null, walkN: Z.walkN || null, packDensity: lay.packDensity ? +lay.packDensity.toFixed(3) : null, plan: lay.plan ? lay.plan.length : null, tier: def.tier || null },
       mons, nMons: g.en.filter(e => !e.boss).length, mini: def.mini || null, boss: def.boss || null,
       curves: { mLife: LW.Bal.mLife(LW.Game.zoneLvl(def)), mDmg: +LW.Bal.mDmg(LW.Game.zoneLvl(def)).toFixed(2), bossLife: LW.Bal.bossLife(LW.Game.zoneLvl(def)) },
-      t0: +D.t.toFixed(1), wall0: D.wall, lvl0: p.lvl, xp0: p.xp, b0: st.bi, kills: 0, deaths: 0, dealt: 0, taken: {}, xp: 0 };
+      t0: +D.t.toFixed(1), wall0: D.wall, lvl0: p.lvl, xp0: p.xp, b0: st.bi, kills: 0, deaths: 0, dealt: 0, taken: {}, xp: 0, cur: {} };
     if (def.map) a.mapInfo = { tier: def.tier || null, mods: Array.isArray(def.mods) ? def.mods.map(m => m.id || m) : null };
     D.areas.push(a); st.area = a; st.key = g.zid + '#' + ((g.inst && g.inst.seed) || ''); R.ev('area', g.zid, a.i, p.lvl); }
   // closeArea(how): stamp the end of the open visit; how = null only refreshes the numbers (dump while still in the area)
   function closeArea(how) { const a = st && st.area; if (!a) return; const D = R.data, p = G().p;
     a.t1 = +D.t.toFixed(1); a.wall1 = D.wall; a.lvl1 = p.lvl; a.dur = +(a.t1 - a.t0).toFixed(1); if (how) { a.how = how; st.area = null; } }
+
+  // ---------------------------------------------------------- currency: R.cur(kind 'found'|'bought'|'used', id, n=1, info{gold, what, target})
+  // called from the pickup, vendor, inventory/map crafting and loom code (UI code, not C.* kernels, so it is not a wrapped hook)
+  R.cur = (kind, id, n = 1, info = {}) => { if (!R.on || !R.data) return; const D = R.data, g = G(), p = g.p, z = g.zid, lvl = p ? p.lvl : 0;
+    const add = o => { const c = o[id] = o[id] || { found: 0, bought: 0, gold: 0, used: 0 }; c[kind] += n; if (info.gold) c.gold += info.gold; };
+    add(D.cur = D.cur || {}); if (st && st.area) add(st.area.cur = st.area.cur || {});
+    if (kind === 'bought') R.ev('cur_buy', id, info.gold || 0, z, lvl); else if (kind === 'used') R.ev('cur_use', id, n, info.what || 'craft', info.target || null, z, lvl); };
+
+  // ailments the player suffered (C.ailPlayer): counts per area + run total { burn, chill, freeze, freezeAvoid, shock }
+  R.ail = k => { if (!R.on || !R.data) return; const D = R.data; (D.ail = D.ail || {})[k] = (D.ail[k] || 0) + 1; if (st && st.area) (st.area.ail = st.area.ail || {})[k] = (st.area.ail[k] || 0) + 1; };
 
   // ---------------------------------------------------------- per-frame (play time only)
   R.update = dt => { if (!R.on || !R.data) return; const g = G(), p = g.p, D = R.data; if (!p) return;
@@ -98,7 +111,7 @@
   R.hook = () => {
     const hitE = C.hitEnemy; C.hitEnemy = function (e, hit, o) { const d = hitE.apply(this, arguments); if (R.on && st && st.area && d > 0) { st.area.dealt += d; st.win.dealt += d; } return d; };
     const hitP = C.hitPlayer; C.hitPlayer = function (amount, elem = 'phys', o = {}) { const g = G(), p = g.p;
-      const live = R.on && st && st.area && g.mode === 'play' && p.hp > 0 && (o.dot || p.inv <= 0) && !p.god, hp0 = p.hp, mit = live ? LW.Bal.mitigate(amount, elem, p.st) : 0;
+      const live = R.on && st && st.area && g.mode === 'play' && p.hp > 0 && (o.dot || p.inv <= 0) && !p.god, hp0 = p.hp, mit = live ? (o.pre ? amount : LW.Bal.mitigate(amount, elem, p.st)) : 0;
       const d = hitP.apply(this, arguments);
       if (live) { const t = st.area.taken[elem] = st.area.taken[elem] || [0, 0, 0, 0]; t[0] += amount; t[1] += mit; t[2] += Math.max(0, hp0 - p.hp); t[3]++; st.win.taken += mit; for (const b of fighting()) b.taken += mit; }
       return d; };

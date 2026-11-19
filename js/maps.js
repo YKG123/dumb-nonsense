@@ -289,7 +289,7 @@
         LW.txs(String(n), x + 15, y + 10, n ? Uc.text : '#4a4058', 1, 2);
         if (hv) { UI.tip(ctx, [{ t: LW.t('cur.' + id + '.name') + '  x' + n, c: '#7fe0d0' }, { t: LW.t('cur.' + id + '.desc'), c: Uc.text }, { t: LW.t(it ? 'maps.gate.useCur' : 'maps.gate.pickFirst'), c: Uc.dim }], Mo.x, Mo.y);
           if (Mo.click[0]) { if (!use) LW.snd('deny'); else { const r = LW.Items.craft(it, id, p.lvl); this.msg = r.msg; this.msgOk = r.ok; this.msgT = 2.5;
-              if (r.ok) { p.cur[id]--; this.t = 0; LW.snd('craft'); } else LW.snd('deny'); } } } });
+              if (r.ok) { p.cur[id]--; LW.Run && LW.Run.cur('used', id, 1, { what: 'map', target: it.base || 'map' }); this.t = 0; LW.snd('craft'); } else LW.snd('deny'); } } } });
       if (this.msgT > 0) LW.tx(ctx, this.msg, 14, 186, this.msgOk ? Uc.green : Uc.red);
       LW.ering(ctx, cx, cy, 56, 56, Uc.goldLo, 2); LW.ering(ctx, cx, cy, 44, 44, '#3a3048');
       if (it) { const runes = M.runesOf(it), n = runes.length;

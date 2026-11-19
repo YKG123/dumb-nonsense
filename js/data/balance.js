@@ -76,6 +76,9 @@
     st.goldFind = g(raw, 'goldFind'); st.itemFind = g(raw, 'itemFind'); st.xpGain = g(raw, 'xpGain');
     st.thorns = g(raw, 'thorns'); st.healMult = 1 + g(raw, 'incHealing') / 100;
     st.costMult = Math.max(0.2, 1 - (g(raw, 'lessCost') + g(raw, 'cdr')) / 100);
+    // defences against ailments on you (B.PAIL): avoid chances 0..100, chill effect / duration multipliers
+    st.ailDef = { burn: clamp(g(raw, 'avoidBurn'), 0, 100), freeze: clamp(g(raw, 'avoidFreeze'), 0, 100), shock: clamp(g(raw, 'avoidShock'), 0, 100),
+      chill: Math.max(0, 1 - g(raw, 'chillSelf') / 100), dur: Math.max(B.PAIL.durMin, 1 - g(raw, 'ailDurSelf') / 100) };
     return st;
   };
 
@@ -132,6 +135,14 @@
     chillSlow: 0.3, chillDur: 2.2, freezeDur: 1.0,            // cold: always chills (30% slow); cold crits freeze 1 s (bosses: chill only, half effect)
     shockChance: 20, shockAmp: 0.2, shockDur: 4,              // lightning: chance to shock (+20% damage taken) 4 s
     shadowLeech: 1.5 };                                       // shadow: 1.5% of damage leeched as life
+  // ailments ON THE PLAYER (C.ailPlayer, from non-DoT enemy hits). r = the hit after resistances / max life, so resistance and life
+  // both shrink them. Defences: avoidBurn / avoidFreeze / avoidShock (% chance), chillSelf (% reduced chill effect), ailDurSelf
+  // (% reduced duration of all of them). Drinking the flask cures every ailment, and breaks a freeze.
+  B.PAIL = { burnChance: 25, burnPct: 0.3, burnDur: 3,                 // fire: 25% chance, burns for 30% of the hit per second, 3 s
+    chillMin: 0.12, chillPerR: 1.2, chillMax: 0.45, chillDur: 2,      // cold: always chills, slow = 12% + 1.2 x r (max 45%), 2 s; slows moving AND casting
+    freezeAt: 0.12, freezePerR: 4, freezeMin: 0.35, freezeMax: 1.1, freezeImmune: 2.5,   // cold hit >= 12% of life freezes for 4 x r s (0.35-1.1), then 2.5 s immune
+    shockChance: 25, shockMin: 0.08, shockPerR: 0.8, shockMax: 0.3, shockDur: 3,   // lightning: 25% chance, you take 8% + 0.8 x r more damage (max 30%), 3 s
+    durMin: 0.25 };                                                   // ailDurSelf caps at 75% reduced
   B.ELEM_OF = EL;
 
   // ---------------------------------------------------------- items
@@ -149,7 +160,7 @@
     castSpeed: l => 4 + 0.28 * l, critChance: l => 1.5 + 0.12 * l, critMulti: l => 10 + 0.7 * l,
     moveSpeed: l => Math.min(30, 6 + 0.4 * l), cdr: l => 3 + 0.22 * l, area: l => 5 + 0.35 * l, projSpeed: l => 8 + 0.5 * l, duration: l => 6 + 0.4 * l,
     leech: l => 0.4 + 0.02 * l, lifeOnKill: l => 2 + 0.5 * l, manaOnKill: l => 1 + 0.2 * l,
-    goldFind: l => 8 + 0.8 * l, itemFind: l => 5 + 0.5 * l, xpGain: l => 2 + 0.1 * l,
+    goldFind: l => 8 + 0.8 * l, itemFind: l => 5 + 0.5 * l, xpGain: l => 2 + 0.1 * l, avoid: l => 12 + 0.45 * l,   // avoid: ailment avoidance on you (chance / reduced effect)
     thorns: l => 0.04 * B.mLife(l), incMinion: l => 14 + 1.9 * l, incDot: l => 12 + 1.5 * l, incTag: l => 10 + 1.2 * l, // incTag: incProj / incArea
     one: l => 1,                          // fixed-value affixes (+1 skill level, +1 projectile): gate with minIlvl instead
   };

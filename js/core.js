@@ -49,6 +49,11 @@ const LW = window.LW = {};
     if (typeof tpl === 'string') tpl = tpl.replace(/\{v\}% (\w+)/, (m, w) => fl[w] ? '{a}% ' + (r < 0 ? fl[w] : w) : m);
     return typeof tpl === 'string' ? tpl.replace(/\{(\w+)\}/g, (m, n) => n === 'v' ? (r >= 0 ? '+' : '') + r : n === 'a' ? Math.abs(r) : m) : 'stat.' + k; };
 
+  // Alt-held explanation for a stat key ('' if none); LW.altHeld() = either Alt key down
+  LW.statNote = k => { if (!LW.has('statNote.' + k)) return ''; const A = (LW.Bal || {}).AIL || {};
+    return LW.t('statNote.' + k, { sa: Math.round((A.shockAmp || 0) * 100), sd: A.shockDur, cs: Math.round((A.chillSlow || 0) * 100) }); };
+  LW.altHeld = () => !!(LW.K && (LW.K.AltLeft || LW.K.AltRight));
+
   // ---------------------------------------------------------- sprites
   // spr(rows, pal): rows = array of strings, pal = {char:'#rrggbb'}; '.' or unknown char = transparent
   LW.spr = (rows, pal) => { const w = Math.max(...rows.map(r => r.length)), c = LW.mk(w, rows.length), g = c.getContext('2d'); rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) { const p = pal[r[x]]; if (p) { g.fillStyle = p; g.fillRect(x, y, 1, 1); } } }); return c; };

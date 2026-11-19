@@ -245,6 +245,7 @@
     const g = G(), p = g.p, id = p.bar[slot]; K.why = null; if (!id || !K.known(id)) return false; const sk = Object.assign({ id }, S[id]);
     if ((p.cd[id] || 0) > 0) { K.why = 'cd'; return false; }
     if ((p.lockT || 0) > 0) { K.why = 'lock'; return false; }
+    if (C.frozen(p)) { K.why = 'frozen'; return false; }
     const cost = K.cost(sk), blood = raw().ks_bloodMagic;
     if (auto && cost && !blood && p.mp < cost + p.st.maxMana * .3) { K.why = 'reserve'; return false; }   // auto-cast keeps 30% of the pool in reserve
     if (cost) { if (blood) { if (p.hp - cost < 1) { K.why = 'life'; if (!auto) say(LW.t('msg.noLife'), '#e05a5a'); return false; } } else if (p.mp < cost) { K.why = 'mana'; if (!auto) say(LW.t('msg.noMana'), '#7fb8f0'); return false; } }
@@ -284,7 +285,7 @@
     const g = G(), p = g.p, st = p.st; if (!p || g.mode !== 'play') return;
     for (const id in p.cd) if (p.cd[id] > 0) p.cd[id] -= dt;
     p.noManaT = Math.max(0, (p.noManaT || 0) - dt);
-    p.castT = (p.castT || 0) - dt; p.lockT = (p.lockT || 0) - dt;
+    const cdt = C.frozen(p) ? 0 : dt * C.chillMult(p); p.castT = (p.castT || 0) - cdt; p.lockT = (p.lockT || 0) - cdt;   // chill slows casting; a freeze stops it
     // mana skills (held input, touch-held, or auto-cast). A fresh press that can't go off yet (another spell still casting, or a
     // utility cooldown about to end) is buffered for .6 s; any other failure says why.
     const prev = K.prevHeld || (K.prevHeld = []);
@@ -292,7 +293,7 @@
     if (!g.ui) for (let s = 1; s < 6; s++) { const id = p.bar[s], held = K.held(K.bind(s)) || g.touchSlot === s, press = held && !prev[s]; prev[s] = held;
       if (!id || !K.known(id)) { if (press) say(LW.t(id ? 'skillUi.unlock' : 'msg.emptySlot', { n: id && S[id].unlock }), U().dim); continue; }
       if (held || (K.buf && K.buf.s === s)) { if (K.cast(s, false)) { if (K.buf && K.buf.s === s) K.buf = null; continue; }
-        if (press) { if (K.why === 'lock' || (K.why === 'cd' && p.cd[id] < .6)) K.buf = { s, t: .6 }; else if (K.why === 'cd') say(LW.t('msg.notReady', { t: p.cd[id].toFixed(1) }), U().dim); else if (K.why === 'target') say(LW.t('msg.noTarget'), U().dim); else if (K.why === 'life') say(LW.t('msg.noLife'), U().red); } }
+        if (press) { if (K.why === 'lock' || K.why === 'frozen' || (K.why === 'cd' && p.cd[id] < .6)) K.buf = { s, t: .6 }; else if (K.why === 'cd') say(LW.t('msg.notReady', { t: p.cd[id].toFixed(1) }), U().dim); else if (K.why === 'target') say(LW.t('msg.noTarget'), U().dim); else if (K.why === 'life') say(LW.t('msg.noLife'), U().red); } }
       else if (LW.opts.autoCast[id] && (p.cd[id] || 0) <= 0 && wantAuto(Object.assign({ id }, S[id]))) K.cast(s, true); }
     else prev.length = 0;
     // primary: fills every gap between spells (free)
@@ -379,11 +380,12 @@
     L.push({ t: LW.t('skill.' + id + '.name'), c: U.elem[sk.elem] || U.text });
     L.push({ t: LW.t('kind.' + sk.kind) + '  ' + sk.tags.map(t => LW.t('tag.' + t)).join(', '), c: U.dim });
     for (const ln of LW.wrap(LW.t('skill.' + id + '.desc').replace('{dmg}', dm), 40)) L.push({ t: ln, c: U.text });
-    if (sk.dmg && LW.has('skillUi.ail.' + sk.elem)) for (const ln of LW.wrap(LW.t('skillUi.ail.' + sk.elem, { b: Bal.AIL.burnChance, s: Bal.AIL.shockChance, sa: Math.round(Bal.AIL.shockAmp * 100), sd: Bal.AIL.shockDur, cs: Math.round(Bal.AIL.chillSlow * 100) }), 40)) L.push({ t: ln, c: U.elem[sk.elem] });   // what this element's ailment does
+    if (sk.dmg && LW.has('skillUi.ail.' + sk.elem) && LW.altHeld()) for (const ln of LW.wrap(LW.t('skillUi.ail.' + sk.elem, { b: Bal.AIL.burnChance, s: Bal.AIL.shockChance, sa: Math.round(Bal.AIL.shockAmp * 100), sd: Bal.AIL.shockDur, cs: Math.round(Bal.AIL.chillSlow * 100) }), 40)) L.push({ t: ln, c: U.elem[sk.elem] });   // what this element's ailment does
     if (sk.primary) L.push({ t: LW.t('ui.skills.primary'), c: U.dim });
     if (sk.cast && !sk.primary) L.push({ t: LW.t('skillUi.cast', { v: (Math.round(sk.cast / p.st.castMult * 100) / 100) }), c: U.dim });
     if (sk.cd) L.push({ t: LW.t('skillUi.cd', { v: (Math.round(K.cdOf(sk) * 10) / 10) }), c: U.dim });
     const c = K.cost(sk); if (c) L.push({ t: p.st.raw.ks_bloodMagic ? LW.t('skillUi.life', { v: c }) : LW.t('skillUi.mana', { v: c }), c: U.blue });
     if (sk.unlock > p.lvl) L.push({ t: LW.t('skillUi.unlock', { n: sk.unlock }), c: U.red });
+    if (sk.dmg && LW.has('skillUi.ail.' + sk.elem) && !LW.altHeld()) L.push({ t: LW.t('altDetails'), c: U.dim });
     return L; };
 })();

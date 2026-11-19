@@ -108,7 +108,7 @@
       if (why) { this.say(LW.t('loom.why.' + why)); LW.snd('deny'); return; }
       if ((p.cur[c.cur] || 0) < c.n || p.gold < c.gold) { this.say(LW.t('loom.poor')); LW.snd('deny'); return; }
       const ia = p.bag.indexOf(this.a), ib = p.bag.indexOf(this.b); if (ia < 0 || ib < 0) { this.a = this.b = null; return; }
-      const r = I.graft(this.a, this.b); p.cur[c.cur] -= c.n; p.gold -= c.gold; p.bag[ib] = null; p.bag[ia] = r.child;
+      const r = I.graft(this.a, this.b); p.cur[c.cur] -= c.n; p.gold -= c.gold; LW.Run && LW.Run.cur('used', c.cur, c.n, { what: 'graft', target: this.a.base || null }); p.bag[ib] = null; p.bag[ia] = r.child;
       this.res = r; this.a = this.b = null; LW.snd('craft'); LW.snd('rare'); LW.Game.save();
       this.say(LW.t(r.mutated ? 'loom.mutated' : r.wild ? 'loom.wild' : 'loom.done'), true); },
     draw(ctx) { const p = P(), I = LW.Items, x0 = 4, y0 = 6; UI.dim(ctx); LW.panel(ctx, x0, y0, 472, 258, LW.t('loom.title')); let hover = null;

@@ -132,9 +132,9 @@
     if (adv && it.aff.length) L.push({ t: LW.t('itemUi.advHead', { best: I.tierLabel(B.tierFor(it.ilvl)) }), c: U.dim });
     const affs = adv ? it.aff.slice().sort((a, b) => (a.kind === 'p' ? 0 : 1) - (b.kind === 'p' ? 0 : 1)) : it.aff;
     for (const a of affs) { const lo = I.isLocal(it, a.stat); if (lo && !adv) continue;   // local defences are already folded into the base line (Alt still lists them)
-      L.push({ t: LW.statLine(a.stat, a.v), c: lo ? '#5a6a98' : U.blue }); const af = D.affixes[a.id];
+      L.push({ t: LW.statLine(a.stat, a.v), c: lo ? '#5a6a98' : U.blue }); const af = D.affixes[a.id]; if (adv && LW.statNote(a.stat)) L.push({ t: '  ' + LW.statNote(a.stat), c: '#7a7090' });
       if (adv && af) L.push({ t: '  ' + LW.t(a.kind === 'p' ? 'itemUi.prefix' : 'itemUi.suffix') + ' "' + LW.t('affix.' + a.id) + '"  ' + (af.curve === 'one' ? '' : I.tierLabel(a.tier) + '  ') + '(' + fmt(I.affRange(af, a.tier, it.slot)) + ')', c: '#7a7090' }); }
-    if (it.mods) { const um = (D.uniques[it.uq] || {}).mods || {}; for (const k in it.mods) { if (I.isLocal(it, k) && !adv) continue; L.push({ t: k.startsWith('ks_') ? LW.t('stat.' + k) : LW.statLine(k, it.mods[k]), c: k.startsWith('ks_') ? U.goldHi : '#f0a060' });
+    if (it.mods) { const um = (D.uniques[it.uq] || {}).mods || {}; for (const k in it.mods) { if (I.isLocal(it, k) && !adv) continue; L.push({ t: k.startsWith('ks_') ? LW.t('stat.' + k) : LW.statLine(k, it.mods[k]), c: k.startsWith('ks_') ? U.goldHi : '#f0a060' }); if (adv && LW.statNote(k)) L.push({ t: '  ' + LW.statNote(k), c: '#7a7090' });
         if (adv && Array.isArray(um[k])) L.push({ t: '  (' + fmt(um[k]) + ')', c: '#7a7090' }); } L.push({ t: LW.t('unique.' + it.uq + '.flavor'), c: U.dim }); }
     return L;
   };

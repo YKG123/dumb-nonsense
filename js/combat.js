@@ -79,11 +79,33 @@
   C.heal = (n, quiet) => { const p = G().p; if (p.hp <= 0) return; n *= p.st.healMult; const b = p.hp; p.hp = Math.min(p.st.maxLife, p.hp + n); if (!quiet && p.hp - b >= 1) { C.text(p.x, p.y, '+' + Math.round(p.hp - b), '#80f060'); C.part(p.x, p.y, .5, 10, COL.green, 1.5, .8, -3); } };
 
   // ---------------------------------------------------------- player damage
-  // hitPlayer(amount, elem='phys', opts{src:enemy, dot:bool (no i-frames, no flinch), pierceInv})
+  // ---------------------------------------------------------- ailments on the player (numbers: Bal.PAIL)
+  // p.ail = { burn, burnDps, chill, chillAmt, freeze, freezeImm, shock, shockAmt } (seconds left / strength). d = the hit after mitigation.
+  C.ailOf = p => p.ail || (p.ail = { burn: 0, burnDps: 0, chill: 0, chillAmt: 0, freeze: 0, freezeImm: 0, shock: 0, shockAmt: 0 });
+  C.ailPlayer = (p, elem, d, src) => { const A = Bal.PAIL, df = p.st.ailDef, a = C.ailOf(p), r = d / Math.max(1, p.st.maxLife), dm = df.dur, rec = k => LW.Run && LW.Run.ail && LW.Run.ail(k);
+    if (elem === 'fire') { if (Math.random() * 100 < A.burnChance && Math.random() * 100 >= df.burn) { const dps = d * A.burnPct; if (dps >= a.burnDps * (a.burn > 0 ? 1 : 0)) a.burnDps = dps; a.burn = Math.max(a.burn, A.burnDur * dm); rec('burn'); } }
+    else if (elem === 'cold') {
+      const amt = Math.min(A.chillMax, A.chillMin + A.chillPerR * r) * df.chill; if (amt > .01) { a.chillAmt = a.chill > 0 ? Math.max(a.chillAmt, amt) : amt; a.chill = Math.max(a.chill, A.chillDur * dm); rec('chill'); }
+      if (r >= A.freezeAt && a.freezeImm <= 0 && a.freeze <= 0) { if (Math.random() * 100 >= df.freeze) { a.freeze = LW.clamp(r * A.freezePerR, A.freezeMin, A.freezeMax) * dm; a.freezeImm = a.freeze + A.freezeImmune; C.text(p.x, p.y - .6, LW.t('msg.frozen'), '#8fd8f8'); LW.snd('shatter'); C.part(p.x, p.y, .6, 18, COL.cold, 2, .6); rec('freeze'); }
+        else { a.freezeImm = 1; C.text(p.x, p.y - .6, LW.t('msg.freezeAvoid'), '#8fd8f8'); rec('freezeAvoid'); } } }
+    else if (elem === 'light') { if (Math.random() * 100 < A.shockChance && Math.random() * 100 >= df.shock) { const amt = Math.min(A.shockMax, A.shockMin + A.shockPerR * r); a.shockAmt = a.shock > 0 ? Math.max(a.shockAmt, amt) : amt; a.shock = Math.max(a.shock, A.shockDur * dm); rec('shock'); } } };
+  C.cureAil = p => { const a = C.ailOf(p); a.burn = a.chill = a.freeze = a.shock = 0; a.burnDps = a.chillAmt = a.shockAmt = 0; };
+  C.chillMult = p => { const a = p.ail; return a && a.chill > 0 ? 1 - a.chillAmt : 1; };   // speed multiplier for moving and casting
+  C.frozen = p => !!(p.ail && p.ail.freeze > 0);
+  // per-frame: burn ticks + timers (called from Game.updatePlayer)
+  C.updateAil = (p, dt) => { const a = C.ailOf(p); if (a.burn > 0) { a.burn -= dt; a.burnAcc = (a.burnAcc || 0) + dt; if (a.burnAcc >= .25 || a.burn <= 0) { C.hitPlayer(a.burnDps * a.burnAcc, 'fire', { dot: true, pre: true }); a.burnAcc = 0; }   // 4 ticks/s (per-frame ticks would round to 0)
+      if (Math.random() < dt * 8) C.part(p.x, p.y, .5, 1, COL.fire, 1, .5, -2); if (a.burn <= 0) a.burnDps = 0; }
+    if (a.chill > 0 && Math.random() < dt * 5) C.part(p.x, p.y, .4, 1, COL.cold, .6, .6, 1);
+    if (a.shock > 0 && Math.random() < dt * 6) C.part(p.x, p.y, .6, 2, COL.light, 2.5, .2);
+    for (const k of ['chill', 'freeze', 'freezeImm', 'shock']) if (a[k] > 0) a[k] = Math.max(0, a[k] - dt); };
+
+  // hitPlayer(amount, elem='phys', opts{src:enemy, dot:bool (no i-frames, no flinch, no ailments), pre:bool (amount is already mitigated), pierceInv})
   C.hitPlayer = (amount, elem = 'phys', o = {}) => {
     const g = G(), p = g.p; if (g.mode !== 'play' || p.hp <= 0) return 0; if (!o.dot && p.inv > 0) return 0;
     if (p.god) return 0;
-    let d = Bal.mitigate(amount, elem, p.st); p.wardT = 0;
+    let d = o.pre ? amount : Bal.mitigate(amount, elem, p.st); p.wardT = 0;
+    const ail = C.ailOf(p); if (ail.shock > 0) d *= 1 + ail.shockAmt;
+    if (!o.dot && (elem === 'fire' || elem === 'cold' || elem === 'light')) C.ailPlayer(p, elem, d, o.src);
     if (p.barrier > 0) { const a = Math.min(p.barrier, d); p.barrier -= a; d -= a; }
     if (!o.dot && o.src && !o.src.dead && p.buffs && p.buffs.some(b => b.onHitChill)) { o.src.st.chill = 2; o.src.chillAmt = .4; }
     if (p.ward > 0) { const a = Math.min(p.ward, d); p.ward -= a; d -= a; }

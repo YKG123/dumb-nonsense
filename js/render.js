@@ -15,6 +15,8 @@
     const X = Math.round(sx) - 12, Y = Math.round(sy) - 30, by = fr & 1 ? 0 : 1, lift = p.cast > 0 ? 4 : 0;
     const hx = fl ? X + 24 - H.x - H.w : X + H.x, hy = Y + H.y + by - lift, held = fl ? H.ff : H.f;
     if (p.back) c.drawImage(held, hx, hy); c.drawImage(img, X - 4, Y); if (!p.back) c.drawImage(held, hx, hy); c.globalAlpha = 1;
+    const ai = p.ail; if (ai && ai.freeze > 0) { c.globalAlpha = .45; LW.R(X - 1, Y + 6, 26, 25, '#8fd8f8'); c.globalAlpha = .8; LW.R(X - 1, Y + 6, 26, 1, '#f0fcff'); LW.R(X - 1, Y + 6, 1, 25, '#f0fcff'); LW.R(X + 24, Y + 6, 1, 25, '#4a90c8'); LW.R(X - 1, Y + 30, 26, 1, '#4a90c8'); c.globalAlpha = 1; }   // ice block
+    else if (ai && ai.chill > 0) { c.globalAlpha = .18; LW.R(X + 2, Y + 8, 20, 22, '#8fd8f8'); c.globalAlpha = 1; }
     if (p.cast > 0) { const tx = fl ? hx + H.w - 1 - H.tx : hx + H.tx; LW.R(tx - 1, hy + H.ty - 1, 3, 3, H.glow); LW.R(tx, hy + H.ty, 1, 1, '#ffffff'); }
     p.topY = Y; }
   function drawNpc(n, c) { const S = LW.SPR[n.spr]; if (!S) return; const [sx, sy] = Wd.w2s(n.x, n.y), p = G().p, right = p.x - p.y > n.x - n.y, fi = S.f.length > 1 ? Math.floor(G().t * 1.5 + n.ph) % S.f.length : 0;

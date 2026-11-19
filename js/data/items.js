@@ -170,6 +170,12 @@
   af('s_lessCost', 's', 'lessCost', 'cdr', 1, 'ring amulet hat', 35, 's_lessCost', { sm: { ring: 0.7 } });
   af('s_flaskCharges', 's', 'flaskCharges', 'one', 1, 'robe boots', 18, 'flask', { minIlvl: 10 });
   af('s_flaskHeal', 's', 'flaskHeal', 'goldFind', 1, 'robe boots gloves', 35, 'flask', { sm: { gloves: 0.7 } });
+  // defences against ailments on you (Bal.PAIL)
+  af('s_avoidBurn', 's', 'avoidBurn', 'avoid', 1, 'robe gloves boots amulet', 25, 0, { minIlvl: 6 });
+  af('s_chillSelf', 's', 'chillSelf', 'avoid', 0.8, 'robe boots amulet ring', 25, 0, { minIlvl: 6, sm: { ring: 0.7 } });
+  af('s_avoidFreeze', 's', 'avoidFreeze', 'avoid', 1, 'hat robe boots amulet', 20, 0, { minIlvl: 10 });
+  af('s_avoidShock', 's', 'avoidShock', 'avoid', 1, 'hat gloves boots amulet', 25, 0, { minIlvl: 6 });
+  af('s_ailDurSelf', 's', 'ailDurSelf', 'duration', 1, 'hat robe amulet ring', 18, 0, { minIlvl: 14, sm: { ring: 0.7 } });
 
   // ---------------------------------------------------------- uniques
   // Numbers are derived from the Bal curves at the unique's level: R(curve, lvl, mult) -> [min,max] (+-12%), F = fixed.

@@ -138,7 +138,7 @@
       if (UI.btn(ctx, 446, 244, 24, 14, 'X')) UI.close();
     },
     craft(it) { const r = LW.Items.craft(it, this.armed, P().lvl); this.msg = r.msg; this.msgOk = r.ok; this.msgT = 2;
-      if (r.ok) { const p = P(); p.cur[this.armed]--; if (p.cur[this.armed] <= 0) this.armed = null; LW.Game.recalc(); LW.snd('craft'); C().part(p.x, p.y, 1, 10, C().COL.teal, 1.5, .5); } else LW.snd('deny'); },
+      if (r.ok) { const p = P(); LW.Run && LW.Run.cur('used', this.armed, 1, { what: 'craft', target: it.base || it.slot || null }); p.cur[this.armed]--; if (p.cur[this.armed] <= 0) this.armed = null; LW.Game.recalc(); LW.snd('craft'); C().part(p.x, p.y, 1, 10, C().COL.teal, 1.5, .5); } else LW.snd('deny'); },
     dropSel() { const p = P(), s = this.sel; let it; if (s.eq) { it = p.equip[s.eq]; p.equip[s.eq] = null; LW.Game.recalc(); } else { it = p.bag[s.bag]; p.bag[s.bag] = null; }
       if (it) { C().drop('item', p.x, p.y, it); G().drops[G().drops.length - 1].mine = true; } this.sel = null; LW.snd('pick'); },
   });
@@ -162,7 +162,7 @@
       D.curOrder.forEach((id, i) => { const x = 14 + (i % 5) * 27, y = 78 + ((i / 5) | 0) * 26, pr = LW.Items.curPrice(id, p.lvl), hv = UI.hov(x, y, 25, 24); LW.R(x, y, 25, 24, hv ? '#2c2238' : '#140e1c'); LW.frame(ctx, x, y, 25, 24, hv ? U.gold : '#3a3048'); const ic = LW.Items.curIcon(id); if (ic) ctx.drawImage(ic, x + 7, y + 2);
         LW.tx(ctx, String(pr), x + 13, y + 17, p.gold >= pr ? U.goldHi : U.red, 1, 1);
         if (hv) { UI.tip(ctx, [{ t: LW.t('cur.' + id + '.name'), c: '#7fe0d0' }, { t: LW.t('cur.' + id + '.desc'), c: U.text }, { t: LW.t('ui.vendor.buy') + ': ' + pr, c: U.goldHi }], M.x, M.y);
-          if (M.click[0] || M.click[2]) { if (p.gold >= pr) { p.gold -= pr; p.cur[id] = (p.cur[id] || 0) + 1; LW.snd('gold'); } else { this.say(LW.t('ui.vendor.poor')); LW.snd('deny'); } } } });
+          if (M.click[0] || M.click[2]) { if (p.gold >= pr) { p.gold -= pr; p.cur[id] = (p.cur[id] || 0) + 1; LW.Run && LW.Run.cur('bought', id, 1, { gold: pr }); LW.snd('gold'); } else { this.say(LW.t('ui.vendor.poor')); LW.snd('deny'); } } } });
       // player bag
       LW.tx(ctx, LW.t('ui.vendor.yours'), 170, 16, U.dim); LW.tx(ctx, LW.t('ui.inv.gold') + ': ' + p.gold, 322, 16, U.goldHi, 1, 2);
       const hb = grid(ctx, p.bag, 170, 24, 8, 40, this.sel && this.sel.bag !== undefined ? this.sel.bag : -1);

@@ -57,6 +57,7 @@ details summary { cursor: pointer; color: var(--text2); }
   <h2>Boss fights</h2><div class="card tablewrap" id="t-boss"></div>
   <h2>Areas</h2><div class="card tablewrap" id="t-area"></div>
   <h2>Items worn</h2><div class="card" id="items"></div>
+  <h2>Currency</h2><div class="card tablewrap" id="t-cur"></div>
   <h2>Passive tree order</h2><div class="card tablewrap" id="t-tree"></div>
   <h2>DPS lab for any recorded build</h2><div class="card"><div class="row"><select id="buildsel"></select><span class="muted" id="buildinfo"></span></div>
     <div class="tablewrap" id="t-lab" style="margin-top:8px"></div><div class="legend" id="lg-lab"></div><div class="chart" id="ch-lab"></div></div>
@@ -176,6 +177,10 @@ function render() { const R = RUN, P = REP, fp = R.fingerprint || {};
         EL.filter(e => tk[e]).map(e => `<span style="color:var(--${e})">${e} ${fmt(tk[e][1])}</span>`).join(' ') || '<span class="muted">-</span>',
         `<span class="muted">${esc(L.type || '')} ${esc(L.shape || '')} seed ${L.seed || '-'} N${L.N || L.size || '-'} walk ${L.walkN || '-'}${L.packDensity ? ' dens ' + L.packDensity : ''}</span>`,
         `<span class="muted">${Object.entries(a.mons || {}).map(([id, m]) => esc(LW.t('enemy.' + id + '.name').replace('enemy.' + id + '.name', id)) + ' ' + m.join('/')).join(', ')}</span>`]; }));
+  { const cur = R.cur || {}, ids = Object.keys(cur); $('t-cur').innerHTML = ids.length ? '' : '<span class="muted">No currency recorded (older log).</span>';
+    if (ids.length) table($('t-cur'), [['Currency'], ['Found', 'n'], ['Bought', 'n'], ['Gold spent', 'n'], ['Used', 'n'], ['Uses by kind']], ids.map(id => { const c = cur[id], by = {};
+      for (const e of R.events) if (e[1] === 'cur_use' && e[2] === id) by[e[4]] = (by[e[4]] || 0) + e[3];
+      return [esc(LW.t('cur.' + id + '.name').replace('cur.' + id + '.name', id)), c.found, c.bought, fmt(c.gold), c.used, `<span class="muted">${esc(Object.entries(by).map(([k, v]) => k + ' ' + v).join(', ') || '-')}</span>`]; })); }
   renderItems(); renderTree(); renderLabSel();
   table($('t-ev'), [['Time', 'n'], ['Event'], ['Data']], R.events.map(e => [fmtT(e[0]), esc(e[1]), `<span class="muted">${esc(JSON.stringify(e.slice(2)))}</span>`]));
 }

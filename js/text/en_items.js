@@ -5,7 +5,7 @@ LW.addText({
   slot: { weapon: 'Weapon', lantern: 'Lantern', hat: 'Hat', robe: 'Robe', gloves: 'Gloves', boots: 'Boots', amulet: 'Amulet', ring: 'Ring', ring1: 'Ring', ring2: 'Ring' },
   rarity: ['Normal', 'Magic', 'Rare', 'Unique'],
   itemType: { staff: 'Staff', wand: 'Wand', athame: 'Athame', flame: 'Flame Lantern', moth: 'Moth Lantern', cage: 'Wisp Cage', armour: 'Armour', ward: 'Ward', hybrid: 'Armour / Ward', ring: 'Ring', amulet: 'Amulet' },
-  itemUi: { ilvl: 'Item Level {n}', req: 'Requires Level {n}', tooLow: 'Requires level {n}', implicit: 'Implicit', tier: 'T{n}', unid: 'Unidentified', advHead: 'Affixes (best tier at this item level: {best})', prefix: 'Prefix', suffix: 'Suffix', altHint: 'Alt: affix tiers' },
+  itemUi: { ilvl: 'Item Level {n}', req: 'Requires Level {n}', tooLow: 'Requires level {n}', implicit: 'Implicit', tier: 'T{n}', unid: 'Unidentified', advHead: 'Affixes (best tier at this item level: {best})', prefix: 'Prefix', suffix: 'Suffix', altHint: 'Alt: affix tiers & details' },
   base: {
     staff_1: 'Ash Branch', staff_2: 'Crook Staff', staff_3: 'Gravewood Staff', staff_4: 'Pilgrim Stave', staff_5: 'Emberroot Staff', staff_6: 'Eclipse Stave',
     wand_1: 'Twig Wand', wand_2: 'Bone Wand', wand_3: 'Rowan Wand', wand_4: 'Icicle Wand', wand_5: 'Crystal Wand', wand_6: 'Dream Wand',
@@ -42,7 +42,7 @@ LW.addText({
     s_incMana: 'of the Well', s_cdr: 'of the Hourglass', s_area: 'of Reach', s_projSpeed: 'of the Swift', s_duration: 'of Lingering',
     s_leech: 'of Thirst', s_lifeOnKill: 'of the Reaper', s_manaOnKill: 'of the Glutton', s_goldFind: 'of Greed', s_itemFind: 'of Fortune', s_xpGain: 'of Learning',
     s_pierce: 'of Piercing', s_chain: 'of Chaining', s_ignite: 'of Kindling', s_chill: 'of Winter', s_freeze: 'of Stillness', s_shock: 'of Static', s_shockEffect: 'of Thunder',
-    s_incHealing: 'of Comfort', s_lessCost: 'of Thrift', s_flaskCharges: 'of the Cellar', s_flaskHeal: 'of the Vintner',
+    s_incHealing: 'of Comfort', s_lessCost: 'of Thrift', s_flaskCharges: 'of the Cellar', s_flaskHeal: 'of the Vintner', s_avoidBurn: 'of Damping', s_chillSelf: 'of Warm Blood', s_avoidFreeze: 'of Thaw', s_avoidShock: 'of Grounding', s_ailDurSelf: 'of Recovery',
   },
   unique: {
     firstspark: { name: 'First Spark', flavor: 'Every coven fire began as a bad idea.' },

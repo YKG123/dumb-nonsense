@@ -53,14 +53,14 @@
     ['co', 'cold', 0, 'keystone', {
       t1: { incCold: 10 }, t2: { incCold: 10 },
       a1: { incCold: 10 }, a2: { chillEffect: 8 }, a3: { incCold: 10 }, NA: { incCold: 16, chillEffect: 15, freezeChance: 5 }, a4: { incCold: 10 },
-      b1: { ward: 15 }, b2: { incWard: 10 }, b3: { resCold: 10 }, NB: { ward: 30, incWard: 20, resAll: 5 }, b4: { incMana: 8 },
+      b1: { ward: 15 }, b2: { incWard: 10 }, b3: { resCold: 10, chillSelf: 10 }, NB: { ward: 30, incWard: 20, resAll: 5 }, b4: { incMana: 8 },
       m: { incLife: 4 }, NC: { incCold: 26, duration: 10, freezeChance: 4 }, e1: { incCold: 10 }, K1: { ks_shatter: 1, moreCold: 15, resFire: -30 },
       s1: { incMana: 8 }, s2: { incManaRegen: 10 }, SE: { ks_manaShield: 1, moreMana: 25, moreLife: -10 } }],
     ['he', 'hearth', 60, 'keystone', {
       t1: { incLife: 5 }, t2: { incLife: 5 },
       a1: { incLife: 5 }, a2: { lifeRegenPct: 0.4 }, a3: { incLife: 5 }, NA: { incLife: 12, lifeRegenPct: 0.6 }, a4: { incLife: 5 },
       b1: { incArmour: 12 }, b2: { resAll: 4 }, b3: { incArmour: 12 }, NB: { incArmour: 25, resAll: 8, thorns: 20 }, b4: { flaskHeal: 10 },
-      m: { incLife: 5 }, NC: { incLife: 12, resAll: 6, resCap: 2 }, e1: { incLife: 5 }, K1: { ks_lastLight: 1, incHealing: -35 },
+      m: { incLife: 5 }, NC: { incLife: 12, resAll: 6, resCap: 2, avoidFreeze: 15 }, e1: { incLife: 5 }, K1: { ks_lastLight: 1, incHealing: -35 },
       s1: { flaskHeal: 10 }, s2: { incHealing: 8 }, SE: { moreLife: 18, moreArmour: 30, moreDamage: -15 } }],
     ['sh', 'shadow', 120, 'keystone', {
       t1: { incShadow: 10 }, t2: { incShadow: 10 },
@@ -76,10 +76,10 @@
       s1: { lessCost: 6 }, s2: { lessCost: 5 }, SE: { ks_echo: 1, lessCost: -10 } }],
   ];
   const OUTER = {
-    fi: { c1: { incArmour: 12 }, c2: { resFire: 12 }, NX: { incArmour: 20, resFire: 10, lifeRegenPct: .3 }, o1: { castSpeed: 4 }, o2: { incFire: 10 }, OA: { castSpeed: 6, incFire: 14, igniteChance: 6 }, o5: { incFire: 10 }, o7: { incDamage: 8 }, o3: { incArmour: 12 }, o4: { thorns: 15 }, OB: { incArmour: 24, resFire: 8, thorns: 30 }, o6: { incArmour: 12 }, o8: { incLife: 4 }, GM: { skillLevelFire: 1, incFire: 16 } },
-    li: { c1: { incMana: 8 }, c2: { incManaRegen: 12 }, NX: { incMana: 14, incManaRegen: 15, manaOnKill: 3 }, o1: { castSpeed: 4 }, o2: { critChance: 2 }, OA: { castSpeed: 8, critMulti: 15 }, o5: { incLight: 10 }, o7: { shockChance: 6 }, o3: { moveSpeed: 3 }, o4: { moveSpeed: 3 }, OB: { moveSpeed: 6, castSpeed: 4, projSpeed: 12 }, o6: { incProj: 10 }, o8: { incLight: 10 }, GM: { skillLevelLight: 1, incLight: 16 } },
-    co: { c1: { ward: 15 }, c2: { incWard: 12 }, NX: { ward: 30, incWard: 20, resCold: 10 }, o1: { incMana: 8 }, o2: { incManaRegen: 12 }, OA: { incMana: 12, incManaRegen: 20, mana: 30 }, o5: { incCold: 10 }, o7: { chillEffect: 8 }, o3: { incWard: 12 }, o4: { duration: 8 }, OB: { incWard: 25, ward: 40, resAll: 4 }, o6: { incWard: 10 }, o8: { freezeChance: 3 }, GM: { skillLevelCold: 1, incCold: 16 } },
-    he: { c1: { incArmour: 12 }, c2: { resAll: 4 }, NX: { incArmour: 20, resAll: 6, resCap: 1 }, o1: { flaskHeal: 10 }, o2: { flaskCharges: 1 }, OA: { flaskHeal: 20, flaskCharges: 1, incHealing: 10 }, o5: { resAll: 4 }, o7: { incLife: 5 }, o3: { lifeRegenPct: .3 }, o4: { incLife: 5 }, OB: { lifeRegenPct: .8, incLife: 8 }, o6: { incArmour: 12 }, o8: { resAll: 4 }, GM: { resCap: 2, resAll: 10, incLife: 8 } },
+    fi: { c1: { incArmour: 12 }, c2: { resFire: 12, avoidBurn: 10 }, NX: { incArmour: 20, resFire: 10, lifeRegenPct: .3, avoidBurn: 30 }, o1: { castSpeed: 4 }, o2: { incFire: 10 }, OA: { castSpeed: 6, incFire: 14, igniteChance: 6 }, o5: { incFire: 10 }, o7: { incDamage: 8 }, o3: { incArmour: 12 }, o4: { thorns: 15 }, OB: { incArmour: 24, resFire: 8, thorns: 30 }, o6: { incArmour: 12 }, o8: { incLife: 4 }, GM: { skillLevelFire: 1, incFire: 16 } },
+    li: { c1: { incMana: 8 }, c2: { incManaRegen: 12 }, NX: { incMana: 14, incManaRegen: 15, manaOnKill: 3, avoidShock: 30 }, o1: { castSpeed: 4 }, o2: { critChance: 2 }, OA: { castSpeed: 8, critMulti: 15 }, o5: { incLight: 10 }, o7: { shockChance: 6 }, o3: { moveSpeed: 3 }, o4: { moveSpeed: 3 }, OB: { moveSpeed: 6, castSpeed: 4, projSpeed: 12 }, o6: { incProj: 10 }, o8: { incLight: 10 }, GM: { skillLevelLight: 1, incLight: 16 } },
+    co: { c1: { ward: 15 }, c2: { incWard: 12 }, NX: { ward: 30, incWard: 20, resCold: 10, avoidFreeze: 35, chillSelf: 20 }, o1: { incMana: 8 }, o2: { incManaRegen: 12 }, OA: { incMana: 12, incManaRegen: 20, mana: 30 }, o5: { incCold: 10 }, o7: { chillEffect: 8 }, o3: { incWard: 12 }, o4: { duration: 8 }, OB: { incWard: 25, ward: 40, resAll: 4 }, o6: { incWard: 10 }, o8: { freezeChance: 3 }, GM: { skillLevelCold: 1, incCold: 16 } },
+    he: { c1: { incArmour: 12 }, c2: { resAll: 4, ailDurSelf: 8 }, NX: { incArmour: 20, resAll: 6, resCap: 1, ailDurSelf: 20 }, o1: { flaskHeal: 10 }, o2: { flaskCharges: 1 }, OA: { flaskHeal: 20, flaskCharges: 1, incHealing: 10 }, o5: { resAll: 4 }, o7: { incLife: 5 }, o3: { lifeRegenPct: .3 }, o4: { incLife: 5 }, OB: { lifeRegenPct: .8, incLife: 8 }, o6: { incArmour: 12 }, o8: { resAll: 4 }, GM: { resCap: 2, resAll: 10, incLife: 8 } },
     sh: { c1: { leech: .3 }, c2: { lifeOnKill: 5 }, NX: { leech: .8, lifeOnKill: 8, manaOnKill: 3 }, o1: { incDot: 10 }, o2: { duration: 8 }, OA: { incDot: 20, duration: 10, incShadow: 10 }, o5: { incShadow: 10 }, o7: { area: 5 }, o3: { resShadow: 10 }, o4: { incShadow: 10 }, OB: { resShadow: 15, leech: .5, incHealing: 10 }, o6: { incDot: 10 }, o8: { lifeOnKill: 5 }, GM: { skillLevelShadow: 1, incShadow: 16 } },
     la: { c1: { goldFind: 12 }, c2: { itemFind: 8 }, NX: { goldFind: 20, itemFind: 14, xpGain: 5 }, o1: { incMinion: 10 }, o2: { incMinion: 10 }, OA: { incMinion: 20, minionCount: 1 }, o5: { incSecondary: 10 }, o7: { incPrimary: 10 }, o3: { cdr: 4 }, o4: { lessCost: 4 }, OB: { cdr: 8, lessCost: 6, duration: 8 }, o6: { xpGain: 3 }, o8: { itemFind: 6 }, GM: { skillLevel: 1, incDamage: 10 } },
   };

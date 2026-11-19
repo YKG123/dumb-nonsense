@@ -104,6 +104,9 @@
     const lx = 6, ly = 244, lw = 110;
     UI.icon(ctx, 'witch_portrait', lx, ly - 30);
     LW.txs(LW.t('ui.hud.lvl', { n: p.lvl }), lx + 32, ly - 8, U.goldHi); if (p.treePts > 0) LW.txs('+' + p.treePts, lx + 62, ly - 8, Math.floor(g.t * 2) & 1 ? U.goldHi : U.gold);
+    // ailments on you: coloured tags with seconds left, right of the level
+    { const a = p.ail; if (a) { let ax = Math.max(lx + 66, lx + 62 + (p.treePts > 0 ? LW.textW('+' + p.treePts) + 6 : 0)); for (const [k, c] of [['freeze', '#8fd8f8'], ['burn', '#ff8a40'], ['chill', '#bfe8fc'], ['shock', '#f8ec70']]) if (a[k] > 0) {
+        const s = LW.t('ui.hud.ail.' + k) + ' ' + a[k].toFixed(1); LW.txs(s, ax, ly - 8, k === 'freeze' && Math.floor(g.t * 6) & 1 ? '#f0fcff' : c); ax += LW.textW(s) + 6; } } }
     const bar = (y, h, v, mx, c, c2, label) => { LW.R(lx - 1, y - 1, lw + 2, h + 2, '#0a0810'); LW.R(lx, y, lw, h, '#2a1a24'); LW.R(lx, y, Math.round(lw * LW.clamp(v / Math.max(1, mx), 0, 1)), h, c); LW.R(lx, y, Math.round(lw * LW.clamp(v / Math.max(1, mx), 0, 1)), 1, c2); if (label) LW.tx(ctx, label, lx + lw + 4, y + (h > 5 ? 1 : 0), U.text); };
     bar(ly, 7, p.hp, st.maxLife, '#c82838', '#ff8080', Math.ceil(p.hp) + '/' + st.maxLife);
     if (st.maxWard > 0 || p.barrier > 0) { const wv = p.ward + (p.barrier || 0); LW.R(lx, ly + 5, Math.round(lw * LW.clamp(wv / Math.max(1, st.maxLife), 0, 1)), 2, '#a8e4fc'); }

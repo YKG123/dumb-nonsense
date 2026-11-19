@@ -110,7 +110,7 @@
     const p = G.p;
     if (o.k === 'gold') { p.gold += o.v; C.text(o.x, o.y, '+' + o.v, '#f8e060'); LW.snd('gold'); return true; }
     if (o.k === 'orb') { C.heal(p.st.maxLife * .2); p.mp = Math.min(p.st.maxMana, p.mp + p.st.maxMana * .2); LW.snd('heal'); return true; }
-    if (o.k === 'cur') { p.cur[o.v] = (p.cur[o.v] || 0) + 1; C.text(o.x, o.y, LW.t('cur.' + o.v + '.name'), '#7fe0d0'); LW.snd('pick'); return true; }
+    if (o.k === 'cur') { p.cur[o.v] = (p.cur[o.v] || 0) + 1; if (LW.Run) LW.Run.cur('found', o.v); C.text(o.x, o.y, LW.t('cur.' + o.v + '.name'), '#7fe0d0'); LW.snd('pick'); return true; }
     if (o.k === 'item') { if (!manual && !o.v.map && o.v.rar < (LW.opts.lootMin || 0)) return false; const i = Gm.bagFree(); if (i < 0) { if (manual || !o.warned) { Gm.toast(LW.t('msg.bagFull'), LW.UIC.red); o.warned = 1; } return false; }
       p.bag[i] = o.v; C.text(o.x, o.y, LW.Items.name(o.v), LW.UIC.rar[o.v.rar]); LW.snd(o.v.rar >= 2 ? 'rare' : 'item'); return true; }
     return false;
@@ -173,7 +173,7 @@
     const st = how === 'prev' ? Z.exit : (Z.entryGate || Z.entry);
     let sx = st.x, sy = st.y; if (how === 'prev') { const dx = Z.entry.x - Z.exit.x, dy = Z.entry.y - Z.exit.y, l = Math.hypot(dx, dy) || 1; for (let k = 1.5; k < 4; k += .5) { const x = st.x + dx / l * k, y = st.y + dy / l * k; if (!Z.blocked(x, y, .3)) { sx = x; sy = y; break; } } }
     else { const dx = Z.exit.x - st.x, dy = Z.exit.y - st.y, l = Math.hypot(dx, dy) || 1; for (let k = 1.2; k < 3; k += .4) { const x = st.x + dx / l * k, y = st.y + dy / l * k; if (!Z.blocked(x, y, .3)) { sx = x; sy = y; break; } } }
-    p.x = sx; p.y = sy; p.inv = 1; p.cd = {}; p.flask.n = p.flaskMax; p.mp = p.st.maxMana; if (how !== 'respawn') p.hp = Math.max(p.hp, p.st.maxLife * .5); else refill();
+    p.x = sx; p.y = sy; p.inv = 1; p.cd = {}; C.cureAil(p); p.flask.n = p.flaskMax; p.mp = p.st.maxMana; if (how !== 'respawn') p.hp = Math.max(p.hp, p.st.maxLife * .5); else refill();
     if (def.map) G.prog.zone = G.prog.mapHub || 'a4camp'; else { G.prog.zone = id; G.prog.unlocked[id] = true; }   // never save inside a map (its zone def is not persistent)
     Gm.recalc();
     const L = Gm.zoneLvl(def), camp = def.layout.type === 'camp';
@@ -259,7 +259,7 @@
 
   // ---------------------------------------------------------- flask
   Gm.drinkFlask = auto => { const p = G.p, f = p.flask; if (f.t > 0) return; if (f.n <= 0) { if (!auto) { Gm.toast(LW.t('msg.flaskEmpty'), LW.UIC.red, 1.2); LW.snd('deny'); } return; }
-    f.n--; f.t = 1.5; f.per = p.st.maxLife * Bal.BASE.flaskHeal * (1 + (p.st.raw.flaskHeal || 0) / 100) / 1.5; LW.snd('drink'); C.part(p.x, p.y, .6, 16, C.COL.blood, 1.5, .6, -3); };
+    f.n--; f.t = 1.5; if (C.frozen(p)) C.part(p.x, p.y, .6, 14, C.COL.cold, 2, .5); C.cureAil(p); f.per = p.st.maxLife * Bal.BASE.flaskHeal * (1 + (p.st.raw.flaskHeal || 0) / 100) / 1.5; LW.snd('drink'); C.part(p.x, p.y, .6, 16, C.COL.blood, 1.5, .6, -3); };
 
   // ---------------------------------------------------------- snag-free movement
   // Walking into terrain steers around it instead of stopping: try the straight step, then directions turned away from the
@@ -285,14 +285,15 @@
     p.mp = Math.min(st.maxMana, p.mp + st.manaRegen * dt);
     p.wardT += dt; if (p.wardT > Bal.BASE.wardDelay && p.ward < st.maxWard) p.ward = Math.min(st.maxWard, p.ward + st.maxWard * Bal.BASE.wardRate * dt);
     if (p.flask.t > 0) { p.flask.t -= dt; C.heal(p.flask.per * dt, true); }
+    C.updateAil(p, dt); const frozen = C.frozen(p);   // burn ticks, chill / freeze / shock timers (js/combat.js)
     if (LW.pressed.KeyV) Gm.drinkFlask(false); else if (LW.opts.autoFlask && p.hp < st.maxLife * .35 && p.hp > 0) Gm.drinkFlask(true);
     // movement (screen-relative input -> world)
     let mx = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0), my = (K.KeyS || K.ArrowDown ? 1 : 0) - (K.KeyW || K.ArrowUp ? 1 : 0);
     if (LW.joy.id !== null) { mx = LW.joy.x; my = LW.joy.y; }
     const ml = Math.hypot(mx, my);
-    if (ml > .15) { // same ON-SCREEN speed in every direction (iso squash would otherwise make left/right ~2x faster than up/down).
+    if (ml > .15 && !frozen) { // same ON-SCREEN speed in every direction (iso squash would otherwise make left/right ~2x faster than up/down).
       // screen dir (ux,uy) -> world: x = sx/32 + sy/16, y = sy/16 - sx/32 ; screen speed 16 px per moveSpeed unit
-      const ux = mx / ml, uy = my / ml, sp = st.moveSpeed * Math.min(ml, 1) * (p.slowT > 0 ? 1 - (p.slowAmt || .4) : 1), wx = ux / 2 + uy, wy = uy - ux / 2, wl = Math.hypot(wx, wy); p.mvx = wx / wl; p.mvy = wy / wl; Gm.movePlayer(wx * sp * dt, wy * sp * dt);   // NOT normalised: (wx,wy) is already sized for equal on-screen speed p.walk += dt * 9 * st.moveSpeed / 4.3; p.moving = true;
+      const ux = mx / ml, uy = my / ml, sp = st.moveSpeed * Math.min(ml, 1) * (p.slowT > 0 ? 1 - (p.slowAmt || .4) : 1) * C.chillMult(p), wx = ux / 2 + uy, wy = uy - ux / 2, wl = Math.hypot(wx, wy); p.mvx = wx / wl; p.mvy = wy / wl; Gm.movePlayer(wx * sp * dt, wy * sp * dt);   // NOT normalised: (wx,wy) is already sized for equal on-screen speed p.walk += dt * 9 * st.moveSpeed / 4.3; p.moving = true;
       if (p.cast <= 0) { if (mx < -.1) p.dx = -1; else if (mx > .1) p.dx = 1; p.back = my < -.1; } }
     else { p.walk = 0; p.moving = false; }
     // aim
