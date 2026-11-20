@@ -64,12 +64,17 @@ const LW = window.LW = {};
   // Sprite registry. LW.Sprites.reg('ghoul',{frames:[rows,rows2?], pal, fly:0, glow:null}) ; frames = 1..n arrays of row strings
   // -> LW.SPR.ghoul = {f:[canvas..], ff:[flipped..], wh:[white..], whf:[..], w,h, fly, ...extra}
   LW.SPR = {};
+  // ff / wh / whf / gff are derived copies, built on first use and then cached (stored as a plain property). Building them
+  // eagerly for every sprite of every act was a large share of start-up time; most are never drawn in a given session.
+  const lazy = (o, k, mk) => { if (k in o) return; const fix = v => Object.defineProperty(o, k, { value: v, writable: true, enumerable: true, configurable: true });
+    Object.defineProperty(o, k, { enumerable: true, configurable: true, get() { const v = mk(); fix(v); return v; }, set(v) { fix(v); } }); };
+  const variants = (o, f) => { lazy(o, 'ff', () => f.map(LW.flip)); lazy(o, 'wh', () => f.map(LW.white)); lazy(o, 'whf', () => o.ff.map(LW.white)); };
   LW.Sprites = {
     // d.glow = palette chars that stay lit in total darkness (eyes, embers): kept as extra frames gf/gff, drawn after lighting
-    reg(id, d) { const fr = d.frames || [d.rows], f = fr.map(r => LW.spr(r, d.pal)); const o = Object.assign({}, d, { id, f, ff: f.map(LW.flip), w: f[0].width, h: f[0].height }); o.wh = f.map(LW.white); o.whf = o.ff.map(LW.white);
-      if (typeof d.glow === 'string' && d.glow) { o.gf = fr.map(r => LW.spr(r.map(row => row.replace(/./g, ch => d.glow.includes(ch) ? ch : '.')), d.pal)); o.gff = o.gf.map(LW.flip); }
+    reg(id, d) { const fr = d.frames || [d.rows], f = fr.map(r => LW.spr(r, d.pal)); const o = Object.assign({}, d, { id, f, w: f[0].width, h: f[0].height }); variants(o, f);
+      if (typeof d.glow === 'string' && d.glow) { const gf = o.gf = fr.map(r => LW.spr(r.map(row => row.replace(/./g, ch => d.glow.includes(ch) ? ch : '.')), d.pal)); lazy(o, 'gff', () => gf.map(LW.flip)); }
       delete o.frames; delete o.rows; LW.SPR[id] = o; return o; },
-    regCanvas(id, canvases, extra) { const f = Array.isArray(canvases) ? canvases : [canvases]; const o = Object.assign({ id, f, ff: f.map(LW.flip), w: f[0].width, h: f[0].height }, extra || {}); o.wh = f.map(LW.white); o.whf = o.ff.map(LW.white); LW.SPR[id] = o; return o; },
+    regCanvas(id, canvases, extra) { const f = Array.isArray(canvases) ? canvases : [canvases]; const o = Object.assign({ id, f, w: f[0].width, h: f[0].height }, extra || {}); variants(o, f); LW.SPR[id] = o; return o; },
   };
 
   // ---------------------------------------------------------- pixel drawing helpers (g = any 2d context)

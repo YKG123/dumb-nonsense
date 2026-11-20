@@ -919,11 +919,15 @@
     const n = j.WW * j.WH; j.SH = new Float32Array(n); j.ZF = new Float32Array(n); j.DEP = new Float32Array(n); j.MT = new Uint8Array(n); j.FC = new Uint8Array(n); j.CI = new Int16Array(n).fill(-1);
     j.spark = []; j.sparkIdx = th.sparkle ? th._ri[th.sparkle.ramp] : -1;
     j.smoothT = TH.map(t => KN.map(nm => { const s = t.smooth || { rock: true }; return !!s[nm]; })); j.smooth = j.smoothT[0];
+    // SHMAX[c] = highest MAXH the contact-shadow ray (renderRows) can still reach from cell c: it walks -x / +y for <= 30 steps of
+    // (.12, .1), i.e. <= 4 cells each way. Once its height passes this the ray can never be blocked, so it stops early (same result).
+    const SHMAX = j.SHMAX = new Float32Array(N * N);
+    for (let cy = 0; cy < N; cy++) for (let cx = 0; cx < N; cx++) { let m = -9; for (let b = 0; b <= 4 && cy + b < N; b++) for (let a = 0; a <= 4 && cx - a >= 0; a++) { const v = MAXH[(cy + b) * N + cx - a]; if (v > m) m = v; } SHMAX[cy * N + cx] = m; }
   }
 
   const O = { m: null, s: 0, raw: 0, x: 0, y: 0, z: 0, hh: 0, f: 0, hp: 0, px: 0, py: 0 };
   function renderRows(j, y0, y1) {
-    const { N, K, cells, MAXH, hgt, th, WW, OX, OY, KTOP, SH, ZF, DEP, MT, FC, CI, FADE, OCC, TH, SK, RI, smoothT } = j, em = j.EM, ZT = KTOP / 16, blend = th.blend !== undefined ? th.blend : .8, topH = j.top, o = O, spI = j.sparkIdx, spD = th.sparkle ? th.sparkle.density || .012 : 0;
+    const { N, K, cells, MAXH, SHMAX, hgt, th, WW, OX, OY, KTOP, SH, ZF, DEP, MT, FC, CI, FADE, OCC, TH, SK, RI, smoothT } = j, em = j.EM, ZT = KTOP / 16, blend = th.blend !== undefined ? th.blend : .8, topH = j.top, o = O, spI = j.sparkIdx, spD = th.sparkle ? th.sparkle.density || .012 : 0;
     for (let py = y0; py < y1; py++) {
       const s = (py - OY + .5) / 8;
       for (let px = 0; px < WW; px++) {
@@ -932,8 +936,12 @@
         let k = KTOP, x = 0, y = 0, z = 0, hh = 0, ix = 0, iy = 0, inG = false, hit = false;
         for (; k >= -16; k--) {
           z = k / 16; x = bx + z; y = by + z; ix = Math.floor(x); iy = Math.floor(y); inG = ix >= 0 && iy >= 0 && ix < N && iy < N;
-          if (inG) { if (MAXH[iy * N + ix] < z) continue; hh = hgt(x, y); if (hh >= z) { hit = true; break; } }
+          // skipping: the steps jumped over below are exactly ones that would `continue` (ray in open air above this cell's MAXH,
+          // or outside the grid), so the result is identical; each jump target keeps a full 1/16 step of slack against rounding
+          if (inG) { const mh = MAXH[iy * N + ix]; if (mh < z) { const k2 = Math.max(Math.floor(mh * 16), Math.ceil((ix - bx) * 16), Math.ceil((iy - by) * 16)); if (k2 < k - 1) k = k2 + 1; continue; }
+            hh = hgt(x, y); if (hh >= z) { hit = true; break; } }
           else if (k <= 0) break;
+          else { let k2 = 0; if (ix >= 0 && iy >= 0) { const tx = ix >= N ? Math.ceil((N - bx) * 16) : -1e9, ty = iy >= N ? Math.ceil((N - by) * 16) : -1e9; k2 = Math.max(0, ix >= N && iy >= N ? Math.min(tx, ty) : Math.max(tx, ty)); } if (k2 < k - 1) k = k2 + 1; }
         }
         if (!inG || !hit) { MT[i] = 255; continue; }
         const ci = iy * N + ix, c = cells[ci], sk = SK ? SK[ci] : 0, T = TH[sk], ri = RI[sk]; let kk = K[ci], f = 0;
@@ -957,7 +965,7 @@
         }
         const M = o.m === null ? 255 : (ri[o.m] | 0); let S = o.s;
         if (M !== 255) {
-          if (f === 0 && !em[M]) { let qx = x, qy = y, qz = zs + .06; for (let q = 0; q < 30; q++) { qx -= .12; qy += .1; qz += .124; if (qz > topH) break; const cx = Math.floor(qx), cy = Math.floor(qy); if (cx < 0 || cy < 0 || cx >= N || cy >= N) break; if (MAXH[cy * N + cx] > qz && hgt(qx, qy) > qz) { S *= .6; break; } } }
+          if (f === 0 && !em[M]) { let qx = x, qy = y, qz = zs + .06; for (let q = 0; q < 30; q++) { qx -= .12; qy += .1; qz += .124; if (qz > topH) break; const cx = Math.floor(qx), cy = Math.floor(qy); if (cx < 0 || cy < 0 || cx >= N || cy >= N || SHMAX[cy * N + cx] <= qz) break; if (MAXH[cy * N + cx] > qz && hgt(qx, qy) > qz) { S *= .6; break; } } }
           const fd = FADE[ci]; if (fd < 1) S *= fd;
           if (M === spI && hash(px * 3 + 1, py * 7 + 2) < spD) j.spark.push(px, py);
         }

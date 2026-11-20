@@ -359,7 +359,7 @@
   Gm.frame = now => {
     let dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now;
     for (let i = G.toasts.length - 1; i >= 0; i--) if ((G.toasts[i].t -= dt) <= 0) G.toasts.splice(i, 1);
-    if (G.mode === 'loading') { G.load.p = Wd.stepLoad(14); if (G.load.p >= 1) enterZone(); }
+    if (G.mode === 'loading') { G.load.p = Wd.stepLoad(40); if (G.load.p >= 1) enterZone(); }
     else {
       LW.UI.wantHand = false;   // UI.hov / UI.btn raise it again this frame if the mouse is over something clickable
       hotkeys();
