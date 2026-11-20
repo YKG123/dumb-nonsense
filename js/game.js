@@ -147,6 +147,14 @@
     // refuse if it disconnects the tree
     if (!treeConnected()) { p.tree[id] = true; p.treePts--; p.treeOrder.push(id); LW.snd('deny'); return false; } Gm.recalc(); LW.snd('ui'); return true; };
   function treeConnected() { const p = G.p, seen = new Set([LW.TREE.start]), q = [LW.TREE.start]; while (q.length) { const c = q.pop(); for (const l of TN()[c].links) if (p.tree[l] && !seen.has(l)) { seen.add(l); q.push(l); } } return Object.keys(p.tree).filter(k => p.tree[k]).every(k => seen.has(k)); }
+  // refund one node for gold: it goes, and so does everything that loses its path to the start without it (a BFS from the
+  // start that skips `id`, so loops that still reach the start through another way stay). Returns the ids that would go.
+  Gm.refundSet = id => { const p = G.p; if (!p.tree[id] || id === LW.TREE.start) return null; const seen = new Set([LW.TREE.start]), q = [LW.TREE.start];
+    while (q.length) { const c = q.pop(); for (const l of TN()[c].links) if (l !== id && p.tree[l] && !seen.has(l)) { seen.add(l); q.push(l); } }
+    return Object.keys(p.tree).filter(k => p.tree[k] && !seen.has(k)); };
+  Gm.refundPtCost = () => Math.ceil(Gm.respecCost() / 10);   // so refunding 10+ points costs as much as rekindling everything
+  Gm.refund = id => { const p = G.p, s = Gm.refundSet(id); if (!s) return false; const c = s.length * Gm.refundPtCost(); if (p.gold < c) { LW.snd('deny'); return false; }
+    p.gold -= c; for (const k of s) delete p.tree[k]; p.treeOrder = p.treeOrder.filter(k => p.tree[k]); p.treePts += s.length; Gm.recalc(); LW.snd('gold'); return true; };
   Gm.respecCost = () => Math.round(20 + G.p.lvl * G.p.lvl * 2);
   Gm.respec = () => { const p = G.p, c = Gm.respecCost(); if (p.gold < c) return false; p.gold -= c; const n = Object.keys(p.tree).filter(k => p.tree[k] && k !== LW.TREE.start).length; p.tree = { [LW.TREE.start]: true }; p.treeOrder = []; p.treePts += n; Gm.recalc(); return true; };
 

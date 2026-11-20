@@ -72,8 +72,12 @@
   const searchOf = id => { if (findText[id]) return findText[id]; const n = LW.TREE.nodes[id], parts = [LW.has('tree.' + id + '.name') ? LW.t('tree.' + id + '.name') : '', LW.t('treeUi.' + (n.kind === 'start' ? 'small' : n.kind)), LW.t('treeWing.' + n.wing)];
     for (const k in n.stats || {}) parts.push(k.startsWith('ks_') ? LW.t('stat.' + k) : LW.statLine(k, n.stats[k]));
     if (LW.has('tree.' + id + '.desc')) parts.push(LW.t('tree.' + id + '.desc')); return (findText[id] = parts.join(' ').toLowerCase()); };
+  // refund list: a node's name, or its first stat line for unnamed small nodes; keystones then notables listed first
+  const KORD = { keystone: 2, notable: 1 };
+  const nodeLabel = id => { if (LW.has('tree.' + id + '.name')) return LW.t('tree.' + id + '.name'); const st = LW.TREE.nodes[id].stats || {}, k = Object.keys(st)[0];
+    return k ? (k.startsWith('ks_') ? LW.t('stat.' + k) : LW.statLine(k, st[k])) : LW.t('treeUi.small'); };
   UI.register('tree', {
-    open() { this.ox = 0; this.oy = 6; this.zoom = this.zoom || 1; this.confirm = 0; this.drag = null; this.press = null; this.q = this.q || ''; this.focus = false; this.mi = -1; },
+    open() { this.ox = 0; this.oy = 6; this.zoom = this.zoom || 1; this.confirm = 0; this.refund = false; this.rset = null; this.drag = null; this.press = null; this.q = this.q || ''; this.focus = false; this.mi = -1; },
     close() { this.focus = false; LW.typing = false; },
     matches() { const q = this.q.trim().toLowerCase(); return q ? Object.keys(LW.TREE.nodes).filter(id => searchOf(id).includes(q)) : []; },
     jump(dir = 1) { const m = this.matches(); if (!m.length) return; this.mi = (this.mi + dir + m.length) % m.length; const n = LW.TREE.nodes[m[this.mi]]; this.ox = -n.x * this.zoom; this.oy = -n.y * this.zoom; },
@@ -91,13 +95,16 @@
       // wheel zoom around the cursor
       if (M.wheel) { const z0 = this.zoom, z1 = LW.clamp(z0 * (M.wheel < 0 ? 1.18 : 1 / 1.18), .35, 2.2), wx = (M.x - W / 2 - this.ox) / z0, wy = (M.y - VH / 2 - this.oy) / z0;
         this.zoom = z1; this.ox = M.x - W / 2 - wx * z1; this.oy = M.y - VH / 2 - wy * z1; }
-      const tb = LW.TREE.bounds || { x: 240, y: 130 }, Z = this.zoom; this.ox = LW.clamp(this.ox, -tb.x * Z, tb.x * Z); this.oy = LW.clamp(this.oy, -tb.y * Z - 10, tb.y * Z + 10); if (LW.pressed.Escape && !this.focus) UI.close(); },
+      const tb = LW.TREE.bounds || { x: 240, y: 130 }, Z = this.zoom; this.ox = LW.clamp(this.ox, -tb.x * Z, tb.x * Z); this.oy = LW.clamp(this.oy, -tb.y * Z - 10, tb.y * Z + 10); if (!this.focus && LW.pressed.KeyR) this.refund = !this.refund;
+      if (LW.pressed.Escape && !this.focus) { if (this.refund) this.refund = false; else UI.close(); } },
     draw(ctx) { const p = P(), T = LW.TREE.nodes, cx = W / 2 + Math.round(this.ox), cy = VH / 2 + Math.round(this.oy), Z = this.zoom || 1, X = n => cx + Math.round(n.x * Z), Y = n => cy + Math.round(n.y * Z); ctx.fillStyle = 'rgba(6,4,12,.93)'; ctx.fillRect(0, 0, W, VH);
       for (let i = 0; i < 80; i++) LW.R((LW.hash(i, 9) * W + this.ox * .3 + W) % W, (LW.hash(i, 8) * VH + this.oy * .3 + VH) % VH, 1, 1, '#2a2040');
       let hover = null;
       // the whole tree (links, discs, glyphs, rings) is drawn in tree space under one scale transform, so zoom scales everything alike
       ctx.save(); ctx.translate(cx, cy); ctx.scale(Z, Z);
-      for (const id in T) { const a = T[id]; for (const l of a.links) if (l > id) { const b = T[l], on = p.tree[id] && p.tree[l], half = p.tree[id] || p.tree[l]; LW.pline(ctx, Math.round(a.x), Math.round(a.y), Math.round(b.x), Math.round(b.y), on ? U.goldHi : half ? '#6a5030' : '#2c2438'); } }
+      // refund mode: what the hovered node would take with it (last frame's hover, so the preview is drawn under this frame's discs)
+      const rs = this.refund && this.rhov ? new Set(LW.Game.refundSet(this.rhov) || []) : null, gone = rs && rs.size ? rs : null, blink = Math.floor(UI.t * 4) & 1;
+      for (const id in T) { const a = T[id]; for (const l of a.links) if (l > id) { const b = T[l], on = p.tree[id] && p.tree[l], half = p.tree[id] || p.tree[l], cut = gone && on && (gone.has(id) || gone.has(l)); LW.pline(ctx, Math.round(a.x), Math.round(a.y), Math.round(b.x), Math.round(b.y), cut ? (blink ? '#e04050' : '#8a2030') : on ? U.goldHi : half ? '#6a5030' : '#2c2438'); } }
       const found = new Set(this.matches()), q = found.size || this.q.trim(), cur = this.mi >= 0 ? this.matches()[this.mi] : null;
       for (const id in T) { const n = T[id], sx = X(n), sy = Y(n), x = Math.round(n.x), y = Math.round(n.y), r = R[n.kind] || 3, on = p.tree[id], can = !on && n.links.some(l => p.tree[l]), c = WINGC[n.wing] || U.gold;
         if (sx < -12 * Z || sx > W + 12 * Z || sy < -12 * Z || sy > VH + 12 * Z) continue;
@@ -110,12 +117,15 @@
         // reachable: a steady lit ring; it only flashes while there are points to spend
         if (can && (!p.treePts || Math.floor(UI.t * 3) & 1)) { if (!p.treePts) ctx.globalAlpha *= .55; LW.ering(ctx, x, y, r + 3, r + 3, c); }
         ctx.globalAlpha = 1;
+        if (gone && gone.has(id)) LW.ering(ctx, x, y, r + 3, r + 3, id === this.rhov ? '#ff6070' : '#c83040', 2);
+        else if (this.refund && on && id !== LW.TREE.start) LW.ering(ctx, x, y, r + 2, r + 2, '#5a2030');
         if (found.has(id)) { const pu = 4 + (Math.floor(UI.t * 6) & 1); LW.ering(ctx, x, y, r + pu, r + pu, id === cur ? U.goldHi : '#ffffff', 2); }
         if (Math.hypot(M.x - sx, M.y - sy) <= Math.max((r + 2) * Z, 5)) hover = id; }
       ctx.restore();
       // overlays kept compact (top-left: title + search, bottom-left: undo + respec on one row) so they hide as few nodes as possible;
       // nodes under an overlay can't be hovered / clicked through it (pan them into view instead)
-      const OV = [[0, 0, 138, 44], [0, VH - 20, 172, 20], [W - 30, 0, 30, 20]]; if (hover && OV.some(r => UI.hov(...r, true))) hover = null; if (hover && LW.Game.canAlloc(hover)) UI.wantHand = true;
+      const OV = [[0, 0, 138, 44], [0, VH - 20, 234, 20], [W - 30, 0, 30, 20]]; if (hover && OV.some(r => UI.hov(...r, true))) hover = null; if (hover && (this.refund ? LW.Game.refundSet(hover) : LW.Game.canAlloc(hover))) UI.wantHand = true;
+      this.rhov = this.refund ? hover : null;
       LW.panel(ctx, 4, 4, 130, 20, LW.t('ui.tree.title')); LW.tx(ctx, LW.t('ui.tree.pts', { n: p.treePts }), 12, 13, p.treePts ? U.goldHi : U.text);
       LW.tx(ctx, LW.t('ui.tree.pan'), W - 4, VH - 8, '#6a5e78', 1, 2);
       // search box
@@ -125,6 +135,8 @@
       if (this.q.trim()) LW.tx(ctx, LW.t('ui.tree.found', { n: found.size }), sb[0] + sb[2] - 4, sb[1] + 4, found.size ? U.goldHi : U.red, 1, 2);
       if (UI.btn(ctx, 4, VH - 17, 50, 13, LW.t('ui.tree.undo'), !p.treeOrder.length)) LW.Game.undoTree();
       const cost = LW.Game.respecCost(); if (UI.btn(ctx, 58, VH - 17, 112, 13, this.confirm > 0 ? LW.t('ui.tree.confirm') : LW.t('ui.tree.respec', { n: cost }), p.gold < cost)) { if (this.confirm > 0) { LW.Game.respec(); this.confirm = 0; } else this.confirm = 3; }
+      if (UI.btn(ctx, 174, VH - 17, 58, 13, LW.t(this.refund ? 'ui.tree.refundOn' : 'ui.tree.refund'))) this.refund = !this.refund;
+      if (this.refund) { LW.R(174, VH - 4, 58, 1, '#e04050'); LW.tx(ctx, LW.t('ui.tree.refundHint', { g: LW.Game.refundPtCost() }), 238, VH - 13, '#e04050'); }
       this.confirm = Math.max(0, this.confirm - 1 / 60);
       if (UI.btn(ctx, W - 28, 4, 24, 14, 'X')) UI.close();
       const dragging = this.press && this.press.moved;
@@ -135,10 +147,17 @@
         for (const k in n.stats || {}) { L.push({ t: k.startsWith('ks_') ? LW.t('stat.' + k) : LW.statLine(k, n.stats[k]), c: k.startsWith('ks_') || k.startsWith('more') ? U.goldHi : U.blue });
           const nt = LW.statNote(k); if (nt) { hasNote = true; if (alt) L.push({ t: '  ' + nt, c: U.dim }); } }
         if (LW.has('tree.' + hover + '.desc')) LW.wrap(LW.t('tree.' + hover + '.desc'), 44).forEach(s => L.push({ t: s, c: U.dim }));
-        L.push({ t: p.tree[hover] ? LW.t('ui.tree.taken') : LW.Game.canAlloc(hover) ? LW.t('ui.tree.alloc') : n.links.some(l => p.tree[l]) ? LW.t('ui.tree.pts', { n: 0 }) : LW.t('ui.tree.far'), c: p.tree[hover] ? U.green : U.gold });
+        const rl = this.refund ? LW.Game.refundSet(hover) : null;
+        if (rl) { const c = rl.length * LW.Game.refundPtCost(), ok = p.gold >= c, MAX = 12;
+          L.push({ t: LW.t('ui.tree.refundCost', { n: rl.length, g: c }), c: ok ? '#ff6070' : U.red });
+          const ord = rl.slice().sort((a, b) => (a === hover ? -1 : b === hover ? 1 : 0) || (KORD[T[b].kind] || 0) - (KORD[T[a].kind] || 0));
+          ord.slice(0, MAX).forEach(k => L.push({ t: '  - ' + nodeLabel(k), c: k === hover ? U.text : T[k].kind === 'small' ? U.dim : WINGC[T[k].wing] || U.gold }));
+          if (ord.length > MAX) L.push({ t: '  ' + LW.t('ui.tree.refundMore', { n: ord.length - MAX }), c: U.dim });
+          L.push({ t: ok ? LW.t('ui.tree.refundClick') : LW.t('ui.tree.refundPoor'), c: ok ? U.gold : U.red }); }
+        else L.push({ t: p.tree[hover] ? LW.t('ui.tree.taken') : LW.Game.canAlloc(hover) ? LW.t('ui.tree.alloc') : n.links.some(l => p.tree[l]) ? LW.t('ui.tree.pts', { n: 0 }) : LW.t('ui.tree.far'), c: p.tree[hover] ? U.green : U.gold });
         if (hasNote && !alt) L.push({ t: LW.t('altDetails'), c: U.dim });
         UI.tip(ctx, L, M.x, M.y);
-        if (M.up[0] && this.press && !this.press.moved && LW.Game.canAlloc(hover)) LW.Game.alloc(hover); }
+        if (M.up[0] && this.press && !this.press.moved) { if (this.refund) LW.Game.refund(hover); else if (LW.Game.canAlloc(hover)) LW.Game.alloc(hover); } }
       if (!M.down[0]) this.press = null;
     }
   });
