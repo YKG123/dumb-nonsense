@@ -51,7 +51,7 @@ LW.addText({
     ks_phoenix: 'The blast deals 3 standard Fire hits around you, and you are untouchable for 2 s',
     ks_mothSwarm: 'Moths are Lantern Wisps: they use your Minion bonuses and do not count against your maximum',
     ks_painBank: 'The blast deals 3x the stored Damage (up to half your Life stored)',
-    ks_overload: 'Like Funeral Pyre: Lightning damage equal to 10% of their Life (4% for rares) around them',
+    ks_overload: 'Up to 3 arcing bolts leap to enemies nearby, each dealing Lightning damage equal to 10% of their Life (4% for rares)',
     ks_gravecall: 'Rares and bosses always rise. Up to 6 Moths at once' },
   altDetails: 'Alt: details',
   statFlip: { increased: 'reduced', reduced: 'increased', more: 'less', less: 'more' },   // antonyms LW.statLine swaps for negative values

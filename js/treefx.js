@@ -24,6 +24,26 @@
   const addMoth = (x, y, kind, cap) => { const K = LW.Skills, mine = K.wisps.filter(w => w.tmp === kind); if (mine.length >= cap) K.wisps.splice(K.wisps.indexOf(mine[0]), 1);
     K.wisps.push({ sk: Object.assign({ id: 'wisps' }, LW.SKILLS.wisps), x, y, z: 1, t: rnd(1), a: rnd(6.28), ph: rnd(6.28), tmp: kind, life: 8 });
     C.part(x, y, .8, 10, kind === 'grave' ? COL.shadow : COL.gold, 2, .5); };
+  // a lightning bolt that leaps from a to b ({x,y}; pass an enemy to follow it) in a tall arc (an upside-down U): the head races
+  // along the arc for `travel` s, onLand() fires when it touches down, then the whole arc crackles and flickers out
+  const arcBolt = (a, b, onLand, travel = .2) => { const x0 = a.x, y0 = a.y, N = 14, H = 1.3 + Math.hypot(b.x - x0, b.y - y0) * .35;
+    const pos = u => [x0 + (b.x - x0) * u, y0 + (b.y - y0) * u, .7 + H * Math.sin(Math.PI * u)];
+    const fadeOf = f => f.landed ? 1 - (f.t - travel) / (f.dur - travel) : 1;
+    C.addFx({ x: b.x, y: b.y, dur: travel + .25, landed: false,
+      upd(f) { f.x = b.x; f.y = b.y; if (!f.landed && f.t >= travel) { f.landed = true; if (onLand) onLand(); C.part(b.x, b.y, .7, 8, COL.light, 2.5, .3); } return f.t < f.dur; },
+      over(f, ctx) { const head = Math.min(1, f.t / travel), fade = fadeOf(f);
+        if (fade < .5 && Math.random() > fade * 2) return;   // stutters out
+        const n = Math.max(1, Math.ceil(N * head)); let [px, py] = LW.World.w2s(...pos(0));
+        for (let i = 1; i <= n; i++) { const [bx, by] = LW.World.w2s(...pos(head * i / n)), end = i === n, x = bx + (end ? 0 : rnd(5, -5)), y = by + (end ? 0 : rnd(5, -5));
+          LW.pline(ctx, px + 1, py, x + 1, y, COL.light[2]); LW.pline(ctx, px, py, x, y, i & 1 ? COL.light[0] : COL.light[1]); px = x; py = y; } },
+      light(f) { LW.Light.add(...pos(Math.min(1, f.t / travel)), 34, COL.light[1], .8 * fadeOf(f)); } }); };
+  // Thunderhead: a shocked enemy's corpse throws arcing bolts at up to 3 enemies nearby (10% of its Life each, 4% for rares).
+  // With nobody in reach the bolts still leap out and ground themselves, so the keystone always reads.
+  const discharge = e => { const dmg = e.mhp * (e.rar ? .04 : .1), R = 4.5;
+    const near = C.enemiesIn(e.x, e.y, R).filter(o => o !== e && !(o.spawnT > 0)).sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y)).slice(0, 3);
+    C.part(e.x, e.y, .7, 10, COL.light, 2, .3); LW.snd('zap');
+    for (const o of near) arcBolt(e, o, () => { if (o.dead) return; const l = Math.hypot(o.x - e.x, o.y - e.y) || 1; C.hitEnemy(o, dmg, { elem: 'light', kx: (o.x - e.x) / l, ky: (o.y - e.y) / l, quietSnd: true }); });
+    for (let i = near.length; i < 2; i++) { const a = rnd(6.283), l = rnd(3, 1.5); arcBolt(e, { x: e.x + Math.cos(a) * l, y: e.y + Math.sin(a) * l }, null); } };
 
   // ---------------------------------------------------------- kernel hooks
   TF.vuln = e => { const r = raw(); let m = 1; if (r.ks_brittle && e.st.freeze > 0) m *= 1.3; if (e.hexT > G().t) m *= 1.15; return m; };
@@ -41,8 +61,8 @@
     // Wildfire Spread: the burn leaps to the two nearest enemies
     if (r.ks_wildfire && e.st.burn > 0 && e.st.burnDps > 0) { const near = C.enemiesIn(e.x, e.y, 3.5).filter(o => o !== e).sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y)).slice(0, 2);
       for (const o of near) { if (o.st.burn <= 0 || o.st.burnDps < e.st.burnDps) o.st.burnDps = e.st.burnDps; o.st.burn = Bal.AIL.burnDur * P().st.durMult; arcFx(e, o, COL.fire); C.part(o.x, o.y, .5, 6, COL.fire, 1.5, .5, -3); } }
-    // Thunderhead: shocked enemies discharge (like Funeral Pyre)
-    if (r.ks_overload && e.st.shock > 0) { C.addFx(C.ringFx(e.x, e.y, 2.2, COL.light[1], .35)); C.part(e.x, e.y, .6, 18, COL.light, 4, .3); LW.snd('zap'); C.aoe(e.x, e.y, 2.2, e.mhp * (e.rar ? .04 : .1), { elem: 'light', kb: 2, quietSnd: true }); }
+    // Thunderhead: shocked enemies discharge arcing bolts at their neighbours
+    if (r.ks_overload && e.st.shock > 0) discharge(e);
     // Contagion: hex everything nearby
     if (r.ks_contagion) { let n = 0; for (const o of C.enemiesIn(e.x, e.y, 3)) if (o !== e) { o.hexT = g.t + 4; n++; } if (n) C.addFx(C.ringFx(e.x, e.y, 3, COL.shadow[1], .4)); }
     if (r.ks_soulHarvest) { s.souls = Math.min(20, s.souls + 1); s.soulT = 10; }
