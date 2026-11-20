@@ -7,16 +7,16 @@
   const BLOOD = ['#e2584e', '#b02a3c', '#741a34'], SHARD = ['#e6faff', '#8fd8f8', '#2c5c94'], FUR = ['#eee9dc', '#b4b8cc', '#b02a3c'];
 
   // ------------------------------------------------------------ the Cult of the Red Dawn
-  E.acolyte = { act: 2, spr: 'acolyte', ai: 'melee', hp: 1, dmg: 1, sp: 2.0, r: .32, elem: 'phys',
-    res: { cold: 15 }, atk: { range: .65, cd: .9, windup: .25 }, xp: 1, loot: 1, aggro: 8.5, blood: BLOOD };
+  E.acolyte = { act: 2, spr: 'acolyte', ai: 'melee', hp: 1, dmg: 1, sp: 2.0, r: .32, elem: 'light',
+    res: { light: 20, shadow: -15 }, atk: { range: .65, cd: .9, windup: .25 }, xp: 1, loot: 1, aggro: 8.5, blood: BLOOD };
   E.chanter = { act: 2, spr: 'chanter', ai: 'caster', hp: .8, dmg: 1.3, sp: 1.5, r: .32, elem: 'cold',
     res: { cold: 40, fire: -25 }, atk: { range: 8, cd: 3.2, delay: .9, r: 1.4, mult: 1.5, count: 1 },
     xp: 1.2, loot: 1.2, aggro: 9.5, light: ['#8fd8f8', 18, .4], blood: BLOOD };
   E.pyrecaller = { act: 2, spr: 'pyrecaller', ai: 'lobber', hp: .9, dmg: 1.1, sp: 1.5, r: .34, elem: 'fire',
     res: { fire: 40, cold: -20 }, atk: { range: 7, cd: 3.2, r: 1.2, mult: .8, pool: 3, poolMult: .5 },
     xp: 1.2, loot: 1.2, aggro: 9, light: ['#ff8a40', 22, .5], blood: BLOOD };
-  E.crossbowman = { act: 2, spr: 'crossbowman', ai: 'ranged', hp: .8, dmg: 1.1, sp: 1.7, r: .32, elem: 'phys',
-    res: { cold: 15 }, atk: { range: 7.5, keep: 4.5, cd: 2.4, speed: 7.5, count: 1, spread: 0, mult: 1, gfx: { c: STEEL, size: 2, kind: 'bolt' } },
+  E.crossbowman = { act: 2, spr: 'crossbowman', ai: 'ranged', hp: .8, dmg: 1.1, sp: 1.7, r: .32, elem: 'fire',
+    res: { fire: 15 }, atk: { range: 7.5, keep: 4.5, cd: 2.4, speed: 7.5, count: 1, spread: 0, mult: 1, gfx: { c: ['#ffd0a0', '#ff7030', '#c82820'], size: 2, kind: 'bolt' } },
     xp: 1.1, loot: 1.1, aggro: 10, blood: BLOOD };
   E.zealot = { act: 2, spr: 'zealot', ai: 'exploder', hp: .6, dmg: 1.5, sp: 3.2, r: .3, elem: 'fire',
     res: { fire: 25, cold: -15 }, atk: { fuse: .65, r: 1.8, mult: 2 }, xp: 1, loot: .8, aggro: 9, light: ['#ff8a40', 16, .4], blood: BLOOD };
@@ -93,8 +93,8 @@
         { use: 'nova', w: 4, cd: 2.8, speed: 5, width: .8, mult: 1.8, elem: 'cold', n: 2, gap: .7 },
         { use: 'rain', w: 3, cd: 2.4, n: 12, r: 1.1, delay: .85, spreadR: 5.5, dur: 2.5, mult: 1.6, elem: 'cold', track: true },
         { use: 'sermon', w: 2, cd: 3.2, speed: 3.4, mult: .45, elem: 'cold', max: 10 },
-        { use: 'orbs', w: 2, cd: 2.2, n: 3, speed: 2.6, life: 6, mult: 1.2, elem: 'shadow' },
-        { use: 'spiral', w: 2, cd: 3, arms: 3, rate: 7, speed: 4.5, dur: 3, mult: .6, elem: 'cold' },
+        { use: 'orbs', w: 2, cd: 2.2, n: 3, speed: 2.6, life: 6, mult: 1.2, elem: 'light' },
+        { use: 'spiral', w: 2, cd: 3, arms: 3, rate: 7, speed: 4.5, dur: 3, mult: .6, elem: 'light' },
         { use: 'summon', w: 2, cd: 2, id: 'zealot', n: 2, max: 6 },
         { use: 'teleport', w: 2, cd: 1.4, to: 'far', then: { use: 'volley', n: 7, spread: .7, speed: 6.5, mult: .7, elem: 'cold', bursts: 2, gap: .3 } } ] },
       { at: .33, say: 'boss.yselde.p3', sp: 2.4, moves: [

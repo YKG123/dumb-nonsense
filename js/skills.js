@@ -21,8 +21,8 @@
 
   // ---------------------------------------------------------- helpers
   const raw = () => P().st.raw;
-  const ctxOf = () => { const p = P(); return { moving: !!p.moving, lowLife: p.hp < p.st.maxLife * .35 }; };
-  K.hit = (sk, mult = 1) => Bal.skillHit(sk, P().st, ctxOf(), mult);
+  const ctxOf = sk => { const p = P(); return { moving: !!p.moving, lowLife: p.hp < p.st.maxLife * .35, mult: LW.TreeFx ? LW.TreeFx.ctxMult(sk) : 1 }; };
+  K.hit = (sk, mult = 1) => Bal.skillHit(sk, P().st, ctxOf(sk), mult);
   const area = r => r * P().st.areaMult, dur = d => d * P().st.durMult, pspd = s => s * (1 + (raw().projSpeed || 0) / 100);
   K.cdOf = sk => (sk.cd || 0) * P().st.cdrMult;   // utility skills only; damage skills are gated by mana + cast time
   K.cost = sk => Bal.skillCost(sk, P().st);
@@ -225,7 +225,7 @@
       light(f) { LW.Light.add(f.x, f.y, .3, f.r * 28, f.col, .4); } }));
     LW.snd('dark'); };
   KIND.summon = (sk) => { const p = P(), pr = sk.params, max = pr.max + (raw().minionCount || 0);
-    while (K.wisps.length >= max) K.wisps.shift();
+    while (K.wisps.filter(w => !w.tmp).length >= max) K.wisps.splice(K.wisps.findIndex(w => !w.tmp), 1);   // tree moths (w.tmp) don't count
     K.wisps.push({ sk, x: p.x, y: p.y, z: 1, t: rnd(1), a: rnd(6.28), ph: rnd(6.28) }); C.part(p.x, p.y, .8, 12, COL.fire, 2, .5); LW.snd('cast'); };
   KIND.beam = (sk, a) => { const pr = sk.params; let t = nearestTo(a.x, a.y, 3); const p = P(); if (!t || Math.hypot(t.x - p.x, t.y - p.y) > pr.range) t = K.autoTarget(pr.range); if (!t) return false;
     K.beam = { sk, t: dur(pr.dur), tgt: t, acc: 0 }; LW.snd('dark'); };
@@ -246,7 +246,7 @@
     if ((p.cd[id] || 0) > 0) { K.why = 'cd'; return false; }
     if ((p.lockT || 0) > 0) { K.why = 'lock'; return false; }
     if (C.frozen(p)) { K.why = 'frozen'; return false; }
-    const cost = K.cost(sk), blood = raw().ks_bloodMagic;
+    const free = LW.TreeFx && LW.TreeFx.isFree(sk), cost = free ? 0 : K.cost(sk), blood = raw().ks_bloodMagic;   // Candlemass: every 4th mana skill is free
     if (auto && cost && !blood && p.mp < cost + p.st.maxMana * .3) { K.why = 'reserve'; return false; }   // auto-cast keeps 30% of the pool in reserve
     if (cost) { if (blood) { if (p.hp - cost < 1) { K.why = 'life'; if (!auto) say(LW.t('msg.noLife'), '#e05a5a'); return false; } } else if (p.mp < cost) { K.why = 'mana'; if (!auto) say(LW.t('msg.noMana'), '#7fb8f0'); return false; } }
     const a = K.aimPoint(); K.autoNow = !!auto;
@@ -254,6 +254,7 @@
     if (cost) { if (blood) p.hp = Math.max(1, p.hp - cost); else p.mp -= cost; }
     if (!sk.primary && sk.cast) p.lockT = sk.cast / p.st.castMult;
     if (!sk.primary) { if (sk.cd) p.cd[id] = K.cdOf(sk); if (raw().ks_echo && sk.kind !== 'buff' && sk.kind !== 'heal' && sk.kind !== 'summon' && !(sk.tags || []).includes('move')) for (let i = 1; i <= +raw().ks_echo; i++) K.echo.push({ t: .35 * i, sk, a, mouse: G().aimMouse }); }   // each ks_echo source (tree, Echo Bell) adds a repeat
+    if (LW.TreeFx) LW.TreeFx.onCast(sk);   // spends Static / the Blood Oath store, counts Candlemass casts
     p.cast = .2; const dx = a.x - p.x, dy = a.y - p.y; LW.Game.faceTo(dx, dy);
     return true;
   };
@@ -274,7 +275,7 @@
   const wantAuto = (sk) => { const p = P(), near = K.autoTarget(7);
     if (stillUp(sk)) return false;
     if (sk.kind === 'heal') return p.hp < p.st.maxLife * .6;
-    if (sk.kind === 'summon') return K.wisps.length < sk.params.max + (raw().minionCount || 0);
+    if (sk.kind === 'summon') return K.wisps.filter(w => !w.tmp).length < sk.params.max + (raw().minionCount || 0);
     if (sk.kind === 'blink') return !!near && Math.hypot(near.x - p.x, near.y - p.y) < 1.6;
     if (sk.kind === 'buff') return !!near && (!sk.params.lifeCost || p.hp > p.st.maxLife * .6);
     if (sk.kind === 'nova') return !!near && Math.hypot(near.x - p.x, near.y - p.y) < area(sk.params.r) * .9;
@@ -362,7 +363,7 @@
   C.hooks.depth.push(dl => { const g = G(), v = K.vortex, p = g.p;
     if (v && p) for (const s of v.st) { const fade = s.t < .4 ? s.t / .4 : 1; for (const ic of s.ics) { const [x, y, a] = vortexPos(v, s, ic, p), z = ic.z + Math.sin(g.t * 3 + ic.bob) * .08 - (s.t < .4 ? (.4 - s.t) : 0);
       dl.push({ k: x + y, fn: ctx => drawIcicle(ctx, x, y, z, a, fade) }); } }
-    for (const w of K.wisps) dl.push({ k: w.x + w.y, fn: ctx => { const [sx, sy] = LW.World.w2s(w.x, w.y, 1.1 + Math.sin(g.t * 5 + w.ph) * .12); LW.disc(ctx, Math.round(sx), Math.round(sy), 3, '#c82820'); LW.disc(ctx, Math.round(sx), Math.round(sy), 2, '#ff7030'); LW.disc(ctx, Math.round(sx), Math.round(sy) - 1, 1, '#fff0b0'); } });
+    for (const w of K.wisps) dl.push({ k: w.x + w.y, fn: ctx => { const [sx, sy] = LW.World.w2s(w.x, w.y, 1.1 + Math.sin(g.t * 5 + w.ph) * .12); const c = w.tmp === 'grave' ? ['#4a2a7a', '#9a6ad8', '#e0c8ff'] : w.tmp ? ['#a07020', '#f0c060', '#fff8d0'] : ['#c82820', '#ff7030', '#fff0b0']; LW.disc(ctx, Math.round(sx), Math.round(sy), 3, c[0]); LW.disc(ctx, Math.round(sx), Math.round(sy), 2, c[1]); LW.disc(ctx, Math.round(sx), Math.round(sy) - 1, 1, c[2]); } });
     for (const u of K.turrets || []) dl.push({ k: u.x + u.y, fn: ctx => { const [sx, sy] = LW.World.w2s(u.x, u.y), X = Math.round(sx), Y = Math.round(sy); LW.R(X - 3, Y - 12, 7, 10, '#2c5c94'); LW.R(X - 2, Y - 11, 5, 8, '#8fd8f8'); LW.R(X - 1, Y - 9, 3, 4, '#f0fcff'); LW.R(X - 4, Y - 13, 9, 2, '#1a2a40'); LW.R(X - 4, Y - 2, 9, 2, '#1a2a40'); LW.R(X, Y - 16, 1, 3, '#1a2a40'); } }); });
   C.hooks.over.push(ctx => { const g = G(), p = g.p; if (!p) return;
     const o = K.orbit; if (o) { const pr = o.sk.params, R = area(pr.r); for (let i = 0; i < pr.count; i++) { const a = o.a + i / pr.count * 6.283, [sx, sy] = LW.World.w2s(p.x + Math.cos(a) * R, p.y + Math.sin(a) * R, .8); LW.disc(ctx, Math.round(sx), Math.round(sy), 3, '#c82820'); LW.disc(ctx, Math.round(sx), Math.round(sy), 2, '#ff7030'); LW.disc(ctx, Math.round(sx), Math.round(sy), 1, '#fff0b0'); } }

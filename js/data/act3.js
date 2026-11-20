@@ -43,7 +43,7 @@
   // ------------------------------------------------------------------ Drowned Halls: heavies & chargers
   E.revenant = { act: 3, spr: 'revenant', ai: 'melee', hp: 1.9, dmg: .8, sp: 1.3, r: .42, elem: 'cold', res: { cold: 50, shadow: 20, light: -30 },
     atk: { range: .8, cd: 1.3, windup: .4 }, heavy: true, xp: 1.6, loot: 1.6, aggro: 8, light: ['#8fd8f8', 16, .3], blood: BRINE };
-  E.lurker = { act: 3, spr: 'lurker', ai: 'charger', hp: 1.1, dmg: 1.2, sp: 2, r: .42, elem: 'phys', res: { cold: 30, light: -30 },
+  E.lurker = { act: 3, spr: 'lurker', ai: 'charger', hp: 1.1, dmg: 1.2, sp: 2, r: .42, elem: 'cold', res: { cold: 30, light: -30 },
     atk: { range: 6.5, cd: 3.4, windup: .6, speed: 11.5, mult: 1.6 }, xp: 1.3, loot: 1.2, aggro: 9.5, light: ['#8fd8f8', 16, .35], blood: BRINE };
 
   // ------------------------------------------------------------------ Cinder Maw: fire swarms & lobbers
@@ -114,8 +114,8 @@
         { use: 'charge', w: 3, cd: 2.2, windup: .7, speed: 13.5, mult: 2.4, trail: { elem: 'fire', dur: 7, mult: .55 } },
         { use: 'meteor', w: 3, cd: 2.6, n: 3, gap: .45, delay: 1.5, r: 2.8, mult: 3, elem: 'fire', pool: { dur: 14, mult: .55 } },
         { use: 'fissure', w: 2, cd: 2.4, lines: 6, fan: 1.0472, len: 10, r: .8, mult: 2, elem: 'fire', h: 18 },
-        { use: 'nova', w: 2, cd: 2.8, speed: 5.5, width: .8, mult: 1.6, elem: 'fire', n: 2, gap: .7 },
-        { use: 'wall', w: 1, cd: 3.2, gapW: 3, speed: 4, mult: 2, elem: 'fire', dir: 'aim' },
+        { use: 'nova', w: 2, cd: 2.8, speed: 5.5, width: .8, mult: 1.6, elem: 'shadow', n: 2, gap: .7 },
+        { use: 'wall', w: 1, cd: 3.2, gapW: 3, speed: 4, mult: 2, elem: 'shadow', dir: 'aim' },
         { use: 'pools', w: 2, cd: 1.6, n: 4, r: 1.8, dur: 22, mult: .6, elem: 'fire', at: 'random' },
         { use: 'summon', w: 1, cd: 1.6, id: 'cinderling', n: 5, max: 10, rar: 0 } ] } ] };
 

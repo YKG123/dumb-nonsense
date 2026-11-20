@@ -11,7 +11,7 @@ const LW = window.LW = {};
   // The backing store is LW.DPX device px per game px so text can be drawn sharper than the 480x270 grid.
   // Everything still draws in 480x270 game coords through the transform; offscreen canvases stay 1:1.
   LW.DPX = 1;
-  function fit() { const s = Math.min(innerWidth / W, innerHeight / VH), k = s >= 1 ? Math.floor(s) : s; cv.style.width = W * k + 'px'; cv.style.height = VH * k + 'px';
+  function fit() { const s = Math.min(innerWidth / W, innerHeight / VH), k = s; cv.style.width = W * k + 'px'; cv.style.height = VH * k + 'px';
     const K = Math.max(1, Math.min(6, Math.round(k * (window.devicePixelRatio || 1)))); if (K !== LW.DPX || cv.width !== W * K) { LW.DPX = K; cv.width = W * K; cv.height = VH * K; }
     ctx.setTransform(LW.DPX, 0, 0, LW.DPX, 0, 0); ctx.imageSmoothingEnabled = false; }
   addEventListener('resize', fit); fit();
@@ -178,7 +178,23 @@ const LW = window.LW = {};
     list() { const a = []; for (let i = 0; i < this.SLOTS; i++) a.push(get(SK(i))); return a; },
     last() { const n = get(KEY + '.last'); return typeof n === 'number' ? n : -1; }, setLast(i) { put(KEY + '.last', i); },
     stash(hc) { return get(KEY + (hc ? '.stash.hc' : '.stash')); }, saveStash(hc, o) { return put(KEY + (hc ? '.stash.hc' : '.stash'), o); },   // shared by every character (hardcore has its own)
-    opts() { try { return JSON.parse(localStorage.getItem(KEY + '.opts') || '{}'); } catch (e) { return {}; } }, saveOpts(o) { try { localStorage.setItem(KEY + '.opts', JSON.stringify(o)); } catch (e) { } } };
+    opts() { try { return JSON.parse(localStorage.getItem(KEY + '.opts') || '{}'); } catch (e) { return {}; } }, saveOpts(o) { try { localStorage.setItem(KEY + '.opts', JSON.stringify(o)); } catch (e) { } },
+    // whole-save transfer between computers: every 'lanternwitch.*' key (slots, stashes, options, run logs) as one JSON file
+    exportAll() { const keys = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('lanternwitch.')) keys[k] = localStorage.getItem(k); } } catch (e) { return false; }
+      const s = JSON.stringify({ lanternwitch: 1, exported: new Date().toISOString(), keys }), name = 'lanternwitch_save_' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.json';
+      try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([s], { type: 'application/json' })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); return true; } catch (e) { return false; } },
+    // opens a file picker; cb(ok, msgKey). Replaces every lanternwitch.* key only once the file has parsed and validated.
+    importAll(cb) { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
+      inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return; const r = new FileReader();
+        r.onload = () => { let d; try { d = JSON.parse(r.result); } catch (e) { return cb(false, 'ui.chars.impBad'); }
+          if (!d || d.lanternwitch !== 1 || !d.keys || typeof d.keys !== 'object') return cb(false, 'ui.chars.impBad');
+          const ks = Object.keys(d.keys).filter(k => k.startsWith('lanternwitch.') && typeof d.keys[k] === 'string'); if (!ks.length) return cb(false, 'ui.chars.impBad');
+          const backup = {}; try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith('lanternwitch.')) { backup[k] = localStorage.getItem(k); localStorage.removeItem(k); } }
+            for (const k of ks) localStorage.setItem(k, d.keys[k]); }
+          catch (e) { try { for (const k of ks) localStorage.removeItem(k); for (const k in backup) localStorage.setItem(k, backup[k]); } catch (e2) { } return cb(false, 'ui.chars.impFail'); }
+          cb(true, 'ui.chars.impOk'); };
+        r.onerror = () => cb(false, 'ui.chars.impBad'); r.readAsText(f); };
+      inp.click(); } };
   // user options (ergonomics first): see ARCHITECTURE.md "Ergonomics"
   LW.opts = Object.assign({ autoFire: true, autoLoot: true, sound: true, shake: true, pixelFont: false, autoCast: {} }, LW.Store.opts());
   { const old = get(KEY); if (old) { const L = LW.Store.list(), i = L.findIndex(s => !s); if (i >= 0 && put(SK(i), old)) { del(KEY); LW.Store.setLast(i); } } }

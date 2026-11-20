@@ -20,7 +20,7 @@
   E.impdrone = { act: 4, spr: 'impdrone', ai: 'ranged', hp: .6, dmg: 1, sp: 2.6, r: .28, elem: 'cold', res: { cold: 30, light: -30 },
     atk: { range: 7.5, keep: 4.5, cd: 2, speed: 9, count: 1, spread: 0, mult: 1, gfx: { c: CRYO, size: 2, kind: 'bolt' } },
     xp: .9, loot: .9, heavy: false, aggro: 9.5, light: ['#40f0e0', 18, .4], blood: OIL };
-  E.trooper = { act: 4, spr: 'trooper', ai: 'melee', hp: 1.45, dmg: 1, sp: 1.9, r: .38, elem: 'phys', res: { fire: 20, cold: 20, light: -25 },
+  E.trooper = { act: 4, spr: 'trooper', ai: 'melee', hp: 1.45, dmg: 1, sp: 1.9, r: .38, elem: 'light', res: { light: 20, cold: 20, shadow: -25 },
     atk: { range: .8, cd: 1, windup: .3 }, xp: 1.2, loot: 1.2, heavy: false, aggro: 8.5, blood: OIL };
   E.turretnode = { act: 4, spr: 'turretnode', ai: 'turret', hp: 1.2, dmg: .85, sp: 0, r: .36, elem: 'light', res: { light: 50, cold: -20 },
     atk: { cd: 2.8, pattern: 'burst', count: 4, speed: 7, mult: .7, gfx: { c: VOLT, size: 2, kind: 'bolt' } },

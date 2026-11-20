@@ -24,10 +24,10 @@
   // ---------------------------------------------------------------- Sascha Manor + Kitty Crypt
   E.catmaid = { act: 4, spr: 'catmaid', ai: 'melee', hp: .9, dmg: 1.15, sp: 2.4, r: .3, elem: 'phys', res: { shadow: 25 },
     atk: { range: .65, cd: .75, windup: .2 }, xp: 1.1, loot: 1.1, aggro: 9, blood: BLOOD };
-  E.platethrower = { act: 4, spr: 'platemaid', ai: 'ranged', hp: .8, dmg: 1, sp: 1.8, r: .3, elem: 'phys',
-    atk: { range: 7, keep: 4.5, cd: 2.2, speed: 6.5, count: 2, spread: .25, mult: .65, gfx: { c: ['#ffffff', '#d8e0f0', '#8090b0'], size: 3, kind: 'orb' } },
+  E.platethrower = { act: 4, spr: 'platemaid', ai: 'ranged', hp: .8, dmg: 1, sp: 1.8, r: .3, elem: 'cold',
+    atk: { range: 7, keep: 4.5, cd: 2.2, speed: 6.5, count: 2, spread: .25, mult: .65, gfx: { c: ['#f0fcff', '#8fd8f8', '#4a90c8'], size: 3, kind: 'orb' } },
     xp: 1.1, loot: 1.1, aggro: 9.5, blood: BLOOD };
-  E.dustbunny = { act: 4, spr: 'dustbunny', ai: 'exploder', hp: .5, dmg: 1.2, sp: 2.8, r: .26, elem: 'phys',
+  E.dustbunny = { act: 4, spr: 'dustbunny', ai: 'exploder', hp: .5, dmg: 1.2, sp: 2.8, r: .26, elem: 'light',
     atk: { fuse: .6, r: 1.7, mult: 1.8 }, xp: .7, loot: .6, aggro: 9, blood: PALE };
   E.feral = { act: 4, spr: 'feral', ai: 'swarm', hp: .45, dmg: 1.15, sp: 3.5, r: .25, elem: 'shadow',
     atk: { range: .6, cd: .7 }, xp: .5, loot: .5, aggro: 10, blood: NIGHT };
@@ -47,7 +47,7 @@
     xp: 1.1, loot: 1.1, aggro: 9.5, light: ['#ffd080', 18, .4], blood: OIL };
   E.inkblot = { act: 4, spr: 'inkblot', ai: 'lobber', hp: .9, dmg: 1, sp: 1.4, r: .34, elem: 'cold', res: { cold: 40 },
     atk: { range: 7, cd: 3.1, r: 1.2, mult: .8, pool: 3, poolMult: .5 }, xp: 1.2, loot: 1.1, aggro: 9, blood: ['#6080ff', '#2840c0', '#101860'] };
-  E.forkbot = { act: 4, spr: 'forkbot', ai: 'charger', hp: 1.1, dmg: 1.1, sp: 2.2, r: .4, elem: 'phys', res: { light: -20 },
+  E.forkbot = { act: 4, spr: 'forkbot', ai: 'charger', hp: 1.1, dmg: 1.1, sp: 2.2, r: .4, elem: 'light', res: { light: 20, cold: -20 },
     atk: { range: 7, cd: 3.4, windup: .7, speed: 11, mult: 1.6 }, xp: 1.3, loot: 1.2, aggro: 9.5, blood: OIL };
   // ---------------------------------------------------------------- Netsu Networks (fire elementals in office wear)
   E.flameclerk = { act: 4, spr: 'flameclerk', ai: 'melee', hp: 1, dmg: 1.1, sp: 2, r: .32, elem: 'fire', res: { fire: 60, cold: -30 },
@@ -79,29 +79,29 @@
         { use: 'summon', w: 1, cd: 2.6, id: 'dustbunny', n: 3, max: 5 } ] } ] };
 
   // Lady Sascha (lvl 35, boss, Kitty Crypt): the manor's mistress, a vampire countess gone feral. Pounces, nine lives, a ring of ferals.
-  B.sascha = { act: 4, boss: true, idle: 'breathe', laugh: { snd: 'hiss', p: .18 }, mini: false, spr: 'boss_sascha', hp: .9, dmg: 1, sp: 2.4, r: .6, elem: 'shadow', res: { shadow: 40, fire: -15 },
+  B.sascha = { act: 4, boss: true, idle: 'breathe', laugh: { snd: 'hiss', p: .18 }, mini: false, spr: 'boss_sascha', hp: .9, dmg: 1, sp: 2.4, r: .6, elem: 'shadow', res: { shadow: 40, light: 20, fire: -15 },
     intro: 'sascha_intro', outro: 'sascha_outro',
     phases: [
       { at: 1, sp: 2.4, moves: [
         { use: 'pounce', w: 3, cd: 2.4, n: 3, windup: .5, air: .55, r: 1.6, mult: 1.9, elem: 'shadow' },
-        { use: 'volley', w: 2, cd: 2, n: 5, spread: .6, speed: 6.5, mult: .7, elem: 'shadow' },
+        { use: 'volley', w: 2, cd: 2, n: 5, spread: .6, speed: 6.5, mult: .7, elem: 'light' },
         { use: 'summon', w: 2, cd: 2.6, id: 'feral', n: 4, max: 8 },
-        { use: 'charge', w: 1, cd: 2.2, windup: .7, speed: 13, mult: 2 } ] },
+        { use: 'charge', w: 1, cd: 2.2, windup: .7, speed: 13, mult: 2, elem: 'light' } ] },
       // nine lives: at each phase she drops dead... and gets back up
       { at: .66, say: 'boss.sascha.p2', sp: 2.7, moves: [
         { use: 'ninelives', w: 0, once: true, dur: 2, id: 'cryptcat', n: 2 },
         { use: 'pounce', w: 3, cd: 2.2, n: 3, windup: .45, air: .5, r: 1.8, mult: 2, elem: 'shadow' },
         { use: 'batform', w: 2, cd: 2.2, to: 'behind', n: 9, mult: .5, then: { use: 'slam', at: 'self', r: 2.4, delay: .7, mult: 2.3, elem: 'shadow' } },
         { use: 'drain', w: 1, cd: 3, windup: .6, dur: 2.5, len: 6.5, mult: 1.2, heal: .003 },
-        { use: 'ring', w: 1, cd: 2.4, n: 14, speed: 4.6, mult: .7, elem: 'shadow', rings: 2, gap: .6, twist: .25 },
+        { use: 'ring', w: 1, cd: 2.4, n: 14, speed: 4.6, mult: .7, elem: 'light', rings: 2, gap: .6, twist: .25 },
         { use: 'summon', w: 1, cd: 2.6, id: 'cryptcat', n: 2, max: 4 } ] },
       { at: .33, say: 'boss.sascha.p3', sp: 3, moves: [
         { use: 'ninelives', w: 0, once: true, dur: 1.8, id: 'feral', n: 4 },
         { use: 'enrage', w: 0, once: true, sp: 1.15, cdMult: .85, dmgMult: 1.1 },
         { use: 'pounce', w: 3, cd: 2, n: 4, windup: .4, air: .5, r: 1.8, mult: 2.1, elem: 'shadow', shock: 1 },
         { use: 'nova', w: 2, cd: 2.6, speed: 5.2, width: .8, mult: 2, elem: 'shadow', n: 2, gap: .9 },
-        { use: 'batform', w: 2, cd: 2, to: 'far', n: 10, mult: .5, then: { use: 'volley', n: 7, spread: .9, speed: 7, mult: .7, elem: 'shadow', bursts: 2, gap: .3 } },
-        { use: 'rain', w: 1, cd: 2.8, n: 8, r: 1.3, delay: 1, spreadR: 5, dur: 2, mult: 1.6, elem: 'shadow', track: true },
+        { use: 'batform', w: 2, cd: 2, to: 'far', n: 10, mult: .5, then: { use: 'volley', n: 7, spread: .9, speed: 7, mult: .7, elem: 'light', bursts: 2, gap: .3 } },
+        { use: 'rain', w: 1, cd: 2.8, n: 8, r: 1.3, delay: 1, spreadR: 5, dur: 2, mult: 1.6, elem: 'light', track: true },
         { use: 'summon', w: 1, cd: 2.4, id: 'feral', n: 5, max: 10 } ] } ] };
 
   // The Foreman (lvl 38, assembly-line miniboss): a press with a hard hat. Stamps the floor in lines.

@@ -96,10 +96,10 @@
       const n = String(p.treePts), bw = LW.textW(n) + 5, bx = x + 22 - bw; LW.R(bx, y - 6, bw, 9, '#0a0810'); LW.R(bx + 1, y - 5, bw - 2, 7, '#d02838'); LW.tx(ctx, n, bx + 3, y - 4, '#ffffff');
       LW.txs(LW.t('ui.hud.treePts', { n: p.treePts }), W - 4, y + 15, on ? U.goldHi : U.gold, 1, 2); }
     // boss bar
-    const b = g.boss; if (b && !b.dead && !b.asleep) { const bw = 200, bx = (W - bw) >> 1, by = 16; LW.txs(LW.t('boss.' + b.id + '.name'), W / 2, 5, '#ff9080', 1, 1);
+    const b = g.boss; if (b && !b.dead && !b.asleep) { const bw = 200, bx = (W - bw) >> 1, by = 16; const mb = b.mapBoss && LW.Maps; LW.txs(mb ? LW.Maps.bossName(b.id) : LW.t('boss.' + b.id + '.name'), W / 2, 5, '#ff9080', 1, 1);
       LW.R(bx - 1, by - 1, bw + 2, 6, '#0a0810'); LW.R(bx, by, Math.round(bw * b.hp / b.mhp), 4, b.invuln ? '#c0a050' : '#c82838'); LW.R(bx, by, Math.round(bw * b.hp / b.mhp), 1, '#ff8080');
       const ph = b.def.phases || []; for (let i = 1; i < ph.length; i++) LW.R(bx + Math.round(bw * ph[i].at), by - 1, 1, 6, '#f0d060');
-      if (LW.has('boss.' + b.id + '.title')) LW.txs(LW.t('boss.' + b.id + '.title'), W / 2, by + 7, U.dim, 1, 1); }
+      if (mb) LW.txs(LW.Maps.bossTitle(b.id), W / 2, by + 7, U.dim, 1, 1); else if (LW.has('boss.' + b.id + '.title')) LW.txs(LW.t('boss.' + b.id + '.title'), W / 2, by + 7, U.dim, 1, 1); }
     // life / ward / mana bars (bottom-left)
     const lx = 6, ly = 244, lw = 110;
     UI.icon(ctx, 'witch_portrait', lx, ly - 30);
@@ -128,7 +128,9 @@
     // (not while a menu covers the HUD)
     if (!g.ui) for (let i = 0; i < 6; i++) if (UI.hov(slotX(i), BAR.y, BAR.s, BAR.s) && p.bar[i]) { const L = LW.Skills.desc(p.bar[i]); L.push({ t: LW.t(i === 0 ? 'ui.hud.autoFireHint' : 'ui.hud.autoHint'), c: U.dim }); UI.tip(ctx, L, M.x, M.y - 70); }
     // buffs
-    p.buffs.forEach((bf, i) => { const sk = LW.SKILLS[bf.id], x = lx + 32 + i * 16, y = ly - 26; if (sk) UI.icon(ctx, sk.icon, x, y); else if (bf.rune && LW.Runes) { LW.R(x, y, 15, 15, '#140e1c'); ctx.drawImage(LW.Runes.icon(bf.rune, 12, LW.MAPDATA.RUNECOL[bf.rune]), x + 1, y + 1); } else return; LW.R(x, y + 16, Math.round(15 * bf.t / bf.max), 1, U.goldHi); });
+    p.buffs.forEach((bf, i) => { const sk = LW.SKILLS[bf.id], x = lx + 32 + i * 16, y = ly - 26; if (sk) UI.icon(ctx, sk.icon, x, y); else if (bf.icon) UI.icon(ctx, bf.icon, x, y); else if (bf.rune && LW.Runes) { LW.R(x, y, 15, 15, '#140e1c'); ctx.drawImage(LW.Runes.icon(bf.rune, 12, LW.MAPDATA.RUNECOL[bf.rune]), x + 1, y + 1); } else return; LW.R(x, y + 16, Math.round(15 * bf.t / bf.max), 1, U.goldHi); });
+    // live tree-mechanic counters (Souls, Static, stored pain, free cast) after the buff icons
+    if (LW.TreeFx) { let tx = lx + 32 + p.buffs.length * 16 + (p.buffs.length ? 2 : 0); for (const h of LW.TreeFx.hud()) { LW.txs(h.t, tx, ly - 22, h.c); tx += LW.textW(h.t) + 6; } }
     // interact prompt
     if (g.interact) { const s = LW.t('msg.interact', { what: g.interact.label }), w = LW.textW(s) + 8; ctx.fillStyle = 'rgba(10,8,16,.8)'; ctx.fillRect((W - w) >> 1, 214, w, 11); LW.frame(ctx, (W - w) >> 1, 214, w, 11, U.goldLo); LW.tx(ctx, s, W / 2, 217, U.goldHi, 1, 1); }
     // toasts
@@ -178,7 +180,7 @@
 
   // ---------------------------------------------------------- character slots (from the title)
   UI.register('chars', {
-    open() { this.L = LW.Store.list(); this.confirm = -1; this.naming = null; LW.typing = false; },
+    open() { this.L = LW.Store.list(); this.confirm = -1; this.naming = null; this.msg = null; LW.typing = false; },
     // naming = {slot, hc, name}: the new-character name box (letters, digits, space, - and ')
     update() { const nm = this.naming;
       if (nm) { LW.typing = true; for (const k of LW.typed) { if (k === 'Backspace') nm.name = nm.name.slice(0, -1); else if (k === 'Enter') { this.begin(); return; } else if (nm.name.length < 14 && /^[a-zA-Z0-9 '\-]$/.test(k)) nm.name += k.toUpperCase(); }
@@ -207,7 +209,13 @@
         if (!dead && UI.btn(ctx, x + w - 172, y + 12, 80, 16, LW.t('ui.chars.play'))) LW.Game.start(true, i);
         const c = this.confirm === i;
         if (UI.btn(ctx, x + w - 86, y + 12, 80, 16, LW.t(c ? 'ui.chars.sure' : 'ui.chars.del'))) { if (c) { LW.Store.clear(i); this.open(); } else this.confirm = i; } });
-      if (UI.btn(ctx, W / 2 - 50, y0 + n * rh + 6, 100, 16, LW.t('ui.back'))) UI.open('title'); }
+      const by = y0 + n * rh + 6, ci = this.confirm === 'imp';
+      if (UI.btn(ctx, W / 2 - 160, by, 100, 16, LW.t('ui.chars.export'))) this.msg = LW.Store.exportAll() ? null : { k: 'ui.chars.expFail', ok: false };
+      if (UI.btn(ctx, W / 2 - 50, by, 100, 16, LW.t(ci ? 'ui.chars.impSure' : 'ui.chars.import'))) { if (ci) { this.confirm = -1;
+        // reload so options, stashes and the last-played slot are all re-read from the imported save
+        LW.Store.importAll((ok, k) => { if (ok) location.reload(); else this.msg = { k, ok }; }); } else { this.confirm = 'imp'; this.msg = { k: 'ui.chars.impWarn', ok: false }; } }
+      if (UI.btn(ctx, W / 2 + 60, by, 100, 16, LW.t('ui.back'))) UI.open('title');
+      if (this.msg) LW.txs(LW.t(this.msg.k), W / 2, by + 24, this.msg.ok ? U.goldHi : U.red, 1, 1); }
   });
 
   // ---------------------------------------------------------- pause / options / controls

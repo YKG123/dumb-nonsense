@@ -108,7 +108,7 @@
   Gm.bagFree = () => G.p.bag.indexOf(null);
   Gm.pickup = (o, manual) => {
     const p = G.p;
-    if (o.k === 'gold') { p.gold += o.v; C.text(o.x, o.y, '+' + o.v, '#f8e060'); LW.snd('gold'); return true; }
+    if (o.k === 'gold') { p.gold += o.v; if (LW.TreeFx) LW.TreeFx.onGold(); C.text(o.x, o.y, '+' + o.v, '#f8e060'); LW.snd('gold'); return true; }
     if (o.k === 'orb') { C.heal(p.st.maxLife * .2); p.mp = Math.min(p.st.maxMana, p.mp + p.st.maxMana * .2); LW.snd('heal'); return true; }
     if (o.k === 'cur') { p.cur[o.v] = (p.cur[o.v] || 0) + 1; if (LW.Run) LW.Run.cur('found', o.v); C.text(o.x, o.y, LW.t('cur.' + o.v + '.name'), '#7fe0d0'); LW.snd('pick'); return true; }
     if (o.k === 'item') { if (!manual && !o.v.map && o.v.rar < (LW.opts.lootMin || 0)) return false; const i = Gm.bagFree(); if (i < 0) { if (manual || !o.warned) { Gm.toast(LW.t('msg.bagFull'), LW.UIC.red); o.warned = 1; } return false; }
@@ -254,12 +254,13 @@
   function talk(n) { const F = G.prog.flags, base = n.dlg, all = Object.keys(LW.TEXT.dlg || {}).filter(k => k === base || k.startsWith(base + '_')), k = 'talk_' + base, i = F[k] || 0;
     const open = () => { if (n.role === 'vendor') LW.UI.open('vendor'); };
     if (n.role === 'vendor') { if (i >= all.length) { open(); return; } F[k] = i + 1; Gm.say(all[i], open); return; }
-    F[k] = i + 1; Gm.say(all[i % Math.max(1, all.length)]); }
+    F[k] = i + 1; if (LW.opts.skipDlg && all.length) { C.text(n.x, n.y - .8, LW.t('msg.dlgSkipped'), '#a0a0b0'); return; }   // dialogue-only npc: say so instead of silently doing nothing
+    Gm.say(all[i % Math.max(1, all.length)]); }
   Gm.talkTo = talk;
 
   // ---------------------------------------------------------- flask
   Gm.drinkFlask = auto => { const p = G.p, f = p.flask; if (f.t > 0) return; if (f.n <= 0) { if (!auto) { Gm.toast(LW.t('msg.flaskEmpty'), LW.UIC.red, 1.2); LW.snd('deny'); } return; }
-    f.n--; f.t = 1.5; if (C.frozen(p)) C.part(p.x, p.y, .6, 14, C.COL.cold, 2, .5); C.cureAil(p); f.per = p.st.maxLife * Bal.BASE.flaskHeal * (1 + (p.st.raw.flaskHeal || 0) / 100) / 1.5; LW.snd('drink'); C.part(p.x, p.y, .6, 16, C.COL.blood, 1.5, .6, -3); };
+    f.n--; f.t = 1.5; if (LW.TreeFx) LW.TreeFx.onFlask(); if (C.frozen(p)) C.part(p.x, p.y, .6, 14, C.COL.cold, 2, .5); C.cureAil(p); f.per = p.st.maxLife * Bal.BASE.flaskHeal * (1 + (p.st.raw.flaskHeal || 0) / 100) / 1.5; LW.snd('drink'); C.part(p.x, p.y, .6, 16, C.COL.blood, 1.5, .6, -3); };
 
   // ---------------------------------------------------------- snag-free movement
   // Walking into terrain steers around it instead of stopping: try the straight step, then directions turned away from the
@@ -293,7 +294,7 @@
     const ml = Math.hypot(mx, my);
     if (ml > .15 && !frozen) { // same ON-SCREEN speed in every direction (iso squash would otherwise make left/right ~2x faster than up/down).
       // screen dir (ux,uy) -> world: x = sx/32 + sy/16, y = sy/16 - sx/32 ; screen speed 16 px per moveSpeed unit
-      const ux = mx / ml, uy = my / ml, sp = st.moveSpeed * Math.min(ml, 1) * (p.slowT > 0 ? 1 - (p.slowAmt || .4) : 1) * C.chillMult(p), wx = ux / 2 + uy, wy = uy - ux / 2, wl = Math.hypot(wx, wy); p.mvx = wx / wl; p.mvy = wy / wl; Gm.movePlayer(wx * sp * dt, wy * sp * dt);   // NOT normalised: (wx,wy) is already sized for equal on-screen speed p.walk += dt * 9 * st.moveSpeed / 4.3; p.moving = true;
+      const ux = mx / ml, uy = my / ml, sp = st.moveSpeed * Math.min(ml, 1) * (p.slowT > 0 ? 1 - (p.slowAmt || .4) : 1) * C.chillMult(p), wx = ux / 2 + uy, wy = uy - ux / 2, wl = Math.hypot(wx, wy); p.mvx = wx / wl; p.mvy = wy / wl; Gm.movePlayer(wx * sp * dt, wy * sp * dt); p.walk += dt * 9 * st.moveSpeed / 4.3; p.moving = true;   // NOT normalised: (wx,wy) is already sized for equal on-screen speed
       if (p.cast <= 0) { if (mx < -.1) p.dx = -1; else if (mx > .1) p.dx = 1; p.back = my < -.1; } }
     else { p.walk = 0; p.moving = false; }
     // aim
@@ -321,18 +322,22 @@
   // ---------------------------------------------------------- saving
   // Gm.slot = character slot in play. Hardcore (prog.hc): death is final - prog.dead is written at once and the slot can no longer be played.
   Gm.slot = 0;
-  Gm.save = () => { const p = G.p; if (!p || Gm.noSave) return; LW.Store.save(Gm.slot, { v: 2, prog: G.prog, wisps: LW.Skills.wisps.length, p: { lvl: p.lvl, xp: p.xp, gold: p.gold, cur: p.cur, equip: p.equip, bag: p.bag, tree: p.tree, treeOrder: p.treeOrder, treePts: p.treePts, bar: p.bar } }); if (LW.Stash) LW.Stash.save(); };
+  Gm.save = () => { const p = G.p; if (!p || Gm.noSave) return; LW.Store.save(Gm.slot, { v: 2, prog: G.prog, wisps: LW.Skills.wisps.filter(w => !w.tmp).length, p: { lvl: p.lvl, xp: p.xp, gold: p.gold, cur: p.cur, equip: p.equip, bag: p.bag, tree: p.tree, treeOrder: p.treeOrder, treePts: p.treePts, treeVer: LW.TREE.ver, bar: p.bar } }); if (LW.Stash) LW.Stash.save(); };
   Gm.playable = s => !!(s && s.p && s.prog && !s.prog.dead);
   Gm.hasSave = () => { const i = LW.Store.last(); return i >= 0 && Gm.playable(LW.Store.load(i)); };
   Gm.heroName = () => (G.prog && G.prog.name) || LW.t('ui.chars.defName');
   Gm.newGame = (hc, name) => { G.prog = newProg(); if (hc) G.prog.hc = 1; if (name) G.prog.name = name; G.p = Gm.newPlayer(); LW.Skills.wisps = []; Gm.recalc(); refill(); G.stock = null; G.stockZone = null; };
   Gm.continueGame = () => { const s = LW.Store.load(Gm.slot); if (!Gm.playable(s)) return Gm.newGame(); G.prog = Object.assign(newProg(), s.prog); G.p = Gm.newPlayer(); Object.assign(G.p, s.p); while (G.p.bag.length < 40) G.p.bag.push(null);
-    migrateRings(G.p);
+    migrateRings(G.p); migrateTree(G.p, s.p.treeVer || 1);
     if (G.prog.cycle) { delete G.prog.cycle; delete G.prog.ngBase; }   // Deeper Night was removed
     LW.Skills.wisps = []; Gm.recalc(); refill(); for (let i = 0; i < (s.wisps || 0); i++) LW.Skills.wisps.push({ sk: Object.assign({ id: 'wisps' }, S.wisps), x: 0, y: 0, z: 1, t: 0, a: 0, ph: i }); };
   // saves from when there were two ring slots: keep the first ring worn, the second goes to the satchel (or is sold if it is full)
   function migrateRings(p) { const e = p.equip; if (!('ring1' in e) && !('ring2' in e)) return; const a = e.ring1, b = e.ring2; delete e.ring1; delete e.ring2;
     e.ring = e.ring || a || b || null; const spare = e.ring === a ? b : e.ring === b ? a : (a || b); if (!spare) return; const i = p.bag.indexOf(null); if (i >= 0) p.bag[i] = spare; else p.gold += LW.Items.value(spare); }
+  // the passive tree was rebuilt (LW.TREE.ver): refund every point for free so the build can be re-planned
+  function migrateTree(p, ver) { for (const id in p.tree) if (!LW.TREE.nodes[id]) delete p.tree[id]; p.treeOrder = (p.treeOrder || []).filter(id => LW.TREE.nodes[id]);
+    if (ver === LW.TREE.ver) return; const n = Object.keys(p.tree).filter(k => p.tree[k] && k !== LW.TREE.start).length;
+    p.tree = { [LW.TREE.start]: true }; p.treeOrder = []; p.treePts += n; if (n) setTimeout(() => Gm.toast(LW.t('msg.treeReset', { n }), LW.UIC.goldHi, 6), 1500); }
   // start(cont, slot = last played, hc): continue that slot, or begin a new (hardcore) character in it
   Gm.start = (cont, slot, hc, name) => { Gm.slot = slot != null ? slot : Math.max(0, LW.Store.last()); LW.Store.setLast(Gm.slot); if (cont) Gm.continueGame(); else Gm.newGame(hc, name); LW.UI.close(); const z = G.prog.zone; Gm.travel(z && LW.ZONES[z] ? z : Gm.START, 'map'); };
   Gm.toEndgame = () => { G.prog.flags.nightDone = 1; G.prog.unlocked.endcamp = true; LW.UI.close(); G.mode = 'play'; Gm.travel('endcamp', 'map'); };

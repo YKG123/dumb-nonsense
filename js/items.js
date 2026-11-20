@@ -72,25 +72,29 @@
   };
   // ---------------------------------------------------------- grafting (late game item breeding, the Grafting Loom in camp)
   // Two magic / rare items of the same slot are consumed to grow one rare child: base from either parent, item level = the higher,
-  // each affix group present on a parent is inherited with GRAFT.inherit (GRAFT.both if BOTH parents carry that group, keeping the
-  // better tier), up to the rare affix limits; at least GRAFT.min affixes survive. Then a chance to MUTATE (one affix +1 tier, up to
+  // each affix group present on a parent is inherited with GRAFT.inherit (GRAFT.both if BOTH parents carry that group, and then a
+  // coin flip picks WHICH parent's roll comes over, worse one included - the risk of the Loom), up to the rare affix limits; at least GRAFT.min affixes survive. Then a chance to MUTATE (one affix +1 tier, up to
   // what the item level allows) and a chance for a WILD affix (a fresh random one if there is room).
   // Cost: GRAFT.cur (one Star Cinder) + gold = GRAFT.goldX x that currency's vendor price, so it is a sink, not a bin for spare loot.
   I.GRAFT = { inherit: .55, both: .9, min: 2, mutate: .15, wild: .1, cur: 'exalt', goldX: 2 };
   I.graftWhy = (a, b) => { if (!a || !b) return 'pick'; if (a === b) return 'same'; if (a.map || b.map) return 'map'; if (a.uq || b.uq || a.rar === 3 || b.rar === 3) return 'unique';
     if (!a.rar || !b.rar) return 'normal'; if (a.slot !== b.slot) return 'slot'; return null; };
   I.graftCost = (lvl) => ({ cur: I.GRAFT.cur, n: 1, gold: I.curPrice(I.GRAFT.cur, lvl) * I.GRAFT.goldX });
-  // the affix pool the child draws from: [{a (affix), both, from:'a'|'b'|'ab'}] - one entry per affix group, the better roll kept
+  // the affix pool the child draws from: [{a (affix), both, from:'a'|'b'|'ab', src:{a, b}}] - one entry per affix group, .a the better
+  // roll; src holds each parent's own roll of that group (null if it lacks it). I.graft flips a coin between src.a / src.b for shared groups
   I.graftPool = (a, b) => { const m = new Map();
     for (const [it, tag] of [[a, 'a'], [b, 'b']]) for (const af of it.aff) { const g = D.affixes[af.id].group, o = m.get(g);
-      if (!o) m.set(g, { a: af, both: false, from: tag }); else { o.both = true; o.from = 'ab'; if (af.tier > o.a.tier || (af.tier === o.a.tier && Math.abs(af.v) > Math.abs(o.a.v))) o.a = af; } }
+      if (!o) m.set(g, { a: af, both: false, from: tag, src: { a: null, b: null, [tag]: af } }); else { o.both = true; o.from = 'ab'; o.src[tag] = af; if (af.tier > o.a.tier || (af.tier === o.a.tier && Math.abs(af.v) > Math.abs(o.a.v))) o.a = af; } }
     return [...m.values()]; };
+  // result: { child, mutated, wild, pool, base:'a'|'b', parents:[a, b] }; each pool entry gets took (1 if inherited), why (if not:
+  // 'roll' = lost the dice, 'base' = cannot roll on the child's base, 'full' = no prefix/suffix room left), min (1 if only taken to
+  // reach GRAFT.min) and kid (the child's copy, so a mutation shows on the right line)
   I.graft = (a, b, rng = Math.random) => {
-    const base = rng() < .5 ? a.base : b.base, ilvl = Math.max(a.ilvl, b.ilvl), child = { uid: ++UID, base, slot: a.slot, rar: 2, ilvl, imp: I.implicits(base), aff: [], graft: 1 };
-    const pool = I.graftPool(a, b).map(e => Object.assign({ r: rng() }, e)).sort((x, y) => x.r - y.r), mx = B.MAXAFF[2], cnt = { p: 0, s: 0 }, take = e => { const af = e.a; if (!I.affixFits(D.affixes[af.id], base)) return false; if (cnt[af.kind] >= (af.kind === 'p' ? mx[0] : mx[1])) return false; cnt[af.kind]++; child.aff.push(Object.assign({}, af)); e.took = 1; return true; };
-    for (const e of pool) if (rng() < (e.both ? I.GRAFT.both : I.GRAFT.inherit)) take(e);
-    for (const e of pool) { if (child.aff.length >= I.GRAFT.min) break; if (!e.took) take(e); }
-    const res = { child, mutated: null, wild: null };
+    const fromA = rng() < .5, base = fromA ? a.base : b.base, ilvl = Math.max(a.ilvl, b.ilvl), child = { uid: ++UID, base, slot: a.slot, rar: 2, ilvl, imp: I.implicits(base), aff: [], graft: 1 };
+    const pool = I.graftPool(a, b).map(e => Object.assign({ r: rng() }, e, e.both ? { a: rng() < .5 ? e.src.a : e.src.b } : null)).sort((x, y) => x.r - y.r), mx = B.MAXAFF[2], cnt = { p: 0, s: 0 }, take = e => { const af = e.a; if (!I.affixFits(D.affixes[af.id], base)) { e.why = 'base'; return false; } if (cnt[af.kind] >= (af.kind === 'p' ? mx[0] : mx[1])) { e.why = 'full'; return false; } cnt[af.kind]++; e.kid = Object.assign({}, af); child.aff.push(e.kid); e.took = 1; e.why = null; return true; };
+    for (const e of pool) if (rng() < (e.both ? I.GRAFT.both : I.GRAFT.inherit)) take(e); else e.why = 'roll';
+    for (const e of pool) { if (child.aff.length >= I.GRAFT.min) break; if (!e.took && take(e)) e.min = 1; }
+    const res = { child, mutated: null, wild: null, pool, base: fromA ? 'a' : 'b', parents: [a, b] };
     if (child.aff.length && rng() < I.GRAFT.mutate) { const af = child.aff[(rng() * child.aff.length) | 0], d = D.affixes[af.id];
       if (d.curve !== 'one' && af.tier < B.tierFor(ilvl)) { af.tier++; af.v = affVal(d, af.tier, child.slot); res.mutated = af; } }
     if (rng() < I.GRAFT.wild && I.addAffix(child)) res.wild = child.aff[child.aff.length - 1];

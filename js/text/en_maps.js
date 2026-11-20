@@ -14,6 +14,15 @@ LW.addText({
     ixi:  { name: 'Ixi',  title: 'the Seer',      boon: '+60% Rarity of Items found', lore: 'The dot is an eye. It has seen this map before.' },
   },
   maps: {
+    // generic names for bosses ruling a map (the campaign names stay in the campaign). Title: 'Echo of <their campaign zone>'.
+    bossTitle: 'Echo of {zone}',
+    boss: { burnwater: 'The Bloated Thing', lodgemother: 'Brood Matron', liquidator: 'The Irradiated Worker', thegrasp: 'Hands from the Dark',
+      gravewarden: 'The Grave Keeper', seneschal: 'Blood Knight', morcant_shade: 'Vampire Lord', mannequeen: 'Queen of Mannequins',
+      chiefeng: 'The Boiler Engineer', odile_thrall: 'The Blind Oracle', headmaid: 'Cat Maid Matriarch', sascha: 'Crypt Countess',
+      foreman: 'The Letter Machine', netsu: 'Infernal Executive', ghastmother: 'Hive Mother', windwarden: 'Storm Jailer',
+      baron_flutia: 'Poison Baron', inquisitor: 'Flame Inquisitor', icewyrm: 'Frost Wyrm', yselde: 'Cult Hierophant',
+      colossus: 'Crystal Colossus', magmabrute: 'Magma Brute', ignarok: 'Molten Demon', amalgam: 'Flesh Amalgam',
+      overseer: 'Machine Overseer', bloom: 'Psychic Eye', azgoroth: 'Dream King', morcant_ascendant: 'Ascended Vampire' },
     // name parts: "<veil> <terrain> <dressing>"
     veil: { bloodmoon: 'Bloodmoon', voidtouched: 'Voidtouched', spectral: 'Spectral', gilded: 'Gilded', ashen: 'Ashen', frostbitten: 'Frostbitten',
       blighted: 'Blighted', prismatic: 'Prismatic', inverted: 'Inverted', umbral: 'Umbral' },

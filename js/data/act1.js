@@ -16,8 +16,8 @@
     atk: { range: .6, cd: .8 }, xp: .5, loot: .5, aggro: 9.5, blood: PLUM };
   E.wolf = { act: 1, spr: 'wolf', ai: 'charger', hp: .9, dmg: 1.1, sp: 2.5, r: .36, elem: 'phys', res: { cold: 20 },
     atk: { range: 6, cd: 3.6, windup: .7, speed: 10.5, mult: 1.5 }, xp: 1.1, loot: 1, aggro: 9.5, blood: BLOOD };
-  E.skelarcher = { act: 1, spr: 'skelarcher', ai: 'ranged', hp: .7, dmg: 1, sp: 1.5, r: .3, elem: 'phys', res: { cold: 25, fire: -15 },
-    atk: { range: 7, keep: 4.5, cd: 2.4, speed: 5.5, count: 1, spread: 0, mult: 1, gfx: { c: ['#efe6cc', '#b8aa90', '#75687a'], size: 2, kind: 'arrow' } },
+  E.skelarcher = { act: 1, spr: 'skelarcher', ai: 'ranged', hp: .7, dmg: 1, sp: 1.5, r: .3, elem: 'fire', res: { fire: 25, cold: -15 },
+    atk: { range: 7, keep: 4.5, cd: 2.4, speed: 5.5, count: 1, spread: 0, mult: 1, gfx: { c: ['#ffd0a0', '#ff7030', '#c82820'], size: 2, kind: 'arrow' } },
     xp: 1, loot: 1, aggro: 9.5, blood: BONE };
   E.wisp = { act: 1, spr: 'wisp', ai: 'caster', hp: .6, dmg: 1.1, sp: 1.6, r: .28, elem: 'cold', res: { cold: 50, fire: -25 },
     atk: { range: 7.5, cd: 3.2, delay: 1.0, r: 1.3, mult: 1.4, count: 1 }, xp: 1.1, loot: 1, aggro: 9, light: ['#8fd8f8', 24, .5], blood: ICE };
@@ -27,7 +27,7 @@
     atk: { cd: 5.5, summon: 'skull', n: 2, max: 5 }, xp: 1.6, loot: 1.5, aggro: 9.5, light: ['#b88ae8', 22, .45], blood: PLUM };
   E.thrall = { act: 1, spr: 'thrall', ai: 'melee', hp: .8, dmg: 1.1, sp: 2.3, r: .3, elem: 'phys',
     atk: { range: .65, cd: .8, windup: .2 }, xp: 1, loot: 1, aggro: 8.5, blood: BLOOD };
-  E.spawn = { act: 1, spr: 'spawn', ai: 'leaper', hp: 1, dmg: 1.2, sp: 2.2, r: .34, elem: 'phys', res: { shadow: 25, fire: -25 },
+  E.spawn = { act: 1, spr: 'spawn', ai: 'leaper', hp: 1, dmg: 1.2, sp: 2.2, r: .34, elem: 'shadow', res: { shadow: 25, fire: -25 },
     atk: { range: 5, cd: 3.2, r: 1.1, mult: 1.3, air: .65 }, xp: 1.3, loot: 1.2, aggro: 9.5, blood: BLOOD };
   E.leech = { act: 1, spr: 'leech', ai: 'exploder', hp: .5, dmg: 1.2, sp: 2.7, r: .28, elem: 'phys',
     atk: { fuse: .7, r: 1.7, mult: 1.9 }, xp: .8, loot: .6, aggro: 9, blood: BLOOD };

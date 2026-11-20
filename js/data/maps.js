@@ -82,12 +82,14 @@
   ];
   // map bosses: drafted from the whole game (mini bosses get extra life to stand as a map's ruler)
   M.BOSSES = ['gravewarden', 'seneschal', 'morcant_shade', 'inquisitor', 'icewyrm', 'yselde', 'amalgam', 'overseer', 'bloom', 'azgoroth', 'morcant_ascendant',
-    'lodgemother', 'liquidator', 'thegrasp', 'mannequeen', 'chiefeng', 'headmaid', 'sascha', 'foreman', 'netsu', 'ghastmother', 'windwarden'];
+    'lodgemother', 'liquidator', 'thegrasp', 'mannequeen', 'chiefeng', 'headmaid', 'sascha', 'foreman', 'netsu', 'ghastmother', 'windwarden',
+    'burnwater', 'odile_thrall', 'baron_flutia', 'colossus', 'magmabrute', 'ignarok'];
   M.MAPDEF_SHARE = .65;    // share of maps shaped by a drawn template instead of LAYOUTS (js/maps.js mapdefFor)
   M.MAPDEF_SIZE = { ramparts_switchback: .72, graveyard_plots: .74, regret_fields: .78, jongai_ruins: .78, frozen_lake: .8, sascha_manor: .86, ship_deck: .88, sanguine_halls: .92 };   // big open templates shrunk for maps (~1.6x the old map area overall)
   M.BOSS_ROOM_R = 9;        // radius (tiles) of the room the map boss waits in
-  M.BOSS_MINI_HP = 2.6;     // x hp for mini bosses ruling a map
-  M.BOSS_ACT_HP = .8;       // x hp for act bosses ruling a map
+  // map bosses all rule at the same power, whatever they were in the campaign: life = bossLife(L) x BOSS_HP (their own hp factor is ignored),
+  // damage at the plain boss level (their own dmg factor is ignored) and no enrage damage bonus. Act bosses keep their extra phase / moves.
+  M.BOSS_HP = .85;
 
   // ---- fused props: a BASE prop with small ACCESSORY props growing from its top silhouette
   M.FUSE_BASE = ['prop_statue', 'prop_pillar', 'prop_brokenpillar', 'prop_grave1', 'prop_grave2', 'prop_grave3', 'prop_coffin', 'prop_altar', 'prop_deadtree',

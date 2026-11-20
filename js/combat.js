@@ -46,6 +46,7 @@
     let d, crit = false; const elem = o.elem || (hit && hit.elem) || 'fire';
     if (typeof hit === 'number') d = hit; else { const r = Bal.roll(hit); d = r.dmg; crit = r.crit; }
     d *= (o.mult || 1) * (1 - clamp(e.res[elem] || 0, -100, 90) / 100); if (e.st.shock > 0) d *= 1 + A.shockAmp * (1 + (raw.shockEffect || 0) / 100); if (e.vuln) d *= e.vuln;
+    if (LW.TreeFx) d *= LW.TreeFx.vuln(e);   // tree mechanics: Brittle Bones (frozen), Contagion (hexed)
     if (e.invuln) { C.text(e.x, e.y, LW.t('msg.immune'), '#a0a0b0'); return 0; }
     d = Math.max(1, Math.round(d)); e.hp -= d; e.fl = .12; e.lastHit = g.t;
     // linked health (Grasp hands, Vael's doubles, Yselde's congregation): part of the damage also lands on the boss, even through its shield
@@ -59,6 +60,7 @@
     }
     if (!o.noLeech) { const le = d * ((st.leech || 0) + (elem === 'shadow' ? A.shadowLeech : 0)) / 100; if (le > 0) C.heal(Math.min(le, st.maxLife * .05), true); }
     if (!o.quiet) C.text(e.x, e.y, d, crit ? '#ffb040' : LW.UIC.elem[elem] || '#fff0a0', crit);
+    if (LW.TreeFx) LW.TreeFx.onHit(e, d, crit, elem, o);   // Arc Lash, Hoarlight Prism, Absolute Zero
     LW.snd('hit');
     if (e.hp <= 0) C.kill(e, elem);
     return d;
@@ -72,6 +74,7 @@
     // keystones: burning enemies explode / chilled enemies shatter
     if (raw.ks_pyre && e.st.burn > 0) { C.addFx(pyreFx(e, 2.2)); C.aoe(e.x, e.y, 2.2, e.mhp * (e.rar ? .04 : .1), { elem: 'fire', noAil: false, kb: 2, quietSnd: true }); }
     if (raw.ks_shatter && (e.st.chill > 0 || e.st.freeze > 0)) { C.addFx(shatterFx(e, 2.2)); LW.snd('shatter'); C.aoe(e.x, e.y, 2.2, e.mhp * (e.rar ? .04 : .1), { elem: 'cold', kb: 2 }); }
+    if (LW.TreeFx) LW.TreeFx.onKill(e);   // Wildfire, Overload, Contagion, Soul Harvest, Gravecall
     if (!e.noLoot) C.dropLoot(e);
     LW.AI && LW.AI.onDeath && LW.AI.onDeath(e);
     LW.Game.onKill(e);
@@ -108,11 +111,13 @@
     if (!o.dot && (elem === 'fire' || elem === 'cold' || elem === 'light')) C.ailPlayer(p, elem, d, o.src);
     if (p.barrier > 0) { const a = Math.min(p.barrier, d); p.barrier -= a; d -= a; }
     if (!o.dot && o.src && !o.src.dead && p.buffs && p.buffs.some(b => b.onHitChill)) { o.src.st.chill = 2; o.src.chillAmt = .4; }
-    if (p.ward > 0) { const a = Math.min(p.ward, d); p.ward -= a; d -= a; }
+    const hadWard = p.ward > 0; if (p.ward > 0) { const a = Math.min(p.ward, d); p.ward -= a; d -= a; }
     if (d > 0 && p.st.raw.ks_manaShield) { const a = Math.min(p.mp, d * .3); p.mp -= a; d -= a; }
     d = Math.round(d); if (d > 0) { p.hp -= d; if (o.src && o.src.mods && o.src.mods.includes('leeching') && !o.src.dead) o.src.hp = Math.min(o.src.mhp, o.src.hp + o.src.mhp * LW.MODS.leeching.pct / 100); }
     if (!o.dot) { p.inv = .3; C.shake(.2); g.hurt = .3; LW.snd('hurt'); C.text(p.x, p.y, d || LW.t('msg.absorbed'), '#ff6050'); if (p.st.thorns && o.src && !o.src.dead) C.hitEnemy(o.src, p.st.thorns, { elem: 'phys', noLeech: true }); }
     else { p.dotAcc = (p.dotAcc || 0) + d; if (p.dotAcc >= 5 && (p.dotT || 0) <= 0) { C.text(p.x, p.y, Math.round(p.dotAcc), '#ff9080'); p.dotAcc = 0; p.dotT = .4; g.hurt = Math.max(g.hurt, .12); } }
+    if (LW.TreeFx) LW.TreeFx.onHurt(d, o, hadWard && p.ward <= 0);   // Frost Nova, Ice Armour, Blood Oath, Soul Harvest
+    if (p.hp <= 0 && LW.TreeFx && LW.TreeFx.cheatDeath(p)) return d;  // Phoenix Ember
     if (p.hp <= 0) { p.hp = 0; C.part(p.x, p.y, .7, 40, COL.gold, 4, 1); LW.snd('die'); LW.Game.onDeath(); }
     return d;
   };

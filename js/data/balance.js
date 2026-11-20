@@ -31,7 +31,12 @@
     return { seed, size, packDensity: B.mobsPer100(L) * dens / ((ps[0] + ps[1]) / 2) }; };
 
   // ---------------------------------------------------------- player base
+  // 2026-11-19: no % life on the passive tree any more (it made the Hearth wing mandatory for every build, PoE1-style).
+  // Life comes from level + gear (flat life, robe/amulet % life). The only tree life left is `moreLife` on two keystones with real costs:
+  // Iron Hearth (he_SE) and Blood-Brain Barrier (sh_K1). Base life kept at the pre-rework 70 + 10/lvl on purpose (the 80 + 13/lvl buff
+  // was reverted 2026-11-19 until playtesting shows builds need it).
   B.pLife = L => 70 + 10 * L;
+  if (LW.Q && LW.Q.get('nolvllife') === '1') B.pLife = L => 70;   // playtest: ?nolvllife=1 -> no life from levels (gear only)
   B.pMana = L => 60 + 5 * L;
   B.BASE = { manaRegenPct: 4, moveSpeed: 4.3, critChance: 5, critMulti: 150, resCap: 75, armourCap: 80, wardDelay: 4, wardRate: 0.25, flaskHeal: 0.4, flaskCharges: 3, flaskKills: 14 };
   // x XP_GROW at every level: campaign areas and endgame maps both got ~1.6x bigger (2026-11-19; fit with tools/balance_sim.js XPG=)
@@ -98,12 +103,14 @@
     if (skill.primary) inc += g(raw, 'incPrimary'); else inc += g(raw, 'incSecondary');
     let more = m(raw, 'moreDamage') * m(raw, 'more' + el);
     if (tags.includes('minion')) more *= m(raw, 'moreMinion'); else more *= m(raw, 'moreSelf');
-    if (ctx) { if (raw.ks_stillness) more *= ctx.moving ? 0.9 : 1.3; if (raw.ks_lastLight && ctx.lowLife) more *= 1.4; }
+    if (ctx) { if (raw.ks_stillness) more *= ctx.moving ? 0.9 : 1.3; if (raw.ks_lastLight && ctx.lowLife) more *= 1.4; if (ctx.mult) more *= ctx.mult; }   // ctx.mult: live tree mechanics (Souls, Static)
     const avg = Math.max(1, (base + flat) * Math.max(0.1, 1 + inc / 100) * more * mult);
-    return { avg, min: avg * 0.8, max: avg * 1.2, elem: skill.elem, crit: clamp(st.critChance + (skill.crit || 0), 0, raw.ks_noCrit ? 0 : 90), critMulti: st.critMulti, sl };
+    return { avg, min: avg * 0.8, max: avg * 1.2, elem: skill.elem, crit: clamp(st.critChance + (skill.crit || 0), 0, raw.ks_noCrit ? 0 : 90), critMulti: st.critMulti, sl, lucky: !!raw.ks_lucky };
   };
   // roll one hit -> {dmg, crit}
-  B.roll = hit => { const crit = Math.random() * 100 < hit.crit; const d = hit.min + Math.random() * (hit.max - hit.min); return { dmg: crit ? d * hit.critMulti / 100 : d, crit }; };
+  // lucky (Four-Leaf Wick): crit chance and the damage roll are each rolled twice, keeping the better
+  B.roll = hit => { const L = hit.lucky, rc = L ? Math.min(Math.random(), Math.random()) : Math.random(), rd = L ? Math.max(Math.random(), Math.random()) : Math.random();
+    const crit = rc * 100 < hit.crit, d = hit.min + rd * (hit.max - hit.min); return { dmg: crit ? d * hit.critMulti / 100 : d, crit }; };
   // expected dps of a primary skill incl. crit and cast speed (for the character sheet + sim)
   B.skillDps = (skill, st, ctx) => { const h = B.skillHit(skill, st, ctx); const per = h.avg * (1 + h.crit / 100 * (h.critMulti / 100 - 1)); const rate = skill.primary || !skill.cd ? st.castMult / (skill.cast || B.PRIMARY_CAST) : 1 / Math.max(0.2, skill.cd * st.cdrMult); return per * rate * (skill.hits || 1); };   // mana skills (cd 0): rate = spam rate
   // dpsOf(skill, st) -> damage per second against ONE target, before monster resists and ailments (burn / shock), following how

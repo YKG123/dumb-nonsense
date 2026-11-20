@@ -15,7 +15,7 @@
   // ---------------------------------------------------------------- Sky Realm
   E.harpy = { act: 5, spr: 'harpy', ai: 'swarm', hp: .5, dmg: 1.15, sp: 3.4, r: .28, elem: 'phys', fly: 10,
     atk: { range: .6, cd: .75 }, xp: .6, loot: .5, aggro: 10.5, blood: FEATH };
-  E.skyray = { act: 5, spr: 'skyray', ai: 'charger', hp: 1.05, dmg: 1.1, sp: 2.5, r: .4, elem: 'cold', res: { cold: 40 }, fly: 8,
+  E.skyray = { act: 5, spr: 'skyray', ai: 'charger', hp: 1.05, dmg: 1.1, sp: 2.5, r: .4, elem: 'light', res: { light: 40, cold: -15 }, fly: 8,
     atk: { range: 7, cd: 3.2, windup: .65, speed: 12, mult: 1.6 }, xp: 1.3, loot: 1.2, aggro: 10, blood: CLOUD };
   E.cloudling = { act: 5, spr: 'cloudling', ai: 'caster', hp: .7, dmg: 1.1, sp: 1.5, r: .32, elem: 'light', res: { light: 50, cold: 20 }, fly: 7,
     atk: { range: 8, cd: 3, delay: 1, r: 1.4, mult: 1.45, count: 2 }, xp: 1.2, loot: 1.1, aggro: 9.5, light: ['#f8ec70', 22, .4], blood: CLOUD };
@@ -39,7 +39,7 @@
     atk: { range: 1, cd: 1.7, windup: .55 }, xp: 2.1, loot: 1.9, heavy: true, aggro: 8, blood: HIVE };
   E.hivenurse = { act: 5, spr: 'hivenurse', ai: 'healer', hp: 1, dmg: .8, sp: 1.6, r: .3, elem: 'shadow', res: { shadow: 30 },
     atk: { cd: 4, heal: .15, r: 4 }, xp: 1.4, loot: 1.3, aggro: 9, blood: HIVE };
-  E.bloodspitter = { act: 5, spr: 'bloodspitter', ai: 'lobber', hp: .95, dmg: 1, sp: 1.4, r: .34, elem: 'phys', res: { shadow: 30 },
+  E.bloodspitter = { act: 5, spr: 'bloodspitter', ai: 'lobber', hp: .95, dmg: 1, sp: 1.4, r: .34, elem: 'fire', res: { fire: 30, cold: -15 },
     atk: { range: 7, cd: 3, r: 1.25, mult: .8, pool: 3, poolMult: .5 }, xp: 1.2, loot: 1.1, aggro: 9, blood: HIVE };
   // ---------------------------------------------------------------- Great Dungeon in the Sky
   E.skyjailer = { act: 5, spr: 'skyjailer', ai: 'melee', hp: 1.15, dmg: 1.05, sp: 1.9, r: .34, elem: 'phys', res: { cold: 20 },
@@ -52,8 +52,8 @@
   E.gargolet = { act: 5, spr: 'gargolet', ai: 'leaper', hp: 1.05, dmg: 1.2, sp: 2.2, r: .34, elem: 'phys', res: { cold: 25, light: -20 },
     atk: { range: 5.5, cd: 3, r: 1.2, mult: 1.35, air: .6 }, xp: 1.3, loot: 1.2, aggro: 9.5, blood: STONE };
   // ---------------------------------------------------------------- Castle Flutia (poison = shadow, green)
-  E.flutist = { act: 5, spr: 'flutist', ai: 'ranged', hp: .8, dmg: 1, sp: 1.7, r: .3, elem: 'shadow', res: { shadow: 30 },
-    atk: { range: 8, keep: 5, cd: 2.2, speed: 7.5, count: 1, spread: 0, mult: 1, gfx: { c: ['#e8ffb0', '#90e040', '#407018'], size: 2, kind: 'shard' } },
+  E.flutist = { act: 5, spr: 'flutist', ai: 'ranged', hp: .8, dmg: 1, sp: 1.7, r: .3, elem: 'light', res: { light: 30, shadow: 15 },
+    atk: { range: 8, keep: 5, cd: 2.2, speed: 7.5, count: 1, spread: 0, mult: 1, gfx: { c: ['#ffffe0', '#f8ec70', '#b8a0f0'], size: 2, kind: 'shard' } },
     xp: 1.1, loot: 1.1, aggro: 9.5, blood: VENOM };
   E.toadguard = { act: 5, spr: 'toadguard', ai: 'melee', hp: 1.6, dmg: .9, sp: 1.6, r: .4, elem: 'shadow', res: { shadow: 30, cold: -20 },
     atk: { range: .8, cd: 1.2, windup: .4 }, xp: 1.5, loot: 1.4, aggro: 8.5, onDeath: { pool: { r: 1.2, dur: 3, mult: .4 } }, blood: VENOM };
@@ -90,43 +90,43 @@
         { use: 'summon', w: 1, cd: 2.4, id: 'hivenurse', n: 1, max: 2 } ] } ] };
 
   // The Windwarden (lvl 47, sky dungeon miniboss): jailer of the floating cells. Gusts sweep the bridges.
-  B.windwarden = { act: 5, boss: true, idle: 'float', mini: true, spr: 'windwarden', hp: .34, dmg: 1, sp: 2, r: .6, elem: 'cold', res: { cold: 40 },
+  B.windwarden = { act: 5, boss: true, idle: 'float', mini: true, spr: 'windwarden', hp: .34, dmg: 1, sp: 2, r: .6, elem: 'light', res: { light: 40, cold: -15 },
     intro: 'ww_intro', outro: 'ww_outro',
     phases: [
       { at: 1, sp: 2, moves: [
         { use: 'gust', w: 2, cd: 2.8, dur: 2, str: 2.2 },
-        { use: 'wall', w: 2, cd: 3, gapW: 3, speed: 4, mult: 2, elem: 'cold', dir: 'aim' },
-        { use: 'volley', w: 3, cd: 2, n: 5, spread: .7, speed: 7, mult: .7, elem: 'cold' },
+        { use: 'wall', w: 2, cd: 3, gapW: 3, speed: 4, mult: 2, elem: 'light', dir: 'aim' },
+        { use: 'volley', w: 3, cd: 2, n: 5, spread: .7, speed: 7, mult: .7, elem: 'light' },
         { use: 'summon', w: 1, cd: 3, id: 'chainghost', n: 2, max: 3 } ] },
       { at: .5, say: 'boss.windwarden.p2', sp: 2.3, moves: [
         { use: 'gust', w: 3, cd: 2.6, dur: 2.4, str: 2.6 },
-        { use: 'spiral', w: 2, cd: 3, arms: 3, rate: 6, speed: 4.5, dur: 3, mult: .6, elem: 'cold' },
-        { use: 'teleport', w: 2, cd: 2.2, to: 'near', then: { use: 'slam', at: 'self', r: 2.4, delay: .8, mult: 2.2, elem: 'cold' } },
-        { use: 'wall', w: 2, cd: 2.8, gapW: 3, speed: 4.4, mult: 2.2, elem: 'cold', dir: 'aim' } ] } ] };
+        { use: 'spiral', w: 2, cd: 3, arms: 3, rate: 6, speed: 4.5, dur: 3, mult: .6, elem: 'light' },
+        { use: 'teleport', w: 2, cd: 2.2, to: 'near', then: { use: 'slam', at: 'self', r: 2.4, delay: .8, mult: 2.2, elem: 'light' } },
+        { use: 'wall', w: 2, cd: 2.8, gapW: 3, speed: 4.4, mult: 2.2, elem: 'light', dir: 'aim' } ] } ] };
 
   // Baron Flutia (lvl 50, boss, Castle Flutia): a perfumed coward who sold the night by the bottle. Poison everywhere.
   // spare: at 0 life he grovels instead of dying, and gives up the vampire lord's hiding place (Frostfang -> act 6).
-  B.baron_flutia = { act: 5, boss: true, idle: 'sway', laugh: { snd: 'cackle', col: '#d8a0f0', p: .22 }, mini: false, spr: 'boss_flutia', hp: 1, dmg: 1, sp: 2.2, r: .6, elem: 'shadow', res: { shadow: 40, fire: -15 },
+  B.baron_flutia = { act: 5, boss: true, idle: 'sway', laugh: { snd: 'cackle', col: '#d8a0f0', p: .22 }, mini: false, spr: 'boss_flutia', hp: 1, dmg: 1, sp: 2.2, r: .6, elem: 'shadow', res: { shadow: 40, light: 25, fire: -15 },
     intro: 'flutia_intro', outro: 'flutia_outro', spare: 'npc_flutia',
     phases: [
       { at: 1, sp: 2.2, moves: [
-        { use: 'volley', w: 3, cd: 2, n: 5, spread: .6, speed: 7, mult: .7, elem: 'shadow' },
+        { use: 'volley', w: 3, cd: 2, n: 5, spread: .6, speed: 7, mult: .7, elem: 'light' },
         { use: 'toss', w: 2, cd: 2.4, obj: 'bottle', col: 'green', n: 3, r: 1.1, mult: 1.2, elem: 'shadow', snd: 'shatter', pool: { r: 1.2, dur: 5, mult: .45 } },
         { use: 'flee', w: 1, cd: 2.4, dur: 1.6, speed: 4, every: .45 },
         { use: 'summon', w: 1, cd: 2.8, id: 'mosquito', n: 5, max: 10 } ] },
       { at: .66, say: 'boss.baron_flutia.p2', sp: 2.5, moves: [
         { use: 'flee', w: 3, cd: 2.2, dur: 2, speed: 4.4, every: .35 },
-        { use: 'teleport', w: 2, cd: 2.2, to: 'far', then: { use: 'volley', n: 7, spread: .9, speed: 7, mult: .7, elem: 'shadow', bursts: 2, gap: .35 } },
+        { use: 'teleport', w: 2, cd: 2.2, to: 'far', then: { use: 'volley', n: 7, spread: .9, speed: 7, mult: .7, elem: 'light', bursts: 2, gap: .35 } },
         { use: 'toss', w: 2, cd: 2.2, obj: 'bottle', col: 'green', n: 4, r: 1.1, mult: 1.2, elem: 'shadow', snd: 'shatter', pool: { r: 1.3, dur: 6, mult: .5 } },
-        { use: 'orbs', w: 1, cd: 2.6, n: 3, speed: 2.5, life: 6, mult: 1, elem: 'shadow' },
+        { use: 'orbs', w: 1, cd: 2.6, n: 3, speed: 2.5, life: 6, mult: 1, elem: 'light' },
         { use: 'summon', w: 1, cd: 2.6, id: 'toadguard', n: 2, max: 3 } ] },
       { at: .33, say: 'boss.baron_flutia.p3', sp: 2.8, moves: [
         { use: 'enrage', w: 0, once: true, sp: 1.1, cdMult: .85, dmgMult: 1.1 },
         { use: 'flee', w: 2, cd: 2, dur: 2.2, speed: 4.8, every: .3 },
-        { use: 'teleport', w: 2, cd: 2, to: 'center', then: { use: 'spiral', arms: 3, rate: 7, speed: 4.6, dur: 3.5, mult: .6, elem: 'shadow' } },
+        { use: 'teleport', w: 2, cd: 2, to: 'center', then: { use: 'spiral', arms: 3, rate: 7, speed: 4.6, dur: 3.5, mult: .6, elem: 'light' } },
         { use: 'toss', w: 2, cd: 2, obj: 'bottle', col: 'green', n: 5, r: 1.1, mult: 1.2, elem: 'shadow', snd: 'shatter', pool: { r: 1.3, dur: 6, mult: .5 } },
         { use: 'wall', w: 1, cd: 3, gapW: 3, speed: 4.2, mult: 2.3, elem: 'shadow', dir: 'aim' },
-        { use: 'nova', w: 1, cd: 2.6, speed: 5, width: .8, mult: 2, elem: 'shadow', n: 2, gap: .9 },
+        { use: 'nova', w: 1, cd: 2.6, speed: 5, width: .8, mult: 2, elem: 'light', n: 2, gap: .9 },
         { use: 'shield', w: 1, cd: 3, dur: 4, summon: { id: 'plagueknight', n: 1 } } ] } ] };
 
   // the Ghast Mother's eggs (her 'brood' move): hatch into ghasts if left alone (brain in js/boss_moves.js)

@@ -89,7 +89,7 @@
       if (M.click[0]) this.press = { x: M.x, y: M.y, ox: this.ox, oy: this.oy, moved: false };
       if (this.press && M.down[0]) { const dx = M.x - this.press.x, dy = M.y - this.press.y; if (this.press.moved || Math.hypot(dx, dy) > 3) { this.press.moved = true; this.ox = this.press.ox + dx; this.oy = this.press.oy + dy; } }
       // wheel zoom around the cursor
-      if (M.wheel) { const z0 = this.zoom, z1 = LW.clamp(z0 * (M.wheel < 0 ? 1.18 : 1 / 1.18), .5, 2.2), wx = (M.x - W / 2 - this.ox) / z0, wy = (M.y - VH / 2 - this.oy) / z0;
+      if (M.wheel) { const z0 = this.zoom, z1 = LW.clamp(z0 * (M.wheel < 0 ? 1.18 : 1 / 1.18), .35, 2.2), wx = (M.x - W / 2 - this.ox) / z0, wy = (M.y - VH / 2 - this.oy) / z0;
         this.zoom = z1; this.ox = M.x - W / 2 - wx * z1; this.oy = M.y - VH / 2 - wy * z1; }
       const tb = LW.TREE.bounds || { x: 240, y: 130 }, Z = this.zoom; this.ox = LW.clamp(this.ox, -tb.x * Z, tb.x * Z); this.oy = LW.clamp(this.oy, -tb.y * Z - 10, tb.y * Z + 10); if (LW.pressed.Escape && !this.focus) UI.close(); },
     draw(ctx) { const p = P(), T = LW.TREE.nodes, cx = W / 2 + Math.round(this.ox), cy = VH / 2 + Math.round(this.oy), Z = this.zoom || 1, X = n => cx + Math.round(n.x * Z), Y = n => cy + Math.round(n.y * Z); ctx.fillStyle = 'rgba(6,4,12,.93)'; ctx.fillRect(0, 0, W, VH);

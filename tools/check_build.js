@@ -43,14 +43,16 @@ for (const id of ids) { const n = N[id]; cnt[n.kind] = (cnt[n.kind] || 0) + 1; (
   statOk(n.stats, 'tree ' + id);
   for (const l of n.links) { if (!N[l]) err('tree ' + id + ' links to missing ' + l); else if (!N[l].links.includes(id)) err('tree link not symmetric ' + id + ' -> ' + l); }
   if (n.kind !== 'small' && !(TX.tree[id] && TX.tree[id].name)) err('tree ' + id + ' (' + n.kind + ') has no text');
-  if (Math.abs(n.x) > 300 || Math.abs(n.y) > 160) err('tree ' + id + ' out of bounds ' + n.x + ',' + n.y);   // the tree screen pans (bounds from LW.TREE.bounds)
+  if (Math.abs(n.x) > 480 || Math.abs(n.y) > 300) err('tree ' + id + ' out of bounds ' + n.x + ',' + n.y);   // the tree screen pans (bounds from LW.TREE.bounds)
+  for (const k of ['incLife', 'life']) if (n.stats[k]) err('tree ' + id + ': no life on the passive tree (' + k + ')');
+  if (n.stats.moreLife > 0 && !['he_SE', 'sh_K1'].includes(id)) err('tree ' + id + ': moreLife only on the Iron Hearth / Blood Magic keystones');
   if (n.kind === 'keystone') for (const k in n.stats) if (k.startsWith('more') && k !== 'moreTaken' && n.stats[k] > 35) err('keystone ' + id + ' more > 35'); }
 let minD = 1e9, minP = ''; for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) { const a = N[ids[i]], b = N[ids[j]], d = Math.hypot(a.x - b.x, a.y - b.y); if (d < minD) { minD = d; minP = ids[i] + '/' + ids[j]; } if (d < 9) err('nodes overlap ' + ids[i] + ' ' + ids[j] + ' d=' + d.toFixed(1)); }
 const seen = new Set([T.start]), qu = [T.start]; while (qu.length) for (const l of N[qu.pop()].links) if (!seen.has(l)) { seen.add(l); qu.push(l); }
 if (seen.size !== ids.length) err('tree not connected: ' + ids.filter(i => !seen.has(i)).join(','));
 const ks = new Set(); for (const id of ids) for (const k in N[id].stats) if (k.startsWith('ks_')) ks.add(k);
 for (const k in TX.stat) if (k.startsWith('ks_') && !ks.has(k)) err('keystone flag unused: ' + k);
-if (ids.length < 190 || ids.length > 240) err('tree size ' + ids.length);   // level cap 100 + act boss points ~112: keep ~2x the points in nodes
+if (ids.length < 400 || ids.length > 480) err('tree size ' + ids.length);   // v2: ~112 points at level 100 buy about a quarter of the tree
 console.log('\n== TREE ' + ids.length + ' nodes', JSON.stringify(cnt), 'min distance ' + minD.toFixed(1) + ' (' + minP + ')');
 for (const w in wingCnt) console.log('  ' + w.padEnd(8), JSON.stringify(wingCnt[w]));
 
@@ -66,13 +68,13 @@ function alloc(must, w, pts) {
   own.delete(T.start); return [...own];
 }
 const L = 40, gear = { incDamage: 180, flatAll: 0.5 * B.spellBase(L), castSpeed: 30, critChance: 15, critMulti: 60 };
-const dmgW = el => ({ ['inc' + el]: 1, incDamage: 1, ['more' + el]: 3, moreDamage: 3, castSpeed: 1.6, critChance: 2.2, critMulti: 0.25, incLife: 0.6 });
+const dmgW = el => ({ ['inc' + el]: 1, incDamage: 1, ['more' + el]: 3, moreDamage: 3, castSpeed: 1.6, critChance: 2.2, critMulti: 0.25 });
 const BUILDS = [
   { name: 'fire burn/area', skill: 'candlebreath', alt: 'ember', must: ['fi_K1'], w: Object.assign(dmgW('Fire'), { incArea: 1, incDot: .5, incSecondary: .4, igniteChance: .5, area: .4 }) },
   { name: 'lightning crit proj', skill: 'spark', must: ['li_SE', 'li_NB'], w: Object.assign(dmgW('Light'), { incProj: 1, chain: 12, critMulti: .5 }), ctx: { moving: false } },
   { name: 'shadow leech dot', skill: 'hex_lance', alt: 'hexfire', must: ['sh_K1', 'sh_NB'], w: Object.assign(dmgW('Shadow'), { incDot: .8, incProj: .9, leech: 15, duration: .4, critChance: 0, critMulti: 0, castSpeed: 1.2 }) },
-  { name: 'wisp summoner', skill: 'moths', minion: true, must: ['la_K1'], w: { incMinion: 1, incDamage: 1, moreMinion: 3, minionCount: 25, incFire: .7, incShadow: .5, incProj: .9, incLife: .6, lessCost: .5, duration: .3 } },
-  { name: 'hearth tank (frost)', skill: 'frost_shard', must: ['he_SE'], w: { incLife: 3, moreLife: 4, incArmour: .5, resAll: 1.2, lifeRegenPct: 8, incCold: .5, incDamage: .5, ward: .1, incWard: .2, flaskHeal: .2 } },
+  { name: 'wisp summoner', skill: 'moths', minion: true, must: ['la_K1'], w: { incMinion: 1, incDamage: 1, moreMinion: 3, minionCount: 25, incFire: .7, incShadow: .5, incProj: .9, lessCost: .5, duration: .3 } },
+  { name: 'hearth tank (frost)', skill: 'frost_shard', must: ['he_SE'], w: { moreLife: 4, incArmour: .8, resAll: 1.5, lifeRegenPct: 10, incHealing: .3, incCold: .5, incDamage: .5, ward: .1, incWard: .2, flaskHeal: .2 } },
 ];
 const incFor = (raw, s) => { const g = k => raw[k] || 0; let i = g('incDamage') + g('inc' + B.ELEM_OF[s.elem]); for (const [t, k] of [['proj', 'incProj'], ['area', 'incArea'], ['dot', 'incDot'], ['minion', 'incMinion']]) if (s.tags.includes(t)) i += g(k); return i + g(s.primary ? 'incPrimary' : 'incSecondary'); };
 console.log(`\n== SAMPLE BUILDS  L${L}, 45 points, gear: +180% inc, flat ${gear.flatAll.toFixed(0)}, +30% cast, +15% crit, +60% crit multi.  mLife(${L}) = ${B.mLife(L)}  (target TTK 0.4-1.0 s)`);
@@ -84,7 +86,7 @@ for (const b of BUILDS) {
   if (b.alt) { const a = S[b.alt]; extra += ` | ${b.alt}: tree inc +${incFor(tree, a)}%, ${a.primary ? 'dps ' + B.skillDps(a, st).toFixed(0) : 'per cast ' + (B.skillDps(a, st) * (a.cd ? a.cd * st.cdrMult : (a.cast || .34) / st.castMult)).toFixed(0)}`; }
   const kss = own.filter(i => N[i].kind === 'keystone'), nots = own.filter(i => N[i].kind === 'notable').length;
   console.log(`\n${b.name}  [${own.length} pts, ${nots} notables, keystones: ${kss.join(' ') || '-'}]`);
-  console.log(`  tree: +${treeInc}% inc for ${b.skill}, incLife +${tree.incLife || 0}%, more: ${Object.keys(tree).filter(k => k.startsWith('more')).map(k => k + ' x' + tree[k].toFixed(2)).join(' ') || '-'}`);
+  console.log(`  tree: +${treeInc}% inc for ${b.skill}, regen +${(tree.lifeRegenPct || 0).toFixed(1)}%/s, incArmour +${tree.incArmour || 0}%, more: ${Object.keys(tree).filter(k => k.startsWith('more')).map(k => k + ' x' + tree[k].toFixed(2)).join(' ') || '-'}`);
   console.log(`  ${b.skill} dps ${dps.toFixed(0)}${extra}`);
   console.log(`  total dps ${total.toFixed(0)} -> normal TTK ${(mL / total).toFixed(2)} s (magic ${(mL * 2.4 / total).toFixed(1)} s, rare ${(mL * 6 / total).toFixed(1)} s) | life ${st.maxLife} (${(st.maxLife / B.mDmg(L)).toFixed(1)} std hits raw) crit ${st.critChance}% x${st.critMulti}% cast x${st.castMult.toFixed(2)}`);
   if (b.verbose || process.argv.includes('-v')) console.log('  nodes: ' + own.join(' '));

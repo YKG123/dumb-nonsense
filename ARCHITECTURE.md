@@ -37,6 +37,7 @@ tools/chip_sfx.py          sound-chip (NES 2A03-style) sound effects -> tools/ch
 tools/layout_lab.js        ASCII layouts in node; SHAPE=loop / PLAN='[...]' force a layout shape or an explicit segment plan (see world.js "plan layouts")
 tools/check_maps.js        validates runes / map mods / veils / remix pools          tools/runes_trace.py  rune PNGs -> js/data/runes_glyphs.js
 js/dpslab.js               LW.DpsLab: simulated cast loop -> max / sustained dps, burst from a full pool, pools, net mana|life per s, effective hp; replay(run)
+js/treefx.js               LW.TreeFx: behaviours of the passive-tree mechanic nodes (ks_wildfire, ks_phoenix, ks_mothSwarm ...), via hooks in combat/skills/game
 js/run.js                  LW.Run: run recorder (areas, builds, items, tree order, bosses, damage samples) per slot in localStorage; Pause -> Run log -> Dump
 js/ui/lab.js               screens 'dpslab' (Inventory -> DPS lab, or from the Run log) and 'runlog'
 tools/run_report.html      open a dumped run: charts + tables, replay it under a JS patch          tools/run_replay.js  same replay in node (--patch --layouts --strict)
@@ -202,11 +203,20 @@ Campaign levels: Act 1 = 1–9, Act 2 = 11–20, Act 3 = 21–30, Act 4 = 31–4
 Maps 83–100 (T1–T10). Max level 100. `xpToNext` x `Bal.XP_GROW` (1.65) at every level for the bigger areas and maps. Item affix tiers run to ilvl 92 (Bal.TIERS). `tools/balance_sim.js` walks basin -> a4boss2.
 - Normal monster dies in ~1 s of primary fire from an average build; magic x2.4 life, rare x6; act boss 60–90 s.
 - Player survives ~10 standard hits raw; armour / resists (cap 75%) / ward roughly double that.
-- Passive tree: 211 nodes (an outer ring per wing was added for the level-100 cap: mana, ward, armour, resists, flasks, move speed,
-  leech, loot, +skill levels on each wing's grand notable). ~112 points at level 100. The tree screen pans to LW.TREE.bounds.
-- (old guidance) ~45 points by end of the old 4-act campaign. Small node ≈ 8–10% increased damage of one kind, or 4–5% life, or ~6% of a utility stat.
-  Notable ≈ 2.5 small nodes + a twist. Keystones: big `more` (≤35%) with a real drawback. A focused build should reach
-  roughly +200–260% increased damage, +50–80% life from the tree by 45 points.
+- Passive tree (v2, LW.TREE.ver 2): 445 nodes, ~112 points at level 100 buy about a quarter of it. Each wing has its inner skeleton + outer
+  ring, plus an outer domain past its grand notable: three 6-node wheels (W stat notable, E defensive/mechanic notable, S mechanic
+  notable) and an apex keystone; a hybrid wheel sits between each pair of neighbouring wings. 20 mechanic nodes (ks_* flags such as
+  Wildfire Spread, Arc Lash, Phoenix Ember, Soul Harvest, Moth Swarm, Candlemass) are implemented in js/treefx.js (LW.TreeFx, kernel
+  hooks listed in its header); LW.DpsLab does not model them. Old saves (no p.treeVer / older ver) get every point refunded on load.
+  The tree screen pans to LW.TREE.bounds and zooms out to 0.35.
+- Node budget (v2): small "travel" node ≈ 4–5% increased damage of one kind, ~3% utility (half the v1 values); notables
+  and keystones keep the v1 values (notable ≈ 2.5 v1 smalls + a twist; keystones: big `more` (≤35%) with a real drawback), so the power
+  sits in the notables. At 45 points a focused build gets roughly +190–240% increased damage.
+- **No life on the tree** (tree ver 3, 2026-11-19): % life nodes made the Hearth wing a tax every build paid (the PoE1 problem). Life
+  now comes from level (`Bal.pLife` = 70 + 10/lvl, unchanged from before the rework) and gear (flat life everywhere, % life on robe/amulet).
+  The tree offers defence *styles* instead: Hearth = armour + regen + resists + flask, Long Winter = ward, Dusk = leech, mana shield.
+  Only two keystones grant life (`moreLife`, both with costs): Iron Hearth (he_SE, -15% damage) and Blood-Brain Barrier (sh_K1, blood
+  magic — life is the mana pool). tools/check_build.js errors on any other life on the tree.
 - Gear: affix values come from `Bal.AFFIX` curves x a slot multiplier; never hand-type numbers that scale with level.
 
 ## Ergonomics (hard requirement: no RSI)

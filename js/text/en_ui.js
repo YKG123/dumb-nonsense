@@ -3,8 +3,10 @@
 LW.addText({
   ui: {
     title: { start: 'New Journey', cont: 'Continue', chars: 'Characters', options: 'Options', prompt: 'Press Enter or click', warnNew: 'This will overwrite your saved journey' },
-    chars: { title: 'Lanterns', empty: 'Slot {n}  -  unlit', new: 'New', newHc: 'New Hardcore', row: '{n}.  {name}  -  Level {lvl}', defName: '{wren}', name: 'Name your witch, then press Enter', nameHc: 'Name your HARDCORE witch, then press Enter', begin: 'Begin', hc: 'HARDCORE', fallen: 'Fell in {zone}. Her lantern stays dark.', deaths: 'Deaths: {n}', play: 'Play', del: 'Delete', sure: 'Really delete?' },
-    hud: { ail: { burn: 'Burn', chill: 'Chill', freeze: 'FROZEN', shock: 'Shock' }, overlay: 'Tab - hide map', autoFireHint: 'Right click: toggle auto-fire', autoHint: 'Hold the key to repeat. Right click: auto-cast', lvl: 'Lv {n}', treePts: '{n} passive point(s) - press P', flask: 'Flask', auto: 'Auto', souls: 'Kills', boss: '{name}', zone: '{name}  -  Level {n}' },
+    chars: { title: 'Lanterns', empty: 'Slot {n}  -  unlit', new: 'New', newHc: 'New Hardcore', row: '{n}.  {name}  -  Level {lvl}', defName: '{wren}', name: 'Name your witch, then press Enter', nameHc: 'Name your HARDCORE witch, then press Enter', begin: 'Begin', hc: 'HARDCORE', fallen: 'Fell in {zone}. Her lantern stays dark.', deaths: 'Deaths: {n}', play: 'Play', del: 'Delete', sure: 'Really delete?',
+      export: 'Export Saves', import: 'Import Saves', impSure: 'Pick file...', impWarn: 'Importing replaces ALL characters and stashes here',
+      impBad: 'That is not a Lantern Witch save file', impFail: 'Import failed (storage full?) - nothing changed', impOk: 'Saves imported', expFail: 'Export failed' },
+    hud: { souls: 'Souls {n}', static: 'Static {n}', pain: 'Pain {n}', freeCast: 'Free cast', ail: { burn: 'Burn', chill: 'Chill', freeze: 'FROZEN', shock: 'Shock' }, overlay: 'Tab - hide map', autoFireHint: 'Right click: toggle auto-fire', autoHint: 'Hold the key to repeat. Right click: auto-cast', lvl: 'Lv {n}', treePts: '{n} passive point(s) - press P', flask: 'Flask', auto: 'Auto', souls: 'Kills', boss: '{name}', zone: '{name}  -  Level {n}' },
     inv: { armHint: 'Click to arm, then click an item', bar: 'Spell bar', dps: 'Damage / sec: {v}', dpsLbl: 'Damage / sec vs one target (before enemy resists)', dpsNote: 'One target, before resists. Lasting spells: while one is up.', shiftCmp: 'Shift: compare', search: 'Search ( / )', vs: 'Instead of {name}:', same: 'No stat change', title: 'Satchel', equip: 'Equip', unequip: 'Remove', sell: 'Sell', drop: 'Drop', compare: 'Equipped', empty: 'Empty', gold: 'Gold', sheet: '{hero} Ashvale',
       reagents: 'Reagents', armed: 'Armed: {name} - click an item', disarm: 'Right click to put away', ilvl: 'Item level {n}', req: 'Drops from level {n}', sellAll: 'Sell all {rar}', sort: 'Sort', worth: 'Worth {n} gold' },
     sheet: { life: 'Life', mana: 'Mana', ward: 'Ward', armour: 'Armour', dr: 'Physical reduction', res: 'Resistances', resPen: 'Resist penalty', dps: 'Primary damage / sec', crit: 'Critical', cast: 'Casts / sec', move: 'Move speed', regen: 'Regen / sec' },
@@ -45,7 +47,10 @@ LW.addText({
   loom: { use: 'Use the Grafting Loom', title: 'The Grafting Loom', parents: 'Parents', pool: 'The child may inherit', go: 'Graft',
     cost: 'Cost (both parents are consumed)', poor: 'You cannot pay the Loom', done: 'A new rare is grafted', mutated: 'It mutated! One affix grew a tier', wild: 'A wild affix took root',
     odds: 'At least {n} affixes carry over. {m}% mutation (+1 tier), {w}% wild affix.',
-    help: 'Pick two magic or rare items of the same slot. The Loom burns both into one rare child built from their affixes. A gold percentage marks an affix both parents carry.',
+    base: 'Base: {b}', sum: 'Child: {n} affixes ({a} from A, {b} from B{w})', sumWild: ', 1 wild', hoverKid: 'Hover the child for its full stats',
+    mutLine: 'Mutated +1 tier: {s}', wildLine: 'Wild affix: {s}',
+    tag: { mutated: '+1 tier' },
+    help: 'Pick two magic or rare items of the same slot. The Loom burns both into one rare child built from their affixes. A gold percentage marks an affix both parents carry: one of the two rolls carries over, and it is a coin flip which - the worse roll (marked !) can win. After the graft each parent shows what it kept and what it lost.',
     why: { pick: 'Pick two items', same: 'Pick two different items', map: 'Maps cannot be grafted', unique: 'Uniques refuse the graft', normal: 'Normal items have nothing to give', slot: 'Both parents must fit the same slot' } },
 });
 // run recorder + DPS lab (js/run.js, js/dpslab.js, js/ui/lab.js)

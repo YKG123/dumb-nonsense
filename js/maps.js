@@ -78,6 +78,9 @@
   const M = LW.Maps = { active: null };
   const RU = D.RUNES;
   M.isMap = it => !!(it && it.map);
+  // a boss ruling a map goes by a generic name (maps.boss.<id>) and is titled as an echo of the campaign zone it came from
+  M.bossName = id => LW.has('maps.boss.' + id) ? LW.t('maps.boss.' + id) : LW.t('boss.' + id + '.name');
+  M.bossTitle = id => { for (const k in LW.ZONES) { const z = LW.ZONES[k]; if (!z.map && (z.boss === id || z.mini === id)) return LW.t('maps.bossTitle', { zone: LW.t('zone.' + k + '.name') }); } return ''; };
   function rollMod(id, tier, rng) { const m = D.MODS[id], u = (tier - 1) / 9; let v = m.lo === m.hi ? m.lo : Math.round(lerp(m.lo, m.hi, u) * (.9 + rng() * .2)); if (v === 0) v = Math.sign(m.hi) || 1;
     const a = { id, rune: m.rune, v }; if (m.el) a.el = D.ELEMS[(rng() * 4) | 0]; return a; }
   function addMods(it, n, rng) { const ids = Object.keys(D.MODS); for (let i = 0; i < n; i++) { const free = ids.filter(id => !it.aff.some(a => a.id === id)); if (!free.length) return; it.aff.push(rollMod(free[(rng() * free.length) | 0], it.tier, rng)); } }
@@ -132,7 +135,7 @@
     L.push({ t: '-', c: Uc.goldLo, sep: 1 });
     L.push({ t: LW.t('maps.tip.quant', { v: M.quant(it) }), c: Uc.goldHi }); L.push({ t: LW.t('maps.tip.rarity', { v: M.rarity(it) }), c: Uc.goldHi });
     if (adv) { L.push({ t: LW.t('maps.tip.recipe', { a: LW.t('maps.terrain.' + a.terrain), b: LW.t('maps.terrain.' + a.dress), v: LW.t('maps.veilName.' + a.veil) }), c: '#7a7090' });
-      L.push({ t: LW.t('maps.tip.boss', { name: LW.t('boss.' + a.boss + '.name') }), c: '#7a7090' }); }
+      L.push({ t: LW.t('maps.tip.boss', { name: M.bossName(a.boss) }), c: '#7a7090' }); }
     L.push({ t: LW.t('maps.tip.use'), c: Uc.dim }); return L; };
 
   // crafting with the normal reagents
@@ -197,11 +200,13 @@
       if (md.proj && d.atk && (d.ai === 'ranged' || d.ai === 'turret')) d.atk = Object.assign({}, d.atk, { count: (d.atk.count || 1) + 1 });
       if (md.explode && !d.onDeath) d.onDeath = { explode: { r: 1.4, mult: md.explode.v / 100 } };
       if (md.mElem) d.elem = md.mElem.el;
+      if (e.boss && e.id === a.boss && d.phases) d.phases = d.phases.map(ph => Object.assign({}, ph, { moves: ph.moves.map(m => m.use === 'enrage' ? Object.assign({}, m, { dmgMult: 1 }) : m) }));
       vdefs[e.id] = d; }
     e.def = d; let life = 1;
     if (md.mLife) life *= 1 + md.mLife.v / 100; if (md.mDmg) e.dmg *= 1 + md.mDmg.v / 100; if (md.mElem) e.dmg *= 1 + md.mElem.v / 100;
     if (md.mSpeed) e.sp *= 1 + md.mSpeed.v / 100; if (md.mRes) for (const el of D.ELEMS) e.res[el] = (e.res[el] || 0) + md.mRes.v;
-    if (e.boss && e.id === a.boss) { e.mapBoss = true; life *= (LW.BOSSES[e.id].mini ? D.BOSS_MINI_HP : D.BOSS_ACT_HP) * (md.bossLife ? 1 + md.bossLife.v / 100 : 1); }
+    if (e.boss && e.id === a.boss) { const B0 = LW.BOSSES[e.id]; e.mapBoss = true; e.name = M.bossName(e.id);
+      life *= D.BOSS_HP / (B0.hp || 1) * (md.bossLife ? 1 + md.bossLife.v / 100 : 1); e.dmg /= (B0.dmg || 1); }
     e.mhp = e.hp = Math.round(e.mhp * life); };
 
   // ---- loot: map drops (late campaign, maps)

@@ -118,16 +118,18 @@
         if (UI.itemCell(ctx, it, x, y, CELL - 1, on)) { if (it) hover = it; if (it && M.click[0]) { if (ok) this.pick(it); else LW.snd('deny'); } }
         if (it && !ok && !on) { ctx.globalAlpha = .65; LW.R(x, y, CELL - 1, CELL - 1, '#05040a'); ctx.globalAlpha = 1; } }
       LW.wrap(LW.t('loom.help'), 38).forEach((s, i) => LW.tx(ctx, s, 12, 124 + i * 7, '#6a5e78'));
-      // parents -> child
-      const cx = 176, cy = 30; LW.tx(ctx, LW.t('loom.parents'), cx, 16, U.dim);
-      [this.a, this.b].forEach((it, k) => { const x = cx + k * 30; if (UI.itemCell(ctx, it, x, cy, 24, false) && it) { hover = it; if (M.click[0]) this.pick(it); } });
+      // parents -> child (after a graft the consumed parents stay on show, greyed, so you can read what each gave)
+      const R = this.res, par = R && !this.a && !this.b ? R.parents : [this.a, this.b], cx = 176, cy = 30; LW.tx(ctx, LW.t('loom.parents'), cx, 16, U.dim);
+      par.forEach((it, k) => { const x = cx + k * 30; if (UI.itemCell(ctx, it, x, cy, 24, false) && it) { hover = it; if (M.click[0] && !R) this.pick(it); }
+        if (it && R && par === R.parents) { ctx.globalAlpha = .55; LW.R(x, cy, 24, 24, '#05040a'); ctx.globalAlpha = 1; }
+        if (it) LW.tx(ctx, 'AB'[k], x + 1, cy + 1, U.goldHi); });
       LW.tx(ctx, '+', cx + 27, cy + 9, U.text, 1, 1); LW.tx(ctx, '=', cx + 66, cy + 9, U.text, 1, 1);
-      const ch = this.res && this.res.child; if (UI.itemCell(ctx, ch, cx + 74, cy, 24, false) && ch) hover = ch;
-      // what the child can inherit
+      const ch = R && R.child; if (UI.itemCell(ctx, ch, cx + 74, cy, 24, false) && ch) hover = ch;
+      if (ch) { const n = { a: 0, b: 0 }; for (const e of R.pool) if (e.took) n[e.from === 'ab' ? (e.a === e.src.a ? 'a' : 'b') : e.from]++;
+        LW.tx(ctx, LW.t('loom.sum', { n: ch.aff.length, a: n.a, b: n.b, w: R.wild ? LW.t('loom.sumWild') : '' }), cx + 104, cy + 4, U.text);
+        LW.tx(ctx, LW.t('loom.hoverKid'), cx + 104, cy + 13, '#6a5e78'); }
       const why = I.graftWhy(this.a, this.b);
-      if (!why) { const pool = I.graftPool(this.a, this.b); let y = 64; LW.tx(ctx, LW.t('loom.pool'), cx, y, U.dim); y += 8;
-        for (const e of pool.sort((m, n) => (m.a.kind > n.a.kind ? 1 : -1))) { const pc = Math.round(100 * (e.both ? I.GRAFT.both : I.GRAFT.inherit)); LW.tx(ctx, LW.statLine(e.a.stat, e.a.v), cx, y, U.blue); LW.tx(ctx, pc + '%', cx + 150, y, e.both ? U.goldHi : U.dim, 1, 2); y += 7; if (y > 196) break; }
-        LW.tx(ctx, LW.t('loom.odds', { m: Math.round(I.GRAFT.mutate * 100), w: Math.round(I.GRAFT.wild * 100), n: I.GRAFT.min }), cx, Math.max(y + 3, 150), U.dim); }
+      if (!why || R && par === R.parents) this.cols(ctx, par[0], par[1], R && par === R.parents ? R : null, cx);
       else if (this.a || this.b) LW.wrap(LW.t('loom.why.' + why), 36).forEach((s, i) => LW.tx(ctx, s, cx, 70 + i * 7, U.red));
       // cost + button
       const c = I.graftCost(p.lvl), have = p.cur[c.cur] || 0, can = !why && have >= c.n && p.gold >= c.gold, ic = I.curIcon(c.cur);
@@ -135,6 +137,28 @@
       LW.tx(ctx, c.n + ' ' + LW.t('cur.' + c.cur + '.name') + ' (' + have + ')', cx + 16, 218, have >= c.n ? U.text : U.red); LW.tx(ctx, c.gold + ' ' + LW.t('ui.inv.gold'), cx + 16, 226, p.gold >= c.gold ? U.goldHi : U.red);
       if (UI.btn(ctx, cx, 236, 100, 16, LW.t('loom.go'), !can)) this.graft();
       if (this.msgT > 0) LW.tx(ctx, this.msg, cx + 106, 244, this.msgOk ? U.green : U.red);
-      if (hover) UI.itemTip(ctx, hover, M.x, M.y, true); else if (ch) UI.itemTip(ctx, ch, 360, 20, false);
-      if (UI.btn(ctx, 446, 244, 24, 14, 'X')) UI.close(); } });
+      if (hover) UI.itemTip(ctx, hover, M.x, M.y, true);
+      if (UI.btn(ctx, 446, 244, 24, 14, 'X')) UI.close(); },
+    // one column per parent: every affix it carries and its fate. Before grafting: the odds it carries over (gold = both parents carry
+    // that group: 90% the group comes over, then a coin flip for whose roll, so each line reads 45%; '!' marks the worse roll). After (res given): kept lines lit green, lost ones struck through.
+    cols(ctx, a, b, res, cx) { const I = LW.Items, W = 146, y0 = 64, pool = res ? res.pool : I.graftPool(a, b);
+      const cut = (s, n) => s.length > n ? s.slice(0, n - 1) + '.' : s; let yMax = y0;
+      [a, b].forEach((it, k) => { const tag = 'ab'[k], x = cx + k * (W + 2); let y = y0;
+        LW.tx(ctx, 'AB'[k] + ' ' + cut(I.name(it), 33), x, y, U.rar[it.rar]); y += 8;
+        const bl = cut(LW.t('loom.base', { b: I.baseName(it) }), 30), bLost = res && res.base !== tag; LW.tx(ctx, bl, x + 4, y, !res ? U.text : bLost ? '#806c70' : U.green);
+        if (bLost) LW.R(x + 4, y + 2, LW.textW(bl), 1, '#c05048'); if (!res) LW.tx(ctx, '50%', x + W - 4, y, U.dim, 1, 2); y += 8;
+        for (const af of [...it.aff].sort((m, n) => (m.kind > n.kind ? 1 : -1))) { const e = pool.find(q => q.src[tag] === af); if (!e) continue;
+          const mine = res ? e.a === af : e.a === af || !e.src[tag === 'a' ? 'b' : 'a']; let col = U.blue, t = '', tc = U.dim, strike = false;
+          if (!res) { t = Math.round(100 * (e.both ? I.GRAFT.both / 2 : I.GRAFT.inherit)) + '%'; tc = e.both ? U.goldHi : U.dim; if (e.both && !mine) t += '!'; }
+          else if (e.took && mine) { col = U.green; if (e.kid && e.kid === res.mutated) { t = LW.t('loom.tag.mutated'); tc = U.goldHi; } }
+          else { col = '#806c70'; strike = true; }
+          if (t) LW.tx(ctx, t, x + W - 4, y, tc, 1, 2);
+          LW.wrap(LW.statLine(af.stat, af.v), ((W - 14 - (t ? LW.textW(t) : 0)) / 4) | 0).forEach((line, i) => { LW.tx(ctx, line, x + 6 + (i ? 4 : 0), y, col);
+            if (strike) LW.R(x + 6 + (i ? 4 : 0), y + 2, LW.textW(line), 1, '#c05048'); y += 7; }); y += 1; }
+        yMax = Math.max(yMax, y); });
+      LW.R(cx + W, y0 - 2, 1, yMax - y0 + 2, U.goldLo);
+      let y = yMax + 4;
+      if (res) { if (res.mutated) { LW.tx(ctx, LW.t('loom.mutLine', { s: LW.statLine(res.mutated.stat, res.mutated.v) }), cx, y, U.goldHi); y += 7; }
+        if (res.wild) { LW.tx(ctx, LW.t('loom.wildLine', { s: LW.statLine(res.wild.stat, res.wild.v) }), cx, y, U.green); y += 7; } }
+      else LW.wrap(LW.t('loom.odds', { m: Math.round(I.GRAFT.mutate * 100), w: Math.round(I.GRAFT.wild * 100), n: I.GRAFT.min }), 72).forEach(s => { LW.tx(ctx, s, cx, y, U.dim); y += 7; }); } });
 })();
