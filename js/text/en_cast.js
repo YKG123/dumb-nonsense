@@ -18,7 +18,7 @@ LW.addText({
     },
     vael: "Vael",
     varn: "Varn",
-    yselde: "Yselde",
+    yselde: "Danielle",
     flutia: "Flutia",
     slagmaw: "Zhara",
     ignarok: "Zaom",
