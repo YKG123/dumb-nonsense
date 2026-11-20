@@ -11,7 +11,7 @@ const LW = window.LW = {};
   // The backing store is LW.DPX device px per game px so text can be drawn sharper than the 480x270 grid.
   // Everything still draws in 480x270 game coords through the transform; offscreen canvases stay 1:1.
   LW.DPX = 1;
-  function fit() { const s = Math.min(innerWidth / W, innerHeight / VH), k = s; cv.style.width = W * k + 'px'; cv.style.height = VH * k + 'px';
+  function fit() { const s = Math.min(innerWidth / W, innerHeight / VH), k = s >= 1 ? Math.floor(s) : s; cv.style.width = W * k + 'px'; cv.style.height = VH * k + 'px';
     const K = Math.max(1, Math.min(6, Math.round(k * (window.devicePixelRatio || 1)))); if (K !== LW.DPX || cv.width !== W * K) { LW.DPX = K; cv.width = W * K; cv.height = VH * K; }
     ctx.setTransform(LW.DPX, 0, 0, LW.DPX, 0, 0); ctx.imageSmoothingEnabled = false; }
   addEventListener('resize', fit); fit();
