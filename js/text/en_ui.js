@@ -2,8 +2,8 @@
 // ============================================================ English text: interface, tutorials, monster affixes, rare monster names
 LW.addText({
   ui: {
-    title: { start: 'New Journey', cont: 'Continue', chars: 'Characters', options: 'Options', prompt: 'Press Enter or click', warnNew: 'This will overwrite your saved journey' },
-    chars: { title: 'Lanterns', empty: 'Slot {n}  -  unlit', new: 'New', newHc: 'New Hardcore', row: '{n}.  {name}  -  Level {lvl}', defName: '{wren}', name: 'Name your witch, then press Enter', nameHc: 'Name your HARDCORE witch, then press Enter', begin: 'Begin', hc: 'HARDCORE', fallen: 'Fell in {zone}. Her lantern stays dark.', deaths: 'Deaths: {n}', play: 'Play', del: 'Delete', sure: 'Really delete?',
+    title: { start: 'New Journey', cont: 'Continue', chars: 'Characters', options: 'Options', prompt: '', warnNew: 'This will overwrite your saved journey' },
+    chars: { title: 'Lanterns', empty: 'Slot {n}  -  unlit', new: 'New', newHc: 'New Hardcore', row: '{n}.  {name}  -  Level {lvl}', defName: '{wren}', name: 'Name your witch, then press Enter', nameHc: 'Name your HARDCORE witch, then press Enter', begin: 'Begin', hc: 'HARDCORE', fallen: 'Died in {zone}.', deaths: 'Deaths: {n}', play: 'Play', del: 'Delete', sure: 'Really delete?',
       export: 'Export Saves', import: 'Import Saves', impSure: 'Pick file...', impWarn: 'Importing replaces ALL characters and stashes here',
       impBad: 'That is not a Lantern Witch save file', impFail: 'Import failed (storage full?) - nothing changed', impOk: 'Saves imported', expFail: 'Export failed' },
     hud: { souls: 'Souls {n}', static: 'Static {n}', pain: 'Pain {n}', freeCast: 'Free cast', ail: { burn: 'Burn', chill: 'Chill', freeze: 'FROZEN', shock: 'Shock' }, overlay: 'Tab - hide map', autoFireHint: 'Right click: toggle auto-fire', autoHint: 'Hold the key to repeat. Right click: auto-cast', lvl: 'Lv {n}', treePts: '{n} passive point(s) - press P', flask: 'Flask', auto: 'Auto', souls: 'Kills', boss: '{name}', zone: '{name}  -  Level {n}' },
@@ -18,8 +18,8 @@ LW.addText({
     dlg: { next: 'Click or any key', skip: 'Esc: skip' },
     pause: { title: 'Paused', resume: 'Resume', options: 'Options', save: 'Save & quit to title', controls: 'Controls' },
     opt: { title: 'Options', autoFire: 'Auto-fire primary skill', skipDlg: 'Skip all dialogue', autoLoot: 'Auto pick up items', lootMin: 'Pick up: {rar} and better', autoFlask: 'Auto-drink flask when hurt', shake: 'Screen shake', sound: 'Sound', pixelFont: 'Text style', fontPixel: 'Pixel', fontClear: 'Clear', on: 'On', off: 'Off', comfort: 'Comfort settings are on by default. Your wrists will thank you.' },
-    dead: { title: 'The lantern gutters', sub: 'But a lanternwitch always has one more match', again: 'Press Enter to rekindle', hcTitle: 'The lantern goes out', hcSub: 'Hardcore: there is no match left. This journey is over.', hcAgain: 'Press Enter to return to the title' },
-    end: { title: 'Dawn over Ashvale', town: 'Go to {name}', townHint: 'The Rune Gate waits in {name} - find it under Endgame on the waypoints (M).' },
+    dead: { title: 'You died', sub: 'Are you retarded?', again: 'Press Enter to respawn', hcTitle: 'You absolute moron', hcSub: 'And since its hardcore you also died in real life.', hcAgain: 'Press Enter to return to the title' },
+    end: { title: 'Campaign complete', town: 'Go to {name}', townHint: 'Now you can study your ancient runes (endgame content)' },
     keys: { move: 'WASD - Move', aim: 'Mouse - Aim (spells on mouse buttons fire at the cursor)', skills: 'Spells: LMB RMB Space MMB E Q by default - rebind in the Grimoire (K)', flask: 'V - Flask', interact: 'F - Interact / pick up', menus: 'Tab Map overlay   I Satchel   K Grimoire   P Constellations   M Map' },
     yes: 'Yes', no: 'No', back: 'Back', close: 'Close',
   },
@@ -29,11 +29,11 @@ LW.addText({
   tip: {
     autofire: 'Your primary spell fires on its own at the nearest foe. Hold the mouse button to aim it yourself.',
     hold: 'Hold a skill key to keep casting it. Right click a skill slot to make it cast itself.',
-    loot: 'Walk over loot to pick it up. Coloured names are better: blue, then gold, then orange.',
-    tree: 'You gained a point. Press P to kindle a star in your constellations.',
-    craft: 'Reagents rework your gear. Open the satchel, click a reagent, then click an item.',
-    flask: 'Your flask drinks itself when you are badly hurt. It refills as you slay.',
-    map: 'Press M to walk the road back to camp, or onward.',
+    loot: 'Loot is auto picked up, use the options menu to filter this by normal/magic/rare.',
+    tree: 'You gained a point. Press P to allocate passives.',
+    craft: 'Crafting items autolooted and stored in your inventory.',
+    flask: 'Your health flask autodrinks.',
+    map: 'Press M to use waypoints.',
   },
   mod: { swift: 'Swift', hulking: 'Hulking', savage: 'Savage', warded: 'Warded', volatile: 'Volatile', brood: 'Brood-mother', stormcall: 'Stormcalling', frostbound: 'Frostbound', blighted: 'Blighted', cinder: 'Cinder-trailed', warchief: 'Warchief', undying: 'Undying', leeching: 'Leeching', stalker: 'Stalking' },
   // rare monsters are named  "<a> <b>"  e.g. "Grim Mawcaller"
@@ -46,7 +46,7 @@ LW.addText({
   stash: { use: 'Open the stash', title: 'Stash', tab: 'Tab {n}', mapTab: 'Maps', count: '{n} / {m}', full: 'The stash is full', storeMaps: 'Store all maps',
     help: 'Right click: move between satchel and stash (maps always go to the Maps tab). Click to pick up, click again to place or swap. Every character shares this stash. The Rune Gate can open maps straight from it.' },
   loom: { use: 'Use the Grafting Loom', title: 'The Grafting Loom', parents: 'Parents', pool: 'The child may inherit', go: 'Graft',
-    cost: 'Cost (both parents are consumed)', poor: 'You cannot pay the Loom', done: 'A new rare is grafted', mutated: 'It mutated! One affix grew a tier', wild: 'A wild affix took root',
+    cost: 'Cost (both parents are consumed)', poor: 'You cannot pay the Loom', done: 'A new rare is grafted', mutated: 'It mutated! One affix grew a tier', wild: 'A wild affix appeared!',
     odds: 'At least {n} affixes carry over. {m}% mutation (+1 tier), {w}% wild affix.',
     base: 'Base: {b}', sum: 'Child: {n} affixes ({a} from A, {b} from B{w})', sumWild: ', 1 wild', hoverKid: 'Hover the child for its full stats',
     mutLine: 'Mutated +1 tier: {s}', wildLine: 'Wild affix: {s}',
@@ -64,7 +64,7 @@ LW.addText({ ui: {
     auto: 'Record new characters: {v}', full: 'Run log is full (browser storage) - dump it and start a new recording' },
   lab: { title: 'DPS lab', targets: 'Targets', res: 'Enemy res', moving: 'Moving', utility: 'Buffs/heal', floor: 'Life floor', primOnly: 'Primary only',
     col: { rot: 'Spam (+ keep up)', max: 'Max', sus: 'Sustained', full: 'From full pool', pools: 'Pools max/avg', net: 'Net/s', leech: 'Leech/s' },
-    never: 'Never runs dry', burst: '{s}s, {d} dmg', mana: 'mana', life: 'life',
+    never: 'Never exhausts mana', burst: '{s}s, {d} dmg', mana: 'mana', life: 'life',
     legend: 'Dps from full  - - max  .. sustained  line: {res} %  bars: pools',
     ehp: 'Effective hp  (life {life}, ward {ward}) vs a {hit} hit  -  (hits to die)', el: { phys: 'Phys', fire: 'Fire', cold: 'Cold', light: 'Light', shadow: 'Shadow' },
-    note: 'Simulated cast loop vs dummies (mana/life, leech caps, pools, echoes). No travel or dodging.' } } });
+    note: 'Simulated cast loop vs dummies' } } });

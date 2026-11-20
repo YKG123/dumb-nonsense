@@ -9,7 +9,7 @@
       headlodge: { name: 'Head Lodge', sub: 'Under new management' },
       regret: { name: 'Fields of Regret', sub: 'Keep off the grass' },
       reactor: { name: 'Mau Sung Reactor', sub: 'Not great, not terrible' },
-      outerdark: { name: 'The Outer Darkness', sub: '' }
+      outerdark: { name: 'The Outer Darkness', sub: 'Eyes in the dark' }
     },
     enemy: {
       drowned: { name: 'Lake Drowned' }, mireling: { name: 'Mireling' },
@@ -29,12 +29,12 @@
     dlg: {
       // ---------------- the Basin
       basin_enter: [
-        { who: 'wren', text:'I don\'t recognize this place.'},
-        { who: 'wren', text:'All I know is I must kill.'},
+        { who: 'wren', text:'I partied too hard and washed up on the beach...'},
+        { who: 'wren', text:'I gotta get back to studying my ancient runes'},
       ],
       basin_boss_intro: [
-        { who: 'wren', text:'This is the biggest zombie'},
-        { who: 'wren', text:'Better kill it'},
+        { who: 'wren', text:'These monsters are gross & my feet hurt from walking'},
+        { who: 'wren', text:'I wish i was at home studying my ancient runes'},
       ],
       basin_boss_outro: [
         { who: 'wren', text:'Woah, a living fire!'},
@@ -58,7 +58,7 @@
       ],
       bram_twilight_b: [{ who: 'bram', text:'Shame about the eternal night huh?'}],
       marlo_twilight: [
-        { who: 'marlo', text:'Im marlo not mario FYI'},
+        { who: 'marlo', text:'Im "marlo"'},
         { who: 'marlo', text:'Not sure what my role in the story is'},
         { who: 'marlo', text:'I deleted all claude\'s AI text so this is like, the abridged series'}
       ],
@@ -88,7 +88,7 @@
       regret_enter: [
         { who: 'wren', text:'weird place'},
         { who: 'cinder', text:'its radioactive here btw'},
-        { who: 'wren', text:'eh i got nothing else going on'}
+        { who: 'wren', text:'this will affect my life expetancy'}
       ],
       reactor_enter: [
         { who: 'cinder', text:'this is the reactor the demon will be under it'},
@@ -121,7 +121,7 @@
       ],
       outerdark_clear: [
         { who: 'cinder', text:'nah thats not all we still gotta lift the curse'},
-        { who: 'cinder', text:'thats gonna require a lot more stuff'}
+        { who: 'cinder', text:'hopefully it should just be one or two more acts'}
       ]
     }
   });

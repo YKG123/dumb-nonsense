@@ -3,12 +3,12 @@
   const LW = window.LW;
   LW.addText({
     zone: {
-      safehouse: { name: 'The Boarded House', sub: 'Knock three times' },
-      subdivision: { name: 'Lost Subdivision', sub: 'Every house looks the same' },
-      manor: { name: '{sascha} Manor', sub: 'The staff never left' },
-      crypt: { name: 'Kitty Crypt', sub: 'Nine lives, all used' },
-      letters: { name: 'The Letter Factory', sub: 'Proudly making letters since forever' },
-      assembly: { name: 'Assembly Line', sub: 'Two lanes, no waiting' },
+      safehouse: { name: 'The Boarded House', sub: 'Its a good house' },
+      subdivision: { name: 'Lost Subdivision', sub: 'Urban blight' },
+      manor: { name: '{sascha} Manor', sub: 'Master, when is my lunch?' },
+      crypt: { name: 'Kitty Crypt', sub: 'Nine lives, baby' },
+      letters: { name: 'The Letter Factory', sub: 'They make letters here' },
+      assembly: { name: 'Assembly Line', sub: 'Forklift certified' },
       netsu: { name: '{netsu} Networks', sub: 'Your call is important to us' }
     },
     enemy: {
@@ -62,7 +62,7 @@
       ],
       sascha_outro: [
         { who: 'sascha', text:'Nyooo...'},
-        { who: 'wren', text:'Scary cat'},
+        { who: 'wren', text:'Rude cat'},
       ],
       crypt_clear: [{ who: 'cinder', text:'Ok go next'}],
       letters_enter: [
