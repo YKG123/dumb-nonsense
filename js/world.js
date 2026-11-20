@@ -28,6 +28,9 @@
 //   blend:   0.8              optional. Organic jitter (tiles) of the floor<->path border. 0 = crisp (carpets).
 //   frontScale: 0.3           optional. Walls that stand in FRONT of walkable tiles (they would hide the
 //                             playfield) get their height multiplied by this. c.front tells the shader.
+//   cutStub: 0.2              optional. CUTAWAY: front walls (c.front) are also rendered a second time cut down to this height, under
+//                             their occluder sprites; at runtime the occluders in front of the player get a see-through hole
+//                             (World.depth), so corridors behind tall walls stay readable. cutaway:false turns it off.
 //   smooth:  {rock:true}      optional. Kinds shaded as one continuous surface (domes, mounds): only top() is
 //                             called for them, use LW.Pat.slope(x,y) for form shading. Default {rock:true}.
 //   hgt: { wall:(x,y,c)=>2+c.h*.4, low:()=>.4, pit:()=>-.5, rock:(x,y,c)=>LW.Pat.dome(x,y,c,.36,1.1) }
@@ -882,7 +885,11 @@
       if (j.stage === 0) { prep(j); j.stage = 1; p = .04; }
       else if (j.stage === 1) { const y1 = Math.min(j.WH, j.row + 4); renderRows(j, j.row, y1); j.row = y1; p = .04 + .82 * j.row / j.WH; if (j.row >= j.WH) j.stage = 2; }
       else if (j.stage === 2) { finalize(j); j.stage = 3; p = .93; }
-      else if (j.stage === 3) { finish(j); j.stage = 9; p = .99; }
+      else if (j.stage === 3) { finish(j); j.stage = j.MK ? 4 : 8; p = .95; }
+      else if (j.stage === 4) { cutPrep(j); j.stage = 5; }
+      else if (j.stage === 5) { const y1 = Math.min(j.WH, j.row + 8); HGT = j.cut.hgt; renderRows(j.cut, j.row, y1); HGT = j.hgt; j.row = y1; p = .95 + .04 * j.row / j.WH; if (j.row >= j.WH) j.stage = 6; }
+      else if (j.stage === 6) { finalize(j, j.MK); j.g.putImageData(j.idata, 0, 0); j.stage = 8; }
+      else if (j.stage === 8) { j.SH = j.ZF = j.DEP = j.MT = j.FC = j.CI = j.idata = j.g = j.MK = j.cut = null; j.stage = 9; p = .99; }
       else { const Z = j.Z; if (!cache.includes(Z)) { cache.push(Z); while (cache.length > 3) cache.shift(); } Z.loadMs = Z.loadMs || Math.round(now() - j.t0); activate(Z); job = null; return 1; }
     } while (now() - t0 < budget);
     return p;
@@ -927,10 +934,11 @@
 
   const O = { m: null, s: 0, raw: 0, x: 0, y: 0, z: 0, hh: 0, f: 0, hp: 0, px: 0, py: 0 };
   function renderRows(j, y0, y1) {
-    const { N, K, cells, MAXH, SHMAX, hgt, th, WW, OX, OY, KTOP, SH, ZF, DEP, MT, FC, CI, FADE, OCC, TH, SK, RI, smoothT } = j, em = j.EM, ZT = KTOP / 16, blend = th.blend !== undefined ? th.blend : .8, topH = j.top, o = O, spI = j.sparkIdx, spD = th.sparkle ? th.sparkle.density || .012 : 0;
+    const { N, K, cells, MAXH, SHMAX, hgt, th, WW, OX, OY, KTOP, SH, ZF, DEP, MT, FC, CI, FADE, OCC, TH, SK, RI, smoothT, mask } = j, em = j.EM, ZT = KTOP / 16, blend = th.blend !== undefined ? th.blend : .8, topH = j.top, o = O, spI = j.sparkIdx, spD = th.sparkle ? th.sparkle.density || .012 : 0;
     for (let py = y0; py < y1; py++) {
       const s = (py - OY + .5) / 8;
       for (let px = 0; px < WW; px++) {
+        if (mask && !mask[py * WW + px]) continue;
         const a = (px - OX + .5) / 16, bx = (s + a) / 2, by = (s - a) / 2, i = py * WW + px;
         if (bx + ZT < 0 || by + ZT < 0 || bx - 1 >= N || by - 1 >= N) { MT[i] = 255; continue; }
         let k = KTOP, x = 0, y = 0, z = 0, hh = 0, ix = 0, iy = 0, inG = false, hit = false;
@@ -975,14 +983,16 @@
     }
   }
 
-  function finalize(j) {
+  function finalize(j, MK) {
     const { WW, WH, SH, ZF, MT, FC, CI, th } = j, n = WW * WH, rgb = j.RGB, bg = LW.hex(th.bg || '#000000');
     // readability: themes whose walls are smooth mounds (snow drifts, lava rock) have no side faces / contact shadows, so walls
     // read as floor. Their floor gets a dark contour where it meets a blocking cell (= where collision starts) and blocker tops
     // are dimmed a little. theme.readable = {edge, top} overrides (1 = off); default on for smooth.wall themes.
     const RD = th.readable !== undefined ? th.readable : (th.smooth && th.smooth.wall ? {} : null), rdE = RD ? (RD.edge !== undefined ? RD.edge : .58) : 1, rdT = RD ? (RD.top !== undefined ? RD.top : .84) : 1;
-    const img = j.img = LW.mk(WW, WH), g = j.g = img.getContext('2d'), id = j.idata = g.createImageData(WW, WH), IMG = id.data;
+    if (!MK) { const img = j.img = LW.mk(WW, WH), g = j.g = img.getContext('2d'); j.idata = g.createImageData(WW, WH); }
+    const IMG = j.idata.data;
     for (let i = 0; i < n; i++) {
+      if (MK && !MK[i]) continue;
       const M = MT[i], p = i * 4; IMG[p + 3] = 255;
       if (M === 255) { IMG[p] = bg[0]; IMG[p + 1] = bg[1]; IMG[p + 2] = bg[2]; continue; }
       let s = SH[i]; const fc = FC[i], f = fc & 3;
@@ -1000,6 +1010,8 @@
   const sprOf = id => LW.SPR[id] || null;
   function finish(j) {
     const { N, K, cells, hgt, th, WW, WH, OX, OY, DEP, FC, CI, FADE, OCC, G } = j, n = WW * WH, IMG = j.idata.data, bg = LW.hex(th.bg || '#000000');
+    let MK = null; if (th.cutaway !== false && G.cutaway !== false) { MK = new Uint8Array(n); let any = 0; for (let i = 0; i < n; i++) if (FC[i] & 4 && cells[CI[i]].front) { MK[i] = 1; any = 1; } if (!any) MK = null; }
+    j.MK = MK;
     const Z = j.Z = { id: j.id, def: j.def, theme: th, N, W: WW, H: WH, OX, OY, img: j.img, entry: G.entry, exit: G.exit, bossSpot: G.boss, fire: G.fire || null, packSpots: G.packs, npcSpots: G.npc, chestSpots: G.chest, tentSpots: G.tents, links: G.links || null, props: [], lights: [], occ: [], spark: j.spark, K, cells, layout: G.L, shape: G.shape || null, walkN: G.walkN || null, mapdef: G.mapdef || null, variant: G.variant || null, SK: j.SK || null };
     const kOn = p => (Array.isArray(p.on) ? p.on : [p.on || 'floor']).map(s => KI[s]);
     const keyPts = [G.entry, G.exit, G.boss, G.fire].concat(G.npc, G.chest, G.tents).filter(Boolean);
@@ -1036,7 +1048,7 @@
           if (FADE[ci] < .25) continue; if (p.maxDist && c.dist > p.maxDist) continue; if (p.minDist && c.dist < p.minDist) continue;
           const tx = ix + .2 + hash(ix + 99, iy + pi) * .6, ty = iy + .2 + hash(ix + pi, iy + 99) * .6, d = tx + ty + .01, fd = FADE[ci];
           const data = S._id || (S._id = S.f[0].getContext('2d').getImageData(0, 0, S.w, S.h)), X = Math.round((tx - ty) * 16 + OX) - (S.w >> 1), Y = Math.round((tx + ty) * 8 + OY - (hgt(tx, ty) + (p.z || 0)) * 16) - S.h + 1 + (S.oy || 0), own = OCC[ci];
-          for (let sy = 0; sy < S.h; sy++) { const wy = Y + sy; if (wy < 0 || wy >= WH) continue; for (let sx = 0; sx < S.w; sx++) { const wx = X + sx; if (wx < 0 || wx >= WW) continue; const q = (sy * S.w + sx) * 4; if (!data.data[q + 3]) continue; const i = wy * WW + wx; if (d < DEP[i]) continue; DEP[i] = d; CI[i] = ci; FC[i] = own ? 4 : 0; const o4 = i * 4; IMG[o4] = bg[0] + (data.data[q] - bg[0]) * fd; IMG[o4 + 1] = bg[1] + (data.data[q + 1] - bg[1]) * fd; IMG[o4 + 2] = bg[2] + (data.data[q + 2] - bg[2]) * fd; } }
+          for (let sy = 0; sy < S.h; sy++) { const wy = Y + sy; if (wy < 0 || wy >= WH) continue; for (let sx = 0; sx < S.w; sx++) { const wx = X + sx; if (wx < 0 || wx >= WW) continue; const q = (sy * S.w + sx) * 4; if (!data.data[q + 3]) continue; const i = wy * WW + wx; if (d < DEP[i]) continue; DEP[i] = d; CI[i] = ci; FC[i] = own ? 4 : 0; if (MK && !own) MK[i] = 0; const o4 = i * 4; IMG[o4] = bg[0] + (data.data[q] - bg[0]) * fd; IMG[o4 + 1] = bg[1] + (data.data[q + 1] - bg[1]) * fd; IMG[o4 + 2] = bg[2] + (data.data[q + 2] - bg[2]) * fd; } }
         } else {
           const w = walk(K[ci]); if (w && (p.near === 'wall' ? c.dist !== 1 : c.dist < 2)) continue;
           let x = ix + .5 + (c.h2 - .5) * .4, y = iy + .5 + (c.h3 - .5) * .4;
@@ -1105,8 +1117,17 @@
     Z.solid = (x, y) => Z.col(x, y) === 2;
     Z.blocked = (x, y, r = 0) => { if (Z.col(x, y)) return true; if (r <= 0) return false; const d = r * .7071; return !!(Z.col(x - r, y) || Z.col(x + r, y) || Z.col(x, y - r) || Z.col(x, y + r) || Z.col(x - d, y - d) || Z.col(x + d, y - d) || Z.col(x - d, y + d) || Z.col(x + d, y + d)); };
     Z.randomFloor = (rng = Math.random) => { for (let t = 0; t < 60; t++) { const i = free[(rng() * free.length) | 0], x = (i % N) + .5, y = ((i / N) | 0) + .5; if (!Z.blocked(x, y, .3)) return { x, y }; } return { x: Z.entry.x, y: Z.entry.y }; };
-    // free the big intermediates
-    j.SH = j.ZF = j.DEP = j.MT = j.FC = j.CI = j.idata = j.g = null;
+  }
+
+  // CUTAWAY, second pass: the pixels of front-wall occluders (j.MK) are raymarched again with those walls cut down to a stub, so
+  // the base image holds what is BEHIND them; the occluder sprites (cut out in finish) keep the full walls on top.
+  function cutPrep(j) {
+    const { N, K, cells, MAXH, hgt, th } = j, STUB = th.cutStub !== undefined ? th.cutStub : .2, low = new Uint8Array(N * N);
+    for (let i = 0; i < N * N; i++) if (K[i] === WALL && cells[i].front) low[i] = 1;
+    const hgt2 = (x, y) => { const h = hgt(x, y); if (h <= STUB) return h; const ix = Math.floor(x), iy = Math.floor(y); return ix >= 0 && iy >= 0 && ix < N && iy < N && low[iy * N + ix] ? STUB : h; };
+    const M2 = Float32Array.from(MAXH); for (let i = 0; i < N * N; i++) if (low[i]) M2[i] = Math.min(MAXH[i], STUB + .12);
+    const S2 = new Float32Array(N * N); for (let cy = 0; cy < N; cy++) for (let cx = 0; cx < N; cx++) { let m = -9; for (let b = 0; b <= 4 && cy + b < N; b++) for (let a = 0; a <= 4 && cx - a >= 0; a++) { const v = M2[(cy + b) * N + cx - a]; if (v > m) m = v; } S2[cy * N + cx] = m; }
+    j.cut = Object.assign({}, j, { hgt: hgt2, MAXH: M2, SHMAX: S2, mask: j.MK, spark: [] }); j.row = 0;
   }
 
   // dynamic props ---------------------------------------------------------------------------------------
@@ -1140,11 +1161,25 @@
   World.draw = ctx => { const Z = World.cur; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = Z.theme.bg || '#000'; ctx.fillRect(0, 0, W, VH); ctx.drawImage(Z.img, -LW.cam.x, -LW.cam.y);
     const sp = Z.spark, th = Z.theme; if (sp.length) { ctx.fillStyle = th.sparkle.col || '#8ab8d8'; const t = World.t; for (let i = 0; i < sp.length; i += 2) { const x = sp[i] - LW.cam.x, y = sp[i + 1] - LW.cam.y; if (x < 0 || y < 0 || x >= W || y >= VH) continue; if (Math.sin(t * 2 + i * 1.7) > .75) ctx.fillRect(x, y, 2, 1); } } };
   const frameOf = p => { const n = p.S.f.length; return n > 1 && p.fps > 0 ? p.S.f[Math.floor(World.t * p.fps + p.ph) % n] : p.S.f[p.frame | 0] || p.S.f[0]; };
+  // the cutaway hole: a radial alpha mask (erases ~80% in the middle, soft edge), stamped onto a scratch copy of each occluder
+  const HOLE_R = 46; let holeMask = null, holeBuf = null;
+  function holed(ctx, c, x, y, mx, my) {
+    if (!holeMask) { holeMask = LW.mk(HOLE_R * 2, HOLE_R * 2); const g = holeMask.getContext('2d'), gr = g.createRadialGradient(HOLE_R, HOLE_R, 0, HOLE_R, HOLE_R, HOLE_R);
+      gr.addColorStop(0, 'rgba(0,0,0,.9)'); gr.addColorStop(.5, 'rgba(0,0,0,.84)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, HOLE_R * 2, HOLE_R * 2); }
+    if (!holeBuf || holeBuf.width < c.w || holeBuf.height < c.h) holeBuf = LW.mk(Math.max(c.w, holeBuf ? holeBuf.width : 0, 64), Math.max(c.h, holeBuf ? holeBuf.height : 0, 96));
+    const g = holeBuf.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, c.w, c.h); g.drawImage(c.img, 0, 0);
+    g.globalCompositeOperation = 'destination-out'; g.drawImage(holeMask, Math.round(mx - HOLE_R), Math.round(my - HOLE_R)); g.globalCompositeOperation = 'source-over';
+    ctx.drawImage(holeBuf, 0, 0, c.w, c.h, x, y, c.w, c.h); }
   // f = the focus (the player): anything drawn IN FRONT of it whose image covers its body fades to see-through (eased per object).
   World.depth = (dl, f) => { const Z = World.cur, cx = LW.cam.x, cy = LW.cam.y; let fk = -1e9, fx0 = 0, fx1 = 0, fy0 = 0, fy1 = 0;
     if (f) { const px = (f.x - f.y) * 16 + Z.OX, py = (f.x + f.y) * 8 + Z.OY; fk = f.x + f.y; fx0 = px - 11; fx1 = px + 11; fy0 = py - 30; fy1 = py - 8; }
     const fade = (o, k, x, y, w, h) => { const t = f && k > fk + .2 && x < fx1 && x + w > fx0 && y < fy1 && y + h > fy0 ? .32 : 1; o._a = o._a === undefined ? t : o._a + (t - o._a) * .22; return o._a > .97 ? undefined : o._a; };
-    for (const c of Z.occ) { const x = c.x - cx, y = c.y - cy; if (x < W && y < VH && x + c.w > 0 && y + c.h > 0) dl.push({ k: c.k, img: c.img, x, y, a: fade(c, c.k, c.x, c.y, c.w, c.h) }); }
+    // occluders in front of the focus get a soft round see-through hole around its body (the cutaway pass rendered what is behind)
+    const hx = f ? (f.x - f.y) * 16 + Z.OX : 0, hy = f ? (f.x + f.y) * 8 + Z.OY - 14 : 0;
+    for (const c of Z.occ) { const x = c.x - cx, y = c.y - cy; if (!(x < W && y < VH && x + c.w > 0 && y + c.h > 0)) continue;
+      if (f && c.k > fk + .2) { const dx = Math.max(c.x - hx, 0, hx - c.x - c.w), dy = Math.max(c.y - hy, 0, hy - c.y - c.h);
+        if (dx * dx + dy * dy < HOLE_R * HOLE_R) { dl.push({ k: c.k, fn: ctx => holed(ctx, c, x, y, hx - c.x, hy - c.y) }); continue; } }
+      dl.push({ k: c.k, img: c.img, x, y }); }
     for (const p of Z.props) { if (p.hidden) continue; const x = p.px - (p.S.w >> 1) - cx, y = p.py - p.S.h + 1 - cy; if (!(x < W && y < VH && x + p.S.w > 0 && y + p.S.h > 0)) continue;
       const k = p.k;
       dl.push({ k, img: frameOf(p), x, y, prop: p, a: p.fade || p.S.h >= 40 ? fade(p, k, x + cx, y + cy, p.S.w, p.S.h) : undefined }); } };

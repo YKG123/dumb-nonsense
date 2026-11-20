@@ -253,13 +253,13 @@
   // TRANQUILITY 1F: cabin corridors with patterned navy carpet, cream panelling, brass lamps; restaurant + theatre rooms
   LW.Themes.reg('cabins', { portal: '#ffd8a0',
     ramps: Object.assign({}, HULL, { cream: ['#2a2420', '#423830', '#5e5244', '#7c6e5a', '#9a8a70', '#b8a888', '#d4c4a4'] }),
-    ambient: '#7a6c78', bg: '#050506', fogCol: '#140e10', blend: 0, frontScale: .3, smooth: {},
+    ambient: '#7a6c78', bg: '#050506', fogCol: '#140e10', blend: 0, frontScale: .3, smooth: {}, readable: { edge: .6, top: .85 },
     hgt: { wall: () => 2, void: () => 2, low: () => .42, pit: () => -.3, rock: (x, y, c) => Pat.pillar(x, y, c, .26, 2, .2) },
     top(kind, x, y, c, o) {
       switch (kind) {
         case 'floor': carpet(x, y, c, o, 'navy', 'navy', (x, y) => { const d = Math.abs(fr(x) - .5) + Math.abs(fr(y) - .5); return d < .12 ? .25 : d < .2 ? -.1 : 0; }); break;
         case 'path': carpet(x, y, c, o, 'rust', 'brass', (x, y) => fr(x * 2 + y * 2) < .2 ? .12 : 0); break;
-        case 'wall': if (c.dist <= 1) { o.m = 'cream'; o.s = .45; } else { o.m = 'dark'; o.s = .6 - .15 * c.dist; } break;
+        case 'wall': Pat.planks(x, y, o, 'deck'); o.s *= .75; break;   // wood wall tops: not the cream walls, not the navy floor, not black
         case 'low': Pat.planks(x, y, o, 'deck'); o.s += .1; break;
         case 'rock': o.m = 'brass'; o.s = .7; break;
         case 'pit': o.m = 'navy'; o.s = .2; break;

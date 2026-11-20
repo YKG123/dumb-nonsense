@@ -31,7 +31,7 @@
 //     { t:'border', side:'n'|'s'|'e'|'w'|'ne'|'se'|'sw'|'nw' (SCREEN directions), kind:'lake'|'mountain'|'chasm'|'wall', depth: 0..1, noise }
 //     { t:'wall', pts, w, gaps: n }   a drawn wall line (a gap is dug automatically if it would cut the map in two)
 //     { t:'structure', id: LW.STRUCTS id, x, y, rot: 0..3 | 'any', ruin: 0..1, skin: theme id, count, spread (0..1), tall, on: 'open'|'solid'|'any' }
-//     { t:'modules', pts | x0,y0,x1,y1, set: LW.TILESETS id, braid: 0..1 (loops), choke: 0..1 (narrow doorways), skin }
+//     { t:'modules', pts | x0,y0,x1,y1, set: LW.TILESETS id, braid: 0..1 (loops), choke: 0..1 (narrow doorways), skin, tall (exempt the maze walls from front scaling + cutaway; default off) }
 //   ]
 //   Every node / edge / feature may carry  v:['variantA',...] (only in those variants), opt: .5 (chance to exist),
 //   vary:{ variantId:{...overrides} }.
@@ -459,7 +459,7 @@
     const ox = Math.round(bx0 + ((bx1 - bx0) - cols * C) / 2), oy = Math.round(by0 + ((by1 - by0) - rows * C) / 2), mask = new Uint8Array(cols * rows);
     for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) { const cx = ox + x * C + C / 2, cy = oy + y * C + C / 2; mask[y * cols + x] = ptIn(cx, cy, tp) ? 1 : 0; }
     const R = T.assemble(TS, cols, rows, mask, rng, { braid: F.braid, choke: F.choke }); if (!R) return;
-    const skin = o.skinIdx(F.skin), so = { ruin: F.ruin || 0, skin, tall: F.tall !== undefined ? F.tall : true, rng, targets: null, NF: o.NF, NP: F.props ? new Uint8Array(N * N) : o.NP, SKN: o.SKN, HS: G.HS, LC: G.lowCol };
+    const skin = o.skinIdx(F.skin), so = { ruin: F.ruin || 0, skin, tall: !!F.tall, rng, targets: null, NF: o.NF, NP: F.props ? new Uint8Array(N * N) : o.NP, SKN: o.SKN, HS: G.HS, LC: G.lowCol };
     for (const [x, y] of R.cells) { const t = R.out[y * cols + x], x0 = ox + x * C, y0 = oy + y * C;
       for (let yy = 0; yy < C; yy++) for (let xx = 0; xx < C; xx++) if (G.inb(x0 + xx, y0 + yy)) o.MM[(y0 + yy) * N + x0 + xx] = 1;
       if (t) stamp(G, t.rows, x0, y0, so); else { G.rect(x0 + 1, y0 + 1, x0 + C - 2, y0 + C - 2, FLOOR); } }

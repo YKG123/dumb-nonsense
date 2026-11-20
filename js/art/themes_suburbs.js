@@ -97,35 +97,100 @@
   });
 
   // ======================================================================================== KITTY CRYPT
-  // Sandstone tomb under the manor: cat-headed statues, carved paws in the walls, scratch marks everywhere, violet torch glow.
+  // Sandstone tomb under the manor, gone Egyptian: hieroglyph columns on the walls (scarabs, Eyes of Horus, ankhs, seated cats),
+  // a painted frieze under the cornice, papyrus columns banded in lapis / gold / ochre, scratch marks everywhere, violet torch glow.
+  // Glyphs are 7x7 pixel bitmaps. A side face is mapped 1 world unit = 16 px both along the wall (u) and up it (z), so they land crisp.
+  const GLYPHS = [
+    ['.#...#.', '..###..', '.#####.', '#.###.#', '.#####.', '#.###.#', '..#.#..'],   // scarab
+    ['.#####.', '.......', '..###..', '.##.##.', '..###.#', '...#..#', '..#..#.'],   // Eye of Horus (wedjat)
+    ['..###..', '.#...#.', '.#...#.', '..###..', '#######', '...#...', '...#...'],   // ankh
+    ['.#.#...', '.###...', '.##....', '.###...', '..###..', '..####.', '.#####.'],   // seated cat (Bastet)
+    ['...##..', '..###..', '..##...', '..##...', '..##...', '..#....', '.##....'],   // feather (Ma'at)
+    ['.......', '#.#.#.#', '.#.#.#.', '.......', '#.#.#.#', '.#.#.#.', '.......'],   // water
+    ['..###..', '.#####.', '.#####.', '..###..', '#.....#', '.#...#.', '..###..'],   // sun disc in horns
+    ['...#...', '..###..', '...#...', '...#...', '..###..', '.#.#.#.', '#..#..#'],   // reed / papyrus
+  ];
+  const GLW = [3, 3, 2, 2, 1, 1, 1, 1];   // scarabs and eyes are the common ones
+  const pickGlyph = h => { let t = h * 12, i = 0; while (i < GLYPHS.length - 1 && (t -= GLW[i]) > 0) i++; return i; };
+  const INK = ['lapis', 'ochre', 'stone', 'lapis', 'ochre'];   // dark inks on pale plaster (gold on sand does not read)
+  const glyphPx = (gi, gx, gy) => gx >= 0 && gy >= 0 && gx < 7 && gy < 7 && GLYPHS[gi][gy][gx] === '#';
+  // papyrus column: round disc base, shaft, square abacus on top. Shared by rocks and lone wall cells ('+' pillars in the maze).
+  const COLR = .27, colH = (x, y, c, H) => { const u = x - c.ix - .5, v = y - c.iy - .5, d = u * u + v * v;
+    if (d < COLR * COLR) return Math.abs(u) < .19 && Math.abs(v) < .19 ? H + .08 : H; return d < .42 * .42 ? .16 : 0; };
+  const lone = c => c.kind === 'wall' && c.nb === 15;
+  function colSide(z, c, o) {
+    const nx = o.x - c.ix - .5, ny = o.y - c.iy - .5, H = o.hh, l = Math.hypot(nx, ny) || 1, li = (-.6 * nx + .5 * ny) / l;
+    if (z < .17) { o.m = 'sand'; o.s = .7 + .12 * li; return; }                          // base disc
+    const hx = Math.round((nx - ny) * 16), pz = Math.floor(z * 16 + .001), top = Math.round(H * 16), ang = Math.atan2(ny, nx);
+    o.m = 'sand'; o.s = .55 + .34 * li + (o.hp - .5) * .05; o.raw = 1;
+    if (fr(ang * 8 / 6.283) < .22) o.s *= .8;                                            // papyrus-bundle ribs
+    if (pz >= top - 2) { o.m = 'gold'; o.s = .45 + .35 * li; return; }                   // abacus / capital rim
+    const bandZ = top - 3 - pz;                                                           // banded collar under the capital
+    if (bandZ >= 0 && bandZ < 9) { const b = [0, 1, 2, 1, 0, 3, 1, 3, 2][bandZ]; o.m = ['lapis', 'gold', 'ochre', 'stone'][b]; o.s = (b === 3 ? .35 : .5) + .3 * li; return; }
+    const lz = pz - 3;                                                                     // lotus sepals around the foot
+    if (lz >= 0 && lz < 7) { const t = fr(ang * 6 / 6.283 + .5), w = .5 * (1 - lz / 7); if (Math.abs(t - .5) < w) { o.m = (Math.floor(ang * 6 / 6.283 + .5) & 1) ? 'lapis' : 'gold'; o.s = .4 + .3 * li; return; } }
+    // a cartouche facing the camera: gold oval frame, three glyphs stacked inside
+    if (nx + ny > 0 && Math.abs(hx) <= 4) { const cz0 = 12, cz1 = top - 13;
+      if (pz >= cz0 && pz <= cz1) { const edge = Math.abs(hx) === 4 || pz === cz0 || pz === cz1;
+        if (edge) { o.m = 'gold'; o.s = .65 + .2 * li; return; }
+        o.m = 'sand'; o.s = .75 + .1 * li; const gy = cz1 - 1 - pz, row = Math.floor(gy / 8), gi = pickGlyph(hash(c.ix * 7 + row, c.iy * 3 + 11));
+        if (glyphPx(gi, hx + 3, gy - row * 8)) { const m = INK[(row + c.ix + c.iy) % 5]; o.m = m; o.s = m === 'stone' ? .3 : .55; } } }
+  }
   LW.Themes.reg('crypt', { portal: '#4a78ff',
     ramps: {
-      sand: ['#120c08', '#20160e', '#322216', '#46301e', '#5e4228', '#7a5834', '#967040'],
-      stone: ['#100c10', '#1c161c', '#2c242a', '#3e343a', '#54484c'],
-      lapis: ['#06081a', '#0c1430', '#14204a', '#203066', '#304484'],
-      gold: ['#2a1c08', '#4a3410', '#7a5818', '#b08428', '#e0b848'],
+      sand: ['#120c08', '#20160e', '#322216', '#46301e', '#5e4228', '#7a5834', '#967040', '#b48c58'],
+      stone: ['#0e0a0e', '#1a1418', '#2a2226', '#3c3234', '#524644', '#6a5e5a'],
+      lapis: ['#06081a', '#0c1430', '#14204a', '#203066', '#304484', '#4a64b0'],
+      gold: ['#2a1c08', '#4a3410', '#7a5818', '#b08428', '#e0b848', '#f8e088'],
+      ochre: ['#200806', '#3a100a', '#5e1c10', '#882c18', '#b04424'],
       dark: ['#050404', '#0a0806', '#120e0a'],
     },
-    ambient: '#5e4e64', bg: '#050404', fogCol: '#14080e', blend: .4, frontScale: .35,
-    hgt: { wall: (x, y, c) => Pat.mound(x, y, c, 1.7, .2), low: () => .45, pit: () => -.6, rock: (x, y, c) => Pat.pillar(x, y, c, .3, 1.7, .25) },
+    ambient: '#5e4e64', bg: '#050404', fogCol: '#14080e', blend: .4, frontScale: .35, smooth: {}, readable: { edge: .62, top: .9 },
+    hgt: { wall: (x, y, c) => lone(c) ? colH(x, y, c, 1.9) : 2.1, low: () => .45, pit: () => -.6, rock: (x, y, c) => colH(x, y, c, 1.75) },
     top(kind, x, y, c, o) {
       switch (kind) {
-        case 'floor': Pat.flag(x, y, o, 'sand'); o.s *= .85; Pat.cracks(x, y, o, .5); if (vn(x * 5, y * 5) > .8) { o.m = 'stone'; o.s = .4; } break;
+        case 'floor': Pat.flag(x, y, o, 'sand'); o.s *= .8; Pat.cracks(x, y, o, .5); if (vn(x * 5, y * 5) > .8) { o.m = 'stone'; o.s = .45; } break;
         case 'path': Pat.tiles(x, y, o, 'lapis', 'gold', .5); break;
-        case 'wall': o.m = 'sand'; o.s = Pat.slope(x, y) * .45; break;
-        case 'low': o.m = 'sand'; o.s = .7; break;   // sarcophagi
-        case 'rock': o.m = 'gold'; o.s = .6; break;
+        case 'wall': if (lone(c)) { o.m = o.z > 1 ? 'gold' : 'sand'; o.s = o.z > 1 ? .7 : .6; break; }
+          // wall tops (and the cut-away stubs): cool grey masonry, never sand (would read as floor) and never black (would read as a
+          // hole); a gold cornice along every edge that faces walkable ground
+          { Pat.tiles(x, y, o, 'stone', null, .5); o.s = o.s * .95 + .05; const fx = x - c.ix, fy = y - c.iy, n = c.nb;
+            if ((fx < .09 && n & 1) || (fy < .09 && n & 2) || (fx > .91 && n & 4) || (fy > .91 && n & 8)) { o.m = 'gold'; o.s = .55; } } break;
+        case 'low': { o.m = 'gold'; o.s = .55; const fx = x - c.ix, fy = y - c.iy;                 // sarcophagus lids: striped like a nemes headdress
+          if (fx > .12 && fx < .88 && fy > .12 && fy < .88) { o.m = fr((x + y) * 4) < .5 ? 'lapis' : 'gold'; o.s = .5; } break; }
+        case 'rock': o.m = o.z > 1 ? 'gold' : 'sand'; o.s = o.z > 1 ? .7 : .6; break;
         case 'pit': o.m = 'dark'; o.s = .4; break;
         default: o.m = 'dark'; o.s = .3;
       }
     },
     side(kind, u, z, c, o) {
       if (kind === 'pit') { Pat.brick(u, z + 2, o, 'stone'); o.s *= .6; return; }
-      if (kind === 'low') { o.m = 'sand'; o.s = .55; if (Math.abs(z - .25) < .06) { o.m = 'gold'; o.s = .6; } return; }
-      if (kind === 'rock') { o.m = 'sand'; o.s = .45 + .3 * -(o.x - c.ix - .5) * 2; if (z > o.hh - .3) { o.m = 'gold'; o.s = .6; } o.raw = 1; return; }
-      Pat.brick(u * .7, z * .7, o, 'sand');
-      if (vn(u * 4, z * 2) > .72 && fr(u * 8) < .3) o.s *= .55;                            // claw scratches
-      if (o.f === 1 && o.hh > 1.2 && Math.abs(fr(u / 3) - .5) < .14 && Math.abs(z - .9) < .2) { o.m = 'lapis'; o.s = .5; }   // painted cat heads
+      if (kind === 'low') { o.m = 'sand'; o.s = .6; const pz = Math.floor(z * 16 + .001); if (pz === 4 || pz === 5) { o.m = 'gold'; o.s = .6; }
+        else if (pz >= 1 && pz <= 2 && (Math.floor(u * 16) & 3) === 0) { o.m = 'lapis'; o.s = .55; } return; }
+      if (kind === 'rock' || lone(c)) { colSide(z, c, o); return; }
+      // --- sandstone wall: ashlar courses, a dark plinth, a painted frieze + gold band under the cornice, a hieroglyph panel between
+      const pu = Math.floor((o.f === 2 ? -u : u) * 16), pz = Math.floor(z * 16 + .001), top = Math.round(o.hh * 16), course = Math.floor(pz / 6);
+      const bid = Math.floor((pu + (course & 1) * 8) / 16);
+      o.m = 'sand'; o.s = .56 + .14 * hash(bid, course + 17) + (o.hp - .5) * .06;
+      if (pz % 6 === 0 || (pu + (course & 1) * 8) % 16 === 0) o.s *= .6;                               // mortar joints
+      if (pz < 2) { o.m = 'stone'; o.s = .45; return; }
+      if (pz >= top - 1) { o.m = 'sand'; o.s = .82; return; }                                             // cornice lip
+      if (pz >= top - 5) { const k = ((pu % 4) + 4) % 4; if (k === 3) { o.m = 'dark'; o.s = .6; } else { o.m = ['lapis', 'gold', 'ochre'][(((pu >> 2) % 3) + 3) % 3]; o.s = .55; } return; }   // khekher frieze
+      if (pz === top - 6) { o.m = 'gold'; o.s = .7; return; }
+      if (pz === top - 7) { o.m = 'stone'; o.s = .4; return; }
+      // hieroglyph panel (tall walls only): plaster ground, columns of glyphs 9 px apart with incised rules between them
+      const p0 = 8, p1 = top - 9;
+      if (o.hh > 1.5 && pz >= p0 && pz <= p1) {
+        if (pz === p0) { o.m = 'gold'; o.s = .5; return; }
+        o.m = 'sand'; o.s = .8;
+        const col = Math.floor(pu / 9), cx = pu - col * 9;
+        if (cx === 0) { o.s = .42; return; }
+        const gy = p1 - pz, row = Math.floor(gy / 9), gi = pickGlyph(hash(col * 5 + 3, row * 11 + (o.f === 2 ? 7 : 0)));
+        if (glyphPx(gi, cx - 1, gy - row * 9)) { const m = INK[((col % 5) + 5 + row) % 5]; o.m = m; o.s = m === 'stone' ? .3 : .55; }
+        if (vn(u * 4, z * 2) > .78 && fr(u * 8) < .3) o.s *= .6;                                         // claw scratches across the text
+        return;
+      }
+      if (vn(u * 4, z * 2) > .72 && fr(u * 8) < .3) o.s *= .55;                                          // claw scratches
     },
     props: [
       { spr: 'prop_catstatue', on: 'floor', near: 'wall', density: .02, r: .4 },
