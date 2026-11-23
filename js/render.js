@@ -22,6 +22,26 @@
   function drawNpc(n, c) { const S = LW.SPR[n.spr]; if (!S) return; const [sx, sy] = Wd.w2s(n.x, n.y), p = G().p, right = p.x - p.y > n.x - n.y, fi = S.f.length > 1 ? Math.floor(G().t * 1.5 + n.ph) % S.f.length : 0;
     c.drawImage((right ? S.ff : S.f)[fi], Math.round(sx) - (S.w >> 1), Math.round(sy) - S.h + (S.oy || 0)); }
 
+  // ELEVATION: terrain standing higher IN FRONT of a sprite (a terrace edge, a cliff) hides the part of it that is behind. The
+  // sprite is drawn into a scratch layer, the ledge masks (js/elev.js) are cut out of it, the rest goes on screen. The player
+  // also shows a faint ghost through the rock, so she is never lost behind a cliff.
+  let mcv = null; const MB = [];
+  function drawItem(d, c) { if (d.fn) d.fn(c); else if (d.a !== undefined) { c.globalAlpha = d.a; c.drawImage(d.img, d.x, d.y); c.globalAlpha = 1; } else c.drawImage(d.img, d.x, d.y); }
+  function drawSorted(dl) { const Z = Wd.cur, cam = LW.cam, led = Z.ledges && Z.ledges.length;
+    for (const d of dl) {
+      if (led && d.wx !== undefined) { const eg = Z.gz(d.wx, d.wy); let x0, y0, x1, y1;
+        if (d.img) { x0 = d.x + cam.x; y0 = d.y + cam.y; x1 = x0 + d.img.width; y1 = y0 + d.img.height; }
+        else { const sx = (d.wx - d.wy) * 16 + Z.OX, sy = (d.wx + d.wy) * 8 + Z.OY - eg * 16; x0 = sx - 44; x1 = sx + 44; y0 = sy - 104; y1 = sy + 10; }
+        const ms = LW.Elev.masks(Z, d.wx, d.wy, eg, x0, y0, x1, y1, MB);
+        if (ms.length) { const rx = Math.max(0, Math.floor(x0 - cam.x)), ry = Math.max(0, Math.floor(y0 - cam.y)), rw = Math.min(W, Math.ceil(x1 - cam.x)) - rx, rh = Math.min(VH, Math.ceil(y1 - cam.y)) - ry;
+          if (rw <= 0 || rh <= 0) continue;
+          if (!mcv) mcv = LW.mk(W, VH); const g = mcv.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(rx, ry, rw, rh);
+          g.save(); g.beginPath(); g.rect(rx, ry, rw, rh); g.clip(); drawItem(d, g); g.restore();
+          if (d.ghost) { ctx.globalAlpha = .42; ctx.drawImage(mcv, rx, ry, rw, rh, rx, ry, rw, rh); ctx.globalAlpha = 1; }
+          g.globalCompositeOperation = 'destination-out'; for (const m of ms) g.drawImage(m.img, m.x - cam.x, m.y - cam.y); g.globalCompositeOperation = 'source-over';
+          ctx.drawImage(mcv, rx, ry, rw, rh, rx, ry, rw, rh); if (d.ent) d.ent._gl = null; continue; } }
+      drawItem(d, ctx); } }
+
   R.world = () => {
     const g = G(), p = g.p, sh = g.shake > 0 ? g.shake * 6 : 0;
     Wd.focus(p.x, p.y, Math.round(LW.rnd(sh, -sh)), Math.round(LW.rnd(sh, -sh)));
@@ -32,10 +52,10 @@
     for (const n of g.npcs) { const [sx, sy] = Wd.w2s(n.x, n.y); LW.ell(ctx, sx, sy, 6, 3, 'rgba(4,6,14,.4)'); }
     // interact ring under the target
     const dl = []; Wd.depth(dl, g.mode === 'dead' ? null : p); C.depth(dl);
-    if (g.mode !== 'dead') dl.push({ k: p.x + p.y, fn: drawPlayer });
-    for (const n of g.npcs) dl.push({ k: n.x + n.y, fn: c => drawNpc(n, c) });
+    if (g.mode !== 'dead') dl.push({ k: p.x + p.y, fn: drawPlayer, wx: p.x, wy: p.y, ghost: true });
+    for (const n of g.npcs) dl.push({ k: n.x + n.y, fn: c => drawNpc(n, c), wx: n.x, wy: n.y });
     dl.sort((a, b) => a.k - b.k);
-    for (const d of dl) { if (d.fn) d.fn(ctx); else if (d.a !== undefined) { ctx.globalAlpha = d.a; ctx.drawImage(d.img, d.x, d.y); ctx.globalAlpha = 1; } else ctx.drawImage(d.img, d.x, d.y); }
+    drawSorted(dl);
     // lighting
     LW.Light.begin(Wd.cur.theme.ambient); Wd.lights(); C.lights();
     LW.Light.add(p.x, p.y, 1.2, 96, '#ffbe6e', .95); LW.Light.add(p.x, p.y, 1.2, 40, '#fff0d0', .5);

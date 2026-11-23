@@ -367,6 +367,7 @@
   const e = (a, b, kind, w, pts, o) => Object.assign({ a, b, kind, w }, pts ? { pts } : {}, o || {});
   const chain = (ids, kind, w, o) => ids.slice(1).map((b, i) => e(ids[i], b, kind, w, null, o));
   const TF = { rot: '90', mirror: true, squash: [.88, 1.14], jitter: 1.5 };
+  const L0 = { level: 0 }, L1 = { level: 1 }, L2 = { level: 2 }, L3 = { level: 3 }, RMP = { ramp: 'ramp', rampLen: 3 };   // elevation (js/elev.js)
   const add = def => { M[def.id] = Object.assign({ transform: TF }, def); };
 
   // =================================================================== ACT 1 — THE BASIN
@@ -453,7 +454,8 @@
       e('c', 'd1', 'path', [3.6, 4.4]), e('c', 'd2', 'path', [3.6, 4.4]), e('d1', 'f', 'path', [3.6, 4.4]), e('d2', 'f', 'path', [3.6, 4.4]), e('f', 'b', 'path', [4, 5])],
     features: [{ t: 'river', w: [2.2, 3], bridges: 1, pts: [[.6, -.05], [.62, .4], [.4, .6], [.3, 1.05]], v: ['stream'] },
       { t: 'area', fill: 'rocks', density: .07, c: [.5, .5], rx: .45, ry: .45, v: ['thicket'] },
-      { t: 'structure', id: 'cabin_ruin', x: .55, y: .4, spread: .05 }, { t: 'structure', id: 'standing_stones', x: .75, y: .62, spread: .06, opt: .5 }] });
+      { t: 'structure', id: 'cabin_ruin', x: .55, y: .4, spread: .05 }, { t: 'structure', id: 'standing_stones', x: .75, y: .62, spread: .06, opt: .5 },
+      { t: 'height', level: 1, c: [.66, .33], rx: .2, ry: .15, noise: 1.2 }, { t: 'height', level: 2, c: [.79, .28], rx: .08, ry: .07, noise: .6 }] });   // a wooded hill
 
   // Graveyard: an old walled cemetery - fenced plots, mausoleums and a ruined chapel; the paths criss-cross between them
   add({ id: 'graveyard_plots', sizeScale: 1, thick: 1, name: 'Graveyard plots', theme: 'graveyard', type: 'open',
@@ -466,6 +468,7 @@
     features: [{ t: 'area', fill: 'floor', noise: 2.5, pts: [[.03, .03], [.97, .03], [.97, .97], [.03, .97]] },
       { t: 'wall', pts: [[.02, .02], [.98, .02], [.98, .98], [.02, .98], [.02, .04]], w: 1.4, gaps: 0, v: ['walled'] },
       { t: 'border', side: 'n', kind: 'mountain', depth: .16, v: ['hill'] },
+      { t: 'height', level: 1, pts: [[-.2, -.2], [1.1, -.2], [-.2, 1.1]], noise: 1.5, v: ['hill'] }, { t: 'height', level: 2, pts: [[-.2, -.2], [.62, -.2], [-.2, .62]], noise: 1.2, v: ['hill'] },
       { t: 'structure', id: 'grave_plot', x: .4, y: .4, count: 5, spread: .4 }, { t: 'structure', id: 'mausoleum', x: .6, y: .6, count: 3, spread: .35 },
       { t: 'structure', id: 'chapel_ruin', x: .55, y: .45, spread: .08 }, { t: 'structure', id: 'obelisk', x: .5, y: .5, count: 3, spread: .4 }] });
 
@@ -475,14 +478,16 @@
     transform: { rot: '90', mirror: true, squash: [.92, 1.08], jitter: 1 },
     variants: [{ id: 'zigzag', name: 'Switchback', w: 2 }, { id: 'gates', name: 'Gates', w: 1 }],
     scatter: { clumps: 0, rocks: .01, pits: 2, lows: 6 },
-    nodes: [n('e', .1, .08, 4, 'clearing', 'entry'), n('a', .5, .12, [5, 6], 'ruin'), n('g1', .85, .25, 3, 'none'), n('b2', .5, .38, [5, 6], 'court', 'chest'), n('g2', .14, .5, 3, 'none'),
-      n('c', .5, .64, [5, 6], 'ruin'), n('g3', .86, .75, 3, 'none'), n('b', .5, .9, 7.5, 'court', 'boss')],
+    nodes: [n('e', .1, .08, 4, 'clearing', 'entry'), n('a', .5, .12, [5, 6], 'ruin'), n('g1', .85, .25, 3, 'none', '', { level: 0 }), n('b2', .5, .38, [5, 6], 'court', 'chest'), n('g2', .14, .5, 3, 'none', '', { level: 1 }),
+      n('c', .5, .64, [5, 6], 'ruin'), n('g3', .86, .75, 3, 'none', '', { level: 2 }), n('b', .5, .9, 7.5, 'court', 'boss')],
     edges: [e('e', 'a', 'path', 4), e('a', 'g1', 'path', 4), e('g1', 'b2', 'path', 4), e('b2', 'g2', 'path', 4), e('g2', 'c', 'path', 4), e('c', 'g3', 'path', 4), e('g3', 'b', 'path', 4)],
     features: [{ t: 'area', fill: 'floor', noise: 2, pts: [[.03, .02], [.97, .02], [.97, .98], [.03, .98]] },
       { t: 'wall', pts: [[-.05, .25], [.74, .25]], w: 2.2, v: ['zigzag'] }, { t: 'wall', pts: [[.26, .5], [1.05, .5]], w: 2.2, v: ['zigzag'] }, { t: 'wall', pts: [[-.05, .75], [.74, .75]], w: 2.2, v: ['zigzag'] },
       { t: 'wall', pts: [[-.05, .25], [1.05, .25]], w: 2.2, gaps: 2, v: ['gates'] }, { t: 'wall', pts: [[-.05, .5], [1.05, .5]], w: 2.2, gaps: 2, v: ['gates'] }, { t: 'wall', pts: [[-.05, .75], [1.05, .75]], w: 2.2, gaps: 2, v: ['gates'] },
       { t: 'structure', id: 'round_tower', x: .3, y: .25, count: 2, spread: .25, rot: 0 }, { t: 'structure', id: 'guardhouse', x: .3, y: .62, count: 2, spread: .2 },
-      { t: 'structure', id: 'barricade', x: .5, y: .4, count: 3, spread: .35 }] });
+      { t: 'structure', id: 'barricade', x: .5, y: .4, count: 3, spread: .35 },
+      { t: 'height', level: 1, pts: [[-.2, .25], [1.2, .25], [1.2, 1.2], [-.2, 1.2]], noise: 0 }, { t: 'height', level: 2, pts: [[-.2, .5], [1.2, .5], [1.2, 1.2], [-.2, 1.2]], noise: 0 },
+      { t: 'height', level: 3, pts: [[-.2, .75], [1.2, .75], [1.2, 1.2], [-.2, 1.2]], noise: 0 }] });   // the hill: every bailey a level above the last
 
   // The Sanguine Halls: a grand gallery of pillared naves strung on wide halls, with braided palace wings on both sides
   add({ id: 'sanguine_halls', sizeScale: 1.24, thick: 1.2, beads: { every: 15, r: [4, 5.5], shape: ['court', 'cross', 'vault'] }, name: 'Sanguine Halls', theme: 'halls', type: 'rooms', frontScale: .85,
@@ -681,8 +686,8 @@
   // past ice-fishing huts and cairns, with a high trail and a low trail around the middle rise
   add({ id: 'pine_pass', sizeScale: 1.24, thick: 1.3, beads: { every: 11, r: [4, 5.5], shape: ['grove', 'clearing', 'ruin'] }, name: 'Snowy pass', theme: 'frostpine', type: 'path', transform: { rot: 'none', mirror: true, squash: [.9, 1.1], jitter: 1.5 },
     variants: [{ id: 'pass', name: 'Pass', w: 2 }, { id: 'gorge', name: 'Gorge (chasm south)', w: 1 }],
-    nodes: [n('e', .1, .88, 4.5, 'clearing', 'entry'), n('a', .28, .66, [5, 6], 'grove'), n('hi', .36, .4, [4.5, 5.5], 'clearing', 'chest'), n('lo', .55, .62, [4.5, 5.5], 'pond'),
-      n('c', .6, .38, [5, 6], 'ruin'), n('d', .76, .3, [4.5, 5.5], 'grove'), n('b', .88, .12, 7.5, 'clearing', 'boss')],
+    nodes: [n('e', .1, .88, 4.5, 'clearing', 'entry', L0), n('a', .28, .66, [5, 6], 'grove', '', L0), n('hi', .36, .4, [4.5, 5.5], 'clearing', 'chest', L2), n('lo', .55, .62, [4.5, 5.5], 'pond', '', L0),
+      n('c', .6, .38, [5, 6], 'ruin', '', L1), n('d', .76, .3, [4.5, 5.5], 'grove', '', L1), n('b', .88, .12, 7.5, 'clearing', 'boss', L2)],   // the pass climbs away from the lake; the high road is above the low
     edges: [e('e', 'a', 'path', [4, 5]), e('a', 'hi', 'path', [3.6, 4.4]), e('a', 'lo', 'path', [3.6, 4.4]), e('hi', 'c', 'path', [3.6, 4.4]), e('lo', 'c', 'path', [3.6, 4.4]),
       e('c', 'd', 'path', [4, 5]), e('d', 'b', 'path', [4, 5])],
     features: [{ t: 'area', fill: 'floor', noise: 3, pts: [[.02, .76], [.24, .98], [.98, .24], [.76, .02]], opt: .5 },
@@ -707,8 +712,8 @@
   add({ id: 'monastery', sizeScale: 1.24, thick: 1.3, beads: { every: 15, r: [4.5, 5.5], shape: ['court', 'cells', 'shrine'] }, name: 'Red Dawn monastery', theme: 'monastery', type: 'rooms', frontScale: .8,
     variants: [{ id: 'cloister', name: 'Cloister', w: 2 }, { id: 'cells', name: 'Cell wings', w: 1 }],
     scatter: { rocks: 0, pits: 0, lows: 2 },
-    nodes: [n('e', .07, .1, 4, 'court', 'entry'), n('cl', .32, .22, [6.5, 7.5], 'garden'), n('ch', .7, .2, [6, 7], 'pews', 'chest'), n('cb', .3, .6, [6, 7], 'cells'),
-      n('ct', .62, .55, [6, 7], 'shrine'), n('b', .88, .88, 7.5, 'pews', 'boss'), n('c2', .2, .9, 2, 'none', 'chest', { v: ['cells'] })],
+    nodes: [n('e', .07, .1, 4, 'court', 'entry', L0), n('cl', .32, .22, [6.5, 7.5], 'garden', '', L1), n('ch', .7, .2, [6, 7], 'pews', 'chest', L2), n('cb', .3, .6, [6, 7], 'cells', '', L1),
+      n('ct', .62, .55, [6, 7], 'shrine', '', L2), n('b', .88, .88, 7.5, 'pews', 'boss', L3), n('c2', .2, .9, 2, 'none', 'chest', { v: ['cells'] })],
     edges: [e('e', 'cl', 'hall', 3.5), e('cl', 'ch', 'hall', 3.5), e('cl', 'cb', 'hall', 3.5), e('ch', 'ct', 'hall', 3.5), e('cb', 'ct', 'hall', 3.5), e('ct', 'b', 'hall', 4)],
     features: [{ t: 'structure', id: 'bell_tower', x: .5, y: .38, spread: .05 }, { t: 'structure', id: 'cell_block', x: .7, y: .78, spread: .08, v: ['cloister'] },
       { t: 'modules', pts: [[.04, .7], [.45, .7], [.45, .97], [.04, .97]], set: 'cellblock', braid: .8, choke: .2, v: ['cells'] }] });
@@ -729,9 +734,9 @@
   add({ id: 'callander_mine', sizeScale: 1.24, thick: 1.3, beads: { every: 11, r: [4.5, 6], shape: ['cavern', 'machines', 'crater'] }, name: 'Callander Mine', theme: 'mine', type: 'cave',
     variants: [{ id: 'drifts', name: 'Drifts', w: 2 }, { id: 'quarry', name: 'Open quarry', w: 1 }],
     scatter: { rocks: .02, pits: 2, lows: 1, clumps: 1 },
-    nodes: [n('e', .08, .1, 4, 'cavern', 'entry'), n('a', .3, .2, [6, 7], 'machines'), n('s1', .52, .1, [5, 6.5], 'cavern', 'chest'), n('m', .5, .45, [7, 8], 'crater'),
-      n('s2', .22, .46, [5, 6.5], 'cavern'), n('c', .78, .42, [6, 7], 'cavern'), n('d', .45, .78, [6, 7], 'cavern', 'chest'), n('b', .88, .88, 8.5, 'cavern', 'boss')],
-    edges: [e('e', 'a', 'road', 4.5), e('a', 'm', 'road', 4.5), e('m', 'c', 'road', 4.5), e('c', 'b', 'road', 4.5), e('a', 's1', 'tunnel', 3.4), e('a', 's2', 'tunnel', 3.6), e('s2', 'm', 'tunnel', 3.6),
+    nodes: [n('e', .08, .1, 4, 'cavern', 'entry', L3), n('a', .3, .2, [6, 7], 'machines', '', L3), n('s1', .52, .1, [5, 6.5], 'cavern', 'chest', L3), n('m', .5, .45, [7, 8], 'crater', '', L1),
+      n('s2', .22, .46, [5, 6.5], 'cavern', '', L2), n('c', .78, .42, [6, 7], 'cavern', '', L1), n('d', .45, .78, [6, 7], 'cavern', 'chest', L0), n('b', .88, .88, 8.5, 'cavern', 'boss', L0)],   // down into the pit
+    edges: [e('e', 'a', 'road', 4.5), e('a', 'm', 'road', 4.5, null, RMP), e('m', 'c', 'road', 4.5), e('c', 'b', 'road', 4.5, null, RMP), e('a', 's1', 'tunnel', 3.4), e('a', 's2', 'tunnel', 3.6), e('s2', 'm', 'tunnel', 3.6),
       e('m', 'd', 'tunnel', 3.4), e('d', 'b', 'tunnel', 3.4, null, { v: ['quarry'] })],
     features: [{ t: 'area', fill: 'floor', noise: 3, c: [.5, .45], rx: .18, ry: .16, v: ['quarry'] },
       { t: 'structure', id: 'headframe', x: .3, y: .3, spread: .06 }, { t: 'structure', id: 'ore_carts', x: .5, y: .5, count: 2, spread: .3 }] });
@@ -740,8 +745,8 @@
   add({ id: 'fungal_grotto', sizeScale: 1.24, thick: 1.3, beads: { every: 11, r: [4.5, 6], shape: ['spires', 'cavern'] }, name: 'Fungal grotto', theme: 'fungal', type: 'cave',
     variants: [{ id: 'caverns', name: 'Caverns', w: 2 }, { id: 'pools', name: 'Spore pools', w: 1 }],
     scatter: { rocks: .03, pits: 2, lows: 0, clumps: 2 },
-    nodes: [n('e', .08, .1, 4, 'cavern', 'entry'), n('a', .28, .26, [8, 9.5], 'spires'), n('b1', .52, .14, [7, 8], 'cavern', 'chest'), n('m', .5, .5, [9.5, 11], 'spires'),
-      n('b2', .4, .36, [5.5, 7], 'cavern'), n('c', .25, .66, [6, 7.5], 'cavern', 'chest'), n('d', .74, .66, [7, 8], 'spires'), n('b', .9, .9, 10, 'cavern', 'boss')],
+    nodes: [n('e', .08, .1, 4, 'cavern', 'entry'), n('a', .28, .26, [8, 9.5], 'spires'), n('b1', .52, .14, [7, 8], 'cavern', 'chest', L1), n('m', .5, .5, [9.5, 11], 'spires'),
+      n('b2', .4, .36, [5.5, 7], 'cavern', '', L1), n('c', .25, .66, [6, 7.5], 'cavern', 'chest', L2), n('d', .74, .66, [7, 8], 'spires'), n('b', .9, .9, 10, 'cavern', 'boss')],
     edges: [e('e', 'a', 'tunnel', [3.6, 4.4]), e('a', 'm', 'tunnel', [3.8, 4.6]), e('a', 'b2', 'tunnel', 3.4), e('b2', 'm', 'tunnel', 3.4), e('a', 'b1', 'tunnel', 3.4),
       e('m', 'c', 'tunnel', 3.4), e('m', 'd', 'tunnel', [3.8, 4.6]), e('d', 'b', 'tunnel', [3.8, 4.6])],
     features: [{ t: 'lake', c: [.45, .38], rx: .07, ry: .06, v: ['pools'] }, { t: 'lake', c: [.55, .72], rx: .06, ry: .06, v: ['pools'] },
@@ -763,11 +768,12 @@
   add({ id: 'drowned_halls', sizeScale: 1.24, thick: 1.3, beads: { every: 15, r: [4.5, 5.5], shape: ['pool', 'vault', 'court'] }, name: 'Drowned halls', theme: 'drowned', type: 'rooms', frontScale: .85,
     variants: [{ id: 'baths', name: 'Baths', w: 2 }, { id: 'flood', name: 'Flood', w: 1 }],
     scatter: { rocks: 0, pits: 1, lows: 1 },
-    nodes: [n('e', .07, .1, 4, 'hall', 'entry'), n('v1', .32, .18, [5.5, 6.5], 'vault'), n('p', .62, .2, [6, 7], 'pool'), n('j', .4, .48, 3, 'none'), n('v2', .72, .55, [5.5, 6.5], 'vault', 'chest'),
-      n('b', .88, .88, 7.5, 'pool', 'boss'), n('c', .14, .86, 2, 'none', 'chest')],
+    nodes: [n('e', .07, .1, 4, 'hall', 'entry', L2), n('v1', .32, .18, [5.5, 6.5], 'vault', '', L2), n('p', .62, .2, [6, 7], 'pool', '', L1), n('j', .4, .48, 3, 'none', '', L1), n('v2', .72, .55, [5.5, 6.5], 'vault', 'chest', L1),
+      n('b', .88, .88, 7.5, 'pool', 'boss', L0), n('c', .14, .86, 2, 'none', 'chest')],
     edges: [e('e', 'v1', 'hall', 3.5), e('v1', 'p', 'hall', 3.5), e('v1', 'j', 'hall', 3.5), e('p', 'v2', 'hall', 3.5), e('j', 'v2', 'hall', 3.5), e('v2', 'b', 'hall', 4)],
     features: [{ t: 'modules', pts: [[.04, .55], [.55, .62], [.6, .97], [.04, .97]], set: 'baths', braid: .75, choke: .1 },
       { t: 'river', w: [2.4, 3], bridges: 1, pts: [[.5, -.05], [.5, .4], [.9, .7], [1.05, .72]], v: ['flood'] },
+      { t: 'height', level: 2, pts: [[-.2, -.2], [.56, -.2], [.5, .3], [-.2, .4]], noise: .5 }, { t: 'height', level: 1, pts: [[.56, -.2], [1.2, -.2], [1.2, .62], [.5, .62], [.5, .3]], noise: .5 },
       { t: 'structure', id: 'sunken_chapel', x: .4, y: .78, spread: .06 }] });
 
   // Lava Cave: magma rivers cut the cave into shelves; stone bridges where the way crosses, a magma lake at the edge
@@ -778,7 +784,9 @@
       n('c', .25, .75, [5, 6], 'cavern', 'chest'), n('d', .8, .55, [5, 6], 'cavern'), n('b', .88, .88, 8, 'cavern', 'boss')],
     edges: [e('e', 'a', 'tunnel', 4.2), e('a', 'b1', 'tunnel', 3.8), e('a', 'm', 'tunnel', 4.2), e('b1', 'd', 'tunnel', 3.8), e('m', 'd', 'tunnel', 4.2), e('m', 'c', 'tunnel', 3.6), e('d', 'b', 'tunnel', 4.2), e('c', 'b', 'tunnel', 3.6, [[.55, .9]])],
     features: [{ t: 'river', w: [2.6, 3.4], bridges: 1, pts: [[.45, -.05], [.4, .4], [.15, .55], [-.05, .6]], v: ['rivers'] }, { t: 'river', w: [2.6, 3.4], bridges: 1, pts: [[1.05, .35], [.7, .38], [.68, .7], [.6, 1.05]], v: ['rivers'] },
-      { t: 'border', side: 'e', kind: 'lake', depth: .2, noise: .06, v: ['lake'] }, { t: 'lake', c: [.4, .62], rx: .1, ry: .08, v: ['lake'] }] });
+      { t: 'border', side: 'e', kind: 'lake', depth: .2, noise: .06, v: ['lake'] }, { t: 'lake', c: [.4, .62], rx: .1, ry: .08, v: ['lake'] },
+      { t: 'height', level: 2, pts: [[-.2, -.2], [.45, -.2], [.4, .4], [.15, .55], [-.2, .6]], noise: .6 }, { t: 'height', level: 0, pts: [[1.2, .35], [.7, .38], [.68, .7], [.6, 1.2], [1.2, 1.2]], noise: .6 }],
+    level: 1 });   // three shelves: upper (entry), middle, lower (boss)
 
   // =================================================================== ACT 8 — PANDEMONIUM
   // The Flesh Pits: organic chambers riddled with pits, veins of tunnel between them; the Amalgam's heart chamber
@@ -807,8 +815,8 @@
     transform: { rot: '90', mirror: true, squash: [.9, 1.12], jitter: 2 },
     variants: [{ id: 'mandala', name: 'Mandala', w: 2 }, { id: 'drift', name: 'Drift', w: 1 }],
     scatter: { clumps: 1, rocks: .02, pits: 0, lows: 3 },
-    nodes: [n('e', .08, .1, [6, 7], 'island', 'entry'), n('g1', .3, .22, [9.5, 11], 'garden'), n('g2', .6, .14, [8, 9.5], 'island', 'chest'), n('g3', .22, .55, [8, 9.5], 'island'),
-      n('mid', .52, .5, [11, 12], 'garden'), n('g4', .8, .45, [8, 9.5], 'garden'), n('g5', .45, .84, [8, 9.5], 'island', 'chest'), n('b', .86, .86, 11.5, 'garden', 'boss')],
+    nodes: [n('e', .08, .1, [6, 7], 'island', 'entry', L0), n('g1', .3, .22, [9.5, 11], 'garden', '', L1), n('g2', .6, .14, [8, 9.5], 'island', 'chest', L2), n('g3', .22, .55, [8, 9.5], 'island', '', L1),
+      n('mid', .52, .5, [11, 12], 'garden', '', L2), n('g4', .8, .45, [8, 9.5], 'garden', '', L1), n('g5', .45, .84, [8, 9.5], 'island', 'chest', L0), n('b', .86, .86, 11.5, 'garden', 'boss', L2)],   // terraced islands
     edges: [e('e', 'g1', 'path', 3.6), e('g1', 'g2', 'path', 3.4), e('g1', 'g3', 'path', 3.4), e('g3', 'mid', 'path', 3.4), e('g2', 'mid', 'path', 3.4, null, { v: ['drift'] }), e('mid', 'g4', 'path', 3.6),
       e('g4', 'b', 'path', 3.6), e('g3', 'g5', 'path', 3.2, null, { v: ['drift'] }), e('mid', 'g5', 'path', 3.2)],
     features: [{ t: 'structure', id: 'hedge_square', x: .52, y: .5, spread: .02 }, { t: 'structure', id: 'fountain', x: .3, y: .22, spread: .02 }, { t: 'structure', id: 'gazebo', x: .8, y: .45, spread: .02 }] });

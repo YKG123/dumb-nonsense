@@ -160,6 +160,74 @@
       { t: 'lake', c: [.5, .5], rx: .26, ry: .22, noise: 2 },
       { t: 'lake', c: [.5, .5], rx: .28, ry: .24, island: .35, noise: 2, v: ['island'] }] };
 
+  // ELEVATION demo (js/elev.js): lowlands at the entry (south), a terrace across the middle, a plateau with the boss up north.
+  // Corridors between rooms on different levels get stairs on their own (m -> w is a smooth ramp); a river spills down both
+  // cliffs as waterfalls; a long drawn ramp climbs the east side. North stays north (rot none) so the cliffs face the camera.
+  M.terrace_test = { id: 'terrace_test', name: 'Terraced falls (elevation demo)', theme: 'basin', type: 'open', size: [62, 70],
+    transform: { rot: 'none', mirror: true, squash: [.92, 1.08] },
+    nodes: [{ id: 'e', x: .86, y: .86, r: 4.5, shape: 'clearing', role: 'entry' }, { id: 'a', x: .64, y: .74, r: 5, shape: 'clearing' },
+      { id: 'm', x: .44, y: .44, r: 5.5, shape: 'clearing', level: 1, role: 'chest' }, { id: 'w', x: .16, y: .7, r: 4.5, shape: 'clearing', level: 0 },
+      { id: 'b', x: .17, y: .17, r: 7, shape: 'clearing', level: 2, role: 'boss' }],
+    edges: [{ a: 'e', b: 'a', kind: 'path', w: 4 }, { a: 'a', b: 'm', kind: 'path', w: 4.5 }, { a: 'm', b: 'w', kind: 'path', w: 4, ramp: 'ramp', rampLen: 3 },
+      { a: 'm', b: 'b', kind: 'path', w: 4.5 }, { a: 'w', b: 'b', kind: 'path', w: 3.5, rampAt: .6 }],
+    features: [
+      { t: 'area', fill: 'floor', noise: 2.5, c: [.5, .5], rx: .47, ry: .47 },
+      { t: 'height', level: 1, pts: [[-.1, -.1], [.78, -.1], [.64, .52], [.52, .64], [-.1, .78]] },
+      { t: 'height', level: 2, pts: [[-.1, -.1], [.4, -.1], [.33, .33], [-.1, .4]] },
+      { t: 'river', w: 3, bridges: 0, pts: [[.3, -.05], [.36, .28], [.6, .5], [.7, .66], [.62, 1.05]] },
+      { t: 'ramp', pts: [[.78, .3], [.6, .3]], w: 3, style: 'stairs' }] };
+
+  // ---- more ELEVATION showcases (the DEV zones on the Endgame tab, js/data/dev_zones.js) ----
+  // A river cascading down four terrace steps (four waterfalls the width of the river); the path zigzags up beside it to the boss.
+  M.dev_cascade = { id: 'dev_cascade', name: 'Cascade gorge (elevation demo)', theme: 'gloamwood', type: 'open', size: [66, 72],
+    transform: { rot: 'none', mirror: true },
+    nodes: [{ id: 'e', x: .88, y: .88, r: 4.5, shape: 'clearing', role: 'entry' }, { id: 'a', x: .76, y: .46, r: 4.5, shape: 'clearing' },
+      { id: 'b', x: .4, y: .56, r: 4.5, shape: 'clearing', role: 'chest' }, { id: 'c', x: .52, y: .14, r: 4.5, shape: 'clearing' }, { id: 'k', x: .13, y: .13, r: 6.5, shape: 'clearing', role: 'boss' }],
+    edges: [{ a: 'e', b: 'a', kind: 'path', w: 4 }, { a: 'a', b: 'b', kind: 'path', w: 4 }, { a: 'b', b: 'c', kind: 'path', w: 4, ramp: 'ramp', rampLen: 3 }, { a: 'c', b: 'k', kind: 'path', w: 4.5 }],
+    features: [
+      { t: 'area', fill: 'floor', noise: 2.5, c: [.5, .5], rx: .47, ry: .47 },
+      { t: 'height', level: 1, pts: [[-.2, -.2], [1.5, -.2], [-.2, 1.5]] }, { t: 'height', level: 2, pts: [[-.2, -.2], [1.2, -.2], [-.2, 1.2]] },
+      { t: 'height', level: 3, pts: [[-.2, -.2], [.9, -.2], [-.2, .9]] }, { t: 'height', level: 4, pts: [[-.2, -.2], [.6, -.2], [-.2, .6]] },
+      { t: 'river', w: 4, bridges: 1, pts: [[.3, -.05], [.27, .3], [.5, .47], [.63, .78], [.58, 1.05]] }] };
+
+  // Brick halls between crypt rooms on five levels: flights of stone stairs (one steep, 1 tile per level), a room two levels down
+  M.dev_stairwell = { id: 'dev_stairwell', name: 'Stairwell crypt (elevation demo)', theme: 'crypt', type: 'rooms', size: [64, 70], frontScale: .6,
+    transform: { rot: 'none', mirror: true },
+    nodes: [{ id: 'e', x: .86, y: .82, r: 4, shape: 'hall', role: 'entry', level: 0 }, { id: 'r1', x: .58, y: .84, r: 4.5, level: 1 }, { id: 'r2', x: .3, y: .74, r: 5, level: 2 },
+      { id: 'r3', x: .16, y: .44, r: 4.5, level: 3, role: 'chest' }, { id: 'r4', x: .48, y: .46, r: 5, level: 1 }, { id: 'sk', x: .8, y: .46, r: 4, level: 0, role: 'chest' },
+      { id: 'k', x: .4, y: .14, r: 7, level: 2, role: 'boss' }],
+    edges: [{ a: 'e', b: 'r1', kind: 'hall', w: 3 }, { a: 'r1', b: 'r2', kind: 'hall', w: 3 }, { a: 'r2', b: 'r3', kind: 'hall', w: 3.5 }, { a: 'r3', b: 'r4', kind: 'hall', w: 3, rampLen: 1 },
+      { a: 'r4', b: 'sk', kind: 'hall', w: 3, ramp: 'ramp' }, { a: 'r4', b: 'k', kind: 'hall', w: 4 }],
+    features: [] };
+
+  // Terraces rising TOWARD the camera: whatever walks below a ledge's back is hidden by it (ledge masks + the witch's ghost).
+  // Long smooth ramp, stairs, and two little mesas nobody drew a way onto (the generator digs stairs up them).
+  M.dev_ledges = { id: 'dev_ledges', name: 'Ledge gallery (elevation demo)', theme: 'graveyard', type: 'path', size: [64, 70],
+    transform: { rot: 'none', mirror: true },
+    nodes: [{ id: 'e', x: .12, y: .12, r: 4.5, shape: 'clearing', role: 'entry' }, { id: 'a', x: .52, y: .28, r: 5, shape: 'clearing' }, { id: 'b', x: .32, y: .76, r: 5, shape: 'clearing', role: 'chest' },
+      { id: 'c', x: .8, y: .6, r: 5, shape: 'clearing' }, { id: 'k', x: .86, y: .86, r: 6.5, shape: 'clearing', role: 'boss' }],
+    edges: [{ a: 'e', b: 'a', kind: 'path', w: 4.5 }, { a: 'a', b: 'b', kind: 'path', w: 4.5, ramp: 'ramp', rampLen: 4 }, { a: 'b', b: 'c', kind: 'path', w: 4 }, { a: 'c', b: 'k', kind: 'path', w: 4.5 }],
+    features: [
+      { t: 'area', fill: 'floor', noise: 2.5, c: [.5, .5], rx: .46, ry: .46 },
+      { t: 'height', level: 1, pts: [[-.2, 1.2], [1.2, 1.2], [1.2, -.2]] }, { t: 'height', level: 2, pts: [[.15, 1.2], [1.2, 1.2], [1.2, .15]] },
+      { t: 'height', level: 3, pts: [[.45, 1.2], [1.2, 1.2], [1.2, .45]] },
+      { t: 'height', level: 2, c: [.3, .3], rx: .06, ry: .05, noise: .4 }, { t: 'height', level: 3, c: [.12, .5], rx: .05, ry: .07, noise: .4 }] };
+
+  // A mountain of five rings; the path spirals up around it (stairs and ramps by turns) to the boss on the summit.
+  M.dev_peak = { id: 'dev_peak', name: 'Switchback peak (elevation demo)', theme: 'frostpine', type: 'path', size: [68, 74],
+    transform: { rot: 'none', mirror: true },
+    nodes: [{ id: 'n0', x: .832, y: .832, r: 4.5, shape: 'clearing', role: 'entry', level: 0 }, { id: 'n1', x: .167, y: .731, r: 3.5, shape: 'clearing', level: 1 },
+      { id: 'n2', x: .365, y: .204, r: 3.5, shape: 'clearing', level: 2, role: 'chest' }, { id: 'n3', x: .737, y: .44, r: 3.5, shape: 'clearing', level: 3 },
+      { id: 'n4', x: .511, y: .665, r: 3, shape: 'clearing', level: 4 }, { id: 'k', x: .5, y: .5, r: 5, shape: 'clearing', level: 5, role: 'boss' }],
+    edges: [{ a: 'n0', b: 'n1', kind: 'path', w: 3.5, pts: [[.593, .939], [.346, .898]] }, { a: 'n1', b: 'n2', kind: 'path', w: 3.5, ramp: 'ramp', pts: [[.122, .511], [.199, .316]] },
+      { a: 'n2', b: 'n3', kind: 'path', w: 3.5, pts: [[.545, .205], [.681, .297]] }, { a: 'n3', b: 'n4', kind: 'path', w: 3.5, ramp: 'ramp', pts: [[.707, .571], [.618, .651]] },
+      { a: 'n4', b: 'k', kind: 'path', w: 3.5, pts: [[.43, .625], [.392, .557]] }],
+    features: [
+      { t: 'area', fill: 'floor', noise: 2, c: [.5, .5], rx: .49, ry: .49 },
+      { t: 'height', level: 1, c: [.5, .5], rx: .44, ry: .44, noise: .6 }, { t: 'height', level: 2, c: [.5, .5], rx: .365, ry: .365, noise: .6 },
+      { t: 'height', level: 3, c: [.5, .5], rx: .285, ry: .285, noise: .6 }, { t: 'height', level: 4, c: [.5, .5], rx: .205, ry: .205, noise: .5 },
+      { t: 'height', level: 5, c: [.5, .5], rx: .12, ry: .12, noise: .4 }] };
+
   // the assembly line as a template: two parallel lanes in a U, X crossovers, rubble choking alternate lanes
   M.assembly_line = { id: 'assembly_line', name: 'Assembly line (lanes)', theme: 'highway', type: 'path', size: 70,
     transform: { rot: '90', mirror: true },

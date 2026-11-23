@@ -122,7 +122,7 @@ pre{white-space:pre-wrap;word-break:break-all;background:var(--bg);padding:6px;b
   const FILES = ['js/cast.js', 'js/text/en.js', 'js/text/en_cast.js', 'js/text/en_ui.js', 'js/text/en_items.js', 'js/text/en_skills.js', 'js/text/en_tree.js', 'js/text/en_act1.js', 'js/text/en_act2.js', 'js/text/en_act3.js', 'js/text/en_act4.js',
     'js/data/balance.js', 'js/data/mods.js', 'js/data/items.js', 'js/data/skills.js', 'js/data/tree.js', 'js/data/act1.js', 'js/data/act2.js', 'js/data/act3.js', 'js/data/act4.js',
     'js/art/sprites_player.js', 'js/art/sprites_world.js', 'js/art/sprites_items.js', 'js/art/sprites_skills.js', 'js/art/sprites_act1.js', 'js/art/sprites_act2.js', 'js/art/sprites_act3.js', 'js/art/sprites_act4.js',
-    'js/world.js'];
+    'js/world.js', 'js/elev.js'];
   for (const f of FILES) { status('loading ' + f); await load(f); }
   const oTReg = LW.Themes.reg; LW.Themes.reg = function (id, th) { TSRC[id] = curFile; return oTReg.call(this, id, th); };
   for (const f of ['js/art/themes_core.js', 'js/art/themes_act1.js', 'js/art/themes_act2.js', 'js/art/themes_act3.js', 'js/art/themes_act4.js']) { status('loading ' + f); await load(f); }

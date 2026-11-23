@@ -165,14 +165,14 @@
   // ---------------------------------------------------------- map / travel
   const END = 9;   // act number of the endgame town tab
   UI.register('map', {
-    open() { const z = LW.ZONES[G().zid]; this.act = z ? z.act : 1; if (this.act === END && (z.map || !G().prog.unlocked.endcamp)) this.act = G().prog.unlocked.endcamp ? END : END - 1; },
+    open() { const z = LW.ZONES[G().zid], endOk = G().prog.unlocked.endcamp || LW.DEV_ZONES; this.act = z ? z.act : 1; if (this.act === END && ((z.map && !z.dev) || !endOk)) this.act = endOk ? END : END - 1; },
     update() { if (LW.pressed.Escape) UI.close(); },
     draw(ctx) { const g = G(), x0 = 60, y0 = 16; UI.dim(ctx); LW.panel(ctx, x0, y0, 360, 236, LW.t('ui.map.title'));
       // act tabs 1-8, plus 'Endgame' (the Dawnmere town, act 9) once it is unlocked
-      const tabs = g.prog.unlocked.endcamp ? END : END - 1, ts = Math.floor(332 / tabs), tw = ts - 2;
+      const tabs = g.prog.unlocked.endcamp || LW.DEV_ZONES ? END : END - 1, ts = Math.floor(332 / tabs), tw = ts - 2;
       for (let a = 1; a <= tabs; a++) { const x = x0 + 14 + (a - 1) * ts, on = a === this.act; if (UI.btn(ctx, x, y0 + 10, tw, 16, a === END ? LW.t('ui.map.endgame') : LW.t('ui.map.act', { n: a }))) this.act = a; if (on) LW.R(x + 3, y0 + 23, tw - 6, 1, U.goldHi); }
-      const zs = Object.keys(LW.ZONES).filter(id => LW.ZONES[id].act === this.act && !LW.ZONES[id].map), rh = Math.min(26, Math.floor(184 / Math.max(1, zs.length))), bh = rh - 4;   // map areas are never waypoints
-      zs.forEach((id, i) => { const z = LW.ZONES[id], y = y0 + 34 + i * rh, x = x0 + 16, un = g.prog.unlocked[id], here = g.zid === id, hv = UI.hov(x, y, 328, bh) && un, ty = (bh - 16) >> 1;
+      const zs = Object.keys(LW.ZONES).filter(id => LW.ZONES[id].act === this.act && !LW.ZONES[id].map && !(LW.ZONES[id].dev && !LW.DEV_ZONES)), rh = Math.min(26, Math.floor(184 / Math.max(1, zs.length))), bh = rh - 4;   // map areas are never waypoints
+      zs.forEach((id, i) => { const z = LW.ZONES[id], y = y0 + 34 + i * rh, x = x0 + 16, un = g.prog.unlocked[id] || (LW.ZONES[id].dev && LW.DEV_ZONES), here = g.zid === id, hv = UI.hov(x, y, 328, bh) && un, ty = (bh - 16) >> 1;
         LW.R(x, y, 328, bh, here ? '#3a2c48' : hv ? '#2c2238' : '#140e1c'); LW.frame(ctx, x, y, 328, bh, here ? U.goldHi : hv ? U.gold : '#3a3048');
         if (i < zs.length - 1) LW.R(x + 12, y + bh, 1, 4, U.goldLo);
         LW.disc(ctx, x + 12, y + (bh >> 1), 4, !un ? '#3a3048' : z.boss ? '#c82838' : z.layout.type === 'camp' ? '#80f060' : U.gold);

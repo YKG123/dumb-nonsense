@@ -17,7 +17,12 @@
   // ---------------------------------------------------------- helpers
   C.blocked = (x, y, r) => Wd().blocked(x, y, r);
   C.moveEnt = (e, dx, dy, r) => { let mv = 0; const w = Wd(); if (!w.blocked(e.x + dx, e.y, r)) { e.x += dx; mv += Math.abs(dx); } if (!w.blocked(e.x, e.y + dy, r)) { e.y += dy; mv += Math.abs(dy); } return mv; };
-  C.los = (x0, y0, x1, y1) => { const w = Wd(), d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d * 3); for (let i = 1; i < n; i++) { const t = i / n; if (w.hgt(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t) > 0.9) return false; } return true; };
+  // terraces (js/elev.js): a wall is .9 above its OWN ground; a cliff blocks when it rises more than ~a level above the shot's base
+  // (shots climb one-level ledges, sail off higher ground and sink to the ground below)
+  const CLIMB = 1.1, wallAt = (w, x, y, zb) => { const g = w.gz(x, y); return w.hgt(x, y) - g > .9 || g > zb + CLIMB; };
+  C.los = (x0, y0, x1, y1) => { const w = Wd(), d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d * 3); let zb = w.gz ? w.gz(x0, y0) : 0;
+    for (let i = 1; i < n; i++) { const t = i / n, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t; if (w.gz) { if (wallAt(w, x, y, zb)) return false; zb = w.gz(x, y); } else if (w.hgt(x, y) > 0.9) return false; } return true; };
+  C.projBase = q => { const w = Wd(); return w.gz && q.zb !== undefined ? q.zb - w.gz(q.x, q.y) : 0; };   // draw offset of a shot gliding off a ledge
   C.part = (x, y, z, n, c, sp = 2, life = .5, grav = 0) => { const pt = G().pt; if (pt.length > 700) n = Math.ceil(n / 4); for (let i = 0; i < n; i++) { const a = rnd(6.283), v = rnd(sp); pt.push({ x, y, z, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rnd(2.5, -.5) * sp * .4, l: life * rnd(1, .5), c: c[(Math.random() * c.length) | 0], g: grav }); } };
   C.text = (x, y, s, c, big) => { const t = G().txt; if (t.length > 60) t.shift(); t.push({ x: x + rnd(.3, -.3), y, t: .8, s: String(s), c, big }); };
   C.nearest = (x, y, maxd = 12, skip) => { let b = null, bd = maxd; for (const e of G().en) { if (e.dead || e.hide || e.asleep && !e.seen || e === skip || (skip && skip.has && skip.has(e))) continue; const d = Math.hypot(e.x - x, e.y - y) - e.r; if (d < bd) { bd = d; b = e; } } return b; };
@@ -130,11 +135,14 @@
   function updProj(dt) {
     const g = G(), p = g.p, pr = g.pr, w = Wd();
     for (let i = pr.length - 1; i >= 0; i--) {
-      const q = pr[i]; if (q.upd) q.upd(q, dt); q.x += q.vx * dt; q.y += q.vy * dt; q.l -= dt; let dead = q.l <= 0 || (!q.wallPass && w.hgt(q.x, q.y) > 0.9);
+      const q = pr[i]; if (q.upd) q.upd(q, dt); if (w.gz && q.zb === undefined) q.zb = w.gz(q.x, q.y); q.x += q.vx * dt; q.y += q.vy * dt; q.l -= dt;
+      const isW = w.gz ? (x, y) => wallAt(w, x, y, q.zb) : (x, y) => w.hgt(x, y) > 0.9;
+      let dead = q.l <= 0 || (!q.wallPass && isW(q.x, q.y));
+      if (w.gz && !dead) { const gq = w.gz(q.x, q.y); q.zb = gq > q.zb ? gq : Math.max(gq, q.zb - dt * 2.4); }
       if (dead && q.l > 0 && q.bounce > 0) {   // ricochet: reflect off whichever axis crossed into the wall
-        const ox = q.x - q.vx * dt, oy = q.y - q.vy * dt, bx = w.hgt(q.x, oy) > 0.9, by = w.hgt(ox, q.y) > 0.9;
+        const ox = q.x - q.vx * dt, oy = q.y - q.vy * dt, bx = isW(q.x, oy), by = isW(ox, q.y);
         if (bx || !by) q.vx = -q.vx; if (by || !bx) q.vy = -q.vy; q.x = ox; q.y = oy; q.bounce--; q.l = Math.max(q.l, .4); dead = false; C.part(q.x, q.y, q.z, 4, q.gfx.c, 2, .3); }
-      if (q.gfx.trail && Math.random() < .6 && g.pt.length < 600) g.pt.push({ x: q.x, y: q.y, z: q.z, vx: rnd(.6, -.6), vy: rnd(.6, -.6), vz: rnd(.5), l: .25, c: q.gfx.c[(Math.random() * 3) | 0], g: 0 });
+      if (q.gfx.trail && Math.random() < .6 && g.pt.length < 600) g.pt.push({ x: q.x, y: q.y, z: q.z + C.projBase(q), vx: rnd(.6, -.6), vy: rnd(.6, -.6), vz: rnd(.5), l: .25, c: q.gfx.c[(Math.random() * 3) | 0], g: 0 });
       if (!dead) {
         if (q.friendly) {
           for (const e of g.en) { if (e.dead || e.hide || e.spawnT > 0 || q.hitSet.has(e) || Math.hypot(e.x - q.x, e.y - q.y) > e.r + q.r) continue;
@@ -283,8 +291,8 @@
   // pose transform about the sprite's feet (ax, ay): sx/sy scale, rot (radians), ox/oy shift (px). Caller restores.
   C.posed = (ctx, ps, ax, ay) => { ctx.save(); ctx.translate(Math.round(ax + (ps.ox || 0)), Math.round(ay + (ps.oy || 0))); if (ps.rot) ctx.rotate(ps.rot); if (ps.sx !== 1 || ps.sy !== 1) ctx.scale(ps.sx, ps.sy); ctx.translate(-ax, -ay); };
   C.depth = dl => { const g = G();
-    for (const e of g.en) { if (e.spawnT > 0) continue; dl.push({ k: e.x + e.y, fn: ctx => drawEnemy(e, ctx) }); }
-    for (const o of g.drops) dl.push({ k: o.x + o.y - .3, fn: ctx => drawDrop(o, ctx) });
+    for (const e of g.en) { if (e.spawnT > 0) continue; dl.push({ k: e.x + e.y, fn: ctx => drawEnemy(e, ctx), wx: e.x, wy: e.y, ent: e }); }
+    for (const o of g.drops) dl.push({ k: o.x + o.y - .3, fn: ctx => drawDrop(o, ctx), wx: o.x, wy: o.y });
     for (const h of C.hooks.depth) h(dl); };
   const RARC = LW.UIC.rar;
   function drawDrop(o, ctx) { const [sx, sy] = w2s(o.x, o.y), X = Math.round(sx), Y = Math.round(sy - o.z * 16), b = o.z > 0 ? 0 : Math.round(Math.sin(o.t * 4) * 1.5);
@@ -293,13 +301,13 @@
     else if (o.k === 'cur') { const ic = LW.Items.curIcon && LW.Items.curIcon(o.v); if (ic) ctx.drawImage(ic, X - (ic.width >> 1), Y - ic.height + b); else { LW.disc(ctx, X, Y - 4 + b, 3, '#7fe0d0'); LW.R(X - 1, Y - 5 + b, 1, 1, '#fff'); } }
     else { const ic = LW.Items.icon(o.v), c = RARC[o.v.rar]; if (o.v.rar >= 2) { ctx.globalAlpha = .35 + .15 * Math.sin(o.t * 5); LW.R(X - 1, Y - 60, 2, 56, c); ctx.globalAlpha = 1; } ctx.drawImage(ic, X - 8, Y - 14 + b); LW.R(X - 5, Y, 10, 1, c); } }
   C.lights = () => { const g = G(), A = LW.Light.add;
-    for (const q of g.pr) if (q.gfx.light !== null) A(q.x, q.y, q.z, 22 + q.gfx.size * 2, q.gfx.light || q.gfx.c[1], .6);
+    for (const q of g.pr) if (q.gfx.light !== null) A(q.x, q.y, q.z + C.projBase(q), 22 + q.gfx.size * 2, q.gfx.light || q.gfx.c[1], .6);
     for (const e of g.en) if (e.def.light && e.spawnT <= 0 && !e.hide) A(e.x, e.y, .8, e.def.light[1], e.def.light[0], e.def.light[2] || .45);
     for (const o of g.drops) if (o.k !== 'gold') A(o.x, o.y, .3, o.k === 'item' ? 14 + o.v.rar * 4 : 10, o.k === 'item' ? RARC[o.v.rar] : o.k === 'orb' ? '#ff5a3c' : '#7fe0d0', .35);
     for (const f of g.fx) if (f.light) f.light(f);
     for (const h of C.hooks.lights) h(); };
   C.drawOver = ctx => { const g = G(), p = g.p;
-    for (const q of g.pr) { const [sx, sy] = w2s(q.x, q.y), X = Math.round(sx), Y = Math.round(sy - q.z * 16), c = q.gfx.c, s = q.gfx.size;
+    for (const q of g.pr) { const [sx, sy] = w2s(q.x, q.y), X = Math.round(sx), Y = Math.round(sy - (q.z + C.projBase(q)) * 16), c = q.gfx.c, s = q.gfx.size;
       if (q.draw) q.draw(q, ctx, X, Y);
       else if (q.gfx.kind === 'shard' || q.gfx.kind === 'bolt' || q.gfx.kind === 'arrow') { const sp = Math.hypot(q.vx, q.vy) || 1, ux = (q.vx - q.vy) / sp * .7, uy = (q.vx + q.vy) / sp * .35, len = s * 2; LW.pline(ctx, X - ux * len, Y - uy * len, X + ux * len, Y + uy * len, c[1]); LW.pline(ctx, X - ux * len * .5, Y - uy * len * .5, X + ux * len, Y + uy * len, c[0]); if (q.gfx.kind === 'bolt') LW.pline(ctx, X - ux * len, Y - uy * len + 1, X + ux * len, Y + uy * len + 1, c[2]); }
       else { LW.disc(ctx, X, Y, s, c[2]); LW.disc(ctx, X, Y, Math.max(1, s - 1), c[1]); LW.disc(ctx, X, Y, Math.max(0, s - 2), c[0]); } }

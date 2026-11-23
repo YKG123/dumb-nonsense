@@ -25,7 +25,7 @@
   const lotTop = (kind, x, y, c, o) => {
     switch (kind) {
       case 'floor': asphalt(x, y, o, 'asphalt', (x, y) => fr(x / 3) < .06 && fr(y / 7) > .3); break;
-      case 'path': asphalt(x, y, o, 'asphalt', (x, y) => fr(y * .5) < .06 && fr(x / 2) < .5); break;
+      case 'path': { const t = Pat.track(x, y, c); asphalt(x, y, o, 'asphalt', () => fr(t.ac * .5) < .06 && fr(t.al / 2) < .5); break; }
       case 'wall': if (c.dist <= 1) { o.m = 'curb'; o.s = .55; } else { Pat.grass(x, y, o, 'grass'); o.s *= .7; } break;
       case 'low': o.m = 'curb'; o.s = .7; break;
       case 'rock': o.m = 'curb'; o.s = Pat.slope(x, y) * .7; break;
@@ -34,7 +34,7 @@
     }
   };
   const lotSide = (kind, u, z, c, o) => { o.m = 'curb'; o.s = .45 + .1 * vn(u * 3, z * 3); if (kind === 'wall' && z > .3) { o.m = 'grass'; o.s = .5; } };
-  LW.Themes.reg('parkinglot', { portal: '#ff9e50',
+  LW.Themes.reg('parkinglot', { portal: '#ff9e50', dry: true,
     ramps: LOT, ambient: '#76708a', bg: '#060608', fogCol: '#14141c', blend: 0, frontScale: .3,
     hgt: { wall: (x, y, c) => c.dist <= 1 ? .3 : Pat.mound(x, y, c, .9, .3), low: () => .3, pit: () => -.3, rock: (x, y, c) => Pat.dome(x, y, c, .3, .6) },
     top: lotTop, side: lotSide,
@@ -109,7 +109,7 @@
     top(kind, x, y, c, o) {
       switch (kind) {
         case 'floor': asphalt(x, y, o, 'asphalt', (x, y) => fr((x + y) * .25) < .03 && fr((x - y) * .12) < .5); if (c.dist <= 1) { o.m = 'concrete'; o.s = .45; } break;
-        case 'path': asphalt(x, y, o, 'asphalt', (x, y) => fr(x * .5 + y * .5) < .08); break;
+        case 'path': { const t = Pat.track(x, y, c); asphalt(x, y, o, 'asphalt', () => Math.abs(fr(t.ac * .5) - .5) < .04 && fr(t.al * .4) < .5); break; }   // dashed lane lines along the road
         case 'wall': if (c.dist <= 1) { o.m = 'concrete'; o.s = .62; } else { Pat.grass(x, y, o, 'grass'); o.s *= .7; } break;
         case 'low': o.m = 'concrete'; o.s = .7; break;
         case 'rock': o.m = hash(c.ix, c.iy) > .5 ? 'concrete' : 'asphalt'; o.s = o.z > .5 ? .55 : .7; break;   // wrecked car roofs

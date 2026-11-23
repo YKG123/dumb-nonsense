@@ -6,7 +6,7 @@
 
   // ======================================================================================== SUBURBS
   // Identical houses in the dark: clapboard siding, boarded windows, shingle roofs; lawns, sidewalks, asphalt streets.
-  LW.Themes.reg('suburbs', { portal: '#ffb850',
+  LW.Themes.reg('suburbs', { portal: '#ffb850', dry: true,
     ramps: {
       lawn: ['#0a120c', '#101c12', '#182a18', '#223a20', '#2e4c28', '#3e6034'],
       asphalt: ['#0e0e12', '#16161c', '#202026', '#2c2c32', '#3a3a40'],
@@ -218,7 +218,7 @@
       case 'floor': o.m = 'concrete'; o.s = .5 + .1 * vn(x * 2, y * 2) + (o.hp - .5) * .06; if (fr(x / 4) < .03 || fr(y / 4) < .03) o.s *= .8;
         if (c.dist <= 1 && Math.abs(fr(x + y) - .5) < .12) { o.m = 'safety'; o.s = .6; }
         if (vn(x * 1.3 + 3, y * 1.3) > .8) { o.m = 'paint'; o.s = .3 + .7 * hash(Math.floor(x * 2), Math.floor(y * 2)); } break;   // paint spills
-      case 'path': if (conveyor) { o.m = 'belt'; o.s = fr((x + y) * 2) < .2 ? .2 : .6; } else { o.m = 'safety'; o.s = .55 + (fr((x - y) * 1.5) < .5 ? .15 : -.15); } break;
+      case 'path': if (conveyor) { o.m = 'belt'; o.s = fr(LW.Pat.track(x, y, c).al * 2) < .2 ? .2 : .6; } else { o.m = 'safety'; o.s = .55 + (fr((x - y) * 1.5) < .5 ? .15 : -.15); } break;
       case 'wall': if (c.dist <= 1) { o.m = 'steel'; o.s = .45; } else { o.m = 'dark'; o.s = .6 - .15 * c.dist; } break;
       case 'low': o.m = 'steel'; o.s = .55 + (fr(x * 2) < .1 ? -.2 : 0); break;
       case 'rock': o.m = 'paint'; o.s = .2 + .8 * hash(c.ix, c.iy); break;   // a giant letter block

@@ -57,7 +57,7 @@
     top(kind, x, y, c, o) {
       switch (kind) {
         case 'floor': Pat.grass(x, y, o, 'grass'); if (vn(x * .7 + 5, y * .7) > .7) { o.m = 'rock'; o.s = .5 + .2 * vn(x * 3, y * 3); } break;
-        case 'path': Pat.planks(c.nb & 5 ? y : x, c.nb & 5 ? x : y, o, 'plank'); o.s += .1; break;   // bridges and boardwalks
+        case 'path': { const t = Pat.track(x, y, c); Pat.planks(t.ac, t.al, o, 'plank'); } o.s += .1; break;   // bridges and boardwalks
         case 'low': o.m = 'rock'; o.s = .6; break;
         case 'rock': o.m = 'rock'; o.s = Pat.slope(x, y) * .75; if (vn(x * 4, y * 4) > .65) { o.m = 'grass'; o.s *= .8; } break;
         default: skyTop(x, y, o);

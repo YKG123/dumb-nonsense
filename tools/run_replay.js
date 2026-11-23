@@ -20,7 +20,7 @@ require(path.join(root, 'js/core.js'));
 LW.addText = s => merge(LW.TEXT = LW.TEXT || {}, s);
 for (const f of ['js/text/en_items.js', 'js/text/en_skills.js', 'js/text/en_basin.js', 'js/text/en_act1.js', 'js/text/en_ship.js', 'js/text/en_suburbs.js', 'js/text/en_sky.js', 'js/text/en_act2.js', 'js/text/en_act3.js', 'js/text/en_act4.js',
   'js/data/balance.js', 'js/data/items.js', 'js/data/skills.js', 'js/data/tree.js', 'js/data/act_basin.js', 'js/data/act1.js', 'js/data/act_ship.js', 'js/data/act_suburbs.js', 'js/data/act_sky.js', 'js/data/act2.js', 'js/data/act3.js', 'js/data/act4.js',
-  'js/world.js', 'js/items.js', 'js/dpslab.js']) require(path.join(root, f));
+  'js/world.js', 'js/elev.js', 'js/items.js', 'js/dpslab.js']) require(path.join(root, f));
 const run = JSON.parse(fs.readFileSync(file, 'utf8'));
 // fingerprint BEFORE patches = "is the code itself different from when you recorded?"
 const fp = (() => { const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };

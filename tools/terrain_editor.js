@@ -25,7 +25,8 @@
   const docIds = () => [...new Set(Object.keys(LW.MAPDEFS).concat(Object.keys(store.docs)))].sort();
 
   let md = null, curId = null, hist = [], hi = -1, sel = null, tool = 'select';
-  const brush = { kind: 'path', w: 4, beads: 0, fill: 'floor', struct: 'cabin_ruin', set: 'crypt', rw: 3 };
+  const brush = { kind: 'path', w: 4, beads: 0, fill: 'floor', struct: 'cabin_ruin', set: 'crypt', rw: 3, level: 1, ramp: 'stairs', rampW: 3 };
+  const LVCOL = l => 'hsla(' + (40 - l * 22) + ',75%,' + (38 + l * 7) + '%,.42)';   // terrace tint per level (warm low -> cool high)
   function normalize(d) { d.nodes = d.nodes || []; d.edges = d.edges || []; d.features = d.features || []; d.variants = d.variants || []; d.transform = d.transform || {}; d.type = d.type || 'path'; return d; }
   function newDoc(id) { return normalize({ id, name: id.replace(/_/g, ' '), theme: 'gloamwood', type: 'path', size: [60, 68], transform: { rot: '90', mirror: true, squash: [.9, 1.12], jitter: 1 }, variants: [],
     nodes: [{ id: 'e', x: .12, y: .5, r: 4, shape: 'clearing', role: 'entry' }, { id: 'b', x: .88, y: .5, r: 7, shape: 'clearing', role: 'boss' }], edges: [{ a: 'e', b: 'b', kind: 'path', w: 4, pts: [[.5, .35]] }], features: [] }); }
@@ -79,7 +80,13 @@
     if (iso) { g.fillStyle = '#5a5268'; g.font = '11px sans-serif'; g.textAlign = 'center'; for (const [lbl, u, v] of [['N', -.06, -.06], ['S', 1.06, 1.06], ['E', 1.07, -.07], ['W', -.07, 1.07]]) { const [x, y] = n2s(u, v); g.fillText(lbl, x, y + 4); } }
     // features
     md.features.forEach((F, i) => { g.globalAlpha = ghost(F); const on = isSel('feat', i);
-      if (F.t === 'area' || F.t === 'lake') { const P = shapePts(F); if (P.length > 2) { poly(g, P); g.fillStyle = F.t === 'lake' ? 'rgba(40,100,170,.6)' : FILLCOL[F.fill || 'floor']; g.fill(); g.strokeStyle = on ? '#ffd080' : 'rgba(255,255,255,.18)'; g.lineWidth = on ? 2 : 1; g.stroke();
+      if (F.t === 'height') { const P = shapePts(F); if (P.length > 2) { poly(g, P); g.fillStyle = LVCOL(F.level || 0); g.fill(); g.setLineDash([6, 3]); g.strokeStyle = on ? '#ffd080' : 'rgba(255,240,200,.55)'; g.lineWidth = on ? 2 : 1.2; g.stroke(); g.setLineDash([]);
+          const c = F.c || P.reduce((a, p) => [a[0] + p[0] / P.length, a[1] + p[1] / P.length], [0, 0]), [x, y] = n2s(c[0], c[1]); g.fillStyle = '#fff4d8'; g.font = 'bold 12px sans-serif'; g.textAlign = 'center'; g.fillText('▲ level ' + (F.level || 0), x, y); } }
+      else if (F.t === 'ramp') { const P = F.pts || []; if (P.length >= 2) { const [x0, y0] = n2s(P[0][0], P[0][1]), [x1, y1] = n2s(P[P.length - 1][0], P[P.length - 1][1]), a = Math.atan2(y1 - y0, x1 - x0);
+          g.lineCap = 'butt'; g.strokeStyle = 'rgba(230,200,140,.45)'; g.lineWidth = Math.max(4, (F.w || 3) * pxPerTile()); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+          g.strokeStyle = on ? '#ffd080' : '#f0e0b0'; g.lineWidth = on ? 2.5 : 1.5; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.lineTo(x1 - 9 * Math.cos(a - .45), y1 - 9 * Math.sin(a - .45)); g.moveTo(x1, y1); g.lineTo(x1 - 9 * Math.cos(a + .45), y1 - 9 * Math.sin(a + .45)); g.stroke();
+          g.fillStyle = '#fff'; g.font = '10px sans-serif'; g.textAlign = 'center'; g.fillText((F.style || 'stairs') + ' ↑', (x0 + x1) / 2, (y0 + y1) / 2 - 6); } }
+      else if (F.t === 'area' || F.t === 'lake') { const P = shapePts(F); if (P.length > 2) { poly(g, P); g.fillStyle = F.t === 'lake' ? 'rgba(40,100,170,.6)' : FILLCOL[F.fill || 'floor']; g.fill(); g.strokeStyle = on ? '#ffd080' : 'rgba(255,255,255,.18)'; g.lineWidth = on ? 2 : 1; g.stroke();
         if (F.t === 'lake' && F.island) { const c = F.c || P[0], rx = (F.rx || .1) * F.island, ry = (F.ry || F.rx || .1) * F.island; ellipseN(g, c, rx, ry); g.fillStyle = 'rgba(100,90,60,.8)'; g.fill(); } } }
       else if (F.t === 'river' || F.t === 'wall') { const P = F.t === 'river' && F.pts.length > 2 ? cr(F.pts, false) : F.pts; poly(g, P, false); g.lineCap = 'round'; g.lineJoin = 'round';
         g.strokeStyle = F.t === 'river' ? 'rgba(50,120,200,.8)' : 'rgba(150,130,180,.85)'; g.lineWidth = Math.max(2, rmax(F.w || (F.t === 'river' ? 3 : 1.5)) * pxPerTile()); g.stroke(); if (on) { g.strokeStyle = '#ffd080'; g.lineWidth = 1.5; g.stroke(); } }
@@ -97,13 +104,17 @@
       g.lineCap = 'round'; g.lineJoin = 'round'; poly(g, P, false); g.strokeStyle = col; g.globalAlpha *= .35; g.lineWidth = Math.max(3, (w * n + (n - 1) * (e.sep === undefined ? 2.5 : e.sep)) * pxPerTile()); g.stroke(); g.globalAlpha = ghost(e);
       g.lineWidth = on ? 2.5 : 1.2; g.strokeStyle = on ? '#ffd080' : col; if ((T.KIND[e.kind] || {}).man) g.setLineDash([5, 3]); g.stroke(); g.setLineDash([]);
       if (e.beads && e.beads.every) { let acc = 0; for (let k = 1; k < P.length; k++) { const [x0, y0] = P[k - 1], [x1, y1] = P[k]; acc += Math.hypot(x1 - x0, y1 - y0) * S; if (acc >= e.beads.every) { acc = 0; const [x, y] = n2s(x1, y1); g.fillStyle = col; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); } } }
+      { const A = md.nodes.find(n => n.id === e.a), B = md.nodes.find(n => n.id === e.b); if (A && B && A !== B && (A.level || 0) !== (B.level || 0) && (A.level !== undefined || B.level !== undefined)) {   // where the stairs go
+          let L = 0; const seg = []; for (let k = 1; k < P.length; k++) { const d = Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]); seg.push(d); L += d; } let want = (e.rampAt === undefined ? .5 : e.rampAt) * L, k = 0; while (k < seg.length - 1 && want > seg[k]) want -= seg[k++];
+          const t = seg[k] ? want / seg[k] : 0, [x, y] = n2s(P[k][0] + (P[k + 1][0] - P[k][0]) * t, P[k][1] + (P[k + 1][1] - P[k][1]) * t); g.fillStyle = '#2a2030'; g.strokeStyle = '#f0e0b0'; g.lineWidth = 1.2; g.beginPath(); g.rect(x - 7, y - 7, 14, 14); g.fill(); g.stroke();
+          g.fillStyle = '#f0e0b0'; g.font = 'bold 10px sans-serif'; g.textAlign = 'center'; g.fillText(e.ramp === 'ramp' ? '⟋' : '≡', x, y + 4); } }
       (e.pts || []).forEach((p, k) => { const [x, y] = n2s(p[0], p[1]); g.fillStyle = sel && sel.k === 'edge' && sel.i === i && sel.p === k ? '#ffd080' : '#fff'; g.fillRect(x - 3, y - 3, 6, 6); });
       g.globalAlpha = 1; });
     // nodes
     md.nodes.forEach((n, i) => { g.globalAlpha = ghost(n); const [x, y] = n2s(n.x, n.y), r = rmax(n.r === undefined ? 4 : n.r), on = isSel('node', i), rx = iso ? r * V.z * 1.414 : r * V.z, ry = iso ? rx / 2 : rx;
       g.beginPath(); g.ellipse(x, y, Math.max(4, rx), Math.max(3, ry), 0, 0, 7); g.fillStyle = (ROLECOL[n.role || ''] || '#999') + '55'; g.fill(); g.strokeStyle = on ? '#ffd080' : ROLECOL[n.role || '']; g.lineWidth = on ? 2.5 : 1.5; g.stroke();
       g.fillStyle = '#fff'; g.font = 'bold 11px sans-serif'; g.textAlign = 'center'; g.fillText(n.id, x, y + 4);
-      g.font = '10px sans-serif'; g.fillStyle = '#c8bcd8'; g.fillText([].concat(n.shape || '(type default)').join('|') + (n.role ? ' · ' + n.role : ''), x, y + 16); g.globalAlpha = 1; });
+      g.font = '10px sans-serif'; g.fillStyle = '#c8bcd8'; g.fillText([].concat(n.shape || '(type default)').join('|') + (n.role ? ' · ' + n.role : '') + (n.level !== undefined ? ' · ▲' + n.level : ''), x, y + 16); g.globalAlpha = 1; });
     // in-progress tool geometry
     if (draft) { g.strokeStyle = '#ffd080'; g.fillStyle = '#ffd080'; g.lineWidth = 1.5; g.setLineDash([4, 3]);
       if (draft.pts && draft.pts.length) { poly(g, draft.pts.concat(draft.hover ? [draft.hover] : []), false); g.stroke(); draft.pts.forEach(p => { const [x, y] = n2s(p[0], p[1]); g.fillRect(x - 2, y - 2, 4, 4); }); }
@@ -125,7 +136,7 @@
   const hitEdge = (X, Y) => { let best = -1, bd = 1e9; md.edges.forEach((e, i) => { const h = lineHit(edgePath(e), X, Y, Math.max(6, rmax(e.w || 3) * pxPerTile() / 2)); if (h && h.d < bd) { bd = h.d; best = i; } }); return best; };
   const insideP = (P, u, v) => { let ins = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > v) !== (yj > v) && u < (xj - xi) * (v - yi) / (yj - yi) + xi) ins = !ins; } return ins; };
   const hitFeat = (X, Y) => { const [u, v] = s2n(X, Y); for (let i = md.features.length - 1; i >= 0; i--) { const F = md.features[i];
-      if (F.t === 'river' || F.t === 'wall') { if (lineHit(F.pts || [], X, Y, Math.max(6, rmax(F.w || 2) * pxPerTile() / 2))) return i; }
+      if (F.t === 'river' || F.t === 'wall' || F.t === 'ramp') { if (lineHit(F.pts || [], X, Y, Math.max(6, rmax(F.w || 2) * pxPerTile() / 2))) return i; }
       else if (F.t === 'structure') { const [sw, sh] = structSize(F), S = span(); if (Math.abs(u - F.x) < sw / S / 2 && Math.abs(v - F.y) < sh / S / 2) return i; }
       else if (F.t === 'border') { const P = borderPoly(F); if (P.length > 2 && insideP(P, u, v)) return i; }
       else { const P = shapePts(F); if (P.length > 2 && insideP(P, u, v)) return i; } } return -1; };
@@ -140,7 +151,9 @@
     ['area', '▱', 'A', 'Area: open ground (or wall / pit / rocks, see brush). Click a polygon or drag an ellipse.'],
     ['wall', '▬', 'W', 'Wall line: click points, double-click / Enter ends.'],
     ['struct', '⌂', 'S', 'Click to place the brush structure (ruined cabin, chapel...).'],
-    ['modules', '▦', 'M', 'Module region (crypt): drag a rectangle or click a polygon. Filled with tiles that piece together by their edge sockets.']];
+    ['modules', '▦', 'M', 'Module region (crypt): drag a rectangle or click a polygon. Filled with tiles that piece together by their edge sockets.'],
+    ['height', '⛰', 'H', 'Terrace: everything inside sits on the brush LEVEL (click a polygon or drag an ellipse). Rooms on different levels get stairs on their corridors; any cut-off level gets stairs dug automatically.'],
+    ['ramp', '⟋', 'U', 'Ramp / stairs: drag from the LOW end to the HIGH end (straight along its longer axis). Its two ends keep the levels painted there.']];
   const tbar = $('tools');
   TOOLS.forEach(([id, ic, key, hint]) => tbar.append(el('button', { id: 'tool_' + id, title: id + ' (' + key + ')', on: { click: () => setTool(id) } }, [ic, el('small', { textContent: key })])));
   tbar.append(el('hr'));
@@ -150,7 +163,7 @@
   const mpos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const finishDraft = () => { if (!draft || !draft.pts) { draft = null; return; } const P = draft.pts, t = draft.t; draft = null;
     if ((t === 'river' || t === 'wall') && P.length >= 2) { md.features.push(t === 'river' ? { t, pts: P, w: brush.rw, bridges: 1 } : { t, pts: P, w: 1.5, gaps: 1 }); sel = { k: 'feat', i: md.features.length - 1 }; commit(); }
-    else if ((t === 'lake' || t === 'area' || t === 'modules') && P.length >= 3) { md.features.push(t === 'lake' ? { t, pts: P } : t === 'area' ? { t, pts: P, fill: brush.fill } : { t, pts: P, set: brush.set, braid: .3, choke: .2 }); sel = { k: 'feat', i: md.features.length - 1 }; commit(); }
+    else if ((t === 'lake' || t === 'area' || t === 'modules' || t === 'height') && P.length >= 3) { md.features.push(t === 'lake' ? { t, pts: P } : t === 'area' ? { t, pts: P, fill: brush.fill } : t === 'height' ? { t, pts: P, level: brush.level } : { t, pts: P, set: brush.set, braid: .3, choke: .2 }); sel = { k: 'feat', i: md.features.length - 1 }; commit(); }
     renderSide(); drawEdit(); };
   const rdp = (P, eps) => { if (P.length < 3) return P; let dm = 0, ix = 0; const a = P[0], b = P[P.length - 1]; for (let i = 1; i < P.length - 1; i++) { const [d] = segD(P[i][0], P[i][1], a[0], a[1], b[0], b[1]); if (d > dm) { dm = d; ix = i; } } return dm > eps ? rdp(P.slice(0, ix + 1), eps).slice(0, -1).concat(rdp(P.slice(ix), eps)) : [a, b]; };
   const r3 = v => Math.round(v * 1000) / 1000, rp = p => [r3(p[0]), r3(p[1])];
@@ -171,7 +184,8 @@
     if (tool === 'link') { const ni = hitNode(X, Y); if (ni >= 0) { draft = { t: 'link', from: md.nodes[ni], line: [[md.nodes[ni].x, md.nodes[ni].y], [u, v]] }; drawEdit(); } return; }
     if (tool === 'draw') { draft = { t: 'draw', raw: [[u, v]], line: [[u, v]], X0: X, Y0: Y }; return; }
     if (tool === 'struct') { md.features.push({ t: 'structure', id: brush.struct, x: r3(u), y: r3(v), rot: 'any' }); sel = { k: 'feat', i: md.features.length - 1 }; commit(); renderSide(); return; }
-    if (['river', 'wall', 'lake', 'area', 'modules'].includes(tool)) { if (!draft) draft = { t: tool, pts: [], X0: X, Y0: Y, u0: u, v0: v, down: true }; else { draft.down = true; draft.X0 = X; draft.Y0 = Y; draft.u0 = u; draft.v0 = v; } }
+    if (tool === 'ramp') { draft = { t: 'ramp', line: [[u, v], [u, v]] }; drawEdit(); return; }
+    if (['river', 'wall', 'lake', 'area', 'modules', 'height'].includes(tool)) { if (!draft) draft = { t: tool, pts: [], X0: X, Y0: Y, u0: u, v0: v, down: true }; else { draft.down = true; draft.X0 = X; draft.Y0 = Y; draft.u0 = u; draft.v0 = v; } }
   });
   cv.addEventListener('pointermove', e => { const [X, Y] = mpos(e), [u, v] = s2n(X, Y);
     if (panning) { V.ox = panning.ox + X - panning.X; V.oy = panning.oy + Y - panning.Y; drawEdit(); return; }
@@ -181,7 +195,7 @@
       else if (drag.kind === 'edge') { const ed = md.edges[sel.i]; if (drag.o.length) ed.pts = drag.o.map(p => rp([p[0] + du, p[1] + dv])); }
       else if (drag.kind === 'feat') { const F = md.features[sel.i], o = drag.o; if (o.pts) F.pts = o.pts.map(p => rp([p[0] + du, p[1] + dv])); if (o.c) F.c = rp([o.c[0] + du, o.c[1] + dv]); if (o.x !== undefined) { F.x = r3(o.x + du); F.y = r3(o.y + dv); } if (o.x0 !== undefined) { F.x0 = r3(o.x0 + du); F.x1 = r3(o.x1 + du); F.y0 = r3(o.y0 + dv); F.y1 = r3(o.y1 + dv); } }
       drag.moved = true; drawEdit(); schedulePreview(true); return; }
-    if (draft) { if (draft.t === 'link') { draft.line[1] = [u, v]; }
+    if (draft) { if (draft.t === 'link' || draft.t === 'ramp') { draft.line[1] = [u, v]; }
       else if (draft.t === 'draw') { const l = draft.raw[draft.raw.length - 1], [lx, ly] = n2s(l[0], l[1]); if (Math.hypot(lx - X, ly - Y) > 4) { draft.raw.push([u, v]); draft.line = draft.raw; } }
       else if (draft.down && Math.hypot(X - draft.X0, Y - draft.Y0) > 12 && draft.pts.length === 0 && draft.t !== 'river' && draft.t !== 'wall') { if (draft.t === 'modules') draft.rect = [Math.min(draft.u0, u), Math.min(draft.v0, v), Math.max(draft.u0, u), Math.max(draft.v0, v)]; else draft.ell = { c: [draft.u0, draft.v0], rx: Math.abs(u - draft.u0), ry: Math.abs(v - draft.v0) }; }
       else draft.hover = [u, v];
@@ -192,6 +206,8 @@
     if (drag) { const m = drag.moved; drag = null; if (m) commit(); return; }
     if (!draft) return;
     if (draft.t === 'link') { const a = draft.from, ni = hitNode(X, Y); let b = ni >= 0 ? md.nodes[ni] : null; if (b === a) { draft = null; drawEdit(); return; } if (!b) b = addNode(u, v); md.edges.push({ a: a.id, b: b.id, kind: brush.kind, w: brush.w }); if (brush.beads) md.edges[md.edges.length - 1].beads = { every: brush.beads }; sel = { k: 'edge', i: md.edges.length - 1 }; draft = null; commit(); renderSide(); return; }
+    if (draft.t === 'ramp') { const [a, b] = draft.line; draft = null; if (Math.hypot(a[0] - b[0], a[1] - b[1]) * span() < 1) { drawEdit(); return; }
+      md.features.push({ t: 'ramp', pts: [rp(a), rp(b)], w: brush.rampW, style: brush.ramp }); sel = { k: 'feat', i: md.features.length - 1 }; commit(); renderSide(); return; }
     if (draft.t === 'draw') { const raw = draft.raw; draft = null; if (raw.length < 4) { drawEdit(); return; } const S = span(), simp = rdp(raw, 1.2 / S).map(rp), first = simp[0], last = simp[simp.length - 1];
       const [fx, fy] = n2s(first[0], first[1]), [lx, ly] = n2s(last[0], last[1]), closed = Math.hypot(fx - lx, fy - ly) < 22 && simp.length > 3;
       let ai = hitNode(fx, fy), A = ai >= 0 ? md.nodes[ai] : addNode(first[0], first[1], { r: 3.5, shape: 'clearing' });
@@ -199,7 +215,7 @@
       else { const bi = hitNode(lx, ly), B = bi >= 0 && md.nodes[bi] !== A ? md.nodes[bi] : addNode(last[0], last[1], { r: 3.5, shape: 'clearing' }); md.edges.push({ a: A.id, b: B.id, kind: brush.kind, w: brush.w, pts: simp.slice(1, -1) }); }
       if (brush.beads) md.edges[md.edges.length - 1].beads = { every: brush.beads }; sel = { k: 'edge', i: md.edges.length - 1 }; commit(); renderSide(); return; }
     if (draft.down) { draft.down = false;
-      if (draft.ell) { const t = draft.t, E = draft.ell; draft = null; md.features.push(t === 'lake' ? { t, c: rp(E.c), rx: r3(Math.max(.02, E.rx)), ry: r3(Math.max(.02, E.ry)) } : { t, c: rp(E.c), rx: r3(Math.max(.02, E.rx)), ry: r3(Math.max(.02, E.ry)), fill: brush.fill }); sel = { k: 'feat', i: md.features.length - 1 }; commit(); renderSide(); return; }
+      if (draft.ell) { const t = draft.t, E = draft.ell; draft = null; md.features.push(t === 'lake' ? { t, c: rp(E.c), rx: r3(Math.max(.02, E.rx)), ry: r3(Math.max(.02, E.ry)) } : t === 'height' ? { t, c: rp(E.c), rx: r3(Math.max(.02, E.rx)), ry: r3(Math.max(.02, E.ry)), level: brush.level } : { t, c: rp(E.c), rx: r3(Math.max(.02, E.rx)), ry: r3(Math.max(.02, E.ry)), fill: brush.fill }); sel = { k: 'feat', i: md.features.length - 1 }; commit(); renderSide(); return; }
       if (draft.rect) { const r = draft.rect; draft = null; md.features.push({ t: 'modules', x0: r3(r[0]), y0: r3(r[1]), x1: r3(r[2]), y1: r3(r[3]), set: brush.set, braid: .3, choke: .2 }); sel = { k: 'feat', i: md.features.length - 1 }; commit(); renderSide(); return; }
       draft.pts.push(rp([u, v])); drawEdit(); } });
   cv.addEventListener('dblclick', e => { const [X, Y] = mpos(e), [u, v] = s2n(X, Y);
@@ -244,6 +260,7 @@
     side.append(el('h2', { textContent: 'Brush' }));
     side.append(row('corridor', selIn(brush, 'kind', KINDS, { after: () => { brush.w = T.KIND[brush.kind].w; renderSide(); } }), el('input', { type: 'number', value: brush.w, step: .5, title: 'width (tiles)', on: { change: ev => { brush.w = +ev.target.value; } } })));
     side.append(row('rooms every', el('input', { type: 'number', value: brush.beads, step: 1, title: 'string rooms along new corridors every N tiles (0 = none)', on: { change: ev => { brush.beads = +ev.target.value; } } }), el('span', { className: 'note', textContent: 'tiles (draw / link)' })));
+    side.append(row('level', el('input', { type: 'number', value: brush.level, step: 1, title: 'level for new terraces (H)', on: { change: ev => { brush.level = +ev.target.value; } } }), selIn(brush, 'ramp', ['stairs', 'ramp']), el('input', { type: 'number', value: brush.rampW, step: 1, title: 'ramp width (tiles)', on: { change: ev => { brush.rampW = +ev.target.value; } } })));
     side.append(row('area fill', selIn(brush, 'fill', FILLS)), row('structure', selIn(brush, 'struct', Object.keys(allStructs()))), row('tileset', selIn(brush, 'set', Object.keys(allSets()))), row('river width', numIn(brush, 'rw', { step: .5 })));
     if (!sel) return renderTemplate();
     if (sel.k === 'node') return renderNode(md.nodes[sel.i]);
@@ -259,6 +276,9 @@
       row('sizeScale', numIn(md, 'sizeScale', { ph: '1', step: .02, title: 'zone side x this' })), row('thick', numIn(md, 'thick', { ph: '1', step: .05, title: 'room radii x thick, corridor widths x sqrt(thick)' })));
     side.append(row('full walls', el('input', { type: 'range', min: .25, max: 1, step: .05, value: md.frontScale === undefined ? .3 : md.frontScale, on: { change: ev => { md.frontScale = +ev.target.value; commit(); renderSide(); } } }), el('span', { className: 'note', textContent: md.frontScale === undefined ? 'theme' : md.frontScale })));
     side.append(el('div', { className: 'note', textContent: 'full walls: how much height walls in front of the player keep (1 = full; anything hiding the player turns see-through).' }));
+    side.append(el('h2', { textContent: 'Elevation' }));
+    side.append(row('base level', numIn(md, 'level', { step: 1, ph: '0', title: 'level of everything no terrace covers' })), row('level height', numIn(md, 'lh', { step: .25, ph: '1 (16 px)', title: 'world units per level; walls are ~2' })));
+    side.append(el('div', { className: 'note', textContent: 'Terraces (H) raise ground; give rooms a level and their corridors get stairs (≡) or a ramp (⟋) at "ramp at". Draw extra ramps with U. Unreachable levels get stairs dug automatically (shown in the preview stats). Keep terraces at the back (north) so their cliffs face the camera; raised walkways at least 2 tiles wide.' }));
     side.append(el('h2', { textContent: 'Transform (per visit)' }));
     const tf = md.transform;
     side.append(row('rotate', selIn(tf, 'rot', [['none', 'never (keeps the compass)'], ['180', '0 / 180°'], ['90', 'quarter turns'], ['free', 'any angle']], { empty: 'never' })));
@@ -287,7 +307,7 @@
     side.append(row('id', textIn(n, 'id', '', () => { /* re-point edges */ })));
     const oldId = n.id; side.lastChild.querySelector('input').addEventListener('change', ev => { const nid = ev.target.value; for (const e of md.edges) { if (e.a === oldId) e.a = nid; if (e.b === oldId) e.b = nid; } commit(); });
     side.append(row('role', selIn(n, 'role', ROLES.map(r => [r, r || '(none)']))));
-    side.append(row('radius', rangeIn(n, 'r', '4  or  3.5..6')));
+    side.append(row('radius', rangeIn(n, 'r', '4  or  3.5..6')), row('level', numIn(n, 'level', { step: 1, ph: 'terrace under it', title: 'ground level of this room (blank = whatever the terraces paint here)' })));
     side.append(el('div', { className: 'note', textContent: 'shape: pick several to roll one per visit. none = just a junction.' }), multi(n, 'shape', SHAPES));
     side.append(chk(n, 'water', 'lake shape: open water'));
     side.append(optRow(n)); const vb = variantBlock(n); if (vb) side.append(vb);
@@ -302,6 +322,7 @@
     side.append(el('div', { className: 'note', textContent: 'bead room shapes:' }), multi(e.beads, 'shape', SHAPES));
     if (!Object.keys(e.beads).length) delete e.beads;
     side.append(row('road', numIn(e, 'road', { step: .1, ph: 'kind default (0 = none)' })));
+    side.append(row('level change', selIn(e, 'ramp', [['stairs', 'stairs'], ['ramp', 'smooth ramp']], { empty: 'stairs' }), numIn(e, 'rampAt', { step: .05, ph: 'at .5', title: 'where along the corridor (0..1)' }), numIn(e, 'rampLen', { step: .5, ph: 'len 2', title: 'tiles per level' })));
     side.append(optRow(e)); const vb = variantBlock(e); if (vb) side.append(vb);
     side.append(el('div', { className: 'btnrow' }, [el('button', { textContent: 'Clear bend points', on: { click: () => { delete e.pts; commit(); } } }), el('button', { textContent: 'Reverse', on: { click: () => { [e.a, e.b] = [e.b, e.a]; if (e.pts) e.pts.reverse(); commit(); renderSide(); } } }), el('button', { className: 'danger', textContent: 'Delete', on: { click: deleteSel } })])); }
   function renderFeat(F) {
@@ -311,6 +332,9 @@
     if (F.t === 'area') side.append(row('fill', selIn(F, 'fill', FILLS)), row('density', numIn(F, 'density', { step: .02, ph: 'rocks .12' })), row('noise', numIn(F, 'noise', { step: .2, ph: '1.2 tiles' })));
     if (F.t === 'border') side.append(row('side', selIn(F, 'side', T.SIDES)), row('kind', selIn(F, 'kind', BKINDS)), row('depth', el('input', { type: 'range', min: .05, max: .6, step: .01, value: F.depth || .2, on: { input: ev => { F.depth = +ev.target.value; drawEdit(); }, change: () => commit() } })), row('noise', numIn(F, 'noise', { step: .01, ph: '.05' })));
     if (F.t === 'wall') side.append(row('width', numIn(F, 'w', { step: .5, ph: '1.5' })), row('gaps', numIn(F, 'gaps', { ph: 'openings' })));
+    if (F.t === 'height') side.append(row('level', numIn(F, 'level', { step: 1, ph: '0' })), row('noise', numIn(F, 'noise', { step: .2, ph: '.8 tiles' })), el('div', { className: 'note', textContent: 'Later terraces paint over earlier ones (order = list order). A room with its own level wins over both.' }));
+    if (F.t === 'ramp') side.append(row('style', selIn(F, 'style', ['stairs', 'ramp'])), row('width', numIn(F, 'w', { step: 1, ph: '3' })), row('from / to', numIn(F, 'from', { step: 1, ph: 'painted' }), numIn(F, 'to', { step: 1, ph: 'painted' })),
+      el('div', { className: 'btnrow' }, [el('button', { textContent: 'Flip direction', on: { click: () => { F.pts.reverse(); [F.from, F.to] = [F.to, F.from]; if (F.from === undefined) delete F.from; if (F.to === undefined) delete F.to; commit(); renderSide(); } } })]));
     if (F.t === 'structure') { side.append(row('structure', selIn(F, 'id', Object.keys(allStructs()))), row('rotation', selIn(F, 'rot', [['any', 'random'], [0, '0°'], [1, '90°'], [2, '180°'], [3, '270°']], { empty: 'random' })),
       row('ruin', rangeIn(F, 'ruin', 'struct default  e.g. .2..45')), row('skin', selIn(F, 'skin', THEMES, { empty: '(structure default)' })), row('count', numIn(F, 'count', { ph: '1' }), numIn(F, 'spread', { step: .02, ph: 'spread 0..1' })), chk(F, 'tall', 'tall walls (full height, fade)'));
       side.append(el('div', { className: 'note', textContent: 'skin = draw it with another theme\'s tileset (log cabins in a pine wood). count + spread scatters copies over open ground.' })); }
@@ -332,7 +356,18 @@
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, k = K[i]; if (!k) continue; let c = KC[k];
       if (k === 3) { const d = G.DW ? G.DW[i] : 1; if (G.keep && G.keep[i] && G.HS && G.HS[i] > 1.2) c = 'rgb(' + (70 + G.HS[i] * 18 | 0) + ',' + (62 + G.HS[i] * 16 | 0) + ',' + (70 + G.HS[i] * 14 | 0) + ')'; else if (d > 2) c = '#1a1720'; if (G.lowCol && G.lowCol[i]) c = '#6a4a48'; else if (G.noFront && G.noFront[i]) c = '#4a4058'; }
       if (G.skin && G.skin[i] && (k === 1 || k === 2)) c = '#8a5a32'; else if (G.skin && G.skin[i] && k === 3) c = G.lowCol && G.lowCol[i] ? '#7a4a2a' : '#5a3218';
+      if (G.LV && opts.elev !== false && (k === 1 || k === 2 || k === 5)) { const lv = G.BD[i] ? (G.B0[i] + G.BS[i] / 2) / (G.LH || 1) : G.LV[i], rgb = c.match(/\w\w/g).map(h => parseInt(h, 16)), f = 1 + lv * .32;   // terraces: lighter + cooler per level
+        c = 'rgb(' + Math.min(255, rgb[0] * f + lv * 6 | 0) + ',' + Math.min(255, rgb[1] * f + lv * 10 | 0) + ',' + Math.min(255, rgb[2] * f + lv * 22 | 0) + ')'; if (G.BD[i]) c = G.BT[i] === 1 ? '#d8b878' : '#e8d8a8'; }
       g.fillStyle = c; cell(x, y); }
+    // elevation: cliff lines (dark on the cell edges where ground drops a level or more), stair / ramp arrows
+    if (G.LV && opts.elev !== false) { const top = i => G.BD[i] ? Math.max(G.B0[i], G.B0[i] + G.BS[i]) : G.B0[i], low = i => G.BD[i] ? Math.min(G.B0[i], G.B0[i] + G.BS[i]) : G.B0[i], LH = G.LH || 1, wk = q => q === 1 || q === 2 || q === 5;
+      const P2 = (x, y) => isoV ? [X0 + (x - y) * z, Y0 + (x + y) * z / 2] : [X0 + x * z, Y0 + y * z];
+      g.lineWidth = Math.max(1, z * .22); g.strokeStyle = 'rgba(10,6,16,.85)'; g.beginPath();
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x; if (!wk(K[i])) continue;
+        if (x + 1 < N && wk(K[i + 1]) && Math.abs(G.B0[i + 1] - (G.BD[i] === 1 ? G.B0[i] + G.BS[i] : G.B0[i])) > LH * .5 && !(G.BD[i + 1] === 1 || G.BD[i] === 1)) { const [a, b] = P2(x + 1, y), [c2, d] = P2(x + 1, y + 1); g.moveTo(a, b); g.lineTo(c2, d); }
+        if (y + 1 < N && wk(K[i + N]) && Math.abs(G.B0[i + N] - (G.BD[i] === 2 ? G.B0[i] + G.BS[i] : G.B0[i])) > LH * .5 && !(G.BD[i + N] === 2 || G.BD[i] === 2)) { const [a, b] = P2(x, y + 1), [c2, d] = P2(x + 1, y + 1); g.moveTo(a, b); g.lineTo(c2, d); } }
+      g.stroke();
+      if (z >= 4) { g.strokeStyle = 'rgba(60,40,20,.9)'; g.lineWidth = 1; g.beginPath(); for (let i = 0; i < N * N; i++) { const d = G.BD[i]; if (!d) continue; const x = i % N, y = (i / N) | 0, sg = G.BS[i] > 0 ? 1 : -1, dx = d === 1 ? sg * .3 : 0, dy = d === 2 ? sg * .3 : 0, [a, b] = P2(x + .5 - dx, y + .5 - dy), [c2, e] = P2(x + .5 + dx, y + .5 + dy); g.moveTo(a, b); g.lineTo(c2, e); } g.stroke(); } }
     const P = (p, r, col) => { if (!p) return; const sx = isoV ? X0 + (p.x - p.y) * z : X0 + p.x * z, sy = isoV ? Y0 + (p.x + p.y) * z / 2 : Y0 + p.y * z; g.fillStyle = col; g.beginPath(); g.arc(sx, sy, r, 0, 7); g.fill(); return [sx, sy]; };
     if (opts.marks !== false) {
       for (const p of G.packs || []) P(p, Math.max(1.2, z * .3), 'rgba(255,90,90,.55)'); for (const c of G.chest || []) P(c, Math.max(2, z * .6), '#ffd860');
@@ -346,7 +381,8 @@
       for (const n of md.nodes) { const [x, y] = S2(n.x, n.y); pg.strokeStyle = ROLECOL[n.role || '']; pg.beginPath(); pg.arc(x, y, 4, 0, 7); pg.stroke(); } }
     const xf = G.xf || {}, walk = G.walkN;
     $('stats').textContent = `${G.shape || '-'}   N ${N}   walkable ${walk}   packs ${(G.packs || []).length}   chests ${G.chest.length}\n` +
-      `turn ${Math.round((xf.rot || 0) * 57.3)}°${xf.mir ? ' mirrored' : ''}  squash ${(xf.sq || 1).toFixed(2)}  scale ${(xf.scale || 0).toFixed(1)} t/unit   bridges ${(G.bridges || []).length}   ${G._ms.toFixed(0)} ms`; }
+      `turn ${Math.round((xf.rot || 0) * 57.3)}°${xf.mir ? ' mirrored' : ''}  squash ${(xf.sq || 1).toFixed(2)}  scale ${(xf.scale || 0).toFixed(1)} t/unit   bridges ${(G.bridges || []).length}   ${G._ms.toFixed(0)} ms` +
+      (G.LV ? `\nelevation: top level ${Math.round(G.elevTop / (G.LH || 1))}   stairs dug to keep it connected ${G.elevFix.stairs}   pockets flattened ${G.elevFix.flattened}` : ''); }
   function drawRolls() { const box = $('rolls'); box.innerHTML = ''; const s0 = +$('seed').value || 1;
     for (let k = 0; k < 6; k++) { const s = s0 + k, c = el('canvas', { title: 'seed ' + s, className: k === 0 ? 'on' : '', on: { click: () => { $('seed').value = s; schedulePreview(); } } }); box.append(c);
       setTimeout(() => { const G = build(s); if (G.err) return; const r = c.getBoundingClientRect(), d = DPR(); c.width = r.width * d; c.height = r.height * d; const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0);

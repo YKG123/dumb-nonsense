@@ -25,6 +25,7 @@
 //                             derives one from the palette (emissive ramps / lights first, then the most saturated colour).
 //   readable: {edge:.58, top:.84}  wall readability: dark contour on floor where blocking cells start + dimmer blocker tops.
 //            Default ON for themes with smooth.wall (no side faces); false or {edge:1, top:1} turns it off.
+//   dry:     true             optional. No pits in this theme's zones: they are filled with 'low' rubble (layout.dry:false opts out).
 //   blend:   0.8              optional. Organic jitter (tiles) of the floor<->path border. 0 = crisp (carpets).
 //   frontScale: 0.3           optional. Walls that stand in FRONT of walkable tiles (they would hide the
 //                             playfield) get their height multiplied by this. c.front tells the shader.
@@ -41,6 +42,8 @@
 //          c.front    1 if this blocker stands in front of the playfield (its height is scaled down), else 0
 //          c.nb       bitmask of walkable 4-neighbours: 1 = x-1, 2 = y-1, 4 = x+1, 8 = y+1
 //          c.same     bitmask (same bits) of 4-neighbours of the SAME kind (carpet borders, pool rims...)
+//          c.pd       'path' cells only: which way the path runs here, from the shape of the nearby path tiles:
+//                     0 along x, 1 along y, 2 diagonal (+x+y), 3 diagonal (+x-y). Use LW.Pat.track() for rails / lane lines.
 //        Keep walls <= ~2.2. 'void' and 'floor'/'path' may also be given (bumpy ground), default flat 0.
 //   top(kind,x,y,c,o)     shade a top face.  Write o.m = ramp name, o.s = brightness 0..1.
 //   side(kind,u,z,c,o)    shade a vertical face. u = coordinate along the wall, z = height above ground.
@@ -68,6 +71,11 @@
 //   sparkle: { ramp:'water', col:'#8ab8d8', density:.012 }   optional twinkling pixels on one ramp
 //   weather: { kind:'leaf'|'snow'|'ember'|'spore'|'ash'|'mote'|'rain'|'glitch', cols:['#..'], rate:6 }
 //   mini:    { floor:'#..', path:'#..', wall:'#..', pit:'#..' }  optional minimap colours (default: sampled)
+//   ELEVATION (zones with terraces, js/elev.js). Every height a theme returns sits ON TOP of the cell's ground, and side()/top()
+//   get z / o.hh relative to it, so themes need no changes. Optional extras:
+//   cliff:   'wall' (default) | 'low' | 'rock' | fn(u, z, c, o, stair)   how terrace cliffs + stair risers are shaded (a kind to
+//            borrow side() from, or a shader; z = height above the foot of the cliff, o.hh = cliff height). Risers use 'low'.
+//   elevTint: .05   brightness added per unit of height (higher ground reads lighter)      falls: false   no waterfalls (sky pits)
 // });
 //
 // LW.Pat — pattern helpers for shaders. All take (x,y,o,...) and write o.s; ramp arguments are optional
@@ -78,6 +86,7 @@
 //   slope(x,y) -> light factor ~0.5..1.3 from the height gradient (for smooth kinds)
 //   dome(x,y,c,r,h) -> height of a jittered boulder dome    pillar(x,y,c,r,h,base) -> round pillar on a plinth
 //   mound(x,y,c,h,amp) -> lumpy bank height (walls of earth / snow / flesh)
+//   track(x,y,c) -> {al, ac}: world units along / across the path's direction (c.pd), continuous between cells of the same direction
 //
 // LAYOUT PARAMS (zone.layout) — all generators are deterministic for a given seed
 //   common: type, size (32..96), seed, packDensity (packs per 100 walkable tiles; overrides packs), classic (old generator), rocks (density 0..1), pits (count), lows (count), clumps (count),
@@ -103,6 +112,8 @@
 //   LW.cam, LW.World.w2s(x,y,z) / s2w(sx,sy) / focus(x,y) / draw(ctx) / depth(dl) / lights() /
 //   drawEmissive(ctx) / updateWeather(dt) / drawWeather(ctx) / addProp({spr,x,y,r,light,flame,glow}) /
 //   removeProp(p).   LW.Light.begin(ambient?) / add(x,y,z,r,col,alpha) / addS(sx,sy,r,col,alpha) / apply(ctx)
+//   Terraces: z everywhere (w2s, lights, props, particles) is height above the GROUND under (x,y); cur.gz(x,y) / World.groundAt(x,y)
+//   = that ground (null / 0 on flat zones), s2w finds the ground point under the cursor, cur.ledges / cur.falls (js/elev.js).
 // ============================================================================================================
 (function () {
   const LW = window.LW, W = LW.W, VH = LW.VH, hash = LW.hash, vn = LW.vn, clamp = LW.clamp, fr = LW.fr;
@@ -140,6 +151,8 @@
   // ------------------------------------------------------------------------------------------------ patterns
   let HGT = () => 0; // height function of the zone being rendered / current zone
   const Pat = LW.Pat = {
+    track(x, y, c) { const d = c.pd | 0, R = .7071;
+      return d === 0 ? { al: x, ac: y } : d === 1 ? { al: y, ac: x } : d === 2 ? { al: (x + y) * R, ac: (x - y) * R } : { al: (x - y) * R, ac: (x + y) * R }; },
     noise(x, y, o, m, sc = 1.7, base = .3, amp = .5) { if (m) o.m = m; o.s = base + amp * vn(x * sc, y * sc) + (o.hp - .5) * .05; },
     // irregular flagstones (legacy floor). moss = optional ramp for mossy patches
     flag(x, y, o, m, moss) {
@@ -829,10 +842,14 @@
   function buildLayout(def) {
     const L = Object.assign({ type: 'path', size: 44, seed: 1 }, def.layout || {}), rng = LW.RNG((L.seed | 0) * 7919 + 13);
     const MAXN = L.endgame ? 168 : 128; let N = clamp(L.size | 0, 24, MAXN); if (L.type === 'tower') N = towerN(L); const PL = L.mapdef ? null : planFor(L, rng, N); if (PL && PL.direct) N = clamp(Math.round(N * (PL.grow || 1)), 24, MAXN); else if (PL && PL.plan) N = clamp(PL.grow ? Math.round(N * PL.grow) : Math.max(N, planNeed(PL)), 24, MAXN);
+    const SP = LW.Setpiece ? LW.Setpiece.forDef(def, L) : null; if (SP && L.mapdef) { L.spPad = LW.Setpiece.pad(SP); L.spFace = true; }   // set piece at the exit (js/setpiece.js)
     const MD = L.mapdef && LW.Terrain ? LW.Terrain.prepare(L, N) : null; if (MD) N = MD.N;   // mapdef: a drawn template (js/terrain.js)
     const G = mkGrid(N, rng);
     if (MD) LW.Terrain.build(G, L, MD); else if (PL && PL.direct) PL.direct(G, L); else if (PL && PL.plan) planLayout(G, L, PL); else if (!L.classic && STYLE[L.type]) composite(G, L, L.type); else (GEN[L.type] || GEN.path)(G, L);
     if (PL) G.shape = PL.name;
+    // DRY themes (theme.dry or layout.dry): no pits at all - every pit a generator / mapdef / structure asks for becomes
+    // waist-high rubble ('low': blocks walking, not projectiles, like a pit) shaded in the theme's own ground.
+    { const th = LW.Themes && def.theme ? LW.Themes.get(def.theme) : null; if (L.dry || (th && th.dry && L.dry !== false)) for (let i = 0; i < N * N; i++) if (G.K[i] === PIT) G.K[i] = LOW; }
     const K = G.K, cellOf = p => ({ x: Math.floor(p.x), y: Math.floor(p.y) });
     for (const p of [G.entry, G.exit]) { const c = cellOf(p); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (G.inb(c.x + dx, c.y + dy) && !walk(G.get(c.x + dx, c.y + dy))) G.set(c.x + dx, c.y + dy, FLOOR); }
     for (let i = 0; i < N * N; i++) { const x = i % N, y = (i / N) | 0; if (!G.inb(x, y) && K[i] !== WALL) K[i] = WALL; }
@@ -840,13 +857,17 @@
     if (!f.seen[Math.floor(G.exit.y) * N + Math.floor(G.exit.x)]) { G.line(G.entry.x, G.entry.y, G.exit.x, G.exit.y, 3, FLOOR); f = flood(G, G.entry.x, G.entry.y); }   // never happens; belt and braces
     for (let i = 0; i < N * N; i++) if (walk(K[i]) && !f.seen[i]) K[i] = WALL;
     // isolated obstacles that ended up unreachable-adjacent are fine. Walls far from the playfield become void.
-    const rim = L.rim || 3, DW = distMap(G, walk), DB = distMap(G, k => !walk(k));
+    const rim = L.rim || 3; let DW = distMap(G, walk), DB = distMap(G, k => !walk(k));
     for (let i = 0; i < N * N; i++) if (K[i] !== VOID && K[i] !== PIT && !walk(K[i]) && DW[i] > rim && !(G.keep && G.keep[i])) K[i] = VOID;   // big lakes / chasms stay
     G.DW = DW; G.DB = DB; G.L = L; G.fE = f;
     const ok = (p, cl = 1) => { const x = Math.floor(p.x), y = Math.floor(p.y); return x >= 0 && y >= 0 && x < N && y < N && walk(K[y * N + x]) && DB[y * N + x] >= cl; };
     const snap = p => { if (!p) return null; if (ok(p)) return p; let b = null, bd = 1e9; for (let i = 0; i < N * N; i++) if (walk(K[i]) && f.seen[i]) { const d = Math.hypot((i % N) + .5 - p.x, ((i / N) | 0) + .5 - p.y); if (d < bd) { bd = d; b = i; } } return b === null ? p : { x: (b % N) + .5, y: ((b / N) | 0) + .5 }; };
     G.entry = snap(G.entry); G.exit = snap(G.exit); G.boss = snap(G.boss) || { x: (G.exit.x * 3 + G.entry.x) / 4, y: (G.exit.y * 3 + G.entry.y) / 4 }; G.boss = snap(G.boss);
     G.npc = G.npc.map(snap); G.chest = G.chest.map(snap); G.tents = G.tents.filter(t => ok(t));
+    // SET PIECE (js/setpiece.js): sculpted around the exit; the footprint may swallow a little playfield, so reachability is redone
+    if (SP && LW.Setpiece.place(G, SP, flood)) { f = flood(G, G.entry.x, G.entry.y); for (let i = 0; i < N * N; i++) if (walk(K[i]) && !f.seen[i] && !(G.spMask && G.spMask[i])) K[i] = WALL;
+      DW = distMap(G, walk); DB = distMap(G, k => !walk(k)); G.DW = DW; G.DB = DB; G.fE = f; }
+    if (G.EL && LW.Elev) LW.Elev.solve(G);   // terraces / ramps / stairs (js/elev.js): solve ramps, keep every level reachable
     // extra chest spots: roomy tiles with the biggest detour from the entry->exit route
     const fX = flood(G, G.exit.x, G.exit.y), short = f.dist[Math.floor(G.exit.y) * N + Math.floor(G.exit.x)], wantC = L.chests !== undefined ? L.chests : (L.type === 'camp' ? 1 : L.type === 'arena' ? 0 : 3);
     if (G.chest.length > wantC) G.chest.length = wantC;
@@ -881,7 +902,7 @@
     if (!job) return World.cur ? 1 : 0;
     const t0 = now(); let p = 0;
     do {
-      const j = job;
+      const j = job, ts = now(), st0 = j.stage;
       if (j.stage === 0) { prep(j); j.stage = 1; p = .04; }
       else if (j.stage === 1) { const y1 = Math.min(j.WH, j.row + 4); renderRows(j, j.row, y1); j.row = y1; p = .04 + .82 * j.row / j.WH; if (j.row >= j.WH) j.stage = 2; }
       else if (j.stage === 2) { finalize(j); j.stage = 3; p = .93; }
@@ -889,14 +910,27 @@
       else if (j.stage === 4) { cutPrep(j); j.stage = 5; }
       else if (j.stage === 5) { const y1 = Math.min(j.WH, j.row + 8); HGT = j.cut.hgt; renderRows(j.cut, j.row, y1); HGT = j.hgt; j.row = y1; p = .95 + .04 * j.row / j.WH; if (j.row >= j.WH) j.stage = 6; }
       else if (j.stage === 6) { finalize(j, j.MK); j.g.putImageData(j.idata, 0, 0); j.stage = 8; }
-      else if (j.stage === 8) { j.SH = j.ZF = j.DEP = j.MT = j.FC = j.CI = j.idata = j.g = j.MK = j.cut = null; j.stage = 9; p = .99; }
-      else { const Z = j.Z; if (!cache.includes(Z)) { cache.push(Z); while (cache.length > 3) cache.shift(); } Z.loadMs = Z.loadMs || Math.round(now() - j.t0); activate(Z); job = null; return 1; }
+      else if (j.stage === 8) { if (j.EV && LW.Elev) LW.Elev.extras(j, j.Z); j.SH = j.ZF = j.DEP = j.MT = j.FC = j.CI = j.idata = j.g = j.MK = j.cut = null; j.stage = 9; p = .99; }
+      else { const Z = j.Z; if (!cache.includes(Z)) { cache.push(Z); while (cache.length > 3) cache.shift(); } Z.loadMs = Z.loadMs || Math.round(now() - j.t0); if (j.tm && !Z.loadStages) { Z.loadStages = {}; for (const k in j.tm) Z.loadStages[k] = Math.round(j.tm[k]); } activate(Z); job = null; return 1; }
+      if (job === j) { const tm = j.tm || (j.tm = {}); tm[st0] = (tm[st0] || 0) + now() - ts; }   // per-stage load time (Z.loadStages)
     } while (now() - t0 < budget);
     return p;
   };
   // synchronous convenience (tools): LW.World.load(def) -> cur
   World.load = function (def, id) { World.beginLoad(def, id); while (World.stepLoad(1000) < 1); return World.cur; };
 
+  // which way a path runs through (ix,iy): principal axis of the path tiles within ~3 tiles, quantised to 45 degrees.
+  // A round blob of path (no clear axis) falls back to the walkable neighbours: a corridor open along x runs along x.
+  function pathDir(K, N, ix, iy, nb) {
+    let sxx = 0, syy = 0, sxy = 0, n = 0; const R = 3;
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const x = ix + dx, y = iy + dy;
+      if (x < 0 || y < 0 || x >= N || y >= N || dx * dx + dy * dy > R * R + 1 || K[y * N + x] !== PATH) continue;
+      sxx += dx * dx; syy += dy * dy; sxy += dx * dy; n++; }
+    const an = Math.hypot(sxx - syy, 2 * sxy) / Math.max(1e-6, sxx + syy);   // 0 = isotropic, 1 = a line
+    if (n < 3 || an < .2) return (nb & 5) && !(nb & 10) ? 0 : 1;
+    const a = .5 * Math.atan2(2 * sxy, sxx - syy), q = ((Math.round(a / (Math.PI / 4)) % 4) + 4) % 4;   // 0: x, 1: +x+y, 2: y, 3: +x-y
+    return [0, 2, 1, 3][q];
+  }
   function prep(j) {
     const def = j.def, th = j.th = LW.Themes.get(def.theme), G = j.G = buildLayout(def), N = j.N = G.N, K = j.K = G.K;
     const fs = G.frontScale !== undefined ? G.frontScale : th.frontScale !== undefined ? th.frontScale : .3;
@@ -904,7 +938,7 @@
     // Every theme's ramps go into one merged table (MT stores merged ramp indices), each keeps its own shaders / heights.
     const TH = j.TH = [th].concat((G.skins || []).map(id => LW.Themes.get(id))), SK = j.SK = G.skins && G.skins.length ? G.skin : null;
     const RGB = j.RGB = [], EM = j.EM = []; j.RI = TH.map(t => { const m = {}; t._names.forEach((n, q) => { m[n] = RGB.length; RGB.push(t._rgb[q]); EM.push(t._em[q]); }); return m; });
-    const HS = G.HS || null, NF = G.noFront || null, KP = G.keep || null;
+    const HS = G.HS || null, NF = G.noFront || null, KP = G.keep || null, SPK = G.spMask || null;
     const cells = j.cells = new Array(N * N), SC = j.SC = new Float32Array(N * N), FADE = j.FADE = new Float32Array(N * N), MAXH = j.MAXH = new Float32Array(N * N), OCC = j.OCC = new Uint8Array(N * N);
     const wk = (x, y) => x >= 0 && y >= 0 && x < N && y < N && walk(K[y * N + x]);
     for (let i = 0; i < N * N; i++) {
@@ -913,15 +947,26 @@
       const dist = w ? G.DB[i] : G.DW[i];
       const sm = (x, y) => x >= 0 && y >= 0 && x < N && y < N && K[y * N + x] === k;
       cells[i] = { ix, iy, kind: KN[k], k, h: hash(ix * 3 + 1, iy * 5 + 2), h2: hash(ix + 50, iy + 9), h3: hash(ix + 9, iy + 50), dist, front, same: (sm(ix - 1, iy) ? 1 : 0) | (sm(ix, iy - 1) ? 2 : 0) | (sm(ix + 1, iy) ? 4 : 0) | (sm(ix, iy + 1) ? 8 : 0), nb: (wk(ix - 1, iy) ? 1 : 0) | (wk(ix, iy - 1) ? 2 : 0) | (wk(ix + 1, iy) ? 4 : 0) | (wk(ix, iy + 1) ? 8 : 0) };
+      if (k === PATH) cells[i].pd = pathDir(K, N, ix, iy, cells[i].nb);
       SC[i] = HS ? sc * HS[i] : sc; FADE[i] = w ? 1 : (dist <= 2 ? 1 : KP && KP[i] ? clamp(1 - (dist - 5) * .07, .15, 1) : clamp(1 - (dist - 2) * .2, 0, 1)) * clamp(Math.min(ix, iy, N - 1 - ix, N - 1 - iy) / 3, 0, 1);
       OCC[i] = !w && k !== VOID && k !== PIT && dist <= 3 ? 1 : 0;
+      if (SPK && SPK[i]) { FADE[i] = 1; OCC[i] = !w && k !== PIT ? 1 : 0; }   // set pieces: never faded, always cut out as occluders (tall)
     }
     const HFs = j.HFs = TH.map(t => KN.map((n, k) => t.hgt[n] || (k === WALL ? () => 2 : k === LOW ? () => .4 : k === PIT ? () => -.5 : k === ROCK ? (x, y, c) => Pat.dome(x, y, c) : null))), HF = HFs[0];
-    const hgt = j.hgt = SK ? (x, y) => { const ix = Math.floor(x), iy = Math.floor(y); if (ix < 0 || iy < 0 || ix >= N || iy >= N) return 0; const i = iy * N + ix, f = HFs[SK[i]][K[i]]; if (!f) return 0; const h = f(x, y, cells[i]) * SC[i]; return h < -1 ? -1 : h; }
+    // ELEVATION (js/elev.js): every height is the theme's height of the kind ON TOP OF the cell's ground (bh: terraces, stepped stairs)
+    const EV = j.EV = G.B0 && LW.Elev ? LW.Elev.fns(G) : null, BH = j.BH = EV ? EV.bh : null;
+    if (EV) { const BK = j.BK = new Uint8Array(N * N), B0 = G.B0, BD = G.BD, top = i => BD[i] ? Math.max(B0[i], B0[i] + G.BS[i]) : B0[i];
+      for (let i = 0; i < N * N; i++) { cells[i].lv = G.LV[i]; cells[i].base = B0[i]; const x = i % N, y = (i / N) | 0;   // BK: the ground BEHIND (-x 1 / -y 2) drops away
+        if (!BD[i]) { if (x > 0 && top(i - 1) < B0[i] - .3) BK[i] |= 1; if (y > 0 && top(i - N) < B0[i] - .3) BK[i] |= 2; } } }
+    const GB0 = G.B0, GBD = G.BD, HF0 = HFs[0];
+    const hgt = j.hgt = BH ? (x, y) => { const ix = Math.floor(x), iy = Math.floor(y); if (ix < 0 || iy < 0 || ix >= N || iy >= N) return 0; const i = iy * N + ix, f = (SK ? HFs[SK[i]] : HF0)[K[i]], b = GBD[i] ? BH(x, y) : GB0[i]; if (!f) return b; const h = f(x, y, cells[i]) * SC[i]; return (h < -1 ? -1 : h) + b; }
+      : SK ? (x, y) => { const ix = Math.floor(x), iy = Math.floor(y); if (ix < 0 || iy < 0 || ix >= N || iy >= N) return 0; const i = iy * N + ix, f = HFs[SK[i]][K[i]]; if (!f) return 0; const h = f(x, y, cells[i]) * SC[i]; return h < -1 ? -1 : h; }
       : (x, y) => { const ix = Math.floor(x), iy = Math.floor(y); if (ix < 0 || iy < 0 || ix >= N || iy >= N) return 0; const i = iy * N + ix, f = HF[K[i]]; if (!f) return 0; const h = f(x, y, cells[i]) * SC[i]; return h < -1 ? -1 : h; };
     HGT = hgt; let top = 0;
-    for (let i = 0; i < N * N; i++) { if (!HFs[SK ? SK[i] : 0][K[i]]) { MAXH[i] = 0; continue; } const ix = i % N, iy = (i / N) | 0; let m = -9; for (let a = 0; a < 7; a++) for (let b = 0; b < 7; b++) { const h = hgt(ix + .001 + a * .1663, iy + .001 + b * .1663); if (h > m) m = h; } MAXH[i] = m > 0 ? m + .12 : m; if (MAXH[i] > top) top = MAXH[i]; }
+    for (let i = 0; i < N * N; i++) { if (!HFs[SK ? SK[i] : 0][K[i]] && !EV) { MAXH[i] = 0; continue; } const ix = i % N, iy = (i / N) | 0; let m = -9; for (let a = 0; a < 7; a++) for (let b = 0; b < 7; b++) { const h = hgt(ix + .001 + a * .1663, iy + .001 + b * .1663); if (h > m) m = h; } MAXH[i] = m > 0 ? m + .12 : m; if (MAXH[i] > top) top = MAXH[i]; }
     j.top = top; j.KTOP = Math.ceil(top * 16) + 1;
+    // MX4: max MAXH per 4x4 block of cells, so a ray in open air skips a whole block at once (terraces make rays start high)
+    const N4 = j.N4 = (N + 3) >> 2, MX4 = j.MX4 = new Float32Array(N4 * N4).fill(-9); for (let i = 0; i < N * N; i++) { const b = (((i / N) | 0) >> 2) * N4 + ((i % N) >> 2); if (MAXH[i] > MX4[b]) MX4[b] = MAXH[i]; }
     const PT = j.KTOP + 56; j.OX = N * 16 + 24; j.OY = PT; j.WW = N * 32 + 48; j.WH = N * 16 + PT + 24;
     const n = j.WW * j.WH; j.SH = new Float32Array(n); j.ZF = new Float32Array(n); j.DEP = new Float32Array(n); j.MT = new Uint8Array(n); j.FC = new Uint8Array(n); j.CI = new Int16Array(n).fill(-1);
     j.spark = []; j.sparkIdx = th.sparkle ? th._ri[th.sparkle.ramp] : -1;
@@ -934,7 +979,8 @@
 
   const O = { m: null, s: 0, raw: 0, x: 0, y: 0, z: 0, hh: 0, f: 0, hp: 0, px: 0, py: 0 };
   function renderRows(j, y0, y1) {
-    const { N, K, cells, MAXH, SHMAX, hgt, th, WW, OX, OY, KTOP, SH, ZF, DEP, MT, FC, CI, FADE, OCC, TH, SK, RI, smoothT, mask } = j, em = j.EM, ZT = KTOP / 16, blend = th.blend !== undefined ? th.blend : .8, topH = j.top, o = O, spI = j.sparkIdx, spD = th.sparkle ? th.sparkle.density || .012 : 0;
+    const { N, K, cells, MAXH, SHMAX, hgt, th, WW, OX, OY, KTOP, SH, ZF, DEP, MT, FC, CI, FADE, OCC, TH, SK, RI, smoothT, mask, BH, N4, MX4 } = j, em = j.EM, ZT = KTOP / 16, blend = th.blend !== undefined ? th.blend : .8, topH = j.top, o = O, spI = j.sparkIdx, spD = th.sparkle ? th.sparkle.density || .012 : 0;
+    const G = j.G, BD = G.BD, BS = G.BS, BT = G.BT, BK = j.BK, LH = G.LH || 1, eTint = th.elevTint !== undefined ? th.elevTint : .05;
     for (let py = y0; py < y1; py++) {
       const s = (py - OY + .5) / 8;
       for (let px = 0; px < WW; px++) {
@@ -946,7 +992,8 @@
           z = k / 16; x = bx + z; y = by + z; ix = Math.floor(x); iy = Math.floor(y); inG = ix >= 0 && iy >= 0 && ix < N && iy < N;
           // skipping: the steps jumped over below are exactly ones that would `continue` (ray in open air above this cell's MAXH,
           // or outside the grid), so the result is identical; each jump target keeps a full 1/16 step of slack against rounding
-          if (inG) { const mh = MAXH[iy * N + ix]; if (mh < z) { const k2 = Math.max(Math.floor(mh * 16), Math.ceil((ix - bx) * 16), Math.ceil((iy - by) * 16)); if (k2 < k - 1) k = k2 + 1; continue; }
+          if (inG) { const m4 = MX4[(iy >> 2) * N4 + (ix >> 2)]; if (m4 < z) { const k2 = Math.max(Math.floor(m4 * 16), Math.ceil(((ix & ~3) - bx) * 16), Math.ceil(((iy & ~3) - by) * 16)); if (k2 < k - 1) k = k2 + 1; continue; }
+            const mh = MAXH[iy * N + ix]; if (mh < z) { const k2 = Math.max(Math.floor(mh * 16), Math.ceil((ix - bx) * 16), Math.ceil((iy - by) * 16)); if (k2 < k - 1) k = k2 + 1; continue; }
             hh = hgt(x, y); if (hh >= z) { hit = true; break; } }
           else if (k <= 0) break;
           else { let k2 = 0; if (ix >= 0 && iy >= 0) { const tx = ix >= N ? Math.ceil((N - bx) * 16) : -1e9, ty = iy >= N ? Math.ceil((N - by) * 16) : -1e9; k2 = Math.max(0, ix >= N && iy >= N ? Math.min(tx, ty) : Math.max(tx, ty)); } if (k2 < k - 1) k = k2 + 1; }
@@ -954,31 +1001,49 @@
         if (!inG || !hit) { MT[i] = 255; continue; }
         const ci = iy * N + ix, c = cells[ci], sk = SK ? SK[ci] : 0, T = TH[sk], ri = RI[sk]; let kk = K[ci], f = 0;
         if (FADE[ci] <= 0) { MT[i] = 255; DEP[i] = x + y; continue; }
-        if (hh >= z + .0625 && !smoothT[sk][kk] && hh - hgt(x + .0625, y + .0625) > .2) {
+        const bse = BH ? BH(x, y) : 0, hr = hh - bse;   // own ground (terraces): shaders see heights relative to it
+        if (hh >= z + .0625 && (!smoothT[sk][kk] || z < bse - .03) && hh - hgt(x + .0625, y + .0625) > .2) {
           const A = hgt(x + .0625, y) >= z + .0625, B = hgt(x, y + .0625) >= z + .0625;
           f = A && !B ? 1 : B && !A ? 2 : (y - iy > x - ix ? 1 : 2);
         }
-        const zs = f ? z : hh;
-        o.m = null; o.s = .5; o.raw = 0; o.x = x; o.y = y; o.z = zs; o.hh = hh; o.f = f; o.hp = hash(px, py); o.px = px; o.py = py;
+        const zs = f ? z : hh; let zr = f ? z - bse : hr, cl = 0;   // cl: 1 = cliff / stair riser pixel, 2 = waterfall pixel
+        o.m = null; o.s = .5; o.raw = 0; o.x = x; o.y = y; o.z = zr; o.hh = hr; o.f = f; o.hp = hash(px, py); o.px = px; o.py = py;
         if (f === 0) {
-          if (kk !== PIT && kk !== VOID && hh < .02 && hh > -.02) { if (kk !== PATH) kk = FLOOR; }
+          if (kk !== PIT && kk !== VOID && hr < .02 && hr > -.02) { if (kk !== PATH) kk = FLOOR; }
           if ((kk === FLOOR || kk === PATH) && blend > 0) {
             const jx = Math.floor(x + (vn(x * 2.3, y * 2.3) - .5) * blend), jy = Math.floor(y + (vn(x * 2.3 + 9.1, y * 2.3 + 4.7) - .5) * blend);
             if (jx >= 0 && jy >= 0 && jx < N && jy < N) { const tj = K[jy * N + jx]; if (tj === FLOOR || tj === PATH) kk = tj; }
           }
           T.top(KN[kk], x, y, c, o);
+          if (BH && BD[ci] && o.m !== null) { const d = BD[ci], g = BS[ci], gx = d === 1 ? g : 0, gy = d === 2 ? g : 0;   // slopes catch the light from the upper left
+            o.s *= clamp((.6 * gx - .5 * gy + .62) / Math.sqrt(gx * gx + gy * gy + 1) / .62, .6, 1.35);
+            if (BT[ci] === 2) { const n = Math.max(1, Math.round(Math.abs(g) / LH * 4)), t = (d === 1 ? x - ix : y - iy) * n + .5; if (t - Math.floor(t) < .14) o.s *= .78; } }   // stair nosings
+          if (BH && BK[ci] && o.m !== null && ((BK[ci] & 1 && x - ix < .1) || (BK[ci] & 2 && y - iy < .1))) o.s = o.s * 1.35 + .12;   // lit rim where the ground drops away behind (the face itself is hidden)
         } else {
-          T.side(z < 0 ? 'pit' : KN[kk], f === 1 ? x : y, z, c, o);
+          const u = f === 1 ? x : y; let done = false;
+          if (BH) { const qx = f === 2 ? x + .07 : x, qy = f === 1 ? y + .07 : y, bn = BH(qx, qy);
+            if (kk === PIT && T.falls !== false) {   // a pit face can only show over a drop: water spilling over it
+              const ns = hgt(qx, qy); T.top('pit', u * .7 + 3.1, z * 2.3, c, o);
+              o.s = .62 + .3 * vn(u * 9.3, z * .6 + u * 2.1) + (o.hp - .5) * .08; if (z - ns < .1) o.s = 1; else if (hh - z < .07) o.s = .95;
+              o.raw = 1; o.s *= f === 1 ? .96 : .8; cl = 2; done = true;
+            } else if (z < bse - .001) {
+              if (bn < bse - .05 && z >= bn - .001) { const zn = z - bn; o.z = zn; o.hh = bse - bn; const cf = T.cliff, st = BT[ci] === 2 && bse - bn < LH * .45;   // cliff / stair riser
+                if (typeof cf === 'function') cf(u, zn, c, o, st); else T.side(st ? 'low' : (cf || 'wall'), u, zn, c, o); zr = zn; cl = 1;
+                o.raw = 0; o.s *= .7 + .3 * Math.min(1, zn / Math.max(.05, bse - bn)); }   // cliffs always read as faces: lit by side + darker toward the foot
+              else { zr = z - (bn < bse - .05 ? bn : bse); o.z = zr; T.side('pit', u, zr, c, o); }
+              done = true; } }
+          if (!done) T.side(zr < 0 ? 'pit' : KN[kk], u, zr, c, o);
           if (!o.raw) o.s *= f === 1 ? .8 : .52;
         }
+        if (BH && bse > 0) o.s *= 1 + eTint * bse;
         const M = o.m === null ? 255 : (ri[o.m] | 0); let S = o.s;
         if (M !== 255) {
           if (f === 0 && !em[M]) { let qx = x, qy = y, qz = zs + .06; for (let q = 0; q < 30; q++) { qx -= .12; qy += .1; qz += .124; if (qz > topH) break; const cx = Math.floor(qx), cy = Math.floor(qy); if (cx < 0 || cy < 0 || cx >= N || cy >= N || SHMAX[cy * N + cx] <= qz) break; if (MAXH[cy * N + cx] > qz && hgt(qx, qy) > qz) { S *= .6; break; } } }
           const fd = FADE[ci]; if (fd < 1) S *= fd;
           if (M === spI && hash(px * 3 + 1, py * 7 + 2) < spD) j.spark.push(px, py);
         }
-        SH[i] = S; MT[i] = M; ZF[i] = zs; DEP[i] = x + y; CI[i] = ci;
-        FC[i] = f | (OCC[ci] && ((f > 0 && z >= 0) || hh > .15) ? 4 : 0) | (M !== 255 && em[M] ? 8 : 0) | (f === 0 && (K[ci] === WALL || K[ci] === LOW || K[ci] === VOID) ? 16 : 0);   // 16 = top of a blocking cell (readability pass)
+        SH[i] = S; MT[i] = M; ZF[i] = zr; DEP[i] = x + y; CI[i] = ci;
+        FC[i] = f | (OCC[ci] && ((f > 0 && z - bse >= 0) || hr > .15) ? 4 : 0) | (M !== 255 && em[M] ? 8 : 0) | (f === 0 && (K[ci] === WALL || K[ci] === LOW || K[ci] === VOID) ? 16 : 0) | (cl === 1 ? 32 : cl === 2 ? 64 : 0);   // 16 = top of a blocking cell (readability pass), 32 cliff, 64 waterfall
       }
     }
   }
@@ -991,6 +1056,12 @@
     const RD = th.readable !== undefined ? th.readable : (th.smooth && th.smooth.wall ? {} : null), rdE = RD ? (RD.edge !== undefined ? RD.edge : .58) : 1, rdT = RD ? (RD.top !== undefined ? RD.top : .84) : 1;
     if (!MK) { const img = j.img = LW.mk(WW, WH), g = j.g = img.getContext('2d'); j.idata = g.createImageData(WW, WH); }
     const IMG = j.idata.data;
+    // terraces: a screen-space SILHOUETTE wherever raised ground meets lower ground seen behind it (the drop faces away from the
+    // camera, so there is no face to show): a dark outline on the low side, a lit lip on the high side. Same in every theme.
+    let EDG = null;
+    if (j.EV) { const B0 = j.G.B0, BS = j.G.BS, BD = j.G.BD, gb = c => BD[c] ? B0[c] + BS[c] * .5 : B0[c]; EDG = new Int8Array(n);
+      for (let i = WW; i < n; i++) { const c = CI[i], a = i - WW, ca = CI[a]; if (c < 0 || ca < 0 || c === ca || MT[i] === 255 || MT[a] === 255 || (FC[i] & 3) || (FC[a] & 3)) continue;
+        if (gb(ca) < gb(c) - .3) { EDG[i] = 1; EDG[a] = -1; if (a >= WW && !EDG[a - WW]) EDG[a - WW] = -2; } } }
     for (let i = 0; i < n; i++) {
       if (MK && !MK[i]) continue;
       const M = MT[i], p = i * 4; IMG[p + 3] = 255;
@@ -998,9 +1069,10 @@
       let s = SH[i]; const fc = FC[i], f = fc & 3;
       if (RD && f === 0 && !(fc & 8)) { if (fc & 16) s *= rdT; else if (ZF[i] < .3) { const x = i % WW; if ((i >= WW && FC[i - WW] & 16) || (i + WW < n && FC[i + WW] & 16) || (x > 0 && FC[i - 1] & 16) || (x < WW - 1 && FC[i + 1] & 16)) s *= rdE; } }
       if (f === 0 && !(fc & 8)) {
-        if (ZF[i] > .15) { const b = i + WW; if (b < n && (FC[b] & 3) !== 0 && CI[b] === CI[i]) s *= 1.18; }
+        if (ZF[i] > .15 || (i + WW < n && FC[i + WW] & 32)) { const b = i + WW; if (b < n && (FC[b] & 3) !== 0 && CI[b] === CI[i]) s *= 1.18; }   // lit top edge of walls / cliff lips
         else if (ZF[i] > -.1) { const a = i - WW, a2 = a - WW; if (a >= 0 && (FC[a] & 3) !== 0 && ZF[a] >= 0) s *= .7; else if (a2 >= 0 && (FC[a2] & 3) !== 0 && ZF[a2] >= 0) s *= .85; }
       }
+      if (EDG && EDG[i]) s = EDG[i] === 1 ? s * 1.15 + .11 : EDG[i] === -1 ? s * .45 : s * .75;
       const rp = rgb[M], m = rp.length - 1;
       let q = Math.floor(clamp(s, 0, 1) * m + .5 + (BAYER[((i % WW) & 3) + (((i / WW) | 0) & 3) * 4] - .5) * .75); q = q < 0 ? 0 : q > m ? m : q;
       const c = rp[q]; IMG[p] = c[0]; IMG[p + 1] = c[1]; IMG[p + 2] = c[2];
@@ -1016,8 +1088,16 @@
     const kOn = p => (Array.isArray(p.on) ? p.on : [p.on || 'floor']).map(s => KI[s]);
     const keyPts = [G.entry, G.exit, G.boss, G.fire].concat(G.npc, G.chest, G.tents).filter(Boolean);
     // --- collision grid (4 per tile): 0 free, 1 blocks walking (pit / low), 2 solid (wall / rock / void)
-    const CG = N * 4, COL = Z.COL = new Uint8Array(CG * CG);
-    for (let gy = 0; gy < CG; gy++) for (let gx = 0; gx < CG; gx++) { const x = (gx + .5) / 4, y = (gy + .5) / 4, k = K[(gy >> 2) * N + (gx >> 2)]; COL[gy * CG + gx] = k === VOID || k === WALL ? (G.lowCol && G.lowCol[(gy >> 2) * N + (gx >> 2)] ? 1 : 2) : k === LOW ? 1 : k === PIT ? (hgt(x, y) < -.1 ? 1 : 0) : k === ROCK ? (hgt(x, y) > .15 ? 2 : 0) : 0; }
+    const CG = N * 4, COL = Z.COL = new Uint8Array(CG * CG), EV = j.EV, GZ = EV ? EV.gz : null, BH = j.BH, rel = BH ? (x, y) => hgt(x, y) - BH(x, y) : hgt;
+    Z.gz = GZ;   // BEFORE any addProp: props (portals, theme props, set piece deco) stand on the terrace ground; set late, they drew at level 0
+    for (let gy = 0; gy < CG; gy++) for (let gx = 0; gx < CG; gx++) { const x = (gx + .5) / 4, y = (gy + .5) / 4, k = K[(gy >> 2) * N + (gx >> 2)]; COL[gy * CG + gx] = k === VOID || k === WALL ? (G.lowCol && G.lowCol[(gy >> 2) * N + (gx >> 2)] ? 1 : 2) : k === LOW ? 1 : k === PIT ? (rel(x, y) < -.1 ? 1 : 0) : k === ROCK ? (rel(x, y) > .15 ? 2 : 0) : 0; }
+    // cliffs: two touching quarter-tiles whose ground differs by more than half a level block walking on the LOWER one (the cliff
+    // foot), so the top keeps its full width and nobody walks into a wall of rock. Ramps rise .25 level per quarter: they pass.
+    if (GZ) { const lim = (G.LH || 1) * LW.Elev.STEP, GQ = new Float32Array(CG * CG); for (let gy = 0; gy < CG; gy++) for (let gx = 0; gx < CG; gx++) GQ[gy * CG + gx] = GZ((gx + .5) / 4, (gy + .5) / 4);
+      const blk = []; for (let gy = 0; gy < CG; gy++) for (let gx = 0; gx < CG; gx++) { const a = gy * CG + gx; if (COL[a]) continue;
+        if (gx + 1 < CG && !COL[a + 1]) { const d = GQ[a + 1] - GQ[a]; if (d > lim) blk.push(a); else if (-d > lim) blk.push(a + 1); }
+        if (gy + 1 < CG && !COL[a + CG]) { const d = GQ[a + CG] - GQ[a]; if (d > lim) blk.push(a); else if (-d > lim) blk.push(a + CG); } }
+      for (const a of blk) COL[a] = 1; }
     const stamp = (x, y, r, v) => { for (let gy = Math.floor((y - r) * 4); gy <= (y + r) * 4; gy++) for (let gx = Math.floor((x - r) * 4); gx <= (x + r) * 4; gx++) if (gx >= 0 && gy >= 0 && gx < CG && gy < CG && Math.hypot((gx + .5) / 4 - x, (gy + .5) / 4 - y) < r && COL[gy * CG + gx] < v) COL[gy * CG + gx] = v; };
     Z._stamp = stamp;
     // would a collidable prop at (x,y) radius r cut a walkway? Checks the 6x6-tile window around it on the collision grid: every
@@ -1055,7 +1135,7 @@
           if (w && p.near === 'wall') { x = ix + .5 + ((c.nb & 1 ? 0 : -.22) + (c.nb & 4 ? 0 : .22)); y = iy + .5 + ((c.nb & 2 ? 0 : -.22) + (c.nb & 8 ? 0 : .22)); }
           if (keyPts.some(k => Math.hypot(k.x - x, k.y - y) < 2.2)) continue;
           const pr = p.r !== undefined ? p.r : (S.r || 0); if (pr > 0 && !World.noChoke && chokes(x, y, pr)) { Z.propsSkipped = (Z.propsSkipped || 0) + 1; continue; }
-          addProp(Z, Object.assign({}, p, { spr: S.id, x, y, z: (p.z || 0) + (w ? 0 : Math.max(0, hgt(x, y))) }));
+          addProp(Z, Object.assign({}, p, { spr: S.id, x, y, z: (p.z || 0) + (w ? 0 : Math.max(0, rel(x, y))) }));
         }
       }
     });
@@ -1068,11 +1148,11 @@
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (b[1] + y) * WW + b[0] + x; if (!(FC[i] & 4) || CI[i] !== o) continue; const q = (y * w + x) * 4, p = i * 4; id.data[q] = IMG[p]; id.data[q + 1] = IMG[p + 1]; id.data[q + 2] = IMG[p + 2]; id.data[q + 3] = 255; }
       g.putImageData(id, 0, 0);
       const ix = o % N, iy = (o / N) | 0; let sum = 0, cnt = 0;
-      for (let q = 0; q < 4; q++) for (let p = 0; p < 4; p++) { const x = ix + (p + .5) / 4, y = iy + (q + .5) / 4; if (hgt(x, y) > .15) { sum += x + y; cnt++; } }
+      for (let q = 0; q < 4; q++) for (let p = 0; p < 4; p++) { const x = ix + (p + .5) / 4, y = iy + (q + .5) / 4; if (rel(x, y) > .15) { sum += x + y; cnt++; } }
       Z.occ.push({ k: cnt ? sum / cnt : ix + iy + 1, img: c, x: b[0], y: b[1], w, h });
     });
     // --- static ambient glows per kind (theme.lights)
-    if (th.lights) for (const kn in th.lights) { const l = th.lights[kn], kk = KI[kn]; for (let ci = 0; ci < N * N; ci++) if (K[ci] === kk && FADE[ci] > .5 && hash((ci % N) * 5 + 11, ((ci / N) | 0) * 3 + 7) < (l[3] === undefined ? .1 : l[3])) Z.lights.push({ x: (ci % N) + .5, y: ((ci / N) | 0) + .5, z: Math.max(0, hgt((ci % N) + .5, ((ci / N) | 0) + .5)), col: l[0], r: l[1], a: l[2], flick: 0 }); }
+    if (th.lights) for (const kn in th.lights) { const l = th.lights[kn], kk = KI[kn]; for (let ci = 0; ci < N * N; ci++) if (K[ci] === kk && FADE[ci] > .5 && hash((ci % N) * 5 + 11, ((ci / N) | 0) * 3 + 7) < (l[3] === undefined ? .1 : l[3])) Z.lights.push({ x: (ci % N) + .5, y: ((ci / N) | 0) + .5, z: Math.max(0, rel((ci % N) + .5, ((ci / N) | 0) + .5)), col: l[0], r: l[1], a: l[2], flick: 0 }); }
     // --- gates, camp furniture
     const gd = Math.hypot(G.entry.x - G.exit.x, G.entry.y - G.exit.y) || 1; let eg = { x: G.entry.x + (G.entry.x - G.exit.x) / gd * 1.2, y: G.entry.y + (G.entry.y - G.exit.y) / gd * 1.2 };
     if (!walk(K[Math.floor(eg.y) * N + Math.floor(eg.x)])) eg = { x: G.entry.x, y: G.entry.y }; Z.entryGate = eg;
@@ -1080,6 +1160,7 @@
       Z.exitProp = addProp(Z, { spr: 'prop_portal', x: G.exit.x, y: G.exit.y, r: 0, light: ['#ffb060', 56, .7], glow: true, fps: 3, gate: 'exit' });
       Z.entryProp = addProp(Z, { spr: 'prop_portal', x: eg.x, y: eg.y, r: 0, light: ['#7088c8', 30, .3], fps: 0, gate: 'entry' });
     }
+    if (LW.Setpiece) LW.Setpiece.decorate(Z, G, addProp);
     { const fs = th.campfire || 'prop_campfire', ts = th.tent || 'prop_tent';   // themes may swap the camp furniture (Dawnmere: altar + pews)
       if (G.fire && sprOf(fs)) addProp(Z, { spr: fs, x: G.fire.x, y: G.fire.y, r: fs === 'prop_campfire' ? .4 : (sprOf(fs).r || .4) });
       if (sprOf(ts)) G.tents.forEach(t => addProp(Z, { spr: ts, x: t.x, y: t.y, r: ts === 'prop_tent' ? .8 : (sprOf(ts).r || .6) })); }
@@ -1100,10 +1181,12 @@
     // --- minimap (iso, 2px per tile)
     const mmc = Z.minimap = LW.mk(N * 4 + 4, N * 2 + 4), mg = mmc.getContext('2d'), mini = th.mini || {};
     Z.mm = (x, y) => [(x - y) * 2 + N * 2 + 2, x + y + 1];
-    const samp = (ix, iy, mul, add) => { const X = Math.round((ix - iy) * 16 + OX), Y = Math.round((ix + iy + 1) * 8 + OY), p = (clamp(Y, 0, WH - 1) * WW + clamp(X, 0, WW - 1)) * 4; return 'rgb(' + Math.min(255, IMG[p] * mul + add | 0) + ',' + Math.min(255, IMG[p + 1] * mul + add | 0) + ',' + Math.min(255, IMG[p + 2] * mul + add | 0) + ')'; };
+    const samp = (ix, iy, mul, add) => { const X = Math.round((ix - iy) * 16 + OX), Y = Math.round((ix + iy + 1) * 8 + OY - (BH ? BH(ix + .5, iy + .5) * 16 : 0)), p = (clamp(Y, 0, WH - 1) * WW + clamp(X, 0, WW - 1)) * 4; return 'rgb(' + Math.min(255, IMG[p] * mul + add | 0) + ',' + Math.min(255, IMG[p + 1] * mul + add | 0) + ',' + Math.min(255, IMG[p + 2] * mul + add | 0) + ')'; };
     for (let s = 0; s < 2 * N; s++) for (let ix = Math.max(0, s - N + 1); ix <= Math.min(N - 1, s); ix++) {
       const iy = s - ix, k = K[iy * N + ix], c = cells[iy * N + ix]; let col = null;
-      if (walk(k)) col = mini[KN[k]] || samp(ix, iy, 1.5, 34); else if (k === PIT) col = mini.pit || samp(ix, iy, 1.1, 8); else if (k !== VOID && c.dist <= 1) col = mini.wall || mini[KN[k]] || '#1a1622';
+      if (walk(k)) { if (G.LV) { const lv = G.LV[iy * N + ix], up = [[1, 0], [0, 1], [-1, 0], [0, -1]].some(([dx, dy]) => { const q = (iy + dy) * N + ix + dx; return ix + dx >= 0 && iy + dy >= 0 && ix + dx < N && iy + dy < N && walk(K[q]) && G.LV[q] > lv + .5 && !G.BD[q] && !G.BD[iy * N + ix]; });
+          col = samp(ix, iy, (1.5 + lv * .22) * (up ? .55 : 1), 34 + lv * 10); }   // terraces read lighter, cliff feet dark
+        else col = mini[KN[k]] || samp(ix, iy, 1.5, 34); } else if (k === PIT) col = mini.pit || samp(ix, iy, 1.1, 8); else if (k !== VOID && c.dist <= 1) col = mini.wall || mini[KN[k]] || '#1a1622';
       if (col) { const [mx, my] = Z.mm(ix + .5, iy + .5); mg.fillStyle = col; mg.fillRect(Math.round(mx) - 2, Math.round(my) - 1, 4, 2); }
     }
     // fog of war: Z.mmSeen only holds the minimap pixels the player has been near (World.reveal, called from the HUD each frame)
@@ -1111,7 +1194,7 @@
     // --- free cells list for randomFloor
     const free = []; for (let i = 0; i < N * N; i++) if (walk(K[i]) && cells[i].dist >= 1) free.push(i);
     const hgtZ = hgt, CGs = CG;
-    Z.hgt = hgtZ;
+    Z.hgt = hgtZ; Z.gz = GZ; Z.bh = BH; Z.elev = !!GZ; Z.elevTop = G.elevTop || 0; Z.LV = G.LV || null; Z.BD = G.BD || null;
     Z.kindAt = (x, y) => { const ix = Math.floor(x), iy = Math.floor(y); return ix < 0 || iy < 0 || ix >= N || iy >= N ? 'void' : KN[K[iy * N + ix]]; };
     Z.col = (x, y) => { const gx = Math.floor(x * 4), gy = Math.floor(y * 4); return gx < 0 || gy < 0 || gx >= CGs || gy >= CGs ? 2 : COL[gy * CGs + gx]; };
     Z.solid = (x, y) => Z.col(x, y) === 2;
@@ -1124,17 +1207,18 @@
   function cutPrep(j) {
     const { N, K, cells, MAXH, hgt, th } = j, STUB = th.cutStub !== undefined ? th.cutStub : .2, low = new Uint8Array(N * N);
     for (let i = 0; i < N * N; i++) if (K[i] === WALL && cells[i].front) low[i] = 1;
-    const hgt2 = (x, y) => { const h = hgt(x, y); if (h <= STUB) return h; const ix = Math.floor(x), iy = Math.floor(y); return ix >= 0 && iy >= 0 && ix < N && iy < N && low[iy * N + ix] ? STUB : h; };
-    const M2 = Float32Array.from(MAXH); for (let i = 0; i < N * N; i++) if (low[i]) M2[i] = Math.min(MAXH[i], STUB + .12);
+    const BH = j.BH, B0 = j.G.B0, hgt2 = (x, y) => { const h = hgt(x, y), b = BH ? BH(x, y) : 0; if (h - b <= STUB) return h; const ix = Math.floor(x), iy = Math.floor(y); return ix >= 0 && iy >= 0 && ix < N && iy < N && low[iy * N + ix] ? b + STUB : h; };
+    const M2 = Float32Array.from(MAXH); for (let i = 0; i < N * N; i++) if (low[i]) M2[i] = Math.min(MAXH[i], (B0 ? B0[i] : 0) + STUB + .12);
     const S2 = new Float32Array(N * N); for (let cy = 0; cy < N; cy++) for (let cx = 0; cx < N; cx++) { let m = -9; for (let b = 0; b <= 4 && cy + b < N; b++) for (let a = 0; a <= 4 && cx - a >= 0; a++) { const v = M2[(cy + b) * N + cx - a]; if (v > m) m = v; } S2[cy * N + cx] = m; }
-    j.cut = Object.assign({}, j, { hgt: hgt2, MAXH: M2, SHMAX: S2, mask: j.MK, spark: [] }); j.row = 0;
+    const N4 = j.N4, X4 = new Float32Array(N4 * N4).fill(-9); for (let i = 0; i < N * N; i++) { const b = (((i / N) | 0) >> 2) * N4 + ((i % N) >> 2); if (M2[i] > X4[b]) X4[b] = M2[i]; }
+    j.cut = Object.assign({}, j, { hgt: hgt2, MAXH: M2, SHMAX: S2, MX4: X4, mask: j.MK, spark: [] }); j.row = 0;
   }
 
   // dynamic props ---------------------------------------------------------------------------------------
   function addProp(Z, p) {
     const S = p.S || sprOf(p.spr); if (!S) { console.warn('LW.World: missing prop sprite ' + p.spr); return null; }
     const q = Object.assign({ z: 0 }, p); q.S = S; q.r = p.r !== undefined ? p.r : (S.r || 0); q.light = p.light || S.light || null; q.flame = p.flame || S.flame || null; q.glow = p.glow !== undefined ? p.glow : !!S.glow; q.fps = p.fps !== undefined ? p.fps : (S.fps || 4);
-    q.px = Math.round((q.x - q.y) * 16 + Z.OX); q.py = Math.round((q.x + q.y) * 8 + Z.OY - q.z * 16) + (S.oy || 0) - (S.fly || 0); q.k = q.x + q.y;
+    q.px = Math.round((q.x - q.y) * 16 + Z.OX); q.py = Math.round((q.x + q.y) * 8 + Z.OY - (q.z + (Z.gz ? Z.gz(q.x, q.y) : 0)) * 16) + (S.oy || 0) - (S.fly || 0); q.k = q.x + q.y;
     if (p.at) { q.px = p.at[0] + (S.w >> 1); q.py = p.at[1] + S.h - 1; }   // absolute world-image position of the sprite's top-left
     q.ph = hash(q.px, q.py) * 9;
     if (q.r > 0) Z._stamp(q.x, q.y, q.r, p.walkOnly ? 1 : 2);
@@ -1150,15 +1234,23 @@
     const CG = Z.N * 4; for (const p of gone) { if (!(p.r > 0)) continue; for (let gy = Math.floor((p.y - p.r) * 4); gy <= (p.y + p.r) * 4; gy++) for (let gx = Math.floor((p.x - p.r) * 4); gx <= (p.x + p.r) * 4; gx++) if (gx >= 0 && gy >= 0 && gx < CG && gy < CG && walk(Z.K[(gy >> 2) * Z.N + (gx >> 2)])) Z.COL[gy * CG + gx] = 0; }
     for (const o of Z.props) if (o.r > 0) Z._stamp(o.x, o.y, o.r, o.walkOnly ? 1 : 2); };
 
-  function activate(Z) { World.cur = Z; HGT = Z.hgt; parts.length = 0; wAcc = 0; lastCam = null; const wz = Z.theme.weather; if (wz) for (let i = 0; i < 40; i++) World.updateWeather(.25); }
+  function activate(Z) { World.cur = Z; HGT = Z.hgt; camZ = null; parts.length = 0; wAcc = 0; lastCam = null; const wz = Z.theme.weather; if (wz) for (let i = 0; i < 40; i++) World.updateWeather(.25); }
 
   // ------------------------------------------------------------------------------------------------ camera
-  World.w2s = (x, y, z = 0) => { const Z = World.cur; return [(x - y) * 16 + Z.OX - LW.cam.x, (x + y) * 8 + Z.OY - LW.cam.y - z * 16]; };
-  World.s2w = (sx, sy) => { const Z = World.cur, X = sx + LW.cam.x - Z.OX, Y = sy + LW.cam.y - Z.OY; return [X / 32 + Y / 16, Y / 16 - X / 32]; };
-  World.focus = (x, y, shakeX = 0, shakeY = 0) => { const Z = World.cur, cx = Math.round((x - y) * 16 + Z.OX - W / 2), cy = Math.round((x + y) * 8 + Z.OY - VH / 2 - 10); LW.cam.x = (Z.W > W ? clamp(cx, 0, Z.W - W) : (Z.W - W) >> 1) + shakeX; LW.cam.y = (Z.H > VH ? clamp(cy, 0, Z.H - VH) : (Z.H - VH) >> 1) + shakeY; };
+  // z is height above the GROUND at (x,y): on terraces everything (sprites, shadows, lights, telegraphs) rides up with the ground
+  World.w2s = (x, y, z = 0) => { const Z = World.cur; return [(x - y) * 16 + Z.OX - LW.cam.x, (x + y) * 8 + Z.OY - LW.cam.y - (Z.gz ? z + Z.gz(x, y) : z) * 16]; };
+  // screen -> ground point. On terraces: march down the view ray to the first ground it meets (the mouse aims at the cliff top)
+  World.s2w = (sx, sy) => { const Z = World.cur, X = sx + LW.cam.x - Z.OX, Y = sy + LW.cam.y - Z.OY;
+    if (Z.gz) for (let k = Math.ceil(Z.elevTop * 16) + 1; k > 0; k--) { const z = k / 16, Yz = Y + z * 16, x = X / 32 + Yz / 16, y = Yz / 16 - X / 32; if (Z.gz(x, y) >= z - .04) return [x, y]; }
+    return [X / 32 + Y / 16, Y / 16 - X / 32]; };
+  World.groundAt = (x, y) => { const Z = World.cur; return Z && Z.gz ? Z.gz(x, y) : 0; };
+  let camZ = null;   // the camera follows the ground height eased, so climbing stairs glides instead of ticking
+  World.focus = (x, y, shakeX = 0, shakeY = 0) => { const Z = World.cur, g = Z.gz ? Z.gz(x, y) : 0; camZ = camZ === null || Math.abs(camZ - g) > 3 ? g : camZ + (g - camZ) * .2; if (Math.abs(camZ - g) < .002) camZ = g;
+    const cx = Math.round((x - y) * 16 + Z.OX - W / 2), cy = Math.round((x + y) * 8 + Z.OY - VH / 2 - 10 - camZ * 16); LW.cam.x = (Z.W > W ? clamp(cx, 0, Z.W - W) : (Z.W - W) >> 1) + shakeX; LW.cam.y = (Z.H > VH ? clamp(cy, 0, Z.H - VH) : (Z.H - VH) >> 1) + shakeY; };
 
   // ------------------------------------------------------------------------------------------------ drawing
   World.draw = ctx => { const Z = World.cur; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = Z.theme.bg || '#000'; ctx.fillRect(0, 0, W, VH); ctx.drawImage(Z.img, -LW.cam.x, -LW.cam.y);
+    if (Z.falls) LW.Elev.drawFalls(ctx, Z);
     const sp = Z.spark, th = Z.theme; if (sp.length) { ctx.fillStyle = th.sparkle.col || '#8ab8d8'; const t = World.t; for (let i = 0; i < sp.length; i += 2) { const x = sp[i] - LW.cam.x, y = sp[i + 1] - LW.cam.y; if (x < 0 || y < 0 || x >= W || y >= VH) continue; if (Math.sin(t * 2 + i * 1.7) > .75) ctx.fillRect(x, y, 2, 1); } } };
   const frameOf = p => { const n = p.S.f.length; return n > 1 && p.fps > 0 ? p.S.f[Math.floor(World.t * p.fps + p.ph) % n] : p.S.f[p.frame | 0] || p.S.f[0]; };
   // the cutaway hole: a radial alpha mask (erases ~80% in the middle, soft edge), stamped onto a scratch copy of each occluder
@@ -1172,17 +1264,18 @@
     ctx.drawImage(holeBuf, 0, 0, c.w, c.h, x, y, c.w, c.h); }
   // f = the focus (the player): anything drawn IN FRONT of it whose image covers its body fades to see-through (eased per object).
   World.depth = (dl, f) => { const Z = World.cur, cx = LW.cam.x, cy = LW.cam.y; let fk = -1e9, fx0 = 0, fx1 = 0, fy0 = 0, fy1 = 0;
-    if (f) { const px = (f.x - f.y) * 16 + Z.OX, py = (f.x + f.y) * 8 + Z.OY; fk = f.x + f.y; fx0 = px - 11; fx1 = px + 11; fy0 = py - 30; fy1 = py - 8; }
+    const fz = f && Z.gz ? Z.gz(f.x, f.y) * 16 : 0;
+    if (f) { const px = (f.x - f.y) * 16 + Z.OX, py = (f.x + f.y) * 8 + Z.OY - fz; fk = f.x + f.y; fx0 = px - 11; fx1 = px + 11; fy0 = py - 30; fy1 = py - 8; }
     const fade = (o, k, x, y, w, h) => { const t = f && k > fk + .2 && x < fx1 && x + w > fx0 && y < fy1 && y + h > fy0 ? .32 : 1; o._a = o._a === undefined ? t : o._a + (t - o._a) * .22; return o._a > .97 ? undefined : o._a; };
     // occluders in front of the focus get a soft round see-through hole around its body (the cutaway pass rendered what is behind)
-    const hx = f ? (f.x - f.y) * 16 + Z.OX : 0, hy = f ? (f.x + f.y) * 8 + Z.OY - 14 : 0;
+    const hx = f ? (f.x - f.y) * 16 + Z.OX : 0, hy = f ? (f.x + f.y) * 8 + Z.OY - 14 - fz : 0;
     for (const c of Z.occ) { const x = c.x - cx, y = c.y - cy; if (!(x < W && y < VH && x + c.w > 0 && y + c.h > 0)) continue;
       if (f && c.k > fk + .2) { const dx = Math.max(c.x - hx, 0, hx - c.x - c.w), dy = Math.max(c.y - hy, 0, hy - c.y - c.h);
         if (dx * dx + dy * dy < HOLE_R * HOLE_R) { dl.push({ k: c.k, fn: ctx => holed(ctx, c, x, y, hx - c.x, hy - c.y) }); continue; } }
       dl.push({ k: c.k, img: c.img, x, y }); }
     for (const p of Z.props) { if (p.hidden) continue; const x = p.px - (p.S.w >> 1) - cx, y = p.py - p.S.h + 1 - cy; if (!(x < W && y < VH && x + p.S.w > 0 && y + p.S.h > 0)) continue;
       const k = p.k;
-      dl.push({ k, img: frameOf(p), x, y, prop: p, a: p.fade || p.S.h >= 40 ? fade(p, k, x + cx, y + cy, p.S.w, p.S.h) : undefined }); } };
+      dl.push({ k, img: frameOf(p), x, y, prop: p, wx: p.x, wy: p.y, a: p.fade || p.S.h >= 40 ? fade(p, k, x + cx, y + cy, p.S.w, p.S.h) : undefined }); } };
   World.lights = () => { const Z = World.cur, t = World.t;
     for (const l of Z.lights) LW.Light.add(l.x, l.y, l.z, l.r, l.col, l.a + (l.flick ? Math.sin(t * 7 + l.x * 3) * .04 : Math.sin(t * 1.3 + l.x) * .03));
     for (const p of Z.props) if (p.light && !p.hidden) LW.Light.add(p.x, p.y, p.z + (p.light[3] !== undefined ? p.light[3] : Math.min(1.2, p.S.h / 24)), p.light[1], p.light[0], p.light[2] + Math.sin(t * 7 + p.ph * 5) * .04); };
@@ -1204,6 +1297,7 @@
   World.drawWeather = ctx => { const Z = World.cur; if (!Z) return; const th = Z.theme, wz = th.weather;
     if (th.fogCol) { if (fogCol !== th.fogCol) { fogCol = th.fogCol; fogCv = LW.mk(W, VH); const g = fogCv.getContext('2d'), c = LW.hex(fogCol), gr = g.createRadialGradient(W / 2, VH / 2, 100, W / 2, VH / 2, 300); gr.addColorStop(0, `rgba(${c[0]},${c[1]},${c[2]},0)`); gr.addColorStop(1, `rgba(${c[0]},${c[1]},${c[2]},.55)`); g.fillStyle = gr; g.fillRect(0, 0, W, VH); } ctx.drawImage(fogCv, 0, 0); }
     if (th.beams && Z.beams && Z.beams.length) drawBeams(ctx, Z, th.beams);
+    if (Z.falls && Z.falls.length) { const t = World.t; LW.Elev.drawMist(ctx, Z, Math.min(.1, Math.max(0, t - (Z._mt || t)))); Z._mt = t; }
     if (!wz) return; const k = wz.kind;
     for (const p of parts) { const e = Math.min(1, p.t * 3, (p.l - p.t) * 2); let a = e; if (k === 'mote') a = e * (.35 + .65 * Math.max(0, Math.sin(p.t * 3 + p.ph))); else if (k === 'ember') a = e * (.6 + .4 * Math.sin(p.t * 14 + p.ph)); else if (k === 'spore') a = e * .7; else if (k === 'rain') a = .45; else if (k === 'glitch') a = .5;
       ctx.globalAlpha = clamp(a, 0, 1); ctx.fillStyle = p.c; const x = Math.round(p.x), y = Math.round(p.y);

@@ -31,6 +31,8 @@
 //     { t:'border', side:'n'|'s'|'e'|'w'|'ne'|'se'|'sw'|'nw' (SCREEN directions), kind:'lake'|'mountain'|'chasm'|'wall', depth: 0..1, noise }
 //     { t:'wall', pts, w, gaps: n }   a drawn wall line (a gap is dug automatically if it would cut the map in two)
 //     { t:'structure', id: LW.STRUCTS id, x, y, rot: 0..3 | 'any', ruin: 0..1, skin: theme id, count, spread (0..1), tall, on: 'open'|'solid'|'any' }
+//     { t:'height', pts | c,rx,ry, level, noise }   a terrace (raised ground); see "elevation" below for node.level / edge.ramp
+//     { t:'ramp', pts:[[x,y],[x,y]], w, style:'stairs'|'ramp', from, to }   a drawn flight of stairs / ramp between levels
 //     { t:'modules', pts | x0,y0,x1,y1, set: LW.TILESETS id, braid: 0..1 (loops), choke: 0..1 (narrow doorways), skin, tall (exempt the maze walls from front scaling + cutaway; default off) }
 //   ]
 //   Every node / edge / feature may carry  v:['variantA',...] (only in those variants), opt: .5 (chance to exist),
@@ -80,7 +82,9 @@
     md.nodes = (md.nodes || []).filter(keep).map(apply); const ids = new Set(md.nodes.map(n => n.id));
     md.edges = (md.edges || []).filter(e => keep(e) && ids.has(e.a) && ids.has(e.b)).map(apply);
     md.features = (md.features || []).filter(keep).map(apply);
-    const N = md.size ? clamp(Math.round(roll(md.size, rng) * (md.sizeScale || 1)), 24, T.MAXN) : clamp(Math.round((N0 | 0) * (md.sizeScale || 1) * (L.sizeMul || 1)), 24, T.MAXN);
+    let N = md.size ? clamp(Math.round(roll(md.size, rng) * (md.sizeScale || 1)), 24, T.MAXN) : clamp(Math.round((N0 | 0) * (md.sizeScale || 1) * (L.sizeMul || 1)), 24, T.MAXN);
+    // a set piece (js/setpiece.js) stands behind the exit: widen the margin by L.spPad and grow the map by the same, so the drawing keeps its size
+    if (L.spPad) { const p = L.spPad | 0; md.margin = (md.margin !== undefined ? md.margin : 5) + p; N = clamp(N + 2 * p, 24, T.MAXN); }
     return { md, variant: vid, N };
   };
 
@@ -88,8 +92,15 @@
   // normalised drawing (0..1)^2  ->  tile coords. Linear part A (2x2) + offset; inverse for per-cell sampling.
   function mkXf(md, N, rng, L) {
     const tf = md.transform || {}, id = !!L.noXform, m = md.margin !== undefined ? md.margin : 5, span = N - 2 * m;
-    let th = 0; if (!id) { if (tf.rot === '90') th = ((rng() * 4) | 0) * Math.PI / 2; else if (tf.rot === '180') th = rng() < .5 ? 0 : Math.PI; else if (tf.rot === 'free') th = rng() * Math.PI * 2; }
-    const mir = !id && tf.mirror && rng() < .5, sq = !id && tf.squash ? tf.squash[0] + (tf.squash[1] - tf.squash[0]) * rng() : 1;
+    let th = 0, mir = false; if (!id) { if (tf.rot === '90') th = ((rng() * 4) | 0) * Math.PI / 2; else if (tf.rot === '180') th = rng() < .5 ? 0 : Math.PI; else if (tf.rot === 'free') th = rng() * Math.PI * 2; }
+    mir = !id && tf.mirror && rng() < .5; const sq = !id && tf.squash ? tf.squash[0] + (tf.squash[1] - tf.squash[0]) * rng() : 1;
+    // set piece zones (L.spFace): the exit should end up toward the TOP of the screen (small x + y), so the piece behind it faces the
+    // camera. Among the rotations / mirrors the template allows, pick one at random from those that do that (else the best one).
+    if (L.spFace && !id) { const ns = md.nodes || [], en = ns.find(n => n.role === 'exit') || ns.find(n => n.role === 'boss') || ns[ns.length - 1];
+      if (en) { const ths = tf.rot === '90' ? [0, 1, 2, 3].map(k => k * Math.PI / 2) : tf.rot === '180' ? [0, Math.PI] : tf.rot === 'free' ? [0, 1, 2, 3, 4, 5, 6, 7].map(k => k * Math.PI / 4) : [0], ms = tf.mirror ? [false, true] : [false], opts = [];
+        for (const t of ths) for (const m of ms) { const c = Math.cos(t), s = Math.sin(t), X = (m ? en.y : en.x) - .5, Y = (m ? en.x : en.y) - .5, p = c * X - s * Y, q = s * X + c * Y; opts.push({ t, m, k: p + q }); }
+        const good = opts.filter(o => o.k < .2), pick = good.length ? good[(rng() * good.length) | 0] : opts.reduce((a, b) => b.k < a.k ? b : a);
+        th = pick.t; mir = pick.m; } }
     // M = R(th) * S(sq, 1/sq) * (mirror ? swap : I)
     const c = Math.cos(th), s = Math.sin(th); let a = c * sq, b = -s / sq, cc = s * sq, d = c / sq; if (mir) { [a, b] = [b, a]; [cc, d] = [d, cc]; }
     const lin = (u, v) => [a * (u - .5) + b * (v - .5), cc * (u - .5) + d * (v - .5)];
@@ -316,7 +327,8 @@
       if (shape === 'none') n.R = Math.max(1.6, (n.maxW || 3) / 2 + .6);
       let dir = n.dir; if (!dir) { const e = n.inc[0]; if (e) { const o = NODE[e.a] === n ? NODE[e.b] : NODE[e.a], dx = o.X - n.X, dy = o.Y - n.Y, d = Math.hypot(dx, dy) || 1; dir = { x: dx / d, y: dy / d }; } else dir = { x: 1, y: 0 }; }
       n.dir = dir; n.shapeUsed = shape;
-      ROOM[shape].f(G, n.X, n.Y, n.R, rng, ob, dir, n, rd);
+      const pre = n.level !== undefined ? K.slice() : null; ROOM[shape].f(G, n.X, n.Y, n.R, rng, ob, dir, n, rd);
+      if (pre) { n.cells = []; for (let i = 0; i < K.length; i++) if (K[i] !== pre[i]) n.cells.push(i); }   // a room on a level: exactly what it carved
       targets.push(at(n.X, n.Y)); }
 
     // ---- pass B: water, borders, walls, blocker areas
@@ -377,6 +389,8 @@
     targets.unshift(at(G.exit.x, G.exit.y)); if (G.boss) targets.unshift(at(G.boss.x, G.boss.y));
     G.prot.push(PP(G.entry.x, G.entry.y, 3), PP(G.exit.x, G.exit.y, 3)); if (G.boss) G.prot.push(PP(G.boss.x, G.boss.y, 2.5)); G.chest.forEach(c => G.prot.push(PP(c.x, c.y, 2)));
 
+    // ---- elevation (js/elev.js): terraces, node levels, stairs on corridors, drawn ramps. Only templates that use it.
+    if (usesElev(md)) elevation(G, md, NODE, edgeS, cellsOf, tw);
     // ---- everything that matters must be reachable: dig the cheapest way in (through rock first, bridging water if needed)
     for (const f of late) f();
     repair(G, targets);
@@ -389,6 +403,56 @@
     G.nodes = Object.values(NODE).map(n => ({ x: n.X, y: n.Y, piece: n.shapeUsed, R: n.R }));
     G.shape = 'mapdef:' + G.mapdef + (PR.variant ? '/' + PR.variant : '');
   };
+
+  // ---------------------------------------------------------------------------------------------- elevation
+  // Paints G.EL (level per cell) + G.RAMP; LW.Elev.solve (called by LW.Layouts.build) shapes the ramps and keeps every level reachable.
+  //   md.level (base level, default 0), md.lh (world units per level, default 1 = 16 px)
+  //   { t:'height', pts | c,rx,ry, level, noise }   a terrace: every cell inside sits on `level` (later features win)
+  //   node.level                                     the room sits on that level (a disc of its radius + 1.5)
+  //   edge.ramp:'stairs'|'ramp', rampAt: 0..1, rampLen: tiles per level (2)   a corridor between rooms on different levels gets a
+  //       straight flight (axis-aligned, as wide as the corridor, landings carved) at rampAt; its ends keep their rooms' levels
+  //   { t:'ramp', pts:[[x,y],[x,y]], w, style:'stairs'|'ramp', from, to }   a flight drawn by hand from the first point up/down to the
+  //       last (axis-aligned along its longer axis); from / to set the landing levels, else they keep what the terraces painted
+  const usesElev = md => !!(md.levels || md.nodes.some(n => n.level) || md.features.some(F => F.t === 'height' || F.t === 'ramp'));
+  T.usesElev = usesElev;
+  function elevation(G, md, NODE, edgeS, cellsOf, tw) {
+    const N = G.N, K = G.K, LE = LW.Elev; if (!LE) return; LE.ensure(G); const EL = G.EL, R = G.RAMP; G.LH = md.lh || 1;
+    const at = (x, y) => Math.floor(y) * N + Math.floor(x), inb = (x, y) => x >= 3 && y >= 3 && x < N - 3 && y < N - 3;
+    const PN = new Uint8Array(N * N), EL0 = EL;   // PN: painted by a terrace / corridor / room / flight (vs the base level)
+    const discF = (cx, cy, r, fn) => { for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) if (inb(x, y) && Math.hypot(x + .5 - cx, y + .5 - cy) < r) { EL[y * N + x] = fn(x, y); PN[y * N + x] = 1; } };
+    const disc = (cx, cy, r, lv) => { for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) if (inb(x, y) && Math.hypot(x + .5 - cx, y + .5 - cy) < r) { EL[y * N + x] = lv; PN[y * N + x] = 1; } };
+    const styleOf = s => s === 'ramp' ? 1 : 2, open = i => { if (K[i] === WALL || K[i] === VOID || K[i] === ROCK || K[i] === LOW) K[i] = FLOOR; };
+    // a straight flight: m cells from (cx,cy) along axis ax (0 x, 1 y) in direction sg, 2*hw+1 wide, landing rows at both ends
+    const flight = (cx, cy, ax, sg, m, hw, style, l0, l1) => { for (let k = -1; k <= m; k++) for (let o = -hw; o <= hw; o++) { const x = ax ? cx + o : cx + k * sg, y = ax ? cy + k * sg : cy + o; if (!inb(x, y)) continue; const i = y * N + x; if (K[i] === PIT) continue; open(i);
+        PN[i] = 1; if (k < 0 || k === m) { if (k < 0 ? l0 !== undefined : l1 !== undefined) EL[i] = k < 0 ? l0 : l1; R[i] = 0; } else R[i] = styleOf(style) | (ax ? 8 : 4); }
+      G.prot.push({ x: cx + .5 + (ax ? 0 : sg * m / 2), y: cy + .5 + (ax ? sg * m / 2 : 0), r: m / 2 + Math.max(2, hw + 1) }); };
+    EL.fill(md.level || 0);
+    const terr = md.features.some(F => F.t === 'height');
+    for (const F of md.features) if (F.t === 'height') cellsOf(Object.assign({}, F, { noise: F.noise === undefined ? .8 : F.noise }), i => { EL[i] = F.level || 0; PN[i] = 1; });
+    const lvOf = n => n.level !== undefined ? n.level : EL[at(n.X, n.Y)];
+    const nodeLv = {}; for (const id in NODE) nodeLv[id] = lvOf(NODE[id]);   // read before corridors paint over the centres
+    const flights = [];
+    for (const { e, S, w } of edgeS) { const A = NODE[e.a], B = NODE[e.b]; if (!A || !B || A === B || (KIND[e.kind] || {}).plank) continue; const la = nodeLv[e.a], lb = nodeLv[e.b];
+      const len = S[S.length - 1].s || 1, n = e.n || 1, half = (w * n + (n - 1) * (e.sep === undefined ? 2.5 : e.sep)) / 2 + 1.2;
+      if (Math.abs(lb - la) < .01) { for (const q of S) disc(q.x, q.y, half, la); continue; }
+      const m = Math.max(1, Math.round(Math.abs(lb - la) * (e.rampLen || 2))), s0 = clamp(e.rampAt === undefined ? .5 : e.rampAt, .15, .85) * len;
+      const P = S[clamp(Math.round(s0 / (len / Math.max(1, S.length - 1))), 0, S.length - 1)], ax = Math.abs(P.tx) >= Math.abs(P.ty) ? 0 : 1, sg = (ax ? P.ty : P.tx) >= 0 ? 1 : -1;
+      // near the flight the two levels meet on a straight line across the corridor, at the flight's LOW end, so the stairs are cut
+      // into the higher ground (no 1-tile strips beside them); further off, the corridor splits by arc length
+      const fx = Math.floor(P.x) + (ax ? 0 : -sg * Math.floor(m / 2)), fy = Math.floor(P.y) + (ax ? -sg * Math.floor(m / 2) : 0), split = la >= lb ? m : 0;
+      for (const q of S) { if (Math.abs(q.s - s0) >= m + half + 2) { disc(q.x, q.y, half, q.s < s0 ? la : lb); continue; }
+        discF(q.x, q.y, half, (x, y) => ((ax ? y - fy : x - fx) * sg < split ? la : lb)); }
+      flights.push([fx, fy, ax, sg, m, Math.max(1, Math.ceil(half - 1)), e.ramp, la, lb]); }
+    for (const id in NODE) { const n = NODE[id]; if (n.level === undefined) continue; disc(n.X, n.Y, n.R + 1.5, n.level); for (const i of n.cells || []) { EL[i] = n.level; PN[i] = 1; }
+      for (const i of n.cells || []) { const x = i % N, y = (i / N) | 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (inb(x + dx, y + dy)) { const j = (y + dy) * N + x + dx; if (K[j] !== FLOOR && K[j] !== PATH) EL[j] = n.level; } } }   // + its walls
+    for (const f of flights) flight(...f);
+    for (const F of md.features) if (F.t === 'ramp') { const P = (F.pts || []).map(tw); if (P.length < 2) continue; const p0 = P[0], p1 = P[P.length - 1], dx = p1[0] - p0[0], dy = p1[1] - p0[1], ax = Math.abs(dx) >= Math.abs(dy) ? 0 : 1;
+      flight(Math.floor(p0[0]), Math.floor(p0[1]), ax, (ax ? dy : dx) >= 0 ? 1 : -1, Math.max(1, Math.round(Math.abs(ax ? dy : dx))), Math.max(0, Math.round(((F.w || 3) - 1) / 2)), F.style, F.from, F.to); }
+    // templates leveled by their rooms only (no terraces): ground nobody painted (structures, scatter, side nooks) takes the level of
+    // the nearest painted ground instead of the base level, so huts and cairns sit on the slope they stand on
+    if (!terr) { const q = []; for (let i = 0; i < N * N; i++) if (PN[i]) q.push(i); for (let h = 0; h < q.length; h++) { const i = q[h], x = i % N, y = (i / N) | 0;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (!inb(x + dx, y + dy)) continue; const j = (y + dy) * N + x + dx; if (PN[j]) continue; PN[j] = 1; EL[j] = EL[i]; q.push(j); } } }
+  }
 
   // ---------------------------------------------------------------------------------------------- borders
   // a band along one SCREEN side of the map. Sides: n s e w are the diamond's corners (n = top of the screen), ne se sw nw its edges.

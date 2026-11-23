@@ -14,7 +14,7 @@
   // ------------------------------------------------------------------ KETTLE MINE (and the Lift House camp)
   LW.Themes.reg('mine', { portal: '#e8a858',
     ramps: { rock: UMBER, wood: WOOD, iron: IRON, ore: ['#3a2a10', '#7a5a20', '#c89a30', '#ffe080'], dark: ['#050304', '#0c0808', '#181010'] },
-    emissive: ['ore'], ambient: '#75625a', bg: '#070405', fogCol: '#3a2a20', blend: .25, frontScale: .3, smooth: { rock: true, void: true },
+    emissive: ['ore'], dry: true, ambient: '#75625a', bg: '#070405', fogCol: '#3a2a20', blend: .25, frontScale: .3, smooth: { rock: true, void: true },
     hgt: {
       wall: (x, y, c) => 1.7 + c.h * .45 + .25 * vn(x * 2.2, y * 2.2), low: (x, y, c) => .3 + .25 * vn(x * 3, y * 3),
       pit: () => -.9, rock: (x, y, c) => P.dome(x, y, c, .33, .6 + c.h * .5), void: (x, y, c) => P.mound(x, y, c, 2.1, .4)
@@ -22,8 +22,7 @@
     top(kind, x, y, c, o) {
       if (kind === 'pit') { o.m = 'dark'; o.s = .2 + .3 * vn(x * 2, y * 2); return; }                       // bottomless shaft
       if (kind === 'path') {                                                                               // cart track: sleepers + two iron rails
-        const sx = fr(x), sy = fr(y), ns = (c.nb & 5) && !(c.nb & 10);                                      // corridor running along x?
-        const along = ns ? x : y, across = ns ? sy : sx;
+        const t = P.track(x, y, c), along = t.al, across = fr(t.ac);                                         // follows the path's direction
         P.dirt(x, y, o, 'rock'); o.s = o.s * .8 + .05;
         if (fr(along * 2.5) < .32 && across > .14 && across < .86) { o.m = 'wood'; o.s = .42 + .25 * hash(Math.floor(along * 2.5), 7) + (o.hp - .5) * .12; }
         if (Math.abs(across - .3) < .045 || Math.abs(across - .7) < .045) { o.m = 'iron'; o.s = .8 + (o.hp - .5) * .2; }

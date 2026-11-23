@@ -62,7 +62,7 @@
   Gm.faceTo = (dx, dy) => { const p = G.p, s = dx - dy; if (Math.abs(s) > .05) p.dx = s < 0 ? -1 : 1; p.back = dx + dy < 0; };
   Gm.toast = (s, c = '#f0e4c8', t = 2.6) => { G.toasts.push({ s, c, t, max: t }); if (G.toasts.length > 4) G.toasts.shift(); };
   // 8 acts, levels 1..82; maps carry their own level (82+). (Deeper Night / prog.cycle is gone: old saves just ignore it.)
-  Gm.zoneLvl = def => def.lvl || 1;
+  Gm.zoneLvl = def => def.dev ? Math.max(1, G.p ? G.p.lvl : 1) : def.lvl || 1;   // dev showcase zones match the witch
   Gm.knownSkills = () => LW.SKILL_ORDER.filter(id => S[id].unlock <= G.p.lvl);
 
   // ---------------------------------------------------------- xp / kills / death (kernel hooks)
@@ -182,7 +182,7 @@
     let sx = st.x, sy = st.y; if (how === 'prev') { const dx = Z.entry.x - Z.exit.x, dy = Z.entry.y - Z.exit.y, l = Math.hypot(dx, dy) || 1; for (let k = 1.5; k < 4; k += .5) { const x = st.x + dx / l * k, y = st.y + dy / l * k; if (!Z.blocked(x, y, .3)) { sx = x; sy = y; break; } } }
     else { const dx = Z.exit.x - st.x, dy = Z.exit.y - st.y, l = Math.hypot(dx, dy) || 1; for (let k = 1.2; k < 3; k += .4) { const x = st.x + dx / l * k, y = st.y + dy / l * k; if (!Z.blocked(x, y, .3)) { sx = x; sy = y; break; } } }
     p.x = sx; p.y = sy; p.inv = 1; p.cd = {}; C.cureAil(p); p.flask.n = p.flaskMax; p.mp = p.st.maxMana; if (how !== 'respawn') p.hp = Math.max(p.hp, p.st.maxLife * .5); else refill();
-    if (def.map) G.prog.zone = G.prog.mapHub || 'a4camp'; else { G.prog.zone = id; G.prog.unlocked[id] = true; }   // never save inside a map (its zone def is not persistent)
+    if (def.dev) { if (G.prog.unlocked.endcamp) G.prog.zone = 'endcamp'; } else if (def.map) G.prog.zone = G.prog.mapHub || 'a4camp'; else { G.prog.zone = id; G.prog.unlocked[id] = true; }   // never save inside a map (its zone def is not persistent)
     Gm.recalc();
     const L = Gm.zoneLvl(def), camp = def.layout.type === 'camp';
     // chests (not in camps: the camp chest is decor)

@@ -68,7 +68,8 @@
     if (fr(a) < .07 || fr(b) < .07) { o.m = 'lead'; o.s = .25; return true; }
     o.m = PANES[Math.floor(hash(ia + k * 13, ib + 7) * PANES.length)]; o.s = .6 + .2 * hash(ia * 3 + 1, ib * 5 + k) + .12 * (z - .5) - .1 * Math.max(fr(a), fr(b)); o.raw = 1; return true; }
 
-  LW.Themes.reg('cathedral', { portal: '#ffe0a0',
+  LW.Themes.reg('cathedral', { cliff: 'low',   // terraces: stone ledges, not window walls
+    portal: '#ffe0a0',
     ramps: Object.assign({ stone: STONE, marble: MARBLE, marble2: MARBLE2, rug: RUG, gold: GOLD, lead: ['#100c14', '#201a28', '#302838', '#403848'] }, GLASS),
     emissive: ['gR', 'gB', 'gY', 'gG', 'gV'], ambient: '#b4a8b4', bg: '#14101a', fogCol: '#fff0d0', blend: 0, frontScale: .3,
     hgt: { wall: () => 2.2, low: () => .45, pit: () => -.4, rock: (x, y, c) => P.pillar(x, y, c, .3, 2.2, .34) },
