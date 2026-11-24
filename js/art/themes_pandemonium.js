@@ -1,5 +1,5 @@
 'use strict';
-// ============================================================ ACT 4 — PANDEMONIUM themes
+// ============================================================ ACT 8 — PANDEMONIUM themes
 // flesh (Flesh Pits) · ironchoir (Iron Choir) · garden (Garden of Gazes) · shattered (Last Wick + Shattered Dream)
 // dreamthrone (Azgoroth's arena) · eclipse (final arena). Contract: comment at the top of js/world.js.
 (function () {

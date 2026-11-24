@@ -18,7 +18,8 @@
 //                squash:[.85,1.2] (stretch one axis, shrink the other: area kept), jitter: tiles (nodes wander) }
 //   scatter: { rocks, pits, lows, clumps }   counts per 48x48 tiles (scaled with the area), rocks = density
 //   variants: [{ id, name, w }]   one is picked per visit (layout.variant forces one)
-//   nodes:  [{ id, x, y (0..1), r: tiles | [lo,hi], shape: ROOM id | [ids...] | 'none', role:'entry'|'boss'|'exit'|'chest'|'' }]
+//   nodes:  [{ id, x, y (0..1), r: tiles | [lo,hi], shape: ROOM id | [ids...] | 'none', role:'entry'|'boss'|'exit'|'chest'|'', paint:'path' (floor -> PATH),
+//            skin: theme id (shade this room's ground with another theme), post: true (a 1-cell rock at the centre: a flagstick) }]
 //   edges:  [{ a, b (node ids; a===b + pts = a loop), pts:[[x,y]..] control points, kind: 'path'|'road'|'tunnel'|'hall'|'corridor'|
 //              'field'|'skybridge'|'lane', w: width tiles | [lo,hi], n: parallel copies, sep: wall between copies, bend,
 //              cross: crossovers between 2 copies, debris: rubble chokes one copy between crossovers (the assembly line),
@@ -149,6 +150,16 @@
   const XROOM = {
     none: { f(G, x, y, r) { G.disc(x, y, Math.max(1.6, r), FLOOR, 0); } },
     circle: { f(G, x, y, r) { G.disc(x, y, r, FLOOR, .3); } },
+    // a SHIP's deck: long along the axis the node's first edge leaves by, flat-ish stern, sides bowing out amidships, tapering to a
+    // pointed bow (bow toward +axis unless node.bow = -1). For airships / boats (base: 'pit' maps).
+    ship: { f(G, x, y, r, rng, ob, dir, n) { const al = Math.abs(dir.x) >= Math.abs(dir.y), L = r * 1.5, B = r * .55, bs = (n && n.bow) || 1;
+      for (let a = -Math.ceil(L) - 1; a <= L + 1; a++) for (let b = -Math.ceil(B) - 1; b <= B + 1; b++) { const t = (a + .5) * bs / L, w = t > 0 ? B * Math.max(0, 1 - Math.pow(t, 1.6)) : t < -.75 ? B * (.7 + .3 * Math.sqrt(Math.max(0, 1 - Math.pow((-.75 - t) / .25, 2)))) : B;
+        if (t < -1 || t > 1 || Math.abs(b + .5) > w) continue; const X = Math.floor(x + (al ? a : b)), Y = Math.floor(y + (al ? b : a)); if (G.inb(X, Y)) G.set(X, Y, FLOOR); }
+      // engine spots for the theme's propellers (theme.propellers, js/world.js): twin screws off the stern, and on bigger decks a pair of
+      // engine pods hung off the sides aft of amidships. {x, y, al: ship along x?, bs: bow sign}
+      const sp = G.ships || (G.ships = []), at = (a, b) => ({ x: x + (al ? a : b), y: y + (al ? b : a), al, bs });
+      for (const sd of [-1, 1]) sp.push(at(-bs * (L + 1.1), sd * B * .55));
+      if (r >= 5) for (const sd of [-1, 1]) sp.push(at(-bs * L * .3, sd * (B + 1.5))); } },
     rect: { f(G, x, y, r, rng, ob, dir) { const al = Math.abs(dir.x) >= Math.abs(dir.y), hw = Math.round(r * (al ? 1.2 : .85)), hh = Math.round(r * (al ? .85 : 1.2)); G.rect(Math.floor(x - hw), Math.floor(y - hh), Math.floor(x + hw), Math.floor(y + hh), FLOOR); } },
     // ---- furnished rooms (2026-11-19 campaign overhaul). Furniture goes in as obstacles: tryPlace keeps every room connected.
     // racks: shelving / server rows parallel to the way through, cross-aisles every ~7 tiles, a clear aisle down the middle
@@ -327,8 +338,21 @@
       if (shape === 'none') n.R = Math.max(1.6, (n.maxW || 3) / 2 + .6);
       let dir = n.dir; if (!dir) { const e = n.inc[0]; if (e) { const o = NODE[e.a] === n ? NODE[e.b] : NODE[e.a], dx = o.X - n.X, dy = o.Y - n.Y, d = Math.hypot(dx, dy) || 1; dir = { x: dx / d, y: dy / d }; } else dir = { x: 1, y: 0 }; }
       n.dir = dir; n.shapeUsed = shape;
-      const pre = n.level !== undefined ? K.slice() : null; ROOM[shape].f(G, n.X, n.Y, n.R, rng, ob, dir, n, rd);
-      if (pre) { n.cells = []; for (let i = 0; i < K.length; i++) if (K[i] !== pre[i]) n.cells.push(i); }   // a room on a level: exactly what it carved
+      // painted rooms own every floor cell of their shape, even where a corridor already carved it: blank the walkable ground
+      // around the node first, carve, read the shape, then give the corridors back
+      let held = null; if (n.paint) { held = []; const E = n.R * 1.8; for (let y = Math.floor(n.Y - E); y <= n.Y + E; y++) for (let x = Math.floor(n.X - E); x <= n.X + E; x++) { if (!inb(x, y)) continue; const i = y * N + x; if (walk(K[i])) { held.push([i, K[i]]); K[i] = WALL; } } }
+      const pre = n.level !== undefined || n.paint || n.skin || n.backdrop ? K.slice() : null; ROOM[shape].f(G, n.X, n.Y, n.R, rng, ob, dir, n, rd);
+      if (held) { const own = []; for (let i = 0; i < K.length; i++) if (K[i] !== pre[i]) own.push(i); for (const [i, k] of held) if (K[i] === WALL) K[i] = k; n.cells = own; }
+      if (pre && !held) { n.cells = []; for (let i = 0; i < K.length; i++) if (K[i] !== pre[i]) n.cells.push(i); }   // a room on a level: exactly what it carved
+      if (n.paint === 'path') { const cs = n.cells; rd.push(() => { for (const i of cs) if (K[i] === FLOOR) K[i] = PATH; }); }   // node.paint:'path': the room's floor is the theme's PATH surface (building interiors, kitchens)
+      // node.skin: the room's ground (and any post in it) is shaded by another theme (golf greens / bunkers / tees); node.post: a 1-cell
+      // ROCK at the centre (the flagstick on a green), drawn by that skin's rock shader
+      if (n.post && !n.skin) { const X0 = Math.floor(n.X), Y0 = Math.floor(n.Y); rd.push(() => { const c = Y0 * N + X0; if (walk(K[c])) K[c] = ROCK; }); }   // a bare post (an airship's mast)
+      if (n.skin) { const si = skinIdx(n.skin), X0 = Math.floor(n.X), Y0 = Math.floor(n.Y), RR = n.R + .4; rd.push(() => { for (let y = Math.floor(n.Y - RR); y <= n.Y + RR; y++) for (let x = Math.floor(n.X - RR); x <= n.X + RR; x++) { if (!inb(x, y) || Math.hypot(x + .5 - n.X, y + .5 - n.Y) > RR) continue; const i = y * N + x; if (walk(K[i])) { SKN[i] = si; NP[i] = 1; } } if (n.post) { const c = Y0 * N + X0; K[c] = ROCK; SKN[c] = si; } }); }
+      // node.backdrop: k (tiles): the room's back sides (toward the top of the screen: -x / -y) are built up into solid WALL k deep,
+      // so a balcony hangs off the face of a tower block instead of floating in the air. Walkable ground is never covered.
+      if (n.backdrop && n.cells) { const cs = n.cells, D = n.backdrop; rd.push(() => { const room = new Set(cs.filter(i => walk(K[i])));
+        for (const i of room) { const x = i % N, y = (i / N) | 0; for (let a = 0; a <= D; a++) for (let b = 0; b <= D; b++) { if (!a && !b) continue; const X = x - a, Y = y - b; if (!inb(X, Y)) continue; const j = Y * N + X; if (!walk(K[j]) && !room.has(j)) { K[j] = WALL; KP[j] = 1; } } } }); }
       targets.push(at(n.X, n.Y)); }
 
     // ---- pass B: water, borders, walls, blocker areas
@@ -400,7 +424,7 @@
     const sc = Object.assign({}, { path: { rocks: .03, pits: 1, lows: 2 }, cave: { rocks: .03, pits: 2, lows: 0 }, rooms: { rocks: 0, pits: 0, lows: 1 }, open: { clumps: 3, rocks: .03, pits: 2, lows: 3 } }[type] || { rocks: .02 }, md.scatter || {});
     const k = (N / 48) * (N / 48), s2 = {}, Ls = Object.assign({}, L); for (const key of ['clumps', 'pits', 'lows']) { s2[key] = Math.round((sc[key] || 0) * k); delete Ls[key]; } s2.rocks = sc.rocks || 0; delete Ls.rocks;
     XL.scatter(G, Ls, s2);
-    G.nodes = Object.values(NODE).map(n => ({ x: n.X, y: n.Y, piece: n.shapeUsed, R: n.R }));
+    G.nodes = Object.values(NODE).map(n => ({ id: n.id, x: n.X, y: n.Y, piece: n.shapeUsed, R: n.R, role: n.role }));
     G.shape = 'mapdef:' + G.mapdef + (PR.variant ? '/' + PR.variant : '');
   };
 

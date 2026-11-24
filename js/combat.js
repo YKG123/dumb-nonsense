@@ -232,8 +232,8 @@
     for (let i = 0; i < n; i++) C.drop('cur', e.x, e.y, LW.Items.rollCurrency(L));
     if (Math.random() < D.orb * (r + 1)) C.drop('orb', e.x, e.y, 0);
     if (LW.Maps) LW.Maps.onLoot(e); };
-  function updDrops(dt) { const g = G(), p = g.p; for (let i = g.drops.length - 1; i >= 0; i--) { const o = g.drops[i]; o.t += dt; if (o.z > 0 || o.vz > 0) { o.z += o.vz * dt; o.vz -= 14 * dt; if (o.z < 0) { o.z = 0; o.vz = o.vz < -2 ? -o.vz * .35 : 0; } }
-      const dx = p.x - o.x, dy = p.y - o.y, d = Math.hypot(dx, dy), auto = o.k !== 'item' || (LW.opts.autoLoot && !o.left && !o.mine && (o.v.map || o.v.rar >= (LW.opts.lootMin || 0)));   // filtered-out items stay where they fell
+  function updDrops(dt) { const g = G(), p = g.p; if (LW.Loot) LW.Loot.tick(); for (let i = g.drops.length - 1; i >= 0; i--) { const o = g.drops[i]; o.t += dt; if (o.z > 0 || o.vz > 0) { o.z += o.vz * dt; o.vz -= 14 * dt; if (o.z < 0) { o.z = 0; o.vz = o.vz < -2 ? -o.vz * .35 : 0; } }
+      const dx = p.x - o.x, dy = p.y - o.y, d = Math.hypot(dx, dy), auto = o.k !== 'item' || (LW.opts.autoLoot && !o.left && !o.mine && (LW.Loot ? LW.Loot.wanted(o.v) === true : o.v.map || o.v.rar >= (LW.opts.lootMin || 0)));   // filtered-out (or not yet judged, js/lootfilter.js) items stay where they fell
       if (o.k === 'item' && o.left && d > 1.6) o.left = false;      // bag was full: re-arm auto-pickup once they walk away (player-dropped items set o.mine and never auto-pickup)
       if (auto && d < 3.4 && d > .01 && o.t > .35) { const s = (3.8 - d) * 4.5 * dt; o.x += dx / d * s; o.y += dy / d * s; }
       if (d < .5 && o.t > .35 && (auto || LW.pressed.KeyF)) { if (LW.Game.pickup(o, !!LW.pressed.KeyF)) g.drops.splice(i, 1); else o.left = true; } } }

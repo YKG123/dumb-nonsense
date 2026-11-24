@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // Layout lab (no DOM): build zone layouts in node and print ASCII maps / area stats.
-//   node tools/layout_lab.js a1z1 [seed] [size]     ASCII map of one instance
+//   node tools/layout_lab.js a2z1 [seed] [size]     ASCII map of one instance
 //   node tools/layout_lab.js --stats                 mean walkable tiles per zone over many instances (used by balance_sim)
-//   MAPDEF=cloverleaf [VARIANT=x] node tools/layout_lab.js a1z1 3   build a drawn template (js/data/mapdefs.js)
-//   ELEV=1 MAPDEF=terrace_test node tools/layout_lab.js a1z1 3   terraces: levels as digits, ramps as arrows
-//   SHAPE=loop node tools/layout_lab.js a1z1 3     force a shape (winding loop lakeside open halls cave grid)   PLAN='[{"k":"hall",...}]' an explicit plan
+//   MAPDEF=cloverleaf [VARIANT=x] node tools/layout_lab.js a2z1 3   build a drawn template (js/data/mapdefs.js)
+//   ELEV=1 MAPDEF=terrace_test node tools/layout_lab.js a2z1 3   terraces: levels as digits, ramps as arrows
+//   SHAPE=loop node tools/layout_lab.js a2z1 3     force a shape (winding loop lakeside open halls cave grid)   PLAN='[{"k":"hall",...}]' an explicit plan
 'use strict';
 const path = require('path'), root = path.resolve(__dirname, '..');
 global.window = global;
@@ -14,7 +14,7 @@ global.addEventListener = () => { }; global.innerWidth = 960; global.innerHeight
 const merge = (d, s) => { for (const k in s) { if (s[k] && typeof s[k] === 'object' && !Array.isArray(s[k])) merge(d[k] = d[k] || {}, s[k]); else d[k] = s[k]; } return d; };
 require(path.join(root, 'js/core.js'));
 LW.addText = s => merge(LW.TEXT = LW.TEXT || {}, s);
-for (const f of ['js/data/balance.js', 'js/data/act_basin.js', 'js/data/act1.js', 'js/data/act_ship.js', 'js/data/act_suburbs.js', 'js/data/act_sky.js', 'js/data/act2.js', 'js/data/act3.js', 'js/data/act4.js', 'js/data/mapdefs.js', 'js/data/mapdefs_campaign.js', 'js/world.js', 'js/elev.js', 'js/terrain.js', 'js/setpiece.js', 'js/art/setpieces_basin.js', 'js/art/setpieces_act1.js', 'js/art/setpieces_late.js', 'js/art/setpieces_more.js']) require(path.join(root, f));
+for (const f of ['js/data/balance.js', 'js/data/act_basin.js', 'js/data/act_kingdom.js', 'js/data/act_ship.js', 'js/data/act_suburbs.js', 'js/data/act_sky.js', 'js/data/act_frostfang.js', 'js/data/act_underdeep.js', 'js/data/act_pandemonium.js', 'js/data/act_wedding.js', 'js/data/act_prison.js', 'js/data/act_pantheon.js', 'js/data/act_beastking.js', 'js/data/act_timeoff.js', 'js/data/act_bloodrun.js', 'js/data/mapdefs.js', 'js/data/mapdefs_campaign.js', 'js/data/mapdefs_bside.js', 'js/world.js', 'js/elev.js', 'js/terrain.js', 'js/setpiece.js', 'js/art/setpieces_basin.js', 'js/art/setpieces_kingdom.js', 'js/art/setpieces_late.js', 'js/art/setpieces_more.js', 'js/art/setpieces_bside.js']) require(path.join(root, f));
 const Z = LW.ZONES, LAY = LW.Layouts;
 // the same per-visit roll LW.Game uses
 const inst = (id, seed, size) => { const z = Z[id]; return { layout: Object.assign({}, z.layout, process.env.CLASSIC ? { classic: true } : LW.Bal.zoneLayout(z, seed), size ? { size } : {}, process.env.SHAPE ? { shape: process.env.SHAPE } : {}, process.env.PLAN ? { plan: JSON.parse(process.env.PLAN) } : {}, process.env.MAPDEF ? { mapdef: process.env.MAPDEF } : {}, process.env.VARIANT ? { variant: process.env.VARIANT } : {}) }; };
@@ -52,7 +52,7 @@ if (process.argv[2] === '--stats') {
     out[id] = Math.round(w / n); console.log(id.padEnd(8), 'lvl', String(z.lvl).padStart(2), 'N~' + Math.round(N / n), 'walk', Math.round(w / n), (Date.now() - t0) / n | 0, 'ms/layout'); }
   console.log(JSON.stringify(out));
 } else {
-  const id = process.argv[2] || 'a1z1', G = LAY.build(inst(id, +(process.argv[3] || 1), +(process.argv[4] || 0))), N = G.N, ch = ' .=#,~o';
+  const id = process.argv[2] || 'a2z1', G = LAY.build(inst(id, +(process.argv[3] || 1), +(process.argv[4] || 0))), N = G.N, ch = ' .=#,~o';
   const mark = {}; const put = (p, c) => { if (p) mark[Math.floor(p.y) * N + Math.floor(p.x)] = c; };
   (G.packs || []).forEach(p => put(p, 'm')); G.chest.forEach(p => put(p, 'C')); put(G.boss, 'B'); put(G.entry, 'E'); put(G.exit, 'X');
   // ELEV=1: walkable cells print their LEVEL (0-9), ramps / stairs as the way they rise: > right (+x)  < left  v down (+y)  ^ up

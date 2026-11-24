@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Campaign balance simulation (no DOM).   usage: node tools/balance_sim.js [--verbose]
-// Walks the zone chain basin -> a4boss2 killing everything once (no farming), and per zone reports:
+// Walks the zone chain basin -> a8boss2 killing everything once (no farming), and per zone reports:
 //   player level on entry vs zone level, TTK of a normal / rare monster with the primary spell, boss TTK, hits to die.
 // Env: WALK=file.json reuses saved layout_lab --stats output; XPF=a,b,c tries xpToNext = mXp(L) x (a + bL + cL^2) (used to fit the curve).
 // "Average build": gear = mean stats of magic/rare items rolled at ilvl (L-2) for every slot, tree points spent along the
@@ -10,7 +10,7 @@ const path = require('path'), root = path.resolve(__dirname, '..');
 global.window = global;
 const merge = (d, s) => { for (const k in s) { if (s[k] && typeof s[k] === 'object' && !Array.isArray(s[k])) merge(d[k] = d[k] || {}, s[k]); else d[k] = s[k]; } return d; };
 global.LW = { TEXT: {}, addText(s, d) { merge(d || LW.TEXT, s); }, SPR: {}, Sprites: { reg() { } }, wpick: (l) => l[0][0] };
-for (const f of ['js/data/balance.js', 'js/text/en_items.js', 'js/data/items.js', 'js/data/skills.js', 'js/data/tree.js', 'js/data/mods.js', 'js/data/act_basin.js', 'js/data/act_ship.js', 'js/data/act_suburbs.js', 'js/data/act_sky.js', 'js/data/act1.js', 'js/data/act2.js', 'js/data/act3.js', 'js/data/act4.js', 'js/items.js']) require(path.join(root, f));
+for (const f of ['js/data/balance.js', 'js/text/en_items.js', 'js/data/items.js', 'js/data/skills.js', 'js/data/tree.js', 'js/data/mods.js', 'js/data/act_basin.js', 'js/data/act_ship.js', 'js/data/act_suburbs.js', 'js/data/act_sky.js', 'js/data/act_kingdom.js', 'js/data/act_frostfang.js', 'js/data/act_underdeep.js', 'js/data/act_pandemonium.js', 'js/data/act_wedding.js', 'js/data/act_prison.js', 'js/data/act_pantheon.js', 'js/data/act_beastking.js', 'js/data/act_timeoff.js', 'js/data/act_bloodrun.js', 'js/items.js']) require(path.join(root, f));
 const B = LW.Bal, I = LW.Items, D = LW.ITEMDATA, Z = LW.ZONES, E = LW.ENEMIES, BO = LW.BOSSES, S = LW.SKILLS, T = LW.TREE.nodes;
 const VERB = process.argv.includes('--verbose');
 const SEED = 7; let seed = SEED; Math.random = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };

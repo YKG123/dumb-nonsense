@@ -1,4 +1,4 @@
-// ACT 3 "The Underdeep" zone themes: mine, fungal, crystal, drowned, cindermaw, hellgate.  (contract: top of js/world.js)
+// ACT 7 "The Underdeep" zone themes: mine, fungal, crystal, drowned, cindermaw, hellgate.  (contract: top of js/world.js)
 // Each cave has its own colour key: mine = warm umber + lamp amber · fungal = teal/violet glow · crystal = indigo + magenta/cyan
 // · drowned = cold verdigris + black water · cindermaw = black basalt + lava orange · hellgate = obsidian + blood-red runes.
 (function () {

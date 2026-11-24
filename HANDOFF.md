@@ -29,8 +29,8 @@ turn out to be impossible; numbers come from `js/data/balance.js` — do not inv
    - Hooks the kernel calls: `Game.gainXp(n)` (level up: +1 tree point, refill, unlock skills by `SKILLS[id].unlock`, auto-slot into an empty bar slot, toast), `Game.onKill(e)` (flask charge progress `Bal.BASE.flaskKills`; boss death → outro dialogue, +1 tree point for act bosses, open the exit, unlock next zone, save), `Game.onDeath()` (mode dead → respawn at zone entry with full life, zone repopulated, no other penalty; hardcore characters (`prog.hc`) instead get `prog.dead` saved at once and go back to the title, and that slot can only be deleted), `Game.pickup(drop, manual)` → bool (gold/cur/orb always; items go to the bag if space and rarity ≥ `LW.opts.lootMin` or manual), `Game.hitProp(x,y,r)` → bool (breakable urns/crates: small gold/orb drops).
    - Zone flow: `World.beginLoad(def)` + loading bar → `Combat.reset()` → spawn packs at `World.cur.packSpots` (`packs.n` packs of `size` from `table`; per monster roll magic/rare from `packs.magic/rare`; a rare leads a pack) → enemies sleep until near (kernel handles) → miniboss at `bossSpot` or near exit; boss zones: boss asleep at `bossSpot`, intro dialogue on wake, exit locked until dead. Entry/exit portals: stand on them + `F` (prompt via HUD). Camps are safe (no packs), have NPCs at `npcSpots`. `M` opens the map: travel to any unlocked zone/camp (single click). Death or travel repopulates zones.
    - Flask: 3 charges (`Bal.BASE`), heals 40% of max life over 1.5 s, key `V`, **auto-used below 35% life by default** (`opts.autoFlask`), +1 charge per 14 kills, refilled in camps and on zone entry.
-   - Campaign end (after `morcant_ascendant`): ending text (`ending.lines`), then offer "Deeper Night": `prog.cycle++`, all zones re-locked except a1camp, zone levels +20 per cycle capped at 60 (kernel already scales life/damage by cycle).
-   - Save to `LW.Store` slot `Game.slot` (4 character slots, `Store.last()` = slot Continue opens; the old single save migrates into a free slot) on zone change, level up, menu close. Debug: `?zone=a3z2&lvl=25&gear=1&god=1` and `LW.dbg = {goto(id), level(n), give(...), god}` — needed for testing with `tools/shot.js`.
+   - Campaign end (after `morcant_ascendant`): ending text (`ending.lines`), then offer "Deeper Night": `prog.cycle++`, all zones re-locked except a2camp, zone levels +20 per cycle capped at 60 (kernel already scales life/damage by cycle).
+   - Save to `LW.Store` slot `Game.slot` (4 character slots, `Store.last()` = slot Continue opens; the old single save migrates into a free slot) on zone change, level up, menu close. Debug: `?zone=a7z2&lvl=25&gear=1&god=1` and `LW.dbg = {goto(id), level(n), give(...), god}` — needed for testing with `tools/shot.js`.
 3. **`js/render.js`** — frame: `World.focus(p)` → `World.draw` → `Combat.drawGround` → shadows → depth list (`World.depth(dl)`, `Combat.depth(dl)`, player, NPCs; sort by `k`; entries are `{k,img,x,y}` or `{k,fn}`) → `Light.begin(theme.ambient)`; `World.lights()`; `Combat.lights()`; player light; `Light.apply(ctx)` → `World.drawEmissive` → `Combat.drawOver` → `World.drawWeather` → vignette / hurt flash → HUD → open UI screen. Port the witch drawing (`drawP`) from legacy using `LW.SPR.witch_*`.
 4. **`js/items.js` → `LW.Items`** — implement the generation/crafting rules written in the header of `js/data/items.js`:
    `gen({ilvl, mf, minRar, slot?, rar?})`, `stats(item)`, `name(item)`, `tooltip(item)` → `[{t,c}]` lines, `icon(item)` (canvas), `curIcon(id)`, `rollCurrency(lvl)`, `craft(item, curId)` → `{ok,msg}`, `vendorStock(lvl)`, `value(item)` (`Bal.itemValue`). Item = `{uid, base, slot, rar, ilvl, name?, imp:{stat:v}, aff:[{id,kind,tier,stat,v}], uq?}`.
@@ -45,7 +45,7 @@ WASD/arrows move · mouse aims · LMB hold = primary at cursor (auto-fire handle
 V flask · F interact / pick up · I inventory · Tab map overlay · K skills · P passive tree · M map · Esc close / pause. Touch: virtual stick bottom-left (`LW.touchJoy` hook in core), tap HUD skill icons.
 
 ## Testing recipe
-`node tools/shot.js "index.html?zone=a1z1&lvl=3&god=1" "until:LW.G&&LW.G.mode==='play',60000" wait:2000 shot:out.png eval:"LW.G.en.length"` then look at the PNG.
+`node tools/shot.js "index.html?zone=a2z1&lvl=3&god=1" "until:LW.G&&LW.G.mode==='play',60000" wait:2000 shot:out.png eval:"LW.G.en.length"` then look at the PNG.
 `tools/shot.js` prints `[exception]` lines and exits 1 on any uncaught error; steps: `wait: eval: shot: key: down: up: click: move: until:`.
 
 ## Status addendum (asset pass)
@@ -53,13 +53,13 @@ Art is being finished by Fable (themes for acts 1, 3, 4). Everything non-visual 
 names/dialogue later, so text only needs to be serviceable placeholder in the right files/keys.
 
 **Content gaps to fill before/while hooking up**
-- `js/data/act4.js` does not exist: write ENEMIES / BOSSES / ZONES for act 4 from the brief in ARCHITECTURE.md (story bible + schemas),
-  the sprites in `js/art/sprites_act4.js` (hound, brute, maw, pustule, impdrone, trooper, turretnode, servitor, gazer, gazer2, sporefairy,
+- `js/data/act_pandemonium.js` does not exist: write ENEMIES / BOSSES / ZONES for act 4 from the brief in ARCHITECTURE.md (story bible + schemas),
+  the sprites in `js/art/sprites_pandemonium.js` (hound, brute, maw, pustule, impdrone, trooper, turretnode, servitor, gazer, gazer2, sporefairy,
   snapflower, mantis, dreamshade, mirrorwitch; minis amalgam, overseer, bloom; bosses boss_azgoroth, boss_morcant2) and the zone list:
-  a4camp(31, shattered, camp) a4z1(31, flesh, cave, mini amalgam) a4z2(33, ironchoir, rooms, mini overseer) a4z3(36, garden, open, mini bloom)
-  a4z4(38, shattered, path) a4boss1(40, dreamthrone, arena, boss azgoroth) a4boss2(42, eclipse, arena, boss morcant_ascendant: 4 phases, one per act, hp 1.3, next:null).
-  Use `js/data/act2.js` as the model.
-- `js/text/en_act3.js`, `js/text/en_act4.js` do not exist: placeholder names + dialogue for every id the data references (model: `js/text/en_act2.js`).
+  a8camp(31, shattered, camp) a8z1(31, flesh, cave, mini amalgam) a8z2(33, ironchoir, rooms, mini overseer) a8z3(36, garden, open, mini bloom)
+  a8z4(38, shattered, path) a8boss1(40, dreamthrone, arena, boss azgoroth) a8boss2(42, eclipse, arena, boss morcant_ascendant: 4 phases, one per act, hp 1.3, next:null).
+  Use `js/data/act_frostfang.js` as the model.
+- `js/text/en_underdeep.js`, `js/text/en_pandemonium.js` do not exist: placeholder names + dialogue for every id the data references (model: `js/text/en_frostfang.js`).
 - Cross-check all acts: every `spr`, theme id, zone `next/prev`, `dlg` id, summon id resolves. Act 2 notes: Yselde's enrage move has `w:0, once:true`
   (fire once on phase entry); projectile gfx kinds `bolt`/`shard` exist in the kernel; cultist barks under `bark.cult`.
 
@@ -68,7 +68,7 @@ names/dialogue later, so text only needs to be serviceable placeholder in the ri
   `solid()` = projectile test, `blocked(x,y,r)` = walking test. `World.addProp({spr,x,y,r,light,...})` / `removeProp(p)` for chests/urns.
 - `depth(dl)` pushes `{k,img,x,y}` in screen coords. `LW.Light.add(x,y,z,r,col,a)` world-space, `Light.addS` screen-space.
 - `path` layouts are compact: use `rooms: 9-12` for size ≥ 48. `sprites_world.js` must load before any zone renders. Zones render in 0.5–1.6 s.
-- Theme preview: `tools/theme_preview.html?theme=&layout=&seed=&f=js/art/sprites_actN.js` (`&zone=<id>&data=js/data/act1.js`, `&overview=1`, `&at=exit|boss`).
+- Theme preview: `tools/theme_preview.html?theme=&layout=&seed=&f=js/art/sprites_actN.js` (`&zone=<id>&data=js/data/act_kingdom.js`, `&overview=1`, `&at=exit|boss`).
 - Item icons live in `js/art/sprites_items.js`, skill icons in `js/art/sprites_skills.js` (not sprites_common.js). `js/data/items.js` must load after balance.js.
 - Skills: cooldown damage was set ~25% under the original formula on purpose; see header of `js/data/skills.js` for kinds/params and the agent notes
   (wisps dps = n × hit / rate; hexfire dmg is per second; buff skills use `params.stats`).

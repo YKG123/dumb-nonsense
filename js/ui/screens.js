@@ -128,8 +128,9 @@
       this.rhov = this.refund ? hover : null;
       LW.panel(ctx, 4, 4, 130, 20, LW.t('ui.tree.title')); LW.tx(ctx, LW.t('ui.tree.pts', { n: p.treePts }), 12, 13, p.treePts ? U.goldHi : U.text);
       LW.tx(ctx, LW.t('ui.tree.pan'), W - 4, VH - 8, '#6a5e78', 1, 2);
-      // search box
-      const sb = [4, 28, 130, 13], sh = UI.hov(...sb); LW.R(sb[0], sb[1], sb[2], sb[3], this.focus ? '#1c1428' : '#120c1a'); LW.frame(ctx, sb[0], sb[1], sb[2], sb[3], this.focus ? U.goldHi : sh ? U.gold : U.goldLo);
+      // search box, with an X on its left that clears the search
+      if (UI.btn(ctx, 4, 28, 13, 13, 'X', !this.q)) { this.q = ''; this.mi = -1; this.focus = false; LW.typing = false; LW.snd('ui'); }
+      const sb = [19, 28, 115, 13], sh = UI.hov(...sb); LW.R(sb[0], sb[1], sb[2], sb[3], this.focus ? '#1c1428' : '#120c1a'); LW.frame(ctx, sb[0], sb[1], sb[2], sb[3], this.focus ? U.goldHi : sh ? U.gold : U.goldLo);
       if (M.click[0]) this.focus = sh;
       const caret = this.focus && Math.floor(UI.t * 2) & 1 ? '_' : ''; LW.tx(ctx, this.q || this.focus ? this.q + caret : LW.t('ui.tree.search'), sb[0] + 4, sb[1] + 4, this.q || this.focus ? U.text : U.dim);
       if (this.q.trim()) LW.tx(ctx, LW.t('ui.tree.found', { n: found.size }), sb[0] + sb[2] - 4, sb[1] + 4, found.size ? U.goldHi : U.red, 1, 2);
@@ -170,8 +171,8 @@
     draw(ctx) { const g = G(), x0 = 60, y0 = 16; UI.dim(ctx); LW.panel(ctx, x0, y0, 360, 236, LW.t('ui.map.title'));
       // act tabs 1-8, plus 'Endgame' (the Dawnmere town, act 9) once it is unlocked
       const tabs = g.prog.unlocked.endcamp || LW.DEV_ZONES ? END : END - 1, ts = Math.floor(332 / tabs), tw = ts - 2;
-      for (let a = 1; a <= tabs; a++) { const x = x0 + 14 + (a - 1) * ts, on = a === this.act; if (UI.btn(ctx, x, y0 + 10, tw, 16, a === END ? LW.t('ui.map.endgame') : LW.t('ui.map.act', { n: a }))) this.act = a; if (on) LW.R(x + 3, y0 + 23, tw - 6, 1, U.goldHi); }
-      const zs = Object.keys(LW.ZONES).filter(id => LW.ZONES[id].act === this.act && !LW.ZONES[id].map && !(LW.ZONES[id].dev && !LW.DEV_ZONES)), rh = Math.min(26, Math.floor(184 / Math.max(1, zs.length))), bh = rh - 4;   // map areas are never waypoints
+      for (let a = 1; a <= tabs; a++) { const x = x0 + 14 + (a - 1) * ts, on = a === this.act; if (UI.btn(ctx, x, y0 + 10, tw, 16, a === END ? LW.t('ui.map.endgame') : LW.t('ui.map.act', { n: a + (a >= 3 && a <= 8 && LW.Game.route() === 'b' ? 'B' : '') }))) this.act = a; if (on) LW.R(x + 3, y0 + 23, tw - 6, 1, U.goldHi); }
+      const zs = Object.keys(LW.ZONES).filter(id => LW.ZONES[id].act === this.act && !LW.ZONES[id].map && !(LW.ZONES[id].dev && !LW.DEV_ZONES) && LW.Game.onRoute(LW.ZONES[id])), rh = Math.min(26, Math.floor(184 / Math.max(1, zs.length))), bh = rh - 4;   // map areas are never waypoints
       zs.forEach((id, i) => { const z = LW.ZONES[id], y = y0 + 34 + i * rh, x = x0 + 16, un = g.prog.unlocked[id] || (LW.ZONES[id].dev && LW.DEV_ZONES), here = g.zid === id, hv = UI.hov(x, y, 328, bh) && un, ty = (bh - 16) >> 1;
         LW.R(x, y, 328, bh, here ? '#3a2c48' : hv ? '#2c2238' : '#140e1c'); LW.frame(ctx, x, y, 328, bh, here ? U.goldHi : hv ? U.gold : '#3a3048');
         if (i < zs.length - 1) LW.R(x + 12, y + bh, 1, 4, U.goldLo);

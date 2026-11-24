@@ -1,14 +1,14 @@
-// ACT 3 "The Underdeep" - all writing (placeholder quality; keys are final). 3x5 font glyphs only: A-Z 0-9 .!:-+/%',()?<>=*"[]_#;&
+// ACT 7 "The Underdeep" - all writing (placeholder quality; keys are final). 3x5 font glyphs only: A-Z 0-9 .!:-+/%',()?<>=*"[]_#;&
 (function () {
   window.LW.addText({
     zone: {
-      a3camp: { name: 'Tunnelcamp', sub: 'You can camp here' },
-      a3z1: { name: 'Callander Mine', sub: 'Abandoned mine' },
-      a3z2: { name: 'The Fungal Grotto', sub: 'Wear a respirator' },
-      a3z3: { name: 'The Crystal Hollows', sub: 'Classic crystal cave yk' },
-      a3z4: { name: 'The Drowned Halls', sub: 'Pretty cool area' },
-      a3z5: { name: 'Lava Cave', sub: 'Deep in the lava' },
-      a3boss: { name: 'The Hellgate', sub: 'Someone left the door open' }
+      a7camp: { name: 'Tunnelcamp', sub: 'You can camp here' },
+      a7z1: { name: 'Callander Mine', sub: 'Abandoned mine' },
+      a7z2: { name: 'The Fungal Grotto', sub: 'Wear a respirator' },
+      a7z3: { name: 'The Crystal Hollows', sub: 'Classic crystal cave yk' },
+      a7z4: { name: 'The Drowned Halls', sub: 'Pretty cool area' },
+      a7z5: { name: 'Lava Cave', sub: 'Deep in the lava' },
+      a7boss: { name: 'The Hellgate', sub: 'Someone left the door open' }
     },
     enemy: {
       kobold: { name: 'Tunnel Kobold' },
@@ -36,27 +36,27 @@
         p3: 'Burn! Burn! Burn!' }
     },
     dlg: {
-      a3camp_enter: [
+      a7camp_enter: [
         { who: 'cinder', text:'This is a tunnelcamp'},
         { who: 'wren', text:'Like underground camping?'},
         { who: 'cinder', text:'Yeah, its similar'}
       ],
-      bram_a3: [
+      bram_a7: [
         { who: 'bram', text:'Yea its still me dude'}
       ],
-      odile_a3: [
+      odile_a7: [
         { who: 'odile', text:'Please kill {vamplord.title} imo'},
         { who: 'wren', text:'Yea working on it'}
       ],
-      a3z1_enter: [
+      a7z1_enter: [
         { who: 'cinder', text:'Cool mine'},
         { who: 'wren', text:'Yeah this is a cool act'}
       ],
-      a3z2_enter: [
+      a7z2_enter: [
         { who: 'cinder', text:'Watch your breath in here'},
         { who: 'wren', text:'*cough choke*'}
       ],
-      a3z3_enter: [
+      a7z3_enter: [
         { who: 'wren', text:'Cool gems!'},
         { who: 'cinder', text:'Absolutely'}
       ],
@@ -66,15 +66,15 @@
       colossus_outro: [
         { who: 'cinder', text:'You got em its ok'}
       ],
-      a3z3_clear: [
+      a7z3_clear: [
         { who: 'wren', text:'Shoulda grabbed a few gems'},
         { who: 'cinder', text:'Eh next time'}
       ],
-      a3z4_enter: [
+      a7z4_enter: [
         { who: 'wren', text:'*cough choke*'},
         { who: 'cinder', text:'Oh yeah there\'s black mold in here too'}
       ],
-      a3z5_enter: [
+      a7z5_enter: [
         { who: 'cinder', text:'I like this its hot'},
         { who: 'wren', text:'You would like that fireboy'},
         { who: 'cinder', text:'Damn straight'}
@@ -86,19 +86,19 @@
       magmabrute_outro: [
         { who: 'cinder', text:'You got this baby'}
       ],
-      a3z5_clear: [
+      a7z5_clear: [
         { who: 'wren', text:'Lets kill the deepest boss'},
         { who: 'cinder', text:'Hes living in the hellforge'}
       ],
-      a3boss_enter: [
+      a7boss_enter: [
         { who: 'cinder', text:'Thats him'},
         { who: 'wren', text:'Got it'}
       ],
-      a3_boss_intro: [
+      a7_boss_intro: [
         { who: 'ignarok', text:'AAAAARGH'},
         { who: 'wren', text:'Oh man'},
       ],
-      a3_boss_outro: [
+      a7_boss_outro: [
         { who: 'ignarok', text:'dies'},
         { who: 'cinder', text:'Lets go thru that portal next'},
         { who: 'wren', text:'True'},

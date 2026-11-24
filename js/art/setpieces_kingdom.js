@@ -1,4 +1,4 @@
-// Lanternwitch — ACT 2 (the Dark Kingdom, old act1 files) SET PIECES (engine: js/setpiece.js).
+// Lanternwitch — ACT 2 "The Dark Kingdom" SET PIECES (engine: js/setpiece.js).
 // Local frame: u along the facade (0..w, left -> right on screen), v away from the player (0 = facade line), z up. 1 unit = 16 px.
 // Master palette: plum / indigo night stone, moss, candle amber, blood red.
 (function () {
@@ -27,7 +27,7 @@
     const chapel = (u, v) => { const cu = CH[0]; if (Math.abs(u - cu) < 2.4 && v >= CH[1] && v < CH[2]) return SP.max(2.6, SP.gable(u, v, cu - 2.7, CH[1] - .2, cu + 2.7, CH[2] + .2, 2.4, 5, 'v')); return 0; };
     const spire = (u, v) => { const cu = CH[0], cv = CH[1] + .9, du = Math.abs(u - cu), dv = Math.abs(v - cv); if (du < .9 && dv < .9) { const m = Math.max(du, dv); return m < .75 ? 5.2 + (.75 - m) / .75 * 4.4 : 5.2; } return 0; };
     const graves = (u, v) => v > 1.8 && v < 3.6 && Math.abs(u - DOOR) > 3.5 && fr(u * .55) < .28 && fr(v * .8) < .4 ? .9 : 0;
-    reg('cemetery_gate', { zone: 'a1z1', w: W, d: 9.5, door: DOOR, exitV: 1.1,
+    reg('cemetery_gate', { zone: 'a2z1', w: W, d: 9.5, door: DOOR, exitV: 1.1,
       ramps: { stone: STONE, plum: PLUM, slate: SLATE, iron: IRON, moss: MOSS, candle: CANDLE, glass: BLOODGLASS, earth: ['#120e1a', '#1e1826', '#2e2434', '#433344', '#5a4654'] },
       emissive: ['candle', 'glass'],
       h(u, v) { if (Math.abs(u - DOOR) < 1.15 && v < 2) return 0; return SP.max(pier(u, v), rail(u, v), chapel(u, v), spire(u, v), graves(u, v)); },
@@ -58,7 +58,7 @@
     const wall = (u, v) => v >= WV0 && v < WV1 && u > .3 && u < W - .3 ? (v < WV0 + .4 ? 3.3 + .5 * cren(u) : 3.3) : 0;
     const gate = (u, v) => Math.abs(u - DOOR) < 1.2 && v < WV0 + .3;   // a shallow arched recess; the portcullis is its back wall
     const keep = (u, v) => SP.max(box(u, v, DOOR - 3, 4.5, DOOR + 3, 8.5, 6.2), v >= 4.5 && v < 4.9 && Math.abs(u - DOOR) < 3 ? 6.2 + .5 * cren(u, 1) : 0);
-    reg('castle_gate', { zone: 'a1z2', w: W, d: 9, door: DOOR, exitV: 1.6,
+    reg('castle_gate', { zone: 'a2z2', w: W, d: 9, door: DOOR, exitV: 1.6,
       ramps: { stone: STONE, plum: PLUM, slate: SLATE, iron: IRON, moss: MOSS, candle: CANDLE, earth: ['#120e1a', '#1e1826', '#2e2434', '#433344', '#5a4654'], blood: ['#1a040a', '#300610', '#500a18', '#7a1020', '#a81c2a'] },
       emissive: ['candle'],
       h(u, v) { if (gate(u, v)) return 0;
@@ -97,7 +97,7 @@
     const roof = (u, v) => SP.gable(u, v, DOOR - 6.5, FV + 1.4, DOOR + 6.5, 9.5, 5.6, 8.8, 'v');
     const pin = (u, v) => { for (const c of [DOOR - 5.6, DOOR + 5.6]) { const m = Math.max(Math.abs(u - c), Math.abs(v - FV - .5)); if (m < .7) return 7.2 + (.7 - m) / .7 * 2.6; } return 0; };
     const portal = (u, v) => Math.abs(u - DOOR) < 1 && v >= FV - .1 && v < FV + .8;
-    reg('keep_front', { zone: 'a1z3', w: W, d: 10, door: DOOR, exitV: FV + .5,
+    reg('keep_front', { zone: 'a2z3', w: W, d: 10, door: DOOR, exitV: FV + .5,
       ramps: { stone: PLUM, slate: SLATE, iron: IRON, moss: MOSS, glass: BLOODGLASS, candle: CANDLE, earth: ['#120e1a', '#1e1826', '#2e2434', '#433344', '#5a4654'] },
       emissive: ['glass', 'candle'],
       h(u, v) { if (portal(u, v)) return 0; return SP.max(butt(u, v), front(u, v), roof(u, v), pin(u, v)); },
@@ -131,7 +131,7 @@
     const statue = (u, v) => { for (const c of [DOOR - 3.4, DOOR + 3.4]) { const d = SP.dist(u, v, c, FV - .6); if (d < .75) return d < .45 ? 2.9 + (d < .25 ? .35 : 0) : 1.1; } return 0; };
     const wall = (u, v) => v >= FV && v < 5 ? (Math.abs(u - DOOR) < 2.2 && v < FV + .5 ? 6.4 + (Math.abs(u - DOOR) < 1.6 ? .7 : 0) : 5) : 0;
     const doorway = (u, v) => Math.abs(u - DOOR) < 1.5 && v >= FV - .05 && v < FV + .35;
-    reg('throne_doors', { zone: 'a1z4', w: W, d: 5.5, door: DOOR, exitV: FV - .45,
+    reg('throne_doors', { zone: 'a2z4', w: W, d: 5.5, door: DOOR, exitV: FV - .45,
       ramps: { marble: MARBLE, gold: ['#3a2410', '#644218', '#94682a', '#c49440', '#e8c060', '#fce8a0'], lacq: ['#1a040a', '#300610', '#500a18', '#7a1020', '#a81c2a', '#d83a3c'],
         carpet: ['#2a0610', '#480a18', '#6c1020', '#941a2a', '#bc2a36', '#de4a48'], candle: CANDLE },
       emissive: ['candle'],

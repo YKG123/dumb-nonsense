@@ -38,7 +38,6 @@ for (const f of ls('js/data')) if (f !== 'balance.js') load('js/data/' + f);
 load('js/art/paint.js');
 for (const f of ls('js/art')) if (f.startsWith('sprites_')) load('js/art/' + f);
 for (const f of ls('js/art')) if (f.startsWith('themes_')) load('js/art/' + f);
-const missingThemeFiles = [1, 2, 3, 4].filter(n => !fs.existsSync(path.join(root, `js/art/themes_act${n}.js`)));
 
 const TX = LW.TEXT, E = LW.ENEMIES || {}, B = LW.BOSSES || {}, Z = LW.ZONES || {}, DLG = TX.dlg || {};
 const has = k => { let o = TX; for (const p of k.split('.')) o = o && o[p]; return o !== undefined && o !== null; };
@@ -64,11 +63,11 @@ for (const id in E) { const e = E[id], w = 'enemy ' + id;
   const b = (e.hp || 1) * (e.dmg || 1); if (b > 1.75 && !e.heavy) warn(`${w}: hp*dmg ${b.toFixed(2)} above budget`);
 }
 // ---------------------------------------------------------------- bosses
-const MOVES = ['volley', 'ring', 'spiral', 'charge', 'slam', 'rain', 'beam', 'summon', 'teleport', 'pools', 'orbs', 'wall', 'nova', 'shield', 'enrage',
+const MOVES = ['party', 'volley', 'ring', 'spiral', 'charge', 'slam', 'rain', 'beam', 'summon', 'teleport', 'pools', 'orbs', 'wall', 'nova', 'shield', 'enrage',
   // js/boss_moves.js signature moves
   'laugh', 'batform', 'drain', 'leap', 'pounce', 'drop', 'burrow', 'spew', 'toss', 'web', 'hose', 'fissure', 'chase', 'meteor', 'checker', 'typewriter', 'toll',
   'brand', 'lockon', 'pull', 'gust', 'dreamswap', 'lightsout', 'pages', 'whirl', 'bloat', 'ninelives', 'flee', 'display', 'quartet', 'flurry', 'congregation', 'sermon', 'detach', 'clap', 'brood', 'wail'];
-const chkMove = (m, w) => { if (!MOVES.includes(m.use)) err(`${w}: unknown move '${m.use}'`); if (m.use === 'summon') spawnRef(m.id, w); if (m.use === 'shield' && m.summon) spawnRef(m.summon.id, w); if (m.then) chkMove(m.then, w + '>then'); if (['quartet', 'display', 'toll', 'ninelives', 'brood'].includes(m.use) && m.id) spawnRef(m.id, w); if (m.use === 'congregation') for (const [id] of m.ids || []) spawnRef(id, w);
+const chkMove = (m, w) => { if (!MOVES.includes(m.use)) err(`${w}: unknown move '${m.use}'`); if (m.use === 'summon') spawnRef(m.id, w); if (m.use === 'shield' && m.summon) spawnRef(m.summon.id, w); if (m.then) chkMove(m.then, w + '>then'); if (['quartet', 'display', 'toll', 'ninelives', 'brood'].includes(m.use) && m.id) spawnRef(m.id, w); if (m.use === 'party') for (const id of m.ids || []) spawnRef(id, w); if (m.use === 'congregation') for (const [id] of m.ids || []) spawnRef(id, w);
   if (m.mult > 3.5) warn(`${w}: move mult ${m.mult} > 3.5`); if (m.elem && !ELS.includes(m.elem)) err(`${w}: bad elem ${m.elem}`); if ((m.use === 'slam' || m.use === 'rain') && m.delay < .7) warn(`${w}: telegraph ${m.delay}s < .7`); };
 for (const id in B) { const b = B[id], w = 'boss ' + id;
   sprRef(b.spr, w); if (!has(`boss.${id}.name`)) err(w + ': no text boss.' + id + '.name'); if (!has(`boss.${id}.title`)) warn(w + ': no title text');
@@ -87,6 +86,7 @@ for (const id in Z) { const z = Z[id], w = 'zone ' + id;
   if (!THEMES[z.theme]) warn(`${w}: theme '${z.theme}' not registered (engine falls back to stone)`);
   else for (const pr of THEMES[z.theme].props || []) for (const s of [].concat(pr.spr)) if (!SPR[s]) err(`theme ${z.theme}: prop sprite '${s}' not registered`);
   if (!z.layout || !LAYOUTS.includes(z.layout.type)) err(w + ': bad layout type');
+  if (z.nextB && !Z[z.nextB]) err(`${w}: nextB '${z.nextB}' does not exist`); if (z.nextB && Z[z.nextB] && Z[z.nextB].prev !== id) err(`${w}: nextB ${z.nextB} has prev ${Z[z.nextB].prev}`);
   if (z.next && !Z[z.next]) err(`${w}: next '${z.next}' does not exist`); if (z.prev && !Z[z.prev]) err(`${w}: prev '${z.prev}' does not exist`);
   if (z.next && Z[z.next] && Z[z.next].prev !== id) err(`${w}: next ${z.next} has prev ${Z[z.next].prev}`);
   if (!z.next && !z.final && !z.hub) err(`${w}: no next zone and not final`);
@@ -100,9 +100,9 @@ for (const id in Z) { const z = Z[id], w = 'zone ' + id;
 const acts = {}; for (const id in Z) (acts[Z[id].act] = acts[Z[id].act] || []).push(id);
 for (const a in acts) { const camp = acts[a].find(i => Z[i].layout.type === 'camp'); if (!camp) err('act ' + a + ': no camp'); }
 // reachability: walk next from the start zone (the Basin)
-{ const seen = new Set(); let c = 'basin'; while (c && Z[c] && !seen.has(c)) { seen.add(c); c = Z[c].next; } for (const id in Z) if (!seen.has(id)) { if (!Z[id].hub) err(`zone ${id}: not reachable by following next from basin`); } }
+{ const seen = new Set(), walk = c => { while (c && Z[c] && !seen.has(c)) { seen.add(c); if (Z[c].nextB) walk(Z[c].nextB); c = Z[c].next; } }; walk('basin'); for (const id in Z) if (!seen.has(id)) { if (!Z[id].hub) err(`zone ${id}: not reachable by following next from basin`); } }
 // ---------------------------------------------------------------- dialogue
-const WHO = new Set(['wren', 'cinder', ...npcIds, ...Object.keys(B), 'morcant', 'flutia']);
+const WHO = new Set(['wren', 'cinder', ...npcIds, ...Object.keys(B), 'morcant', 'flutia', ...Object.keys(LW.TEXT.speaker || {}), ...Object.keys(LW.TEXT.npc || {})]);
 for (const id in DLG) { const d = DLG[id]; if (!Array.isArray(d)) { err(`dlg ${id}: not an array`); continue; }
   d.forEach((l, i) => { if (!l || !l.text) err(`dlg ${id}[${i}]: no text`); else { const tx = castCheck(l.text, `dlg ${id}[${i}]`); glyphs(tx, `dlg ${id}[${i}]`); if (tx.length > 170) warn(`dlg ${id}[${i}]: ${l.text.length} chars`); } if (!WHO.has(l.who)) err(`dlg ${id}[${i}]: unknown speaker '${l.who}'`); });
   if (!usedDlg.has(id) && ![...usedDlg].some(u => id.startsWith(u + '_'))) warn(`dlg ${id}: never referenced by data`); }
@@ -117,6 +117,5 @@ for (const n of npcIds) sprRef('npc_' + n, 'engine');
 // ---------------------------------------------------------------- report
 const byAct = a => Object.keys(Z).filter(i => Z[i].act == a).length;
 console.log(`enemies ${Object.keys(E).length}  bosses ${Object.keys(B).length}  zones ${Object.keys(Z).length} (${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(byAct).join('/')})  dialogues ${Object.keys(DLG).length}  sprites ${Object.keys(SPR).length}  themes ${Object.keys(THEMES).length}`);
-if (missingThemeFiles.length) console.log('theme files not present yet: ' + missingThemeFiles.map(n => `themes_act${n}.js`).join(', '));
 if (warns.length) console.log(`\nWARNINGS (${warns.length}):\n  ` + warns.join('\n  '));
 if (errs.length) { console.log(`\nERRORS (${errs.length}):\n  ` + errs.join('\n  ')); process.exit(1); } else console.log('\ncontent OK');

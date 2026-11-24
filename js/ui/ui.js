@@ -40,6 +40,18 @@
   // ---------------------------------------------------------- HUD
   const BAR = { x: 172, y: 246, s: 19, gap: 3 };
   const slotX = i => BAR.x + i * (BAR.s + BAR.gap);
+  // ---- DPS per bar skill (shown in the inventory): LW.DpsLab.analyze on the live build (same inputs as the DPS lab screen, its default options), redone only when
+  // the build changes (checked every 20 frames). Per slot: the rotation spamming that skill (primary slot = primary only):
+  // burst = dps while the pool holds, sustained = dps once out of mana (resource-limited). Lasting / utility skills get no numbers.
+  const BD = UI.barDps = { sig: null, rows: {}, n: 0 };
+  UI.fmtK = null; const fmtK = v => v == null ? '' : v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e4 ? Math.round(v / 1e3) + 'K' : v >= 1e3 ? (v / 1e3).toFixed(1) + 'K' : String(Math.round(v));
+  const barDps = () => { const g = G(), p = g.p; if (!LW.DpsLab) return null; if (BD.n-- > 0 && BD.sig) return BD.rows; BD.n = 20;
+    const pst = g.zone && g.zone.map && g.zone.pstats ? [g.zone.pstats] : [], sig = [p.lvl, p.bar.join(), JSON.stringify(p.tree), JSON.stringify(p.equip), LW.Game.resPenalty(), JSON.stringify(pst)].join('|');
+    if (sig === BD.sig) return BD.rows; BD.sig = sig; BD.rows = {};
+    try { const a = LW.DpsLab.analyze({ lvl: p.lvl, equip: p.equip, tree: p.tree, bar: p.bar, resPen: LW.Game.resPenalty(), extra: pst }, { areaLvl: g.zone ? LW.Game.zoneLvl(g.zone) : p.lvl });
+      for (const r of a.rows) BD.rows[r.main || p.bar[0]] = r; BD.ehp = a.ehp; } catch (e) { console.warn('bar dps', e); }
+    return BD.rows; };
+  UI.fmtK = fmtK; UI.buildDps = () => { const rows = barDps(); return { rows, ehp: BD.ehp }; };   // the inventory's spell bar (js/ui/inv.js)
   function hudInput() { const g = G(), p = g.p;
     // skill slots: left click / tap = cast (touch), right click = toggle auto-cast
     g.touchSlot = null;
@@ -73,7 +85,7 @@
     const g = G(), p = g.p, st = p.st, Z = LW.World.cur;
     // ground item labels
     hudLabels = [];
-    for (const o of g.drops) { if (o.k !== 'item' || o.z > .1) continue; const d = Math.hypot(p.x - o.x, p.y - o.y); if (d > 7 || o.v.rar < (LW.opts.lootMin || 0) && d > 2) continue; const [sx, sy] = LW.World.w2s(o.x, o.y), s = LW.Items.name(o.v), w = LW.textW(s) + 4, x = Math.round(sx - w / 2), y = Math.round(sy) - 26;
+    for (const o of g.drops) { if (o.k !== 'item' || o.z > .1) continue; const d = Math.hypot(p.x - o.x, p.y - o.y); if (d > 7 || (LW.Loot ? LW.Loot.wanted(o.v) !== true : o.v.rar < (LW.opts.lootMin || 0)) && d > 2) continue; const [sx, sy] = LW.World.w2s(o.x, o.y), s = LW.Items.name(o.v), w = LW.textW(s) + 4, x = Math.round(sx - w / 2), y = Math.round(sy) - 26;
       if (x < 0 || x + w > W || y < 0 || y > VH - 40) continue; ctx.fillStyle = 'rgba(8,6,12,.75)'; ctx.fillRect(x, y, w, 8); LW.tx(ctx, s, x + 2, y + 2, U.rar[o.v.rar]); hudLabels.push({ x, y, w, o }); }
     // zone + level (top-left)
     LW.txs(LW.t('ui.hud.zone', { name: LW.t('zone.' + g.zid + '.name'), n: LW.Game.zoneLvl(g.zone) }), 6, 5, U.dim);
@@ -143,16 +155,23 @@
   function deadInput() { const g = G(); if (g.deadT > .8 && (LW.pressed.Enter || LW.pressed.Space || M.click[0] || LW.pressed.KeyF)) LW.Game.respawn(); }
   function drawDead(ctx) { const g = G(), a = Math.min(1, g.deadT); ctx.globalAlpha = a * .7; ctx.fillStyle = '#100308'; ctx.fillRect(0, 0, W, VH); ctx.globalAlpha = a;
     const hc = g.prog && g.prog.dead;
-    LW.txs(LW.t(hc ? 'ui.dead.hcTitle' : 'ui.dead.title'), W / 2, 100, '#ff6050', 2, 1); LW.txs(LW.t(hc ? 'ui.dead.hcSub' : 'ui.dead.sub'), W / 2, 124, U.text, 1, 1); if (g.deadT > .8) LW.txs(LW.t(hc ? 'ui.dead.hcAgain' : 'ui.dead.again'), W / 2, 150, U.goldHi, 1, 1); ctx.globalAlpha = 1; }
+    LW.txs(LW.t(hc ? 'ui.dead.hcTitle' : 'ui.dead.title'), W / 2, 100, '#ff6050', 2, 1); LW.txs(LW.t(hc ? 'ui.dead.hcSub' : 'ui.dead.sub'), W / 2, 124, U.text, 1, 1); if (!hc && g.zone && g.zone.map) LW.txs(LW.t('ui.dead.mapSub'), W / 2, 136, '#ff9a60', 1, 1); if (g.deadT > .8) LW.txs(LW.t(hc ? 'ui.dead.hcAgain' : 'ui.dead.again'), W / 2, 150, U.goldHi, 1, 1); ctx.globalAlpha = 1; }
 
   // ---------------------------------------------------------- dialog
   const PORT = { wren: 'witch_portrait' };
   const portraitOf = who => { if (PORT[who]) return LW.SPR[PORT[who]]; if (LW.SPR['npc_' + who]) return LW.SPR['npc_' + who]; const b = LW.BOSSES[who]; if (b) return LW.SPR[b.spr]; if (who === 'morcant') return LW.SPR.boss_morcant2 || LW.SPR.boss_morcant; return null; };
   const nameOf = who => who === 'wren' ? LW.Game.heroName() : LW.has('npc.' + who + '.name') ? LW.t('npc.' + who + '.name') : LW.has('boss.' + who + '.name') ? LW.t('boss.' + who + '.name') : LW.has('speaker.' + who) ? LW.t('speaker.' + who) : who;
   UI.register('dialog', {
-    open(a) { this.i = 0; this.c = 0; this.lines = a.lines; this.done = a.done; },
+    open(a) { this.i = 0; this.c = 0; this.lines = a.lines; this.done = a.done; this.hv = -1; },
+    // a line with `choice:[{text, set:{flag:v}, then:'dlg id'}]` waits for a pick (click, or keys 1-4): Game.choose applies it and
+    // the picked branch's lines are spliced in after it. Escape does not skip past a choice.
+    opts(l) { const n = l.choice.length, y0 = 186 - n * 18 - 4; return l.choice.map((o, k) => ({ o, x: 90, y: y0 + k * 18, w: 300, h: 16 })); },
+    pick(o) { LW.snd('ui'); LW.Game.choose(o); const more = o.then ? LW.Game.lines(o.then) : []; this.lines.splice(this.i + 1, 0, ...more); this.i++; this.c = 0; if (this.i >= this.lines.length) this.finish(); },
     update(dt) { const l = this.lines[this.i]; if (!l) return this.finish(); this.c += dt * 70;
-      if (LW.pressed.Escape) return this.finish();
+      if (l.choice) { if (this.c < l.text.length) { if ((M.click[0] || LW.pressed.Escape) && UI.t > .15) this.c = l.text.length; return; }
+        const os = this.opts(l); this.hv = os.findIndex(b => UI.hov(b.x, b.y, b.w, b.h)); for (let k = 0; k < os.length; k++) if (LW.pressed['Digit' + (k + 1)] || LW.pressed[String(k + 1)]) return this.pick(os[k].o);
+        if (this.hv >= 0 && M.click[0] && UI.t > .3) this.pick(os[this.hv].o); return; }
+      if (LW.pressed.Escape) { const j = this.lines.findIndex((q, k) => k > this.i && q.choice); if (j > 0) { this.i = j; this.c = 0; return; } return this.finish(); }
       const any = M.click[0] || M.click[2] || Object.keys(LW.pressed).some(k => k !== 'Escape');
       if (any && UI.t > .15) { if (this.c < l.text.length) this.c = l.text.length; else { this.i++; this.c = 0; LW.snd('ui'); if (this.i >= this.lines.length) this.finish(); } } },
     finish() { const d = this.done; this.done = null; UI.close(true); d && d(); },
@@ -161,6 +180,9 @@
       if (S) { const img = S.f[0], sc = Math.min(1, 44 / Math.max(img.width, img.height)), iw = Math.round(img.width * sc), ih = Math.round(img.height * sc); ctx.save(); ctx.beginPath(); ctx.rect(x + 7, y + 7, 46, 46); ctx.clip(); ctx.drawImage(img, x + 30 - (iw >> 1), y + 52 - ih, iw, ih); ctx.restore(); }
       LW.tx(ctx, nameOf(l.who), x + 62, y + 8, l.who === 'wren' ? U.goldHi : l.who === 'cinder' ? '#ff9a40' : LW.BOSSES[l.who] ? '#ff8080' : U.blue);
       LW.wrap(l.text.slice(0, Math.floor(this.c)), 80).forEach((s, i) => LW.tx(ctx, s, x + 62, y + 18 + i * 8, U.text));
+      if (l.choice && this.c >= l.text.length) { this.opts(l).forEach((b, k) => { const on = k === this.hv; if (on) UI.wantHand = true;
+          LW.R(b.x, b.y, b.w, b.h, on ? '#3a2c48' : '#140e1c'); LW.frame(ctx, b.x, b.y, b.w, b.h, on ? U.goldHi : U.gold);
+          LW.tx(ctx, (k + 1) + '. ' + LW.cast(b.o.text), b.x + 8, b.y + 6, on ? U.goldHi : U.text); }); return; }
       LW.tx(ctx, LW.t('ui.dlg.next') + '   ' + LW.t('ui.dlg.skip'), x + w - 6, y + h - 9, U.dim, 1, 2); }
   });
 
@@ -234,18 +256,31 @@
     open(a) { this.back = a && a.back; },
     update() {},
     close() { LW.Game.saveOpts(); },
-    draw(ctx) { if (G().mode === 'title') { ctx.fillStyle = '#07050c'; ctx.fillRect(0, 0, W, VH); } else UI.dim(ctx); const x = W / 2 - 110, y = 30, o = LW.opts; LW.panel(ctx, x, y, 220, 206, LW.t('ui.opt.title'));
-      const row = (i, label, val, fn) => { const yy = y + 14 + i * 20; LW.tx(ctx, label, x + 12, yy + 5, U.text); if (UI.btn(ctx, x + 158, yy, 50, 16, val)) { fn(); LW.Game.saveOpts(); } };
+    // two tabs: General, and the advanced Loot filter (js/lootfilter.js)
+    draw(ctx) { if (G().mode === 'title') { ctx.fillStyle = '#07050c'; ctx.fillRect(0, 0, W, VH); } else UI.dim(ctx); const x = W / 2 - 110, y = 24, o = LW.opts; LW.panel(ctx, x, y, 220, 222, LW.t('ui.opt.title'));
+      this.tab = this.tab || 'gen';
+      ['gen', 'loot'].forEach((t, i) => { const bx = x + 12 + i * 100; if (UI.btn(ctx, bx, y + 10, 96, 13, LW.t('ui.opt.tab.' + t))) { this.tab = t; LW.snd('ui'); } if (this.tab === t) LW.R(bx + 2, y + 23, 92, 1, U.goldHi); });
+      const row = (i, label, val, fn, bw = 50) => { const yy = y + 30 + i * 20; LW.tx(ctx, label, x + 12, yy + 5, U.text); if (UI.btn(ctx, x + 208 - bw, yy, bw, 16, val)) { fn(); LW.Game.saveOpts(); } };
       const on = v => LW.t(v ? 'ui.opt.on' : 'ui.opt.off');
-      row(0, LW.t('ui.opt.skipDlg'), on(o.skipDlg), () => o.skipDlg = !o.skipDlg);   // auto-fire is toggled by right-clicking the primary slot
-      row(1, LW.t('ui.opt.autoLoot'), on(o.autoLoot), () => o.autoLoot = !o.autoLoot);
-      row(2, LW.t('ui.opt.lootMin', { rar: LOOTR()[o.lootMin || 0] }), LOOTR()[o.lootMin || 0], () => o.lootMin = ((o.lootMin || 0) + 1) % 4);
-      row(3, LW.t('ui.opt.autoFlask'), on(o.autoFlask), () => o.autoFlask = !o.autoFlask);
-      row(4, LW.t('ui.opt.shake'), on(o.shake), () => o.shake = !o.shake);
-      row(5, LW.t('ui.opt.sound'), on(o.sound), () => { o.sound = !o.sound; LW.audioOn = o.sound; });
-      row(6, LW.t('ui.opt.pixelFont'), LW.t(o.pixelFont ? 'ui.opt.fontPixel' : 'ui.opt.fontClear'), () => o.pixelFont = !o.pixelFont);
-      LW.wrap(LW.t('ui.opt.comfort'), 50).forEach((s, i) => LW.tx(ctx, s, x + 12, y + 156 + i * 8, U.dim));
-      if (UI.btn(ctx, x + 60, y + 182, 100, 16, LW.t('ui.back')) || LW.pressed.Escape) { if (this.back) UI.open(this.back); else UI.close(); } }
+      if (this.tab === 'gen') {
+        row(0, LW.t('ui.opt.skipDlg'), on(o.skipDlg), () => o.skipDlg = !o.skipDlg);   // auto-fire is toggled by right-clicking the primary slot
+        row(1, LW.t('ui.opt.autoLoot'), on(o.autoLoot), () => o.autoLoot = !o.autoLoot);
+        row(2, LW.t('ui.opt.lootMin', { rar: LOOTR()[o.lootMin || 0] }), LOOTR()[o.lootMin || 0], () => o.lootMin = ((o.lootMin || 0) + 1) % 4);
+        row(3, LW.t('ui.opt.autoFlask'), on(o.autoFlask), () => o.autoFlask = !o.autoFlask);
+        row(4, LW.t('ui.opt.shake'), on(o.shake), () => o.shake = !o.shake);
+        row(5, LW.t('ui.opt.sound'), on(o.sound), () => { o.sound = !o.sound; LW.audioOn = o.sound; });
+        row(6, LW.t('ui.opt.pixelFont'), LW.t(o.pixelFont ? 'ui.opt.fontPixel' : 'ui.opt.fontClear'), () => o.pixelFont = !o.pixelFont);
+        LW.wrap(LW.t('ui.opt.comfort'), 50).forEach((s, i) => LW.tx(ctx, s, x + 12, y + 172 + i * 8, U.dim));
+      } else {
+        const md = o.upFilter || 0, LT = LW.Loot;
+        row(0, LW.t('ui.opt.up.mode'), LW.t('ui.opt.up.m' + md), () => o.upFilter = (md + 1) % 3, 90);
+        // the skill whose sustained DPS is compared: cycles through the damage skills on the bar (needs a character)
+        const ch = G().p && LT ? LT.choices() : [], cur = G().p && LT ? LT.skill() : null;
+        if (ch.length) row(1, LW.t('ui.opt.up.skill'), LW.t('skill.' + cur + '.name'), () => { o.upSkill = ch[(ch.indexOf(cur) + 1) % ch.length]; }, 90);
+        else LW.tx(ctx, LW.t('ui.opt.up.noChar'), x + 12, y + 55, U.dim);
+        let ty = y + 78; for (const k of ['m' + md + 'Tip', 'how', 'rar']) { LW.wrap(LW.t('ui.opt.up.' + k), 50).forEach(s => { LW.tx(ctx, s, x + 12, ty, k === 'm' + md + 'Tip' ? U.text : U.dim); ty += 8; }); ty += 5; }
+      }
+      if (UI.btn(ctx, x + 60, y + 200, 100, 16, LW.t('ui.back')) || LW.pressed.Escape) { if (this.back) UI.open(this.back); else UI.close(); } }
   });
   UI.register('controls', {
     update() { if (LW.pressed.Escape) UI.open('pause'); },
@@ -259,7 +294,7 @@
     open() { this.t = 0; },
     update(dt) { this.t += dt; },
     draw(ctx) { ctx.globalAlpha = Math.min(.9, this.t * .5); ctx.fillStyle = '#07040a'; ctx.fillRect(0, 0, W, VH); ctx.globalAlpha = 1;
-      const E0 = LW.TEXT.ending || { lines: [] }, E = { lines: LW.cast(E0.lines || []), credits: LW.cast(E0.credits) }; LW.txs(LW.t('ui.end.title'), W / 2, 20, U.goldHi, 2, 1);
+      const E0 = (LW.Game.route && LW.Game.route() === 'b' && LW.TEXT.endingB) || LW.TEXT.ending || { lines: [] }, E = { lines: LW.cast(E0.lines || []), credits: LW.cast(E0.credits) }; LW.txs(LW.t('ui.end.title'), W / 2, 20, U.goldHi, 2, 1);
       E.lines.forEach((l, i) => { const a = LW.clamp(this.t - 1 - i * 1.2, 0, 1); if (a <= 0) return; ctx.globalAlpha = a; LW.wrap(l, 90).forEach((s, j) => LW.txs(s, W / 2, 44 + i * 18 + j * 7, U.text, 1, 1)); ctx.globalAlpha = 1; });
       const done = this.t > 2 + E.lines.length * 1.2; if (!done) { if (M.click[0] || LW.pressed.Enter) this.t = 99; return; }
       if (E.credits) LW.wrap(E.credits, 90).forEach((s, j) => LW.txs(s, W / 2, 200 + j * 7, U.dim, 1, 1));

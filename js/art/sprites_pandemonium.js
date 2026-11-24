@@ -1,4 +1,4 @@
-// ============================================================ ACT 4 — PANDEMONIUM sprites
+// ============================================================ ACT 8 — PANDEMONIUM sprites
 // Sprites are composed from shaded primitives on a char grid (light from the upper-left), layer by layer,
 // each layer getting its own 1px dark outline, then emitted as ordinary row strings for LW.Sprites.reg.
 // No DOM needed until LW.Sprites.reg, so this file is node-loadable with a stub.

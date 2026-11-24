@@ -1,5 +1,5 @@
-// ============================================================ ACT 8 — PANDEMONIUM (levels 71-82; file keeps its old act4 name): enemies, bosses, zones
-// Ids and numbers only; all names/dialogue live in js/text/en_act4.js.
+// ============================================================ ACT 8 — PANDEMONIUM (levels 71-82): enemies, bosses, zones
+// Ids and numbers only; all names/dialogue live in js/text/en_pandemonium.js.
 (function () {
   const LW = window.LW; LW.ENEMIES = LW.ENEMIES || {}; LW.BOSSES = LW.BOSSES || {}; LW.ZONES = LW.ZONES || {};
   const E = LW.ENEMIES, B = LW.BOSSES, Z = LW.ZONES;
@@ -7,48 +7,48 @@
     VOLT = ['#fffbd0', '#f8ec70', '#c8a020'], GAZE = ['#e8d0ff', '#b88ae8', '#6a3ab0'], EMBER = ['#fff060', '#ff9a30', '#c8501c'], SAP = ['#b8f030', '#4e9a20', '#256028'], THORN = ['#ffffff', '#ff9ad0', '#a81878'], INK = ['#b88ae8', '#4a3a80', '#15102a'];
 
   // ---------------------------------------------------------------- the Flesh Pits
-  E.hound = { act: 4, spr: 'hound', ai: 'charger', hp: .9, dmg: 1.2, sp: 2.6, r: .34, elem: 'phys', res: { fire: -15 },
+  E.hound = { act: 8, spr: 'hound', ai: 'charger', hp: .9, dmg: 1.2, sp: 2.6, r: .34, elem: 'phys', res: { fire: -15 },
     atk: { range: 6.5, cd: 3.2, windup: .6, speed: 12, mult: 1.6 }, xp: 1, loot: 1, heavy: false, aggro: 9.5, blood: MEAT };
-  E.brute = { act: 4, spr: 'brute', ai: 'melee', hp: 2.3, dmg: .68, sp: 1.25, r: .5, elem: 'phys', res: { cold: 20, light: -15 },
+  E.brute = { act: 8, spr: 'brute', ai: 'melee', hp: 2.3, dmg: .68, sp: 1.25, r: .5, elem: 'phys', res: { cold: 20, light: -15 },
     atk: { range: .9, cd: 1.5, windup: .5, mult: 2 }, xp: 1.8, loot: 1.6, heavy: true, aggro: 8, blood: MEAT };
-  E.maw = { act: 4, spr: 'maw', ai: 'leaper', hp: 1, dmg: 1.1, sp: 2, r: .34, elem: 'phys', res: { shadow: 15 },
+  E.maw = { act: 8, spr: 'maw', ai: 'leaper', hp: 1, dmg: 1.1, sp: 2, r: .34, elem: 'phys', res: { shadow: 15 },
     atk: { range: 5.5, cd: 2.8, r: 1.1, mult: 1.3, air: .6 }, xp: 1, loot: 1, heavy: false, aggro: 9, blood: MEAT };
-  E.pustule = { act: 4, spr: 'pustule', ai: 'exploder', hp: .5, dmg: 1.05, sp: 2.5, r: .28, elem: 'fire', res: { fire: 40, cold: -25 },
+  E.pustule = { act: 8, spr: 'pustule', ai: 'exploder', hp: .5, dmg: 1.05, sp: 2.5, r: .28, elem: 'fire', res: { fire: 40, cold: -25 },
     atk: { fuse: .7, r: 1.8, mult: 2 }, onDeath: { pool: { r: 1.3, dur: 3.5, mult: .4 } }, xp: .8, loot: .6, heavy: false, aggro: 8.5,
     light: ['#ff8a40', 20, .4], blood: BILE };
   // ---------------------------------------------------------------- the Iron Choir
-  E.impdrone = { act: 4, spr: 'impdrone', ai: 'ranged', hp: .6, dmg: 1, sp: 2.6, r: .28, elem: 'cold', res: { cold: 30, light: -30 },
+  E.impdrone = { act: 8, spr: 'impdrone', ai: 'ranged', hp: .6, dmg: 1, sp: 2.6, r: .28, elem: 'cold', res: { cold: 30, light: -30 },
     atk: { range: 7.5, keep: 4.5, cd: 2, speed: 9, count: 1, spread: 0, mult: 1, gfx: { c: CRYO, size: 2, kind: 'bolt' } },
     xp: .9, loot: .9, heavy: false, aggro: 9.5, light: ['#40f0e0', 18, .4], blood: OIL };
-  E.trooper = { act: 4, spr: 'trooper', ai: 'melee', hp: 1.45, dmg: 1, sp: 1.9, r: .38, elem: 'light', res: { light: 20, cold: 20, shadow: -25 },
+  E.trooper = { act: 8, spr: 'trooper', ai: 'melee', hp: 1.45, dmg: 1, sp: 1.9, r: .38, elem: 'light', res: { light: 20, cold: 20, shadow: -25 },
     atk: { range: .8, cd: 1, windup: .3 }, xp: 1.2, loot: 1.2, heavy: false, aggro: 8.5, blood: OIL };
-  E.turretnode = { act: 4, spr: 'turretnode', ai: 'turret', hp: 1.2, dmg: .85, sp: 0, r: .36, elem: 'light', res: { light: 50, cold: -20 },
+  E.turretnode = { act: 8, spr: 'turretnode', ai: 'turret', hp: 1.2, dmg: .85, sp: 0, r: .36, elem: 'light', res: { light: 50, cold: -20 },
     atk: { cd: 2.8, pattern: 'burst', count: 4, speed: 7, mult: .7, gfx: { c: VOLT, size: 2, kind: 'bolt' } },
     xp: 1.1, loot: 1.1, heavy: false, aggro: 9, light: ['#f8ec70', 18, .4], blood: OIL };
-  E.servitor = { act: 4, spr: 'servitor', ai: 'healer', hp: 1.1, dmg: .5, sp: 1.6, r: .34, elem: 'phys', res: { shadow: 25 },
+  E.servitor = { act: 8, spr: 'servitor', ai: 'healer', hp: 1.1, dmg: .5, sp: 1.6, r: .34, elem: 'phys', res: { shadow: 25 },
     atk: { cd: 4, heal: .15, r: 4.5 }, xp: 1.3, loot: 1.3, heavy: false, aggro: 8, light: ['#7af040', 22, .4], blood: OIL };
   // ---------------------------------------------------------------- the Garden of Gazes
-  E.gazer = { act: 4, spr: 'gazer', ai: 'ranged', hp: .9, dmg: 1.2, sp: 1.7, r: .36, elem: 'shadow', res: { shadow: 40, fire: -20 },
+  E.gazer = { act: 8, spr: 'gazer', ai: 'ranged', hp: .9, dmg: 1.2, sp: 1.7, r: .36, elem: 'shadow', res: { shadow: 40, fire: -20 },
     atk: { range: 8, keep: 5, cd: 2.6, speed: 6, count: 3, spread: .28, mult: .7, gfx: { c: GAZE, size: 3, kind: 'orb' } },
     xp: 1.2, loot: 1.2, heavy: false, aggro: 10, light: ['#b88ae8', 26, .45], blood: ['#ffffff', '#d8c8e8', '#a81878'] };
-  E.gazer2 = { act: 4, spr: 'gazer2', ai: 'ranged', hp: .9, dmg: 1.25, sp: 1.6, r: .36, elem: 'fire', res: { fire: 40, cold: -20 },
+  E.gazer2 = { act: 8, spr: 'gazer2', ai: 'ranged', hp: .9, dmg: 1.25, sp: 1.6, r: .36, elem: 'fire', res: { fire: 40, cold: -20 },
     atk: { range: 8.5, keep: 5.5, cd: 3, speed: 4.5, count: 1, spread: 0, mult: 1.3, gfx: { c: EMBER, size: 4, kind: 'orb' } },
     xp: 1.2, loot: 1.2, heavy: false, aggro: 10, light: ['#ff9a30', 26, .45], blood: ['#ffffff', '#d8c8e8', '#1888a8'] };
-  E.sporefairy = { act: 4, spr: 'sporefairy', ai: 'swarm', hp: .42, dmg: .7, sp: 3.4, r: .24, elem: 'light', res: { light: 30, fire: -30 },
+  E.sporefairy = { act: 8, spr: 'sporefairy', ai: 'swarm', hp: .42, dmg: .7, sp: 3.4, r: .24, elem: 'light', res: { light: 30, fire: -30 },
     atk: { range: .6, cd: .7 }, xp: .5, loot: .4, heavy: false, aggro: 9, light: ['#fff060', 14, .35], blood: VOLT };
-  E.snapflower = { act: 4, spr: 'snapflower', ai: 'turret', hp: 1.3, dmg: .9, sp: 0, r: .36, elem: 'phys', res: { cold: -20, shadow: 20 },
+  E.snapflower = { act: 8, spr: 'snapflower', ai: 'turret', hp: 1.3, dmg: .9, sp: 0, r: .36, elem: 'phys', res: { cold: -20, shadow: 20 },
     atk: { cd: 2.6, pattern: 'aim', count: 3, speed: 6.5, mult: .8, gfx: { c: THORN, size: 2, kind: 'shard' } },
     xp: 1.1, loot: 1.1, heavy: false, aggro: 8.5, blood: SAP };
-  E.mantis = { act: 4, spr: 'mantis', ai: 'melee', hp: .8, dmg: 1.4, sp: 3.1, r: .32, elem: 'phys', res: { fire: -20 },
+  E.mantis = { act: 8, spr: 'mantis', ai: 'melee', hp: .8, dmg: 1.4, sp: 3.1, r: .32, elem: 'phys', res: { fire: -20 },
     atk: { range: .75, cd: .8, windup: .28 }, xp: 1, loot: 1, heavy: false, aggro: 9.5, blood: SAP };
   // ---------------------------------------------------------------- the Shattered Dream
-  E.dreamshade = { act: 4, spr: 'dreamshade', ai: 'phaser', hp: .9, dmg: 1.25, sp: 2.1, r: .34, elem: 'shadow', res: { shadow: 50, light: -25 },
+  E.dreamshade = { act: 8, spr: 'dreamshade', ai: 'phaser', hp: .9, dmg: 1.25, sp: 2.1, r: .34, elem: 'shadow', res: { shadow: 50, light: -25 },
     atk: { range: .7, cd: 1.2, fade: 2 }, xp: 1.1, loot: 1.1, heavy: false, aggro: 10, light: ['#b88ae8', 20, .35], blood: INK };
-  E.mirrorwitch = { act: 4, spr: 'mirrorwitch', ai: 'caster', hp: .85, dmg: 1.3, sp: 1.8, r: .32, elem: 'shadow', res: { shadow: 30, fire: 30 },
+  E.mirrorwitch = { act: 8, spr: 'mirrorwitch', ai: 'caster', hp: .85, dmg: 1.3, sp: 1.8, r: .32, elem: 'shadow', res: { shadow: 30, fire: 30 },
     atk: { range: 8, cd: 3, delay: .9, r: 1.4, mult: 1.5, count: 2 }, xp: 1.3, loot: 1.4, heavy: false, aggro: 9.5, light: ['#b88ae8', 24, .45], blood: INK };
 
   // ================================================================ minibosses
-  B.amalgam = { act: 4, boss: true, idle: 'heave', mini: true, spr: 'amalgam', hp: .35, dmg: 1, sp: 1.5, r: .8, elem: 'phys', res: { cold: 20, light: -15 },
+  B.amalgam = { act: 8, boss: true, idle: 'heave', mini: true, spr: 'amalgam', hp: .35, dmg: 1, sp: 1.5, r: .8, elem: 'phys', res: { cold: 20, light: -15 },
     intro: 'amalgam_intro', outro: 'amalgam_outro', blood: MEAT,
     phases: [
       { at: 1, sp: 1.5, moves: [
@@ -63,7 +63,7 @@
         { use: 'slam', w: 2, cd: 2, at: 'self', r: 2.8, delay: .8, mult: 2.4, elem: 'phys', shock: 1 },
         { use: 'toss', w: 1, cd: 2.2, obj: 'glob', col: 'green', n: 4, r: 1.1, mult: 1.2, elem: 'phys', snd: 'retch', pool: { r: 1.2, dur: 5, mult: .45 } },
         { use: 'summon', w: 1, cd: 3, id: 'maw', n: 2, max: 5 } ] } ] };
-  B.overseer = { act: 4, boss: true, idle: 'float', mini: true, spr: 'overseer', hp: .35, dmg: 1, sp: 1.8, r: .8, elem: 'light', res: { light: 40, fire: 20, cold: -20 },
+  B.overseer = { act: 8, boss: true, idle: 'float', mini: true, spr: 'overseer', hp: .35, dmg: 1, sp: 1.8, r: .8, elem: 'light', res: { light: 40, fire: 20, cold: -20 },
     intro: 'overseer_intro', outro: 'overseer_outro', blood: OIL, light: ['#40f0e0', 40, .5],
     phases: [
       { at: 1, sp: 1.8, moves: [
@@ -77,7 +77,7 @@
         { use: 'beam', w: 2, cd: 3, beams: 2, len: 10, dur: 3, rotSpeed: 1, windup: .9, mult: 1.6, elem: 'light' },
         { use: 'ring', w: 1, cd: 2, n: 12, speed: 5, mult: .7, elem: 'cold', rings: 2, gap: .5, twist: .26 },
         { use: 'shield', w: 1, cd: 2, dur: 6, summon: { id: 'servitor', n: 2 } } ] } ] };
-  B.bloom = { act: 4, boss: true, idle: 'pulse', mini: true, spr: 'bloom', hp: .38, dmg: 1, sp: 0, r: .85, elem: 'shadow', res: { shadow: 40, fire: -20 },
+  B.bloom = { act: 8, boss: true, idle: 'pulse', mini: true, spr: 'bloom', hp: .38, dmg: 1, sp: 0, r: .85, elem: 'shadow', res: { shadow: 40, fire: -20 },
     intro: 'bloom_intro', outro: 'bloom_outro', blood: SAP, light: ['#ff9a30', 44, .5],
     phases: [
       { at: 1, sp: 0, moves: [
@@ -94,7 +94,7 @@
 
   // ================================================================ AZGOROTH, THE DREAMING KING
   // Never leaves the throne for two phases (sp 0): the fight is dream-logic bullet patterns + adds from the three nightmares.
-  B.azgoroth = { act: 4, boss: true, idle: 'breathe', mini: false, spr: 'boss_azgoroth', hp: 1, dmg: 1, sp: 0, r: 1.3, elem: 'shadow', res: { shadow: 40, fire: 15, cold: 15, light: 15 },
+  B.azgoroth = { act: 8, boss: true, idle: 'breathe', mini: false, spr: 'boss_azgoroth', hp: 1, dmg: 1, sp: 0, r: 1.3, elem: 'shadow', res: { shadow: 40, fire: 15, cold: 15, light: 15 },
     intro: 'azgoroth_intro', outro: 'azgoroth_outro', blood: INK, light: ['#b88ae8', 60, .5],
     phases: [
       { at: 1, sp: 0, moves: [   // drowsy: slow orbs, one lazy beam, flesh adds, and dream logic
@@ -125,7 +125,7 @@
   // ================================================================ MORCANT ASCENDANT — final boss
   // One phase per act, each using that act's vocabulary; the last mixes all four and enrages.
   // Fairness: every big hit has delay/windup >= .8 s, walls keep gapW >= 2.5, beams never exceed 4 arms.
-  B.morcant_ascendant = { act: 4, boss: true, idle: 'float', laugh: { p: .2, cd: 7 }, mini: false, spr: 'boss_morcant2', hp: 1.3, dmg: 1.1, sp: 2.6, r: .8, elem: 'shadow', res: { shadow: 50, fire: 25, cold: 25, light: 25 },
+  B.morcant_ascendant = { act: 8, boss: true, idle: 'float', laugh: { p: .2, cd: 7 }, mini: false, spr: 'boss_morcant2', hp: 1.3, dmg: 1.1, sp: 2.6, r: .8, elem: 'shadow', res: { shadow: 50, fire: 25, cold: 25, light: 25 },
     intro: 'morcant2_intro', outro: 'morcant2_outro', blood: ['#ff7050', '#d02c3c', '#3e1430'], light: ['#e02838', 64, .55],
     phases: [
       { at: 1, sp: 2.6, moves: [   // I. the Dark Kingdom: bats & blood
@@ -163,25 +163,25 @@
 
   // ================================================================ zones
   const P = (n, table) => ({ n, size: [4, 7], table, magic: .2, rare: .07 });
-  Z.a4camp = { act: 8, lvl: 71, theme: 'shattered', next: 'a4z1', prev: 'a3boss', layout: { type: 'camp', size: 28, seed: 401, radius: 6.5 },
-    packs: null, mini: null, boss: null, story: { enter: 'a4camp_enter', clear: null }, music: 'camp',
-    npcs: [{ id: 'bram', role: 'vendor', dlg: 'bram_a4' }, { id: 'odile', role: 'talk', dlg: 'odile_a4' }] };
-  Z.a4z1 = { act: 8, lvl: 71, theme: 'flesh', next: 'a4z2', prev: 'a4camp', layout: { mapdef: 'flesh_pits', type: 'cave', size: 50, seed: 411, fill: .45, rocks: .05, pits: 6 },
+  Z.a8camp = { act: 8, lvl: 71, theme: 'shattered', next: 'a8z1', prev: 'a7boss', layout: { type: 'camp', size: 28, seed: 401, radius: 6.5 },
+    packs: null, mini: null, boss: null, story: { enter: 'a8camp_enter', clear: null }, music: 'camp',
+    npcs: [{ id: 'bram', role: 'vendor', dlg: 'bram_a8' }, { id: 'odile', role: 'talk', dlg: 'odile_a8' }] };
+  Z.a8z1 = { act: 8, lvl: 71, theme: 'flesh', next: 'a8z2', prev: 'a8camp', layout: { mapdef: 'flesh_pits', type: 'cave', size: 50, seed: 411, fill: .45, rocks: .05, pits: 6 },
     packs: P(12, [['hound', 4], ['maw', 3], ['pustule', 3], ['brute', 2]]), mini: 'amalgam', boss: null,
-    story: { enter: 'a4z1_enter', clear: 'a4z1_clear' }, music: 'flesh' };
-  Z.a4z2 = { act: 8, lvl: 73, theme: 'ironchoir', next: 'a4z3', prev: 'a4z1', layout: { mapdef: 'data_center', type: 'rooms', size: 52, seed: 422, rooms: 8, width: 3, pillars: true, pits: 4, rocks: .03 },
+    story: { enter: 'a8z1_enter', clear: 'a8z1_clear' }, music: 'flesh' };
+  Z.a8z2 = { act: 8, lvl: 73, theme: 'ironchoir', next: 'a8z3', prev: 'a8z1', layout: { mapdef: 'data_center', type: 'rooms', size: 52, seed: 422, rooms: 8, width: 3, pillars: true, pits: 4, rocks: .03 },
     packs: P(22, [['trooper', 4], ['impdrone', 4], ['turretnode', 2], ['servitor', 2], ['brute', 1]]), mini: 'overseer', boss: null,
-    story: { enter: 'a4z2_enter', clear: 'a4z2_clear' }, music: 'choir' };
-  Z.a4z3 = { act: 8, lvl: 76, theme: 'garden', next: 'a4z4', prev: 'a4z2', layout: { mapdef: 'psychic_gardens', type: 'open', size: 52, seed: 433, shapes: ['open', 'open', 'lakeside'], lows: 12, clumps: 6, rocks: .03 },
+    story: { enter: 'a8z2_enter', clear: 'a8z2_clear' }, music: 'choir' };
+  Z.a8z3 = { act: 8, lvl: 76, theme: 'garden', next: 'a8z4', prev: 'a8z2', layout: { mapdef: 'psychic_gardens', type: 'open', size: 52, seed: 433, shapes: ['open', 'open', 'lakeside'], lows: 12, clumps: 6, rocks: .03 },
     packs: P(17, [['gazer', 4], ['gazer2', 2], ['sporefairy', 3], ['mantis', 3], ['snapflower', 2]]), mini: 'bloom', boss: null,
-    story: { enter: 'a4z3_enter', clear: 'a4z3_clear' }, music: 'garden' };
-  Z.a4z4 = { act: 8, lvl: 78, theme: 'shattered', next: 'a4boss1', prev: 'a4z3', layout: { mapdef: 'nightmare_vein', type: 'lanes', size: 70, seed: 444, chests: 2 },
+    story: { enter: 'a8z3_enter', clear: 'a8z3_clear' }, music: 'garden' };
+  Z.a8z4 = { act: 8, lvl: 78, theme: 'shattered', next: 'a8boss1', prev: 'a8z3', layout: { mapdef: 'nightmare_vein', type: 'lanes', size: 70, seed: 444, chests: 2 },
     packs: P(17, [['dreamshade', 4], ['mirrorwitch', 3], ['gazer2', 2], ['impdrone', 2], ['hound', 2]]), mini: null, boss: null,
-    story: { enter: 'a4z4_enter', clear: 'a4z4_clear' }, music: 'dream' };
-  Z.a4boss1 = { act: 8, lvl: 80, theme: 'dreamthrone', next: 'a4boss2', prev: 'a4z4', layout: { type: 'arena', size: 38, seed: 455, radius: 11, pillars: 6, approach: 6, width: 4 },
-    packs: null, mini: null, boss: 'azgoroth', story: { enter: 'a4boss1_enter', clear: null }, music: 'throne' };
-  Z.a4boss2 = { act: 8, lvl: 82, theme: 'eclipse', next: null, prev: 'a4boss1', layout: { type: 'arena', size: 38, seed: 466, radius: 12, pillars: 4, approach: 4, width: 5 },
-    packs: null, mini: null, boss: 'morcant_ascendant', story: { enter: 'a4boss2_enter', clear: null }, music: 'eclipse', final: true };
+    story: { enter: 'a8z4_enter', clear: 'a8z4_clear' }, music: 'dream' };
+  Z.a8boss1 = { act: 8, lvl: 80, theme: 'dreamthrone', next: 'a8boss2', prev: 'a8z4', layout: { type: 'arena', size: 38, seed: 455, radius: 11, pillars: 6, approach: 6, width: 4 },
+    packs: null, mini: null, boss: 'azgoroth', story: { enter: 'a8boss1_enter', clear: null }, music: 'throne' };
+  Z.a8boss2 = { act: 8, lvl: 82, theme: 'eclipse', next: null, prev: 'a8boss1', layout: { type: 'arena', size: 38, seed: 466, radius: 12, pillars: 4, approach: 4, width: 5 },
+    packs: null, mini: null, boss: 'morcant_ascendant', story: { enter: 'a8boss2_enter', clear: null }, music: 'eclipse', final: true };
 
   // ================================================================ ENDGAME — the town the campaign ends in (Rune Gate / maps).
   // act 5 = the 'Endgame' tab on the waypoint map. hub: no next zone, its exit portal opens the waypoint map. The Rune Gate stands here.

@@ -58,7 +58,7 @@ LW.addText({
   elem: { fire: 'Fire', cold: 'Cold', light: 'Lightning', shadow: 'Shadow', phys: 'Physical' },
   msg: {
  frozen: 'Frozen!', freezeAvoid: 'Shrugged off the freeze',    immune: 'Immune', dlgSkipped: 'Text skipped', absorbed: 'Absorbed', levelup: 'Level {n}', bagFull: 'Bag is full', noMana: 'Not enough mana', notReady: 'Not ready ({t} s)', noTarget: 'No target in range', noLife: 'Not enough life', emptySlot: 'No spell in that slot', saved: 'Game saved',
-    newSkill: 'New skill: {name}', stairsUp: 'Climb to floor {n}', stairsDown: 'Go down to floor {n}', floor: 'Floor {n}', treePoint: 'Passive point gained', treeReset: 'The constellation has shifted: {n} passive points refunded', resPenalty: 'The world grows harsher: all resistances {n}%', zoneCleared: 'The exit is open', flaskEmpty: 'Flask is empty', portalLocked: 'Defeat the boss', winPortal: 'The night breaks. A portal of dawn has opened', winPortalUse: 'Step into the dawn',
+    mapLost: 'Map lost', newSkill: 'New skill: {name}', stairsUp: 'Climb to floor {n}', stairsDown: 'Go down to floor {n}', floor: 'Floor {n}', treePoint: 'Passive point gained', treeReset: 'The constellation has shifted: {n} passive points refunded', resPenalty: 'The world grows harsher: all resistances {n}%', zoneCleared: 'The exit is open', flaskEmpty: 'Flask is empty', portalLocked: 'Defeat the boss', winPortal: 'The night breaks. A portal of dawn has opened', winPortalUse: 'Step into the dawn',
     died: 'You died', respawn: 'Press Enter to rekindle', loading: 'Conjuring {zone}',
     interact: 'F: {what}', enter: 'Enter {zone}', talk: 'Talk to {who}', open: 'Open',
   },

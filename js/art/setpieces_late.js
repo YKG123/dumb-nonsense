@@ -157,7 +157,7 @@
     const stupa = (u, v) => { const d = SP.dist(u, v, DOOR, 6.3); return d < .9 ? 9.2 + 1.2 * Math.sqrt(1 - (d / .9) ** 2) + (d < .25 ? 2.4 * (1 - d / .25) : 0) : 0; };
     const gh = (u, v) => inR(u, v, DOOR - 2.2, .6, DOOR + 2.2, 2.8) ? (inR(u, v, DOOR - 1.8, .9, DOOR + 1.8, 2.6) ? 3 : Math.max(.01, SP.hip(u, v, DOOR - 2.2, .6, DOOR + 2.2, 2.8, 2.8, 4.4))) : 0;
     const gate = (u, v) => Math.abs(u - DOOR) < .85 && v < 1.4;
-    reg('cult_gate', { zone: 'a2z2', w: W, d: 10.5, pad: 6, door: DOOR, exitV: .85,
+    reg('cult_gate', { zone: 'a6z2', w: W, d: 10.5, pad: 6, door: DOOR, exitV: .85,
       ramps: {
         stone: ['#12121e', '#20223a', '#323654', '#484e70', '#626a8c', '#808aa8', '#a2acc4'],
         red: ['#1a0408', '#34080e', '#560e16', '#7c1820', '#a0262a', '#c43c34'],
@@ -195,7 +195,7 @@
     const units = (u, v) => { for (const c of [4.5, 8.5, 13, 16.5]) if (Math.abs(u - c) < 1.1 && v > 4 && v < 6.4) return 5.3; return 0; };
     const dock = (u, v) => v >= .35 && v < 1.3 && Math.abs(u - DOOR) > 2 && u > 1 && u < W - 1 ? .75 : 0;
     const door = (u, v) => Math.abs(u - DOOR) < 1.6 && v >= 1.3 && v < 1.45;
-    reg('cold_storage', { zone: 'a2z3', w: W, d: 9, door: DOOR, exitV: .9,
+    reg('cold_storage', { zone: 'a6z3', w: W, d: 9, door: DOOR, exitV: .9,
       ramps: {
         metal: ['#10141a', '#1a2028', '#28303a', '#38424e', '#4c5866', '#64707e', '#808c98'],
         frost: ['#3a4c60', '#58708a', '#7a96ae', '#a0bcd0', '#c8e0ee', '#eef8ff'],
@@ -233,7 +233,7 @@
     const horn = (u, v) => { for (const s of [-1, 1]) { const c = DOOR + s * 5.5, d = SP.dist(u, v, c, 2.6); if (d < .55) return 9.5 + (.55 - d) * 6; } return 0; };
     const mouth = (u, v) => Math.abs(u - DOOR) < 1.9 && v < WV[0] + .35;
     const moat = (u, v) => v >= .5 && v < 1.6 && Math.abs(u - DOOR) > 1.4;
-    reg('hellgate_gate', { zone: 'a3z5', w: W, d: 6, door: DOOR, exitV: WV[0] - .2,
+    reg('hellgate_gate', { zone: 'a7z5', w: W, d: 6, door: DOOR, exitV: WV[0] - .2,
       ramps: {
         obs: ['#08040c', '#140a1a', '#22122a', '#34203c', '#4c3252', '#6c4c6c', '#987890'],
         rune: ['#4a0810', '#8a1418', '#d02a20', '#ff6a30', '#ffc060'],

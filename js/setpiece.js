@@ -40,7 +40,8 @@
 
   SPM.reg = (id, d) => {
     d.id = id; d.door = Math.floor(d.door !== undefined ? d.door : d.w / 2) + .5; d.exitV = d.exitV !== undefined ? d.exitV : -.5;
-    DEFS[id] = d; if (d.zone && LW.ZONES && LW.ZONES[d.zone]) LW.ZONES[d.zone].setpiece = id; return d; };
+    DEFS[id] = d; const Zd = d.zone && LW.ZONES && LW.ZONES[d.zone];
+    if (Zd && !d.landmark) Zd.setpiece = id; if (Zd && d.landmark) (Zd.landmarks = Zd.landmarks || []).includes(id) || Zd.landmarks.push(id); return d; };
   // the set piece a zone instance gets (null on endgame maps / camps / arenas). layout.setpiece forces one (tools, dev zones).
   SPM.forDef = (def, L) => { if (!def || def.map || L.endgame || L.setpiece === false) return null; const id = L.setpiece || def.setpiece; return id && DEFS[id] || null; };
   SPM.pad = sp => sp.pad !== undefined ? sp.pad : Math.max(0, Math.ceil(sp.d) - 5);
@@ -114,14 +115,57 @@
     let ev = sp.exitV, ex, ey; for (; ev > -2; ev -= .25) { [ex, ey] = F.toW(sp.door, ev); const j = Math.floor(ey) * N + Math.floor(ex); if (walk(G.K[j])) break; }
     G.exit = { x: ex, y: ey };
     G.setpiece = { id: sp.id, o: c.o, cx: c.cx, cy: c.cy, toW: F.toW, toL: F.toL };
+    // walkable RAISED cells (a stair up to the door, a terrace): the ground there is the sculpture's height (SPM.walkH -> Z.gz)
+    const up = new Set(); for (const q of c.fp) if (walk(G.K[q.i])) { const X = q.i % N, Y = (q.i / N) | 0, [u, v] = F.toL(X + .5, Y + .5); if (sp.h(u, v) > .05) up.add(q.i); }
+    G.spUp = up.size ? { cells: up, sp, toL: F.toL } : null;
     G.spDeco = (sp.deco || []).map(d => { const [x, y] = F.toW(d.u, d.v); return Object.assign({}, d, { x, y }); });
     G.spLights = (sp.lights || []).map(l => { const [x, y] = F.toW(l.u, l.v); return Object.assign({}, l, { x, y }); });
   }
 
+  // ground height added by a set piece's walkable raised cells (0 elsewhere); null when the piece has none. Composed into Z.gz.
+  SPM.walkH = G => { const U = G.spUp; if (!U) return null; const N = G.N;
+    return (x, y) => { const ix = Math.floor(x), iy = Math.floor(y); if (!U.cells.has(iy * N + ix)) return 0; const [u, v] = U.toL(x, y); return Math.max(0, U.sp.h(u, v)); }; };
+
+  // ---------------------------------------------------------------------------------------------- LANDMARKS
+  // A landmark is a set piece that is NOT an exit: a free-standing sculpture centred on a mapdef node (the Christmas tree in the
+  // town square, a planet in the planetarium, the vampire statue). LW.Setpiece.reg(id, { landmark: true, zone, node: '<mapdef node id>',
+  // w, d, h, shade, ramps, emissive, deco, lights }) - u/v are local as usual, the footprint is centred on the node. Cells under the
+  // sculpture (h > .15) block; the ground around it stays walkable (shaded by the piece's shade at z = 0 inside its footprint).
+  // Campaign only (not on maps); several per zone allowed (each names its node). Connectivity is checked; a bad spot is skipped.
+  SPM.landmarks = (G, def, L, flood) => {
+    if (!def || def.map || L.endgame || !G.nodes) return false; const list = (def.landmarks || []).map(id => DEFS[id]).concat(Object.values(DEFS).filter(d => d.landmark && def.id && d.zone === def.id)).filter((d, i, a) => d && a.indexOf(d) === i); if (!list.length) return false;
+    const N = G.N, K = G.K; let any = false;
+    for (const sp0 of list) { const nd = G.nodes.find(q => q.id === sp0.node); if (!nd) continue;
+      // axis: which way the walkable ground runs through the node ('u' = along x, 'v' = along y). A landmark you walk THROUGH (the
+      // giant washers) reads this.axis in h()/shade() to cut its tunnel the right way.
+      let ax = 0, ay = 0; for (let t = -7; t <= 7; t++) { const X = Math.floor(nd.x) + t, Y = Math.floor(nd.y) + t; if (X >= 0 && X < N && walk(K[Math.floor(nd.y) * N + X])) ax++; if (Y >= 0 && Y < N && walk(K[Y * N + Math.floor(nd.x)])) ay++; }
+      const sp = Object.assign({}, sp0, { axis: ax >= ay ? 'u' : 'v' });
+      const door = sp.w / 2, best = []; for (const [ox, oy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [2, 1], [-2, -1]]) best.push([Math.floor(nd.x) + ox, Math.floor(nd.y + sp.d / 2) + oy]);
+      const K0 = K.slice();
+      for (const [cx, cy] of best) { const F = { toW: (u, v) => [cx + .5 + (u - door), cy - v], toL: (x, y) => [door + (x - cx - .5), cy - y] }, fp = [];
+        let ok = true; for (let iv = 0; iv < Math.ceil(sp.d) && ok; iv++) for (let iu = 0; iu < sp.w; iu++) { const [x, y] = F.toW(iu + .5, iv + .5), X = Math.floor(x), Y = Math.floor(y);
+          if (X < 3 || Y < 3 || X >= N - 3 || Y >= N - 3) { ok = false; break; } const h = sp.h(iu + .5, iv + .5); fp.push({ i: Y * N + X, solid: h > .15, k: h > .15 ? WALL : h < -.15 ? PIT : null }); }
+        if (!ok) continue;
+        for (const q of fp) if (q.k !== null) K[q.i] = q.k; else if (!walk(K[q.i]) && K[q.i] !== PIT) K[q.i] = FLOOR;
+        const f = flood(G, G.entry.x, G.entry.y), need = [G.exit, G.boss].concat(G.chest || []).filter(Boolean);
+        if (!need.every(p => f.seen[Math.floor(p.y) * N + Math.floor(p.x)])) { K.set(K0); continue; }
+        const o = 0, c = { o, cx, cy, fp: fp.map(q => ({ i: q.i, k: K[q.i] })) }, sp2 = sp;
+        applyLandmark(G, sp2, c, F); any = true; break; } }
+    return any; };
+  function applyLandmark(G, sp, c, F) {
+    const N = G.N, NN = N * N; for (const k of ['HS', 'noFront', 'keep', 'noProp', 'skin']) if (!G[k]) G[k] = k === 'HS' ? new Float32Array(NN).fill(1) : new Uint8Array(NN);
+    if (!G.skins) G.skins = []; const tid = SPM.theme(sp, c.o, c.cx, c.cy); let si = G.skins.indexOf(tid); if (si < 0) { G.skins.push(tid); si = G.skins.length - 1; } si++;
+    const M = G.spMask = G.spMask || new Uint8Array(NN), lv = G.EL ? G.EL[c.cy * N + c.cx] : 0;
+    for (const q of c.fp) { G.skin[q.i] = si; G.noFront[q.i] = 1; G.keep[q.i] = 1; G.noProp[q.i] = 1; G.HS[q.i] = 1; if (G.lowCol) G.lowCol[q.i] = 0; if (!walk(q.k)) M[q.i] = 1;
+      if (G.EL) { G.EL[q.i] = lv; if (G.RAMP) G.RAMP[q.i] = 0; } }
+    G.spDeco = (G.spDeco || []).concat((sp.deco || []).map(d => { const [x, y] = F.toW(d.u, d.v); return Object.assign({}, d, { x, y }); }));
+    G.spLights = (G.spLights || []).concat((sp.lights || []).map(l => { const [x, y] = F.toW(l.u, l.v); return Object.assign({}, l, { x, y }); }));
+    (G.landmarks = G.landmarks || []).push({ id: sp.id, cx: c.cx, cy: c.cy }); }
+
   // ---------------------------------------------------------------------------------------------- the skin theme
   // one theme per placement (its shaders map world -> local); cached by key, so revisiting a cached instance costs nothing
   SPM.theme = (sp, o, cx, cy) => {
-    const id = 'sp:' + sp.id + ':' + o + ':' + cx + ':' + cy; if (LW.Themes.all[id]) return id;
+    const id = 'sp:' + sp.id + ':' + o + ':' + cx + ':' + cy + (sp.axis ? ':' + sp.axis : ''); if (LW.Themes.all[id]) return id;
     const F = frame(o, cx, cy, sp.door), H = (x, y) => { const L = F.toL(x, y); return sp.h(L[0], L[1]); };
     const hg = { wall: H, floor: H, path: H, low: H, pit: H, rock: H, void: H };
     const sh = (o2, face) => { const [u, v] = F.toL(o2.x, o2.y); sp.shade(o2, u, v, o2.z, face); };
@@ -133,7 +177,7 @@
 
   // ---------------------------------------------------------------------------------------------- render-side extras (world.js finish)
   SPM.decorate = (Z, G, addProp) => {
-    if (!G.setpiece) return; const sp = DEFS[G.setpiece.id]; Z.setpiece = G.setpiece;
+    if (!G.setpiece && !G.landmarks) return; const sp = G.setpiece ? DEFS[G.setpiece.id] : null; Z.setpiece = G.setpiece; Z.landmarks = G.landmarks || [];
     for (const d of G.spDeco || []) { const p = addProp(Z, { spr: d.spr, x: d.x, y: d.y, z: d.z || 0, r: 0, light: d.light, glow: d.glow, fps: d.fps, fade: d.fade }); if (p && d.dk) p.k += d.dk; }
     for (const l of G.spLights || []) Z.lights.push({ x: l.x, y: l.y, z: l.z || 0, col: l.col, r: l.r || 30, a: l.a || .5, flick: l.flick || 0 });
     if (sp && sp.portal === false && Z.exitProp) Z.exitProp.noDraw = true;

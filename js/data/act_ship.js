@@ -123,7 +123,7 @@
 
   // ---------------------------------------------------------------- zones
   const NPCS = tag => [{ id: 'bram', role: 'vendor', dlg: 'bram_' + tag }, { id: 'odile', role: 'talk', dlg: 'odile_' + tag, need: 'boss_sundeck' }];
-  Z.lotcamp = { act: 3, lvl: 21, theme: 'parkinglot', next: 'mall', prev: 'a1boss', camp: true,
+  Z.lotcamp = { act: 3, lvl: 21, theme: 'parkinglot', next: 'mall', prev: 'a2boss', camp: true,
     layout: { type: 'camp', size: 28, seed: 2101, radius: 6.5 },
     packs: null, mini: null, boss: null, story: { enter: 'lotcamp_enter', clear: null }, music: 'hearth', npcs: NPCS('lot') };
   Z.mall = { act: 3, lvl: 21, theme: 'mall', next: 'highway', prev: 'lotcamp',

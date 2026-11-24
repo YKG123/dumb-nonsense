@@ -1,4 +1,4 @@
-// ACT 2 "Frostfang" zone themes: frostpine, mirrorlake, monastery, glacier, summit.  (contract: top of js/world.js)
+// ACT 6 "Frostfang" zone themes: frostpine, mirrorlake, monastery, glacier, summit.  (contract: top of js/world.js)
 (function () {
   const LW = window.LW; if (!LW.Themes) return;
   const P = LW.Pat, vn = LW.vn, hash = LW.hash, fr = x => x - Math.floor(x);

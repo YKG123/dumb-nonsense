@@ -28,7 +28,7 @@
   B.zoneLayout = (z, seed, L = z.lvl) => { const t = z.layout.type; if (t === 'camp' || t === 'arena') return {};
     const r = ((seed * 9301 + 49297) % 233280) / 233280, size = clamp(Math.round((z.layout.size * 1.2 + 0.3 * L + (r - 0.5) * 12) * B.ZONE_GROW), 58, 120);
     const ps = B.packSize(L), dens = z.packs && z.packs.n ? clamp(z.packs.n / 15, 0.8, 1.25) : 1;   // the zone's hand-tuned pack count now only nudges density
-    return { seed, size, packDensity: B.mobsPer100(L) * dens / ((ps[0] + ps[1]) / 2) }; };
+    return { seed, size, packDensity: B.mobsPer100(L) * dens * (z.layout.mobScale || 1) / ((ps[0] + ps[1]) / 2) }; };   // layout.mobScale: thinner monsters on purpose-built wide open maps (the Salt Flat)
 
   // ---------------------------------------------------------- player base
   // 2026-11-19: no % life on the passive tree any more (it made the Hearth wing mandatory for every build, PoE1-style).

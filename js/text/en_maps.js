@@ -61,8 +61,14 @@ LW.addText({
     done: 'Map complete: {name}', attuned: 'Attuned: {runes}', shrine: 'Rune of {rune}: {what}',
     wake: 'Rune gates are now available.',
     gate: { useCur: 'Click: use on the selected map', pickFirst: 'Pick a map first', title: 'The Rune Gate', use: 'Use the Rune Gate', yours: 'Maps (satchel + stash)', none: 'No maps, try farming act 8 or crafting one with gold.',
-      pick: 'Choose a map tablet to read its runes', open: 'Open the Gate', carveHint: 'Carve an uninscribed map:', carve: 'Tier {t}: {c} gold',
+      pick: 'Choose a map tablet to read its runes', open: 'Open the Gate', carveHint: 'Carve your highest cleared tier:', carve: 'Tier {t}: {c} gold',
       atlas: 'Atlas of Runes', best: 'Best tier {t}  -  {n} maps done', attHelp: 'Attunement {n}/{cap}: +{n}% Item Quantity on maps bearing this rune',
       shrineHelp: 'Shrines grant {what}', help: 'Gain permanent bonuses by slaying map bosses' },
   },
+});
+// the B-side acts' themes in the remix pool + the signature (map-only) areas (js/data/maps.js THEMES / SIGNATURES)
+LW.addText({
+  maps: { terrain: { basement: "Basement", hideout: "Back Alleys", restaurant: "Golden Lotus", brewery: "Brewhouse", laundromat: "Laundromat", washroom: "Washroom", cafeteria: "Cafeteria", hospital: "Hospital", airport: "Terminal", aquarium: "Aquarium", golf: "Fairway", xmas: "Christmas Village", festival: "Fairground", grandma: "Grandma's House", granary: "Farmyard", highland: "Highlands", scarland: "Scarland", london: "Old London", slums: "Slums", wolfden: "Gym", hockey: "Ice Rink", floatmarket: "Floating Market", poppies: "Poppy Field", grove: "Sacred Grove", vineyard: "Vineyard", ziggurat: "Ziggurat", penitentiary: "Penitentiary", runeprison: "Rune Prison", ossuary: "Ossuary", trench: "Trench", pavilion: "Pavilion", monument: "Monument", wintersiege: "Siegeworks", library: "Library", ballroom: "Ballroom", oratory: "Oratory", parkinggarage: "Parking Garage", gallery: "Gallery" },
+    dress: { basement: "of the Thralls", hideout: "of the Black Market", restaurant: "of Dumplings", brewery: "of Delirium", laundromat: "of Lost Socks", washroom: "of Wet Floors", cafeteria: "of Mystery Meat", hospital: "of Transfusions", airport: "of Departures", aquarium: "of Glass", golf: "of Bunkers", xmas: "of Twinkle Lights", festival: "of Paper Lanterns", grandma: "of Cookies", granary: "of Hay", highland: "of Heather", scarland: "of Claw Marks", london: "of Rain", slums: "of Sheet Metal", wolfden: "of Gains", hockey: "of the Penalty Box", floatmarket: "of Boats", poppies: "of Sleep", grove: "of Gold Leaves", vineyard: "of Wine", ziggurat: "of the Sun", penitentiary: "of Lifers", runeprison: "of Ancient Locks", ossuary: "of Skulls", trench: "of Mud", pavilion: "of Mosaics", monument: "of Vanity", wintersiege: "of Palisades", library: "of Unread Books", ballroom: "of Dances", oratory: "of Vows", parkinggarage: "of Lost Cars", gallery: "of Modern Art" },
+    signature: { parkinggarage: 'The Parking Garage', gallery: 'The Gallery' } },
 });

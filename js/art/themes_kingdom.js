@@ -1,4 +1,4 @@
-// Lanternwitch — ACT 1 themes: graveyard (Hollow Graveyard), ramparts (castle outer walls, red moon), throne (Crimson Throne).
+// Lanternwitch — ACT 2 "The Dark Kingdom" themes: graveyard (Hollow Graveyard), ramparts (castle outer walls, red moon), throne (Crimson Throne).
 // (gloamwood + halls live in themes_core.js.) Contract: see the doc comment at the top of js/world.js.
 (function () {
   const LW = window.LW, Pat = LW.Pat, hash = LW.hash, vn = LW.vn, fr = v => v - Math.floor(v);

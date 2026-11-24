@@ -1,4 +1,4 @@
-// ACT 7 — THE UNDERDEEP (levels 61-70; file keeps its old act3 name): enemies, minibosses, boss, zones. Ids and numbers only; all text in js/text/en_act3.js.
+// ACT 7 — THE UNDERDEEP (levels 61-70): enemies, minibosses, boss, zones. Ids and numbers only; all text in js/text/en_underdeep.js.
 (function () {
   const LW = window.LW;
   const E = LW.ENEMIES = LW.ENEMIES || {}, BS = LW.BOSSES = LW.BOSSES || {}, Z = LW.ZONES = LW.ZONES || {};
@@ -8,54 +8,54 @@
     BOLTGFX = { c: ['#fffff0', '#f8ec70', '#48c8e0'], size: 3, kind: 'bolt' };
 
   // ------------------------------------------------------------------ Kettle Mine: bombers & melee
-  E.kobold = { act: 3, spr: 'kobold', ai: 'melee', hp: 1, dmg: 1, sp: 2.3, r: .3, elem: 'phys', res: { light: -20 },
+  E.kobold = { act: 7, spr: 'kobold', ai: 'melee', hp: 1, dmg: 1, sp: 2.3, r: .3, elem: 'phys', res: { light: -20 },
     atk: { range: .65, cd: .85, windup: .22 }, xp: 1, loot: 1, aggro: 8.5, light: ['#ffd860', 18, .35], blood: UMBER };
-  E.kbomber = { act: 3, spr: 'kbomber', ai: 'lobber', hp: .8, dmg: 1.1, sp: 1.9, r: .3, elem: 'fire', res: { fire: 30, cold: -25 },
+  E.kbomber = { act: 7, spr: 'kbomber', ai: 'lobber', hp: .8, dmg: 1.1, sp: 1.9, r: .3, elem: 'fire', res: { fire: 30, cold: -25 },
     atk: { range: 7, cd: 3, r: 1.2, mult: .9, pool: 2.5, poolMult: .45, gfx: FIREGFX }, onDeath: { explode: { r: 1.3, mult: .8 } },
     xp: 1.1, loot: 1.1, aggro: 9, light: ['#ff8a40', 18, .4], blood: UMBER };
-  E.cavebat = { act: 3, spr: 'cavebat', ai: 'swarm', hp: .4, dmg: .65, sp: 3.5, r: .25, elem: 'phys', res: { light: -25 },
+  E.cavebat = { act: 7, spr: 'cavebat', ai: 'swarm', hp: .4, dmg: .65, sp: 3.5, r: .25, elem: 'phys', res: { light: -25 },
     atk: { range: .6, cd: .7 }, xp: .5, loot: .4, aggro: 10, blood: ICHOR };
 
   // ------------------------------------------------------------------ Fungal Grotto: poison pools & summoners
-  E.cavespider = { act: 3, spr: 'cavespider', ai: 'leaper', hp: 1.1, dmg: 1.2, sp: 2.4, r: .4, elem: 'shadow', res: { shadow: 30, fire: -30 },
+  E.cavespider = { act: 7, spr: 'cavespider', ai: 'leaper', hp: 1.1, dmg: 1.2, sp: 2.4, r: .4, elem: 'shadow', res: { shadow: 30, fire: -30 },
     atk: { range: 5, cd: 3, r: 1.1, mult: 1.3, air: .6 }, onDeath: { spawn: { id: 'spiderling', n: 2 } }, xp: 1.3, loot: 1.2, aggro: 9, blood: ICHOR };
-  E.spiderling = { act: 3, spr: 'spiderling', ai: 'swarm', hp: .35, dmg: .5, sp: 3.2, r: .2, elem: 'shadow', res: { fire: -30 },
+  E.spiderling = { act: 7, spr: 'spiderling', ai: 'swarm', hp: .35, dmg: .5, sp: 3.2, r: .2, elem: 'shadow', res: { fire: -30 },
     atk: { range: .55, cd: .65 }, xp: .3, loot: .2, aggro: 9, blood: ICHOR };
-  E.myconid = { act: 3, spr: 'myconid', ai: 'summoner', hp: 1.5, dmg: .8, sp: 1.3, r: .4, elem: 'shadow', res: { shadow: 40, cold: 20, fire: -40 },
+  E.myconid = { act: 7, spr: 'myconid', ai: 'summoner', hp: 1.5, dmg: .8, sp: 1.3, r: .4, elem: 'shadow', res: { shadow: 40, cold: 20, fire: -40 },
     atk: { cd: 5, summon: 'sporeling', n: 2, max: 6 }, onDeath: { pool: { r: 1.5, dur: 4, mult: .4 } },
     xp: 1.6, loot: 1.5, aggro: 9.5, light: ['#7fe0d0', 26, .45], blood: SLIME };
-  E.sporeling = { act: 3, spr: 'sporeling', ai: 'exploder', hp: .35, dmg: .9, sp: 2.9, r: .22, elem: 'shadow', res: { fire: -40 },
+  E.sporeling = { act: 7, spr: 'sporeling', ai: 'exploder', hp: .35, dmg: .9, sp: 2.9, r: .22, elem: 'shadow', res: { fire: -40 },
     atk: { fuse: .6, r: 1.6, mult: 1.6 }, onDeath: { pool: { r: 1.1, dur: 3, mult: .35 } }, xp: .3, loot: .2, aggro: 10, light: ['#7fe0d0', 14, .35], blood: SLIME };
-  E.ooze = { act: 3, spr: 'ooze', ai: 'melee', hp: 1.3, dmg: .8, sp: 1.5, r: .4, elem: 'shadow', res: { shadow: 30, cold: -40 },
+  E.ooze = { act: 7, spr: 'ooze', ai: 'melee', hp: 1.3, dmg: .8, sp: 1.5, r: .4, elem: 'shadow', res: { shadow: 30, cold: -40 },
     atk: { range: .7, cd: 1.1, windup: .3 }, onDeath: { spawn: { id: 'oozeling', n: 2 } }, xp: 1.1, loot: 1, aggro: 7.5, blood: SLIME };
-  E.oozeling = { act: 3, spr: 'oozeling', ai: 'swarm', hp: .4, dmg: .5, sp: 2.6, r: .22, elem: 'shadow', res: { cold: -40 },
+  E.oozeling = { act: 7, spr: 'oozeling', ai: 'swarm', hp: .4, dmg: .5, sp: 2.6, r: .22, elem: 'shadow', res: { cold: -40 },
     atk: { range: .55, cd: .8 }, xp: .3, loot: .2, aggro: 8, blood: SLIME };
 
   // ------------------------------------------------------------------ Crystal Hollows: turrets & lightning
-  E.glowworm = { act: 3, spr: 'glowworm', ai: 'ranged', hp: .8, dmg: 1, sp: 1.4, r: .35, elem: 'light', res: { light: 40, cold: -30 },
+  E.glowworm = { act: 7, spr: 'glowworm', ai: 'ranged', hp: .8, dmg: 1, sp: 1.4, r: .35, elem: 'light', res: { light: 40, cold: -30 },
     atk: { range: 7, keep: 4.5, cd: 2.2, speed: 6, count: 1, spread: 0, mult: 1, gfx: BOLTGFX }, xp: 1, loot: 1, aggro: 9, light: ['#f8ec70', 20, .4], blood: UMBER };
-  E.shardling = { act: 3, spr: 'shardling', ai: 'turret', hp: .9, dmg: 1.1, sp: 0, r: .35, elem: 'light', res: { light: 50, cold: 20, fire: -25, shadow: -15 },
+  E.shardling = { act: 7, spr: 'shardling', ai: 'turret', hp: .9, dmg: 1.1, sp: 0, r: .35, elem: 'light', res: { light: 50, cold: 20, fire: -25, shadow: -15 },
     atk: { cd: 2.6, pattern: 'ring', count: 8, speed: 4.5, mult: .75, gfx: BOLTGFX }, onDeath: { explode: { r: 1.2, mult: .7 } },
     xp: 1.2, loot: 1.2, aggro: 9, light: ['#f8ec70', 24, .45], blood: SHARD };
-  E.rockgolem = { act: 3, spr: 'rockgolem', ai: 'melee', hp: 2.2, dmg: .7, sp: 1.15, r: .5, elem: 'phys', res: { light: 40, fire: 20, cold: -30 },
+  E.rockgolem = { act: 7, spr: 'rockgolem', ai: 'melee', hp: 2.2, dmg: .7, sp: 1.15, r: .5, elem: 'phys', res: { light: 40, fire: 20, cold: -30 },
     atk: { range: .85, cd: 1.5, windup: .5 }, heavy: true, xp: 1.8, loot: 1.6, aggro: 7.5, blood: STONE };
 
   // ------------------------------------------------------------------ Drowned Halls: heavies & chargers
-  E.revenant = { act: 3, spr: 'revenant', ai: 'melee', hp: 1.9, dmg: .8, sp: 1.3, r: .42, elem: 'cold', res: { cold: 50, shadow: 20, light: -30 },
+  E.revenant = { act: 7, spr: 'revenant', ai: 'melee', hp: 1.9, dmg: .8, sp: 1.3, r: .42, elem: 'cold', res: { cold: 50, shadow: 20, light: -30 },
     atk: { range: .8, cd: 1.3, windup: .4 }, heavy: true, xp: 1.6, loot: 1.6, aggro: 8, light: ['#8fd8f8', 16, .3], blood: BRINE };
-  E.lurker = { act: 3, spr: 'lurker', ai: 'charger', hp: 1.1, dmg: 1.2, sp: 2, r: .42, elem: 'cold', res: { cold: 30, light: -30 },
+  E.lurker = { act: 7, spr: 'lurker', ai: 'charger', hp: 1.1, dmg: 1.2, sp: 2, r: .42, elem: 'cold', res: { cold: 30, light: -30 },
     atk: { range: 6.5, cd: 3.4, windup: .6, speed: 11.5, mult: 1.6 }, xp: 1.3, loot: 1.2, aggro: 9.5, light: ['#8fd8f8', 16, .35], blood: BRINE };
 
   // ------------------------------------------------------------------ Cinder Maw: fire swarms & lobbers
-  E.cinderling = { act: 3, spr: 'cinderling', ai: 'swarm', hp: .45, dmg: .7, sp: 3.3, r: .24, elem: 'fire', res: { fire: 60, cold: -40 },
+  E.cinderling = { act: 7, spr: 'cinderling', ai: 'swarm', hp: .45, dmg: .7, sp: 3.3, r: .24, elem: 'fire', res: { fire: 60, cold: -40 },
     atk: { range: .6, cd: .7 }, xp: .5, loot: .4, aggro: 10, light: ['#ff8a40', 20, .45], blood: EMBER };
-  E.magmaslug = { act: 3, spr: 'magmaslug', ai: 'lobber', hp: 1.5, dmg: .9, sp: 1, r: .45, elem: 'fire', res: { fire: 75, cold: -50 },
+  E.magmaslug = { act: 7, spr: 'magmaslug', ai: 'lobber', hp: 1.5, dmg: .9, sp: 1, r: .45, elem: 'fire', res: { fire: 75, cold: -50 },
     atk: { range: 7.5, cd: 3.2, r: 1.3, mult: .9, pool: 4, poolMult: .5, gfx: FIREGFX }, onDeath: { pool: { r: 1.4, dur: 4, mult: .45 } },
     xp: 1.5, loot: 1.4, aggro: 9, light: ['#ff8a40', 28, .5], blood: EMBER };
 
   // ================================================================== MINIBOSSES
   // The Geode Colossus (Crystal Hollows, L25): slow, hits like a rockfall, grows turrets. Punish it between slams.
-  BS.colossus = { act: 3, boss: true, idle: 'breathe', mini: true, spr: 'colossus', hp: .32, dmg: 1, sp: 1.5, r: .9, elem: 'light', res: { light: 50, cold: 20, fire: -20 },
+  BS.colossus = { act: 7, boss: true, idle: 'breathe', mini: true, spr: 'colossus', hp: .32, dmg: 1, sp: 1.5, r: .9, elem: 'light', res: { light: 50, cold: 20, fire: -20 },
     intro: 'colossus_intro', outro: 'colossus_outro', light: ['#c070f0', 44, .45], blood: SHARD,
     phases: [
       { at: 1, sp: 1.5, moves: [
@@ -71,7 +71,7 @@
         { use: 'rain', w: 1, cd: 3, n: 7, r: 1.1, delay: .9, spreadR: 5, dur: 1.6, mult: 1.5, elem: 'light', track: false } ] } ] };
 
   // Slagmaw (Cinder Maw, L29): a rehearsal for the Warden — charges with burning trails and floods the floor.
-  BS.magmabrute = { act: 3, boss: true, idle: 'heave', mini: true, spr: 'magmabrute', hp: .34, dmg: 1, sp: 2.2, r: .9, elem: 'fire', res: { fire: 75, cold: -35 },
+  BS.magmabrute = { act: 7, boss: true, idle: 'heave', mini: true, spr: 'magmabrute', hp: .34, dmg: 1, sp: 2.2, r: .9, elem: 'fire', res: { fire: 75, cold: -35 },
     intro: 'magmabrute_intro', outro: 'magmabrute_outro', light: ['#ff7a30', 48, .5], blood: EMBER,
     phases: [
       { at: 1, sp: 2.2, moves: [
@@ -89,8 +89,8 @@
   // ================================================================== IGNAROK, THE MOLTEN WARDEN (L30)
   // Slow and inevitable. P1 teaches the slam + shockwave. P2 adds the charge with a burning trail and magma rain.
   // P3: he stops holding back — the lava pools linger so long the platform effectively shrinks.
-  BS.ignarok = { act: 3, boss: true, idle: 'breathe', mini: false, spr: 'boss_ignarok', hp: 1, dmg: 1, sp: 1.8, r: 1.15, elem: 'fire', res: { fire: 75, light: 15, cold: -25 },
-    intro: 'a3_boss_intro', outro: 'a3_boss_outro', light: ['#ff7a30', 76, .55], blood: EMBER, atkFrame: 2,
+  BS.ignarok = { act: 7, boss: true, idle: 'breathe', mini: false, spr: 'boss_ignarok', hp: 1, dmg: 1, sp: 1.8, r: 1.15, elem: 'fire', res: { fire: 75, light: 15, cold: -25 },
+    intro: 'a7_boss_intro', outro: 'a7_boss_outro', light: ['#ff7a30', 76, .55], blood: EMBER, atkFrame: 2,
     phases: [
       { at: 1, sp: 1.8, moves: [
         { use: 'slam', w: 4, cd: 2.6, at: 'self', r: 2.6, delay: .9, mult: 2.4, elem: 'fire', shock: 1 },
@@ -120,31 +120,31 @@
         { use: 'summon', w: 1, cd: 1.6, id: 'cinderling', n: 5, max: 10, rar: 0 } ] } ] };
 
   // ================================================================== ZONES
-  const NPCS = [{ id: 'bram', role: 'vendor', dlg: 'bram_a3' }, { id: 'odile', role: 'talk', dlg: 'odile_a3' }];
-  Z.a3camp = { act: 7, lvl: 61, theme: 'mine', prev: 'a2boss', next: 'a3z1', camp: true,
+  const NPCS = [{ id: 'bram', role: 'vendor', dlg: 'bram_a7' }, { id: 'odile', role: 'talk', dlg: 'odile_a7' }];
+  Z.a7camp = { act: 7, lvl: 61, theme: 'mine', prev: 'a6boss', next: 'a7z1', camp: true,
     layout: { type: 'camp', size: 28, seed: 301 }, packs: null, mini: null, boss: null,
-    story: { enter: 'a3camp_enter', clear: null }, music: 'camp_deep', npcs: NPCS };
-  Z.a3z1 = { act: 7, lvl: 61, theme: 'mine', prev: 'a3camp', next: 'a3z2',
+    story: { enter: 'a7camp_enter', clear: null }, music: 'camp_deep', npcs: NPCS };
+  Z.a7z1 = { act: 7, lvl: 61, theme: 'mine', prev: 'a7camp', next: 'a7z2',
     layout: { mapdef: 'callander_mine', type: 'rooms', size: 48, seed: 311, width: 3, rooms: 9 },
     packs: { n: 18, size: [3, 6], table: [['kobold', 5], ['kbomber', 3], ['cavebat', 3], ['rockgolem', 1]], magic: .18, rare: .06 },
-    mini: null, boss: null, story: { enter: 'a3z1_enter', clear: null }, music: 'mine' };
-  Z.a3z2 = { act: 7, lvl: 63, theme: 'fungal', prev: 'a3z1', next: 'a3z3',
+    mini: null, boss: null, story: { enter: 'a7z1_enter', clear: null }, music: 'mine' };
+  Z.a7z2 = { act: 7, lvl: 63, theme: 'fungal', prev: 'a7z1', next: 'a7z3',
     layout: { mapdef: 'fungal_grotto', type: 'cave', size: 52, seed: 322, width: 4, rooms: 8 },
     packs: { n: 16, size: [3, 7], table: [['myconid', 3], ['cavespider', 3], ['ooze', 3], ['spiderling', 2], ['cavebat', 1]], magic: .18, rare: .06 },
-    mini: null, boss: null, story: { enter: 'a3z2_enter', clear: null }, music: 'grotto' };
-  Z.a3z3 = { act: 7, lvl: 65, theme: 'crystal', prev: 'a3z2', next: 'a3z4',
+    mini: null, boss: null, story: { enter: 'a7z2_enter', clear: null }, music: 'grotto' };
+  Z.a7z3 = { act: 7, lvl: 65, theme: 'crystal', prev: 'a7z2', next: 'a7z4',
     layout: { mapdef: 'crystal_hollows', type: 'cave', size: 52, seed: 333, width: 4, rooms: 8 },
     packs: { n: 14, size: [3, 6], table: [['shardling', 4], ['glowworm', 4], ['rockgolem', 2], ['cavebat', 2]], magic: .18, rare: .06 },
-    mini: 'colossus', boss: null, story: { enter: 'a3z3_enter', clear: 'a3z3_clear' }, music: 'crystal' };
-  Z.a3z4 = { act: 7, lvl: 67, theme: 'drowned', prev: 'a3z3', next: 'a3z5',
+    mini: 'colossus', boss: null, story: { enter: 'a7z3_enter', clear: 'a7z3_clear' }, music: 'crystal' };
+  Z.a7z4 = { act: 7, lvl: 67, theme: 'drowned', prev: 'a7z3', next: 'a7z5',
     layout: { mapdef: 'drowned_halls', type: 'rooms', size: 54, seed: 344, width: 3, rooms: 10 },
     packs: { n: 16, size: [3, 6], table: [['revenant', 4], ['lurker', 4], ['ooze', 2], ['glowworm', 1], ['kbomber', 1]], magic: .18, rare: .06 },
-    mini: null, boss: null, story: { enter: 'a3z4_enter', clear: null }, music: 'drowned' };
-  Z.a3z5 = { act: 7, lvl: 69, theme: 'cindermaw', prev: 'a3z4', next: 'a3boss',
+    mini: null, boss: null, story: { enter: 'a7z4_enter', clear: null }, music: 'drowned' };
+  Z.a7z5 = { act: 7, lvl: 69, theme: 'cindermaw', prev: 'a7z4', next: 'a7boss',
     layout: { mapdef: 'lava_cave', type: 'cave', size: 56, seed: 355, width: 4, rooms: 9 },
     packs: { n: 10, size: [4, 7], table: [['cinderling', 5], ['magmaslug', 3], ['kbomber', 2], ['rockgolem', 1]], magic: .18, rare: .06 },
-    mini: 'magmabrute', boss: null, story: { enter: 'a3z5_enter', clear: 'a3z5_clear' }, music: 'cinder' };
-  Z.a3boss = { act: 7, lvl: 70, theme: 'hellgate', prev: 'a3z5', next: 'a4camp',
+    mini: 'magmabrute', boss: null, story: { enter: 'a7z5_enter', clear: 'a7z5_clear' }, music: 'cinder' };
+  Z.a7boss = { act: 7, lvl: 70, theme: 'hellgate', prev: 'a7z5', next: 'a8camp',
     layout: { type: 'arena', size: 36, seed: 366, pits: 4 }, packs: null, mini: null, boss: 'ignarok',
-    story: { enter: 'a3boss_enter', clear: null }, music: 'boss_ignarok' };
+    story: { enter: 'a7boss_enter', clear: null }, music: 'boss_ignarok' };
 })();

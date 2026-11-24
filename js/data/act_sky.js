@@ -160,7 +160,7 @@
       { k: 'room', shape: 'cover', r: 5 }, { k: 'hall', len: 10, w: 3 }, { k: 'room', shape: 'vault', r: 5.5 }, { k: 'skybridge', len: 10, w: 3.2 }, { k: 'room', shape: 'hall', r: 6 }] },
     packs: { n: 12, size: [3, 6], table: [['skyjailer', 4], ['chainghost', 3], ['windeye', 1], ['gargolet', 3], ['harpy', 2]], magic: .14, rare: .04 },
     mini: 'windwarden', boss: null, story: { enter: 'skydungeon_enter', clear: 'skydungeon_clear' }, music: 'waltz' };
-  Z.flutia = { act: 5, lvl: 49, theme: 'castle', next: 'a2camp', prev: 'skydungeon',
+  Z.flutia = { act: 5, lvl: 49, theme: 'castle', next: 'a6camp', prev: 'skydungeon',
     layout: { mapdef: 'castle_flutia', type: 'rooms', size: 56, seed: 4151, shapes: ['halls', 'halls', 'loop'], bossR: 9, chests: 3 },
     packs: { n: 15, size: [3, 6], table: [['flutist', 3], ['toadguard', 3], ['plagueknight', 1], ['venomspitter', 2], ['mosquito', 3]], magic: .14, rare: .04 },
     mini: null, boss: 'baron_flutia', story: { enter: 'flutia_enter', clear: 'flutia_clear' }, music: 'sovereign' };

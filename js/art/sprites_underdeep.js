@@ -1,4 +1,4 @@
-// ACT 3 — THE UNDERDEEP: enemy / miniboss / boss / prop sprites.
+// ACT 7 — THE UNDERDEEP: enemy / miniboss / boss / prop sprites.
 // Master palette: warm umber rock, teal/violet fungus glow, magenta/cyan crystal, lava orange.
 // All sprites face LEFT, light from the upper-left, anchor bottom-centre.
 (function () {

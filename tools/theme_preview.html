@@ -9,13 +9,13 @@
 //   ?theme=gloamwood &layout=path|cave|rooms|open|arena|camp &size=40 &seed=3
 //   &x=..&y=..   focus the camera on a tile (default: the entry)      &at=exit|boss|fire|chest|pack
 //   &overview=1  whole world image scaled to fit the canvas            &mini=1  draw the minimap in the corner
-//   &zone=a1z1   use LW.ZONES[zone] (needs &data=js/data/act1.js)      &f=extra.js,more.js  extra scripts
+//   &zone=a2z1   use LW.ZONES[zone] (needs &data=js/data/act_kingdom.js)      &f=extra.js,more.js  extra scripts
 //   &nolight=1   skip the lighting pass     &marks=1  show entry/exit/pack/chest markers     &still=1 no animation
 //   any other layout param can be passed too: &rooms=9&width=4&rocks=.05&pits=3 ...
 // Arrow keys / WASD pan. window.READY = true once the first frame is drawn; window.INFO has load time etc.
 (async function () {
   const q = LW.Q, load = f => new Promise(r => { const s = document.createElement('script'); s.src = '../' + f; s.onload = () => r(true); s.onerror = () => r(false); document.body.appendChild(s); });
-  const files = ['js/art/sprites_world.js', 'js/art/sprites_common.js', 'js/art/themes_core.js', 'js/art/themes_act1.js', 'js/art/themes_act2.js', 'js/art/themes_act3.js', 'js/art/themes_act4.js'].concat((q.get('data') || '').split(',').filter(Boolean), (q.get('f') || '').split(',').filter(Boolean));
+  const files = ['js/art/sprites_world.js', 'js/art/sprites_common.js', 'js/art/themes_core.js', 'js/art/themes_kingdom.js', 'js/art/themes_frostfang.js', 'js/art/themes_underdeep.js', 'js/art/themes_pandemonium.js', 'js/art/themes_wedding.js', 'js/art/themes_prison.js', 'js/art/themes_pantheon.js', 'js/art/themes_beastking.js', 'js/art/themes_timeoff.js', 'js/art/themes_bloodrun.js'].concat((q.get('data') || '').split(',').filter(Boolean), (q.get('f') || '').split(',').filter(Boolean));
   for (const f of files) await load(f);
   const g = LW.ctx, W = LW.W, VH = LW.VH, Wd = LW.World;
   let def;

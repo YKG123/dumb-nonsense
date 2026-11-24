@@ -1,9 +1,9 @@
-// Lanternwitch — ACT 1 "The Dark Kingdom" sprites: enemies, minibosses, boss, NPCs, props.
+// Lanternwitch — ACT 2 "The Dark Kingdom" sprites: enemies, minibosses, boss, NPCs, props.
 // Most sprites are composed with a tiny char-grid painter (shaded volumes + auto outline), which emits the
 // ordinary row-string frames required by the sprite contract. All sprites face LEFT, light from the upper-left.
 (function () {
   const LW = window.LW;
-  // ---- act 1 master palette (each sprite uses 6-10 of these) ----
+  // ---- act 2 master palette (each sprite uses 6-10 of these) ----
   const PAL = {
     k: '#140e1e', z: '#0a0810', W: '#ffffff',
     a: '#2a2242', b: '#4a3a6a', c: '#7464a0',            // plum / indigo night

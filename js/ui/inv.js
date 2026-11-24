@@ -42,8 +42,6 @@
     const S = (k, v) => lines.push([LW.t('ui.sheet.' + k), v]);
     S('life', st.maxLife); S('mana', st.maxMana); if (st.maxWard) S('ward', st.maxWard); S('armour', st.armour + '  (' + dr + '%)');
     S('res', ['fire', 'cold', 'light', 'shadow'].map(e => [String(st.res[e]), U.elem[e]]));   // each number in its element's colour
-    { const pen = LW.Game.resPenalty(); if (pen) S('resPen', [[pen + '%', U.red]]); }
-    if (sk) S('dps', Math.round(LW.Bal.dpsOf(Object.assign({ id: p.bar[0] }, sk), st)));
     S('crit', Math.round(st.critChance) + '% x' + (st.critMulti / 100).toFixed(1)); if (sk) S('cast', (st.castMult / (sk.cast || LW.Bal.PRIMARY_CAST)).toFixed(1));
     S('move', Math.round(st.moveSpeed / LW.Bal.BASE.moveSpeed * 100) + '%'); S('regen', [[st.lifeRegen.toFixed(1), '#ff6a5a'], [st.manaRegen.toFixed(1), U.blue]]);
     lines.forEach((l, i) => { LW.tx(ctx, l[0], x, y + i * 8, U.dim);
@@ -122,20 +120,28 @@
         if (sel.bag !== undefined) { if (!it.map && UI.btn(ctx, bx, by + 2, 60, 15, LW.t('ui.inv.equip'))) { LW.Game.equip(sel.bag); this.sel = null; } }
         else if (UI.btn(ctx, bx, by + 2, 60, 15, LW.t('ui.inv.unequip'))) { LW.Game.unequip(sel.eq); this.sel = null; }
         if (this.sel && UI.btn(ctx, bx + 64, by + 2, 60, 15, LW.t('ui.inv.drop'))) { this.dropSel(); } }   // no auto stats box for the held item: wide ones (wands) flipped left over the bag
-      // spell bar with live damage / sec under each slot (recomputed every frame, so swapping gear shows the change at once)
-      LW.tx(ctx, LW.t('ui.inv.bar'), 130, 208, U.dim);
-      for (let i = 0; i < 6; i++) { const x = 130 + i * 36, y = 216, id = p.bar[i], sk = id && LW.SKILLS[id], hv = UI.hov(x, y, 20, 20); UI.slot(ctx, x, y, 20, false, hv);
+      // effective HP (averaged over the five elements; per element in the DPS lab), then the spell bar with the DPS lab's numbers under
+      // each slot: burst (while the mana lasts) over sustained (once you are out of mana: green = never runs out), each row labelled at
+      // its right. Lab analysis is cached and only redone when the build changes.
+      const B = UI.buildDps(), fk = UI.fmtK, eh = B.ehp, EL = ['phys', 'fire', 'cold', 'light', 'shadow'];
+      if (eh) { const avg = EL.reduce((a, el) => a + eh[el], 0) / EL.length, hits = EL.reduce((a, el) => a + eh[el + 'Hits'], 0) / EL.length, hv = UI.hov(128, 200, 120, 10);
+        LW.tx(ctx, LW.t('ui.inv.ehp'), 130, 204, U.dim); LW.tx(ctx, fk(avg), 130 + LW.textW(LW.t('ui.inv.ehp')) + 6, 204, U.text);
+        if (hv && !hover && !held) UI.tip(ctx, [{ t: LW.t('ui.inv.ehpTip', { v: fk(avg), n: Math.round(hits * 10) / 10 }), c: U.text }, { t: LW.t('ui.inv.ehpNote'), c: U.dim }], M.x, M.y); }
+      for (let i = 0; i < 6; i++) { const x = 130 + i * 36, y = 212, id = p.bar[i], sk = id && LW.SKILLS[id], hv = UI.hov(x, y, 20, 20); UI.slot(ctx, x, y, 20, false, hv);
         LW.tx(ctx, LW.Skills.slotKey(i), x + 26, y + 3, '#5a5068', 1, 1);
         if (!sk) continue; UI.icon(ctx, sk.icon, x + 2, y + 2); if (!LW.Skills.known(id)) { ctx.globalAlpha = .6; LW.R(x + 1, y + 1, 18, 18, '#05040a'); ctx.globalAlpha = 1; }
-        const d = LW.Bal.dpsOf(Object.assign({ id }, sk), p.st);
-        LW.tx(ctx, d ? fmtN(d) : '-', x + 10, y + 23, d ? U.elem[sk.elem] || U.text : '#5a5068', 1, 1);
-        if (hv && !hover && !held) UI.tip(ctx, LW.Skills.desc(id).concat(d ? [{ t: LW.t('ui.inv.dps', { v: fmtN(d) }), c: U.goldHi }, { t: LW.t('ui.inv.dpsNote'), c: U.dim }] : []), M.x, M.y); }
-      LW.tx(ctx, LW.t('ui.inv.dpsLbl'), 130, 246, '#5a5068');
-      if (UI.btn(ctx, 380, 244, 60, 14, LW.t('ui.inv.lab'))) UI.open('dpslab', { back: 'inv' });
+        const r = B.rows && B.rows[id];
+        if (r) { LW.tx(ctx, fk(r.max), x + 10, y + 24, '#ffd890', 1, 1); LW.tx(ctx, fk(r.sustained), x + 10, y + 31, r.sustainable ? '#80f060' : '#ff9a60', 1, 1); }
+        else LW.tx(ctx, '-', x + 10, y + 24, '#5a5068', 1, 1);
+        if (hv && !hover && !held) UI.tip(ctx, LW.Skills.desc(id).concat(r ? [{ sep: true },
+          { t: r.burstT != null ? LW.t('ui.hud.dpsBurstFor', { d: fk(r.max), s: r.burstT }) : LW.t('ui.hud.dpsBurst', { d: fk(r.max) }), c: '#ffd890' },
+          { t: LW.t(r.sustainable ? 'ui.hud.dpsSusOk' : 'ui.hud.dpsSus', { d: fk(r.sustained) }), c: r.sustainable ? '#80f060' : '#ff9a60' }, { t: LW.t('ui.inv.dpsNote'), c: U.dim }] : []), M.x, M.y); }
+      LW.tx(ctx, LW.t('ui.inv.dpsFull'), 348, 236, '#ffd890'); LW.tx(ctx, LW.t('ui.inv.dpsSus'), 348, 243, '#80f060');
+      if (UI.btn(ctx, 380, 249, 60, 13, LW.t('ui.inv.lab'))) UI.open('dpslab', { back: 'inv' });
       if (hover) UI.itemTip(ctx, hover, M.x, M.y, true);
       // the held item follows the cursor
       if (held) { const ic = LW.Items.icon(held); ctx.globalAlpha = .85; ctx.drawImage(ic, Math.round(M.x - ic.width / 2), Math.round(M.y - ic.height / 2)); ctx.globalAlpha = 1; }
-      if (UI.btn(ctx, 446, 244, 24, 14, 'X')) UI.close();
+      if (UI.btn(ctx, 446, 249, 24, 13, 'X')) UI.close();
     },
     craft(it) { const r = LW.Items.craft(it, this.armed, P().lvl); this.msg = r.msg; this.msgOk = r.ok; this.msgT = 2;
       if (r.ok) { const p = P(); LW.Run && LW.Run.cur('used', this.armed, 1, { what: 'craft', target: it.base || it.slot || null }); p.cur[this.armed]--; if (p.cur[this.armed] <= 0) this.armed = null; LW.Game.recalc(); LW.snd('craft'); C().part(p.x, p.y, 1, 10, C().COL.teal, 1.5, .5); } else LW.snd('deny'); },
@@ -187,7 +193,7 @@
       LW.wrap(LW.t('ui.vendor.help'), 36).forEach((t, i) => LW.tx(ctx, t, 14, 176 + i * 7, '#6a5e78'));
       LW.wrap(LW.t('ui.vendor.restock'), 36).forEach((t, i) => LW.tx(ctx, t, 14, 206 + i * 7, '#6a5e78'));
       if (hover) UI.itemTip(ctx, hover, M.x, M.y, true, price !== null ? [{ t: LW.t('ui.vendor.buy') + ': ' + price, c: p.gold >= price ? U.goldHi : U.red }] : [{ t: LW.t('ui.inv.worth', { n: LW.Items.value(hover) }), c: U.goldHi }]);
-      if (UI.btn(ctx, 446, 244, 24, 14, 'X')) UI.close();
+      if (UI.btn(ctx, 446, 249, 24, 13, 'X')) UI.close();
     },
   });
 })();

@@ -97,14 +97,16 @@
     if (!ids.length || r() >= D.MAPDEF_SHARE) return {}; const id = ids[(r() * ids.length) | 0]; return { mapdef: id, sizeMul: D.MAPDEF_SIZE[id] || 1 }; };
   // the remix recipe, deterministic from the seed
   M.area = it => { if (it._area) return it._area; const rng = LW.RNG(it.seed), pick = a => a[(rng() * a.length) | 0], T = D.THEMES.filter(t => LW.Themes.all[t]);
-    const terrain = pick(T); let dress = pick(T); while (dress === terrain && T.length > 1) dress = pick(T);
-    const veil = LW.wpick(Object.keys(D.VEILS).map(k => [k, D.VEILS[k].w]), rng), layout = Object.assign({}, pick(D.LAYOUTS), { seed: (it.seed % 9973) + 7, bossR: D.BOSS_ROOM_R || 9, endgame: true }, M.mapdefFor(it));
+    // a signature map (D.SIGNATURES: map-only areas like the Parking Garage) keeps its own theme + layout and gets no veil
+    const sigs = (D.SIGNATURES || []).filter(q => LW.Themes.all[q.theme]), sig = sigs.length && rng() < (D.SIGNATURE_SHARE || 0) ? LW.wpick(sigs.map(q => [q, q.w || 1]), rng) : null;
+    let terrain = pick(T), dress = pick(T); while (dress === terrain && T.length > 1) dress = pick(T); if (sig) terrain = dress = sig.theme;
+    const veil = sig ? 'none' : LW.wpick(Object.keys(D.VEILS).map(k => [k, D.VEILS[k].w]), rng), layout = Object.assign({}, sig ? sig.layout : pick(D.LAYOUTS), { seed: (it.seed % 9973) + 7, bossR: D.BOSS_ROOM_R || 9, endgame: true }, sig ? {} : M.mapdefFor(it));
     const boss = pick(D.BOSSES.filter(b => LW.BOSSES[b]));
     const fuses = []; for (let i = 0; i < 3; i++) { const b = pick(D.FUSE_BASE.filter(s => LW.SPR[s])), a = pick(D.FUSE_ACC.filter(s => LW.SPR[s])); if (b && a) fuses.push([b, a]); }
     const shrines = [RU[(rng() * RU.length) | 0], RU[(rng() * RU.length) | 0]];
     Object.defineProperty(it, '_area', { value: { terrain, dress, veil, layout, boss, fuses, shrines }, enumerable: false });
     return it._area; };
-  M.name = it => { const a = M.area(it); return [a.veil === 'none' ? '' : LW.t('maps.veil.' + a.veil), LW.t('maps.terrain.' + a.terrain), LW.t('maps.dress.' + a.dress)].filter(Boolean).join(' '); };
+  M.name = it => { const a = M.area(it); if (a.terrain === a.dress) return LW.t('maps.signature.' + a.terrain); return [a.veil === 'none' ? '' : LW.t('maps.veil.' + a.veil), LW.t('maps.terrain.' + a.terrain), LW.t('maps.dress.' + a.dress)].filter(Boolean).join(' '); };
   M.value = it => Math.round(20 * it.tier * [1, 2, 4][it.rar]);
   const modText = a => { const m = D.MODS[a.id]; return LW.t('maps.mod.' + a.id, { v: a.v, a: Math.abs(a.v), el: a.el ? LW.t('maps.el.' + a.el) : '' }); };
 
@@ -177,7 +179,7 @@
     if (Object.keys(t).length < 3) { const zs = Object.values(LW.ZONES).filter(z => z.packs && !z.map), rng = LW.RNG(a.layout.seed); for (let i = 0; i < 2; i++) for (const [id, w] of zs[(rng() * zs.length) | 0].packs.table) if (LW.ENEMIES[id]) t[id] = (t[id] || 0) + w; }
     return Object.entries(t); }
 
-  M.unlocked = () => { const g = G(); if (!g.prog) return false; const F = g.prog.flags; return !!(F.campaignDone || F.boss_a4boss2); };
+  M.unlocked = () => { const g = G(); if (!g.prog) return false; const F = g.prog.flags; return !!(F.campaignDone || F.boss_a8boss2); };
   M.atlas = () => { const pr = G().prog; return pr.atlas || (pr.atlas = { done: {}, best: 0, att: {}, total: 0 }); };
   // open a map: consume it, register the remixed theme + a zone def, travel in
   M.open = it => { const g = G(), p = P(), i = p.bag.indexOf(it); if (i >= 0) p.bag[i] = null; else if (!(LW.Stash && LW.Stash.remove(it))) return false;
@@ -188,10 +190,10 @@
     if (mods.rares) { pk.magic *= 1 + mods.rares.v / 100; pk.rare *= 1 + mods.rares.v / 100; }
     const pstats = {}; for (const m of it.aff) { const d = D.MODS[m.id]; if (d.side === 'p' && d.stat) pstats[d.stat] = (pstats[d.stat] || 0) + m.v; }
     const def = { id, act: 5, lvl: L, theme, map: true, mapItem: it, mods, pstats, quant: M.quant(it), rarity: M.rarity(it), layout: a.layout, packs: pk, mini: a.boss, boss: null,
-      prev: g.prog.mapHub = (g.zone && !g.zone.map ? g.zid : g.prog.mapHub || 'a4camp'), next: null, story: null, music: 'eclipse' };
+      prev: g.prog.mapHub = (g.zone && !g.zone.map ? g.zid : g.prog.mapHub || 'a8camp'), next: null, story: null, music: 'eclipse' };
     LW.ZONES[id] = def; LW.addText({ zone: { [id]: { name: M.name(it), sub: LW.t('maps.sub', { t: it.tier, runes: M.runesOf(it).map(RN.name).join(' ') }) } } });
     M.active = def; vdefs = {}; LW.Game.travel(id, 'map'); return true; };
-  M.leave = () => LW.Game.travel(G().prog.mapHub || 'a4camp', 'map');
+  M.leave = () => LW.Game.travel(G().prog.mapHub || 'a8camp', 'map');
 
   // ---- monsters: veiled sprite + map modifiers (called from Combat.spawnEnemy before AI init)
   let vdefs = {};
@@ -281,8 +283,9 @@
       LW.tx(ctx, LW.t('maps.gate.yours'), 14, 16, Uc.dim); const maps = p.bag.filter(it => M.isMap(it)).concat(LW.Stash ? LW.Stash.maps() : []); let hover = null;   // satchel first, then the stash's map tab
       maps.forEach((it, k) => { if (k >= 48) return; const x = 14 + (k % 6) * 19, y = 24 + ((k / 6) | 0) * 19; if (UI.itemCell(ctx, it, x, y, 18, this.sel === it)) { hover = it; if (Mo.click[0]) { this.sel = it; this.t = 0; LW.snd('ui'); } } });
       if (!maps.length) LW.wrap(LW.t('maps.gate.none'), 28).forEach((s, i) => LW.tx(ctx, s, 14, 26 + i * 8, Uc.dim));
-      // carve a fresh map for gold
-      const ct = Math.max(1, Math.min(D.TIERS, at.best + 1)), cost = D.CARVE_COST(ct); LW.tx(ctx, LW.t('maps.gate.carveHint'), 14, 196, Uc.dim);
+      // carve a fresh map for gold: only the highest tier this character has completed (tier 1 before any, so nobody is ever stuck
+      // without a map); higher tiers come from drops
+      const ct = Math.max(1, Math.min(D.TIERS, at.best)), cost = D.CARVE_COST(ct); LW.tx(ctx, LW.t('maps.gate.carveHint'), 14, 196, Uc.dim);
       if (UI.btn(ctx, 14, 204, 112, 15, LW.t('maps.gate.carve', { t: ct, c: cost }), p.gold < cost || LW.Game.bagFree() < 0)) { p.gold -= cost; p.bag[LW.Game.bagFree()] = M.gen({ tier: ct, rar: 0 }); LW.snd('gold'); }
       // centre: the chosen map's runes
       const it = this.sel && maps.includes(this.sel) ? this.sel : null, cx = 240, cy = 92;

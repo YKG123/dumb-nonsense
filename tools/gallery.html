@@ -3,7 +3,7 @@
 <canvas id="c"></canvas><canvas id="g" width="960" height="540"></canvas>
 <script src="../js/core.js"></script>
 <script>
-// Sprite gallery. ?f=js/art/sprites_act1.js,js/art/sprites_common.js &scale=3 &page=0 &filter=boss_ &bg=%23405060
+// Sprite gallery. ?f=js/art/sprites_kingdom.js,js/art/sprites_common.js &scale=3 &page=0 &filter=boss_ &bg=%23405060
 // Draws every LW.SPR entry (all frames, then the mirrored first frame) with its id and size. window.GALLERY = {pages,count} when done.
 (async function(){
  const q=new URLSearchParams(location.search),files=(q.get('f')||'').split(',').filter(Boolean),S=+(q.get('scale')||3),page=+(q.get('page')||0),filter=q.get('filter')||'',bg=q.get('bg')||'#3a4a48';

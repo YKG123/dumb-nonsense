@@ -1,17 +1,17 @@
-// ============================================================ ACT 4 — PANDEMONIUM: all writing
+// ============================================================ ACT 8 — PANDEMONIUM: all writing
 (function () {
   window.LW.addText({
     zone: {
-      a4camp: { name: "Dreamers Chapel", sub: "Respite amongst nightmare" },
-      a4z1: { name: "The Flesh Pits", sub: "The Amalagram hungers" },
-      a4z2: { name: "The Data Center", sub: "Can computers dream?" },
-      a4z3: { name: "Psychic Gardens", sub: "Rapid eye movement" },
-      a4z4: { name: "Nightmare Vein", sub: "A cruel rift" },
-      a4boss1: {
+      a8camp: { name: "Dreamers Chapel", sub: "Respite amongst nightmare" },
+      a8z1: { name: "The Flesh Pits", sub: "The Amalagram hungers" },
+      a8z2: { name: "The Data Center", sub: "Can computers dream?" },
+      a8z3: { name: "Psychic Gardens", sub: "Rapid eye movement" },
+      a8z4: { name: "Nightmare Vein", sub: "A cruel rift" },
+      a8boss1: {
         name: "The Dreamer's Throne",
         sub: "Woe to those who dream here",
       },
-      a4boss2: { name: "The Blood Eclipse", sub: "Edge of dawn baby" },
+      a8boss2: { name: "The Blood Eclipse", sub: "Edge of dawn baby" },
       endcamp: { name: "Runic Chapel", sub: "Your place of study" },
     },
     enemy: {
@@ -63,15 +63,22 @@
         {
           who: "cinder",
           text: "Thank you for helping stop the curse of eternal night!!",
+          route: "a",
         },
         {
           who: "wren",
           text: "Yeah finally, so can I get back to studying my ancient runes?",
+          route: "a",
         },
         {
           who: "cinder",
           text: "I mean sure do whatever you want",
+          route: "a",
         },
+        // B route: Cinder died at the intervention (act 4B), the bat took her place
+        { who: "bat", text: "We did it!! No more vampire. No more eternal dusk.", route: "b" },
+        { who: "wren", text: "Yeah finally, so can I get back to studying my ancient runes?", route: "b" },
+        { who: "bat", text: "Squeak. (that means yes)", route: "b" },
       ],
       bram_end: [
         { who: "bram", text: "Im forever gonna be the shop guy, sigh." },
@@ -83,7 +90,7 @@
         },
       ],
       // ---- camp
-      a4camp_enter: [
+      a8camp_enter: [
         { who: "cinder", text: "We made it to the final area." },
         { who: "wren", text: "Awesome." },
         {
@@ -91,18 +98,18 @@
           text: "But there will be lots of nightmares so be careful.",
         },
       ],
-      bram_a4: [
+      bram_a8: [
         { who: "wren", text: "Hey how you doing." },
         { who: "bram", text: "Mate, this place smells insane." },
       ],
-      odile_a4: [
+      odile_a8: [
         {
           who: "odile",
           text: "Have you killed {vamplord.title} yet? I've been asking you to do that for like 4 acts now.",
         },
       ],
       // ---- the Flesh Pits
-      a4z1_enter: [{ who: "cinder", text: "Ewwwwwwwwwwwwwwwwwwwwwwwwwwwww." }],
+      a8z1_enter: [{ who: "cinder", text: "Ewwwwwwwwwwwwwwwwwwwwwwwwwwwww." }],
       amalgam_intro: [
         { who: "amalgam", text: "AAAGGHAGHAHGHAHAHGHDFKJHGKJVCBSLKJCVBJ." },
         { who: "wren", text: "Aaaaaaaaaah!" },
@@ -111,12 +118,12 @@
         { who: "amalgam", text: "gdfkblskvdvck" },
         { who: "cinder", text: "Gross..." },
       ],
-      a4z1_clear: [
+      a8z1_clear: [
         { who: "wren", text: "." },
         { who: "cinder", text: "" },
       ],
       // ---- the Iron Choir
-      a4z2_enter: [
+      a8z2_enter: [
         { who: "cinder", text: "This place has lots of servers" },
         { who: "wren", text: "True" },
       ],
@@ -128,9 +135,9 @@
         { who: "overseer", text: "SHIT" },
         { who: "cinder", text: "hell yeah" },
       ],
-      a4z2_clear: [{ who: "wren", text: "we made it" }],
+      a8z2_clear: [{ who: "wren", text: "we made it" }],
       // ---- the Garden of Gazes
-      a4z3_enter: [
+      a8z3_enter: [
         { who: "cinder", text: "Weird flower area" },
         { who: "wren", text: "Yeah its like psychic or something" },
         { who: "cinder", text: "Wild" },
@@ -143,9 +150,9 @@
         { who: "bloom", text: "x_x" },
         { who: "cinder", text: "xD" },
       ],
-      a4z3_clear: [{ who: "wren", text: "Got em" }],
+      a8z3_clear: [{ who: "wren", text: "Got em" }],
       // ---- the Shattered Dream
-      a4z4_enter: [
+      a8z4_enter: [
         {
           who: "cinder",
           text: "Its all our previous nightmare combined, we gotta stop them all",
@@ -153,12 +160,12 @@
         { who: "wren", text: "A little creatively bankrupt if you ask me" },
         { who: "cinder", text: "Yeah well we didnt prompt it strongly enough" },
       ],
-      a4z4_clear: [
+      a8z4_clear: [
         { who: "cinder", text: "Okay" },
         { who: "wren", text: "Yeah" },
       ],
       // ---- Azgoroth
-      a4boss1_enter: [
+      a8boss1_enter: [
         { who: "cinder", text: "Its him" },
         { who: "wren", text: "{Vamplord.title}?" },
         {
@@ -187,7 +194,7 @@
         { who: "wren", text: "Ill handle this." },
       ],
       // ---- Morcant Ascendant
-      a4boss2_enter: [
+      a8boss2_enter: [
         { who: "cinder", text: "We have to stop {vamplord.title}" },
         { who: "wren", text: "True, hes in this room" },
       ],

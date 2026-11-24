@@ -166,7 +166,7 @@
     layout: { mapdef: 'reactor_plant', type: 'rooms', size: 50, seed: 606, shapes: ['halls', 'halls', 'loop'], pits: 3, lows: 6, chests: 2 },
     packs: { n: 16, size: [3, 6], table: [['hazmat', 4], ['rodworker', 3], ['coreling', 2], ['irradiant', 2], ['mutant', 1]], magic: .14, rare: .04 },
     mini: 'liquidator', boss: null, story: { enter: 'reactor_enter', clear: 'reactor_clear' }, music: 'waltz' };
-  Z.outerdark = { act: 1, lvl: 9, theme: 'outerdark', next: 'a1camp', prev: 'reactor',
+  Z.outerdark = { act: 1, lvl: 9, theme: 'outerdark', next: 'a2camp', prev: 'reactor',
     layout: { mapdef: 'outer_dark', type: 'cave', size: 50, seed: 707, shapes: ['cave'], bossR: 9, chests: 2 },
     packs: { n: 14, size: [3, 6], table: [['clawling', 5], ['stilter', 2], ['watcher', 2], ['creeper', 2]], magic: .14, rare: .04 },
     mini: null, boss: 'thegrasp', story: { enter: 'outerdark_enter', clear: 'outerdark_clear' }, music: 'sovereign' };

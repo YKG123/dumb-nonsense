@@ -1,4 +1,4 @@
-// Lanternwitch — shared sprite painter (LW.Paint): the char-grid painter from sprites_act1.js, for the act files added later.
+// Lanternwitch — shared sprite painter (LW.Paint): the char-grid painter from sprites_kingdom.js, for the act files added later.
 // LW.Paint.S(w,h,fn) -> rows   F(w,h,frames,fn(g,f)) -> [rows...]   bob(rows) -> squashed 2nd frame
 // g.px(x,y,c) g.e(cx,cy,rx,ry,'hml') shaded ellipse  g.r(x,y,w,h,'hml') shaded box  g.p(pts,c) polygon  g.l(x0,y0,x1,y1,c,th) line
 // g.d(x,y,str) stamp  g.rim('hml') edge-light a flat fill  g.o(c) 1px outline (default 'k')

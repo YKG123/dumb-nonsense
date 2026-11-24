@@ -142,7 +142,7 @@
     const col = (u, v) => { if (Math.abs(v - CV) > .4) return 0; const k = Math.round((u - 1.5) / 2), c = 1.5 + k * 2; if (k < 0 || c > W - 1.4 || Math.abs(c - DOOR) < 1.5) return 0; const d = SP.dist(u, v, c, CV); return d < .34 ? 4.2 : 0; };
     const cella = (u, v) => inR(u, v, 1, CW, W - 1, 11) ? Math.max(4.6, SP.gable(u, v, .6, CW - .2, W - .6, 11.2, 4.6, 7.4, 'v')) : 0;
     const steps = (u, v) => Math.abs(u - DOOR) < 1.5 && v >= CV - .55 && v < CW;
-    reg('drowned_portico', { zone: 'a3z3', w: W, d: 11, door: DOOR, exitV: CV - .1,
+    reg('drowned_portico', { zone: 'a7z3', w: W, d: 11, door: DOOR, exitV: CV - .1,
       kind: (u, v, h) => h < -.15 ? 'pit' : null,
       ramps: {
         stone: ['#0a1218', '#14222a', '#22363e', '#344e54', '#4c6a6c', '#6c8a86', '#94aca2', '#bccabc'],

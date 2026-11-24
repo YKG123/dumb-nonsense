@@ -21,6 +21,7 @@
 //   ambient: '#687a92'        multiply colour of unlit areas (darker = moodier).
 //   bg:      '#05070c'        colour beyond the map (distant void/wall fades into it automatically).
 //   fogCol:  '#203040'        optional soft screen-edge haze colour (drawn by drawWeather).
+//   fog:     { col:'#b0b4b8', alpha:.45, base:.1, scale:1, drift:[6,2] }   optional drifting fog banks over the scene (drawFog)
 //   portal:  '#78d860'        optional colour of every portal that LEADS INTO this theme. Omitted -> LW.Themes.portalCol
 //                             derives one from the palette (emissive ramps / lights first, then the most saturated colour).
 //   readable: {edge:.58, top:.84}  wall readability: dark contour on floor where blocking cells start + dimmer blocker tops.
@@ -365,6 +366,11 @@
       for (const a of [3.55, 4.3]) G.tents.push({ x: c + Math.cos(a) * (R - 1.7), y: c + Math.sin(a) * (R - 1.7) });
       G.chest.push({ x: c + R - 2.2, y: c + 1.5 });
       G.prot.push(P(G.entry.x, G.entry.y, 2.5), P(G.exit.x, G.exit.y, 2.5), P(G.fire.x, G.fire.y, 4.5)); G.tents.forEach(t => G.prot.push(P(t.x, t.y, 2))); G.chest.forEach(t => G.prot.push(P(t.x, t.y, 2)));
+      // layout.water: the camp is a deck out on a river (the floating market): open water all round it, a cluster of stilt houses
+      // on the back arc between the two gates
+      if (L.water) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const d = Math.hypot(x + .5 - c, y + .5 - c), a = Math.atan2(y + .5 - c, x + .5 - c) + Math.PI * 2;
+        if (G.get(x, y) === FLOOR || G.get(x, y) === PATH) continue; const back = a > 3.35 && a < 4.45 && d < R + 4.5 + 1.5 * vn(x * .5, y * .5);
+        G.set(x, y, back ? WALL : PIT); }
       scatter(G, L, { rocks: .02, pits: 0, lows: 0 });
     },
   };
@@ -867,6 +873,9 @@
     // SET PIECE (js/setpiece.js): sculpted around the exit; the footprint may swallow a little playfield, so reachability is redone
     if (SP && LW.Setpiece.place(G, SP, flood)) { f = flood(G, G.entry.x, G.entry.y); for (let i = 0; i < N * N; i++) if (walk(K[i]) && !f.seen[i] && !(G.spMask && G.spMask[i])) K[i] = WALL;
       DW = distMap(G, walk); DB = distMap(G, k => !walk(k)); G.DW = DW; G.DB = DB; G.fE = f; }
+    // LANDMARKS (js/setpiece.js): free-standing sculptures on named template nodes (a town-square tree, planets, a statue)
+    if (LW.Setpiece && LW.Setpiece.landmarks(G, def, L, flood)) { f = flood(G, G.entry.x, G.entry.y); for (let i = 0; i < N * N; i++) if (walk(K[i]) && !f.seen[i] && !(G.spMask && G.spMask[i])) K[i] = WALL;
+      DW = distMap(G, walk); DB = distMap(G, k => !walk(k)); G.DW = DW; G.DB = DB; G.fE = f; }
     if (G.EL && LW.Elev) LW.Elev.solve(G);   // terraces / ramps / stairs (js/elev.js): solve ramps, keep every level reachable
     // extra chest spots: roomy tiles with the biggest detour from the entry->exit route
     const fX = flood(G, G.exit.x, G.exit.y), short = f.dist[Math.floor(G.exit.y) * N + Math.floor(G.exit.x)], wantC = L.chests !== undefined ? L.chests : (L.type === 'camp' ? 1 : L.type === 'arena' ? 0 : 3);
@@ -1088,7 +1097,10 @@
     const kOn = p => (Array.isArray(p.on) ? p.on : [p.on || 'floor']).map(s => KI[s]);
     const keyPts = [G.entry, G.exit, G.boss, G.fire].concat(G.npc, G.chest, G.tents).filter(Boolean);
     // --- collision grid (4 per tile): 0 free, 1 blocks walking (pit / low), 2 solid (wall / rock / void)
-    const CG = N * 4, COL = Z.COL = new Uint8Array(CG * CG), EV = j.EV, GZ = EV ? EV.gz : null, BH = j.BH, rel = BH ? (x, y) => hgt(x, y) - BH(x, y) : hgt;
+    const CG = N * 4, COL = Z.COL = new Uint8Array(CG * CG), EV = j.EV, SPH = LW.Setpiece ? LW.Setpiece.walkH(G) : null, GZ0 = EV ? EV.gz : null, BH = j.BH, rel = BH ? (x, y) => hgt(x, y) - BH(x, y) : hgt;
+    // set piece stairs you climb (js/setpiece.js walkH) lift the ground: the player, monsters and the exit portal stand ON the steps
+    const GZ = SPH ? (GZ0 ? (x, y) => GZ0(x, y) + SPH(x, y) : SPH) : GZ0;
+    if (SPH) { let m = 0; for (const i of G.spUp.cells) m = Math.max(m, SPH((i % N) + .5, ((i / N) | 0) + .5)); G.elevTop = Math.max(G.elevTop || 0, m + .5); }
     Z.gz = GZ;   // BEFORE any addProp: props (portals, theme props, set piece deco) stand on the terrace ground; set late, they drew at level 0
     for (let gy = 0; gy < CG; gy++) for (let gx = 0; gx < CG; gx++) { const x = (gx + .5) / 4, y = (gy + .5) / 4, k = K[(gy >> 2) * N + (gx >> 2)]; COL[gy * CG + gx] = k === VOID || k === WALL ? (G.lowCol && G.lowCol[(gy >> 2) * N + (gx >> 2)] ? 1 : 2) : k === LOW ? 1 : k === PIT ? (rel(x, y) < -.1 ? 1 : 0) : k === ROCK ? (rel(x, y) > .15 ? 2 : 0) : 0; }
     // cliffs: two touching quarter-tiles whose ground differs by more than half a level block walking on the LOWER one (the cliff
@@ -1120,7 +1132,7 @@
     th.props.forEach((p, pi) => {
       const ids = Array.isArray(p.spr) ? p.spr : [p.spr], kinds = kOn(p), dens = p.density === undefined ? .05 : p.density;
       for (let ci = 0; ci < N * N; ci++) {
-        if (!kinds.includes(K[ci]) || (G.noProp && G.noProp[ci])) continue; const c = cells[ci], ix = c.ix, iy = c.iy;
+        if (!kinds.includes(K[ci]) || (G.noProp && G.noProp[ci] && !p.center)) continue; const c = cells[ci], ix = c.ix, iy = c.iy;
         if (hash(ix * 7 + pi * 131 + 3, iy * 13 + pi * 17 + 5) >= dens) continue;
         if (p.front !== undefined && !!p.front !== !!c.front) continue;
         const S = sprOf(ids[(hash(ix + pi * 7, iy + 77) * ids.length) | 0]); if (!S) continue;
@@ -1131,14 +1143,38 @@
           for (let sy = 0; sy < S.h; sy++) { const wy = Y + sy; if (wy < 0 || wy >= WH) continue; for (let sx = 0; sx < S.w; sx++) { const wx = X + sx; if (wx < 0 || wx >= WW) continue; const q = (sy * S.w + sx) * 4; if (!data.data[q + 3]) continue; const i = wy * WW + wx; if (d < DEP[i]) continue; DEP[i] = d; CI[i] = ci; FC[i] = own ? 4 : 0; if (MK && !own) MK[i] = 0; const o4 = i * 4; IMG[o4] = bg[0] + (data.data[q] - bg[0]) * fd; IMG[o4 + 1] = bg[1] + (data.data[q + 1] - bg[1]) * fd; IMG[o4 + 2] = bg[2] + (data.data[q + 2] - bg[2]) * fd; } }
         } else {
           const w = walk(K[ci]); if (w && (p.near === 'wall' ? c.dist !== 1 : c.dist < 2)) continue;
-          let x = ix + .5 + (c.h2 - .5) * .4, y = iy + .5 + (c.h3 - .5) * .4;
+          let x = ix + .5 + (p.center ? 0 : (c.h2 - .5) * .4), y = iy + .5 + (p.center ? 0 : (c.h3 - .5) * .4);   // p.center: dead on the cell (a sail on its mast)
           if (w && p.near === 'wall') { x = ix + .5 + ((c.nb & 1 ? 0 : -.22) + (c.nb & 4 ? 0 : .22)); y = iy + .5 + ((c.nb & 2 ? 0 : -.22) + (c.nb & 8 ? 0 : .22)); }
-          if (keyPts.some(k => Math.hypot(k.x - x, k.y - y) < 2.2)) continue;
+          if (!p.center && keyPts.some(k => Math.hypot(k.x - x, k.y - y) < 2.2)) continue;
           const pr = p.r !== undefined ? p.r : (S.r || 0); if (pr > 0 && !World.noChoke && chokes(x, y, pr)) { Z.propsSkipped = (Z.propsSkipped || 0) + 1; continue; }
-          addProp(Z, Object.assign({}, p, { spr: S.id, x, y, z: (p.z || 0) + (w ? 0 : Math.max(0, rel(x, y))) }));
+          addProp(Z, Object.assign({}, p, { spr: S.id, x, y, z: (p.z || 0) + (w || p.center ? 0 : Math.max(0, rel(x, y))) }));
         }
       }
     });
+    // --- propellers (theme.propellers: { z, fps }): a spinning screw at every engine spot the SHIP room shape recorded (G.ships), only
+    //     where it hangs over the drop. Sprite per heading: prop_screw_<x|y><p|n> (ship axis, bow sign), js/art/sprites_wedding.js
+    if (th.propellers && G.ships) { const PZ = th.propellers;
+      for (const s of G.ships) { const ix = Math.floor(s.x), iy = Math.floor(s.y); if (ix < 0 || iy < 0 || ix >= N || iy >= N || walk(K[iy * N + ix]) || FADE[iy * N + ix] < .25) continue;
+        addProp(Z, { spr: 'prop_screw_' + (s.al ? 'x' : 'y') + (s.bs > 0 ? 'p' : 'n'), x: s.x, y: s.y, z: PZ.z || 0, r: 0, fps: PZ.fps || 14 }); } }
+    // --- railings (theme.railing: { over: ['pit', ...], cols: [dark, mid, light] }): a fence along every edge where walkable
+    //     ground meets a drop (catwalks over water, balconies). One small sprite per tile edge; the drop already blocks walking.
+    if (th.railing) { const R0 = th.railing, over = (R0.over || ['pit']).map(k => KI[k]);
+      // styles: 'rail' (two-rail fence, default), 'bulbs' (string lights, or R.bulbs), 'balusters' (a ship's / terrace's turned-post
+      // balustrade with a heavy cap rail), 'rope' (a sagging rope between thin posts: gangplanks). R.path = another style for the
+      // edges of PATH cells (the catwalks / gangplanks between the decks).
+      const spr = (R, dir) => { const cs = R.cols || ['#3a3a40', '#8a8a90', '#c8c8d0'], st = R.style || (R.bulbs ? 'bulbs' : 'rail'), id = 'prop_rail' + dir + '@' + st + cs.join() + (R.bulbs ? R.bulbs.join() : ''); if (LW.SPR[id]) return LW.SPR[id];
+        const c = LW.mk(18, 18), g = c.getContext('2d'), px = (x, y, col) => { g.fillStyle = col; g.fillRect(dir ? 17 - x : x, y, 1, 1); }, yb = x => 9 + Math.round((x - 1) / 2);
+        if (st === 'bulbs') { for (let x = 1; x <= 17; x++) { const sag = Math.round(Math.sin((x - 1) / 16 * Math.PI) * 3); px(x, yb(x) - 9 + sag, cs[0]); if ((x + 1) % 3 === 0) px(x, yb(x) - 8 + sag, R.bulbs[(x / 3 | 0) % R.bulbs.length]); } for (let y = 0; y <= 9; y++) px(1, y, cs[1]); }
+        else if (st === 'rope') { for (let x = 1; x <= 17; x++) { const sag = Math.round(Math.sin((x - 1) / 16 * Math.PI) * 2); px(x, yb(x) - 6 + sag, cs[1]); } for (const x0 of [1, 17]) for (let y = yb(x0) - 8; y <= yb(x0); y++) px(x0, y, cs[y === yb(x0) - 8 ? 2 : 0]); }
+        else if (st === 'balusters') { for (let x = 1; x <= 17; x++) { px(x, yb(x) - 7, cs[2]); px(x, yb(x) - 6, cs[1]); px(x, yb(x) - 5, cs[0]); if (x % 2) for (let y = yb(x) - 4; y <= yb(x); y++) px(x, y, y === yb(x) - 2 ? cs[2] : cs[1]); else px(x, yb(x), cs[0]); } }
+        else { for (let x = 1; x <= 17; x++) { px(x, yb(x) - 8, cs[2]); px(x, yb(x) - 7, cs[0]); px(x, yb(x) - 4, cs[1]); } for (const x0 of [1, 9, 17]) for (let y = yb(x0) - 8; y <= yb(x0); y++) px(x0, y, y === yb(x0) - 8 ? cs[2] : cs[1]); }
+        return LW.Sprites.regCanvas(id, [c], { oy: 4, glow: st === 'bulbs' }); };
+      const set = R => ({ X: spr(R, 0), Y: spr(R, 1) }), SF = set(R0), SP2 = R0.path ? set(Object.assign({}, R0, R0.path)) : SF;
+      for (let ci = 0; ci < N * N; ci++) { if (!walk(K[ci]) || FADE[ci] < .25) continue; const ix = ci % N, iy = (ci / N) | 0, S2 = K[ci] === PATH ? SP2 : SF;
+        if (iy + 1 < N && over.includes(K[ci + N])) addProp(Z, { spr: S2.X.id, x: ix + .5, y: iy + .97, r: 0 });     // edge along x (front-right of the tile)
+        if (ix + 1 < N && over.includes(K[ci + 1])) addProp(Z, { spr: S2.Y.id, x: ix + .97, y: iy + .5, r: 0 });     // edge along y (front-left)
+        if (iy > 0 && over.includes(K[ci - N])) addProp(Z, { spr: S2.X.id, x: ix + .5, y: iy + .03, r: 0 });
+        if (ix > 0 && over.includes(K[ci - 1])) addProp(Z, { spr: S2.Y.id, x: ix + .03, y: iy + .5, r: 0 }); } }
     j.g.putImageData(j.idata, 0, 0);
     // --- per-cell occluder sprites (cut out of the finished image)
     const bb = new Map();
@@ -1296,6 +1332,7 @@
     for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.t += dt; p.x += (p.vx + Math.sin(p.t * 1.7 + p.ph) * sway) * dt - dx; p.y += (p.vy + Math.cos(p.t * 1.3 + p.ph) * sway * .5) * dt - dy; if (p.t > p.l || p.y > VH + 6 || p.x < -30 || p.x > W + 70 || p.y < -30) { parts[i] = parts[parts.length - 1]; parts.pop(); } } };
   World.drawWeather = ctx => { const Z = World.cur; if (!Z) return; const th = Z.theme, wz = th.weather;
     if (th.fogCol) { if (fogCol !== th.fogCol) { fogCol = th.fogCol; fogCv = LW.mk(W, VH); const g = fogCv.getContext('2d'), c = LW.hex(fogCol), gr = g.createRadialGradient(W / 2, VH / 2, 100, W / 2, VH / 2, 300); gr.addColorStop(0, `rgba(${c[0]},${c[1]},${c[2]},0)`); gr.addColorStop(1, `rgba(${c[0]},${c[1]},${c[2]},.55)`); g.fillStyle = gr; g.fillRect(0, 0, W, VH); } ctx.drawImage(fogCv, 0, 0); }
+    if (th.fog) drawFog(ctx, th.fog);
     if (th.beams && Z.beams && Z.beams.length) drawBeams(ctx, Z, th.beams);
     if (Z.falls && Z.falls.length) { const t = World.t; LW.Elev.drawMist(ctx, Z, Math.min(.1, Math.max(0, t - (Z._mt || t)))); Z._mt = t; }
     if (!wz) return; const k = wz.kind;
@@ -1303,6 +1340,23 @@
       ctx.globalAlpha = clamp(a, 0, 1); ctx.fillStyle = p.c; const x = Math.round(p.x), y = Math.round(p.y);
       if (k === 'rain') { ctx.fillRect(x, y, 1, 3); ctx.fillRect(x - 1, y + 3, 1, 2); } else if (k === 'glitch') ctx.fillRect(x, y, p.w, 1); else if (k === 'leaf') ctx.fillRect(x, y, Math.sin(p.t * 5 + p.ph) > 0 ? 2 : 1, 1); else if (k === 'snow') ctx.fillRect(x, y, p.ph > 4.5 ? 2 : 1, p.ph > 4.5 ? 2 : 1); else ctx.fillRect(x, y, 1, 1); }
     ctx.globalAlpha = 1; };
+
+  // drifting fog banks (theme.fog = { col, alpha: .45 max density, base: .12 even veil, scale: 1, drift: [px/s x, y] }): a soft noise sheet,
+  // baked once per theme at 1/4 screen resolution, tiled, scrolled with the camera (it lies over the ground) plus a slow drift
+  let fogTex = null, fogKey = null;
+  function drawFog(ctx, F) { const key = F.col + F.alpha + F.scale; const TW = 160, TH = 96;
+    if (fogKey !== key) { fogKey = key; fogTex = LW.mk(TW, TH); const g = fogTex.getContext('2d'), im = g.createImageData(TW, TH), [r, gg, b] = LW.hex(F.col), sc = .045 * (F.scale || 1);
+      for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) { // tileable: blend the noise with its wrapped copies
+        const u = x / TW, v = y / TH, nz = (X, Y) => LW.vn(X * sc * 4, Y * sc * 4) * .65 + LW.vn(X * sc * 9 + 31, Y * sc * 9 + 7) * .35;
+        const n = nz(x, y) * (1 - u) * (1 - v) + nz(x - TW, y) * u * (1 - v) + nz(x, y - TH) * (1 - u) * v + nz(x - TW, y - TH) * u * v;
+        const a = Math.max(0, Math.min(1, (n - .32) * 2.2)), i = (y * TW + x) * 4; im.data[i] = r; im.data[i + 1] = gg; im.data[i + 2] = b; im.data[i + 3] = Math.round(a * 255 * (F.alpha || .45)); }
+      g.putImageData(im, 0, 0); }
+    const [r, g, b] = LW.hex(F.col); if (F.base) { ctx.fillStyle = `rgba(${r},${g},${b},${F.base})`; ctx.fillRect(0, 0, W, VH); }
+    const k = 4, tw = TW * k, thh = TH * k, dr = F.drift || [6, 2], cam = LW.cam || { x: 0, y: 0 };
+    const ox = -(((cam.x + World.t * dr[0]) % tw) + tw) % tw, oy = -(((cam.y + World.t * dr[1]) % thh) + thh) % thh;
+    const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true;
+    for (let y = oy; y < VH; y += thh) for (let x = ox; x < W; x += tw) ctx.drawImage(fogTex, x, y, tw, thh);
+    ctx.imageSmoothingEnabled = sm; }
 
   // slanted sun shafts: a soft quad from high up-left down to the floor spot, additive, gently breathing
   function drawBeams(ctx, Z, B) { const t = World.t, [r, g, b] = LW.hex(B.col);

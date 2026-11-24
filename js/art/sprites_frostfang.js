@@ -1,8 +1,8 @@
-// ACT 2 "Frostfang" sprites: enemies, minibosses, boss Yselde, props.
+// ACT 6 "Frostfang" sprites: enemies, minibosses, boss Yselde, props.
 // Sprites are authored WITHOUT their outline; ol() adds the 1px 'k' outline and pads rows, so every frame is rectangular.
 (function () {
   const LW = window.LW;
-  // Act 2 master palette (slate blue, bone white, pale cyan ice, cult crimson, tarnished gold)
+  // Act 6 master palette (slate blue, bone white, pale cyan ice, cult crimson, tarnished gold)
   const P = {
     k: '#161a30', x: '#1c1226',
     r: '#b02a3c', R: '#741a34', o: '#e2584e', h: '#ff4838',

@@ -4,11 +4,11 @@
 (function () {
   const C = LW.Combat, Bal = LW.Bal, Wd = LW.World, S = LW.SKILLS, D = LW.ITEMDATA, Q = LW.Q;
   const Gm = LW.Game = {};
-  Gm.START = 'basin';   // a new character washes up on the Basin shore (act 1); the act 1 town comes after its boss
+  Gm.START = 'basin';   // a new character washes up on the Basin shore (act 1); the first town (a2camp, act 2) comes after its boss
   const G = LW.G = { t: 0, mode: 'title', ui: null, p: null, en: [], pr: [], pt: [], fx: [], drops: [], txt: [], boss: null, shake: 0, flash: 0, hurt: 0, msg: '', msgT: 0,
     toasts: [], prog: null, zone: null, zid: null, npcs: [], aim: { x: 0, y: 0 }, aimMouse: false, interact: null, kills: 0, stock: null };
-  LW.opts = Object.assign({ autoFlask: true, lootMin: 0, recordRuns: true }, LW.opts); LW.opts.autoCast = LW.opts.autoCast || {};
-  const OPTKEYS = ['recordRuns', 'binds', 'pixelFont', 'autoFire', 'skipDlg', 'autoLoot', 'autoFlask', 'lootMin', 'sound', 'shake', 'autoCast'];
+  LW.opts = Object.assign({ autoFlask: true, lootMin: 0, upFilter: 0, upSkill: null, recordRuns: true }, LW.opts); LW.opts.autoCast = LW.opts.autoCast || {};
+  const OPTKEYS = ['recordRuns', 'binds', 'pixelFont', 'autoFire', 'skipDlg', 'autoLoot', 'autoFlask', 'lootMin', 'upFilter', 'upSkill', 'sound', 'shake', 'autoCast'];
   Gm.saveOpts = () => { const o = {}; for (const k of OPTKEYS) o[k] = LW.opts[k]; LW.Store.saveOpts(o); LW.audioOn = LW.opts.sound; };
 
   // ---------------------------------------------------------- player
@@ -44,7 +44,7 @@
   Gm.RES_PEN = { from: 3, per: 10 };
   Gm.resPenalty = () => { const F = (G.prog && G.prog.flags) || {}, Z = LW.ZONES, done = new Set();
     for (const k in F) { if (!F[k] || !k.startsWith('boss_')) continue; const z = Z[k.slice(5)]; if (!z || !z.boss || !(z.act >= Gm.RES_PEN.from)) continue;
-      const nx = z.next && Z[z.next]; if (!nx || (nx.act || 0) > z.act) done.add(z.act); }
+      const nk = z.side === 'b' ? z.next : Gm.nextOf(z), nx = nk && Z[nk]; if (!nx || (nx.act || 0) > z.act) done.add(z.act); }
     return -Gm.RES_PEN.per * done.size; };
   Gm.recalc = () => {
     const p = G.p, src = [];
@@ -63,6 +63,15 @@
   Gm.toast = (s, c = '#f0e4c8', t = 2.6) => { G.toasts.push({ s, c, t, max: t }); if (G.toasts.length > 4) G.toasts.shift(); };
   // 8 acts, levels 1..82; maps carry their own level (82+). (Deeper Night / prog.cycle is gone: old saves just ignore it.)
   Gm.zoneLvl = def => def.dev ? Math.max(1, G.p ? G.p.lvl : 1) : def.lvl || 1;   // dev showcase zones match the witch
+  // ---------------------------------------------------------- campaign route (B-side)
+  // After the act 2 boss the witch picks a side (dialogue choice, js/ui/ui.js): route 'a' (vow to destroy the vampire lord: acts 3-8)
+  // or route 'b' (become his thrall: acts 3b-8b, zones with side:'b'). prog.flags.ironic = sided with him "ironically" (same route,
+  // some lines differ: dialogue lines carry `ironic:'other text'` or `only:'ironic'|'sincere'`). Old saves have no route = 'a'.
+  Gm.route = () => (G.prog && G.prog.flags.route) || 'a';
+  Gm.nextOf = def => def && (Gm.route() === 'b' && def.nextB ? def.nextB : def.next);
+  Gm.onRoute = z => !z || !z.side ? !(z && z.act >= 3 && z.act <= 8 && Gm.route() === 'b') : z.side === Gm.route();
+  Gm.choose = (opt, zid) => { const F = G.prog.flags; if (opt.set) Object.assign(F, opt.set); const def = LW.ZONES[zid || G.zid], nx = Gm.nextOf(def);
+    if (def && def.branch && nx) { G.prog.unlocked[nx] = true; for (const k of [def.next, def.nextB]) if (k && k !== nx && !F['boss_' + k]) delete G.prog.unlocked[k]; } Gm.save(); };
   Gm.knownSkills = () => LW.SKILL_ORDER.filter(id => S[id].unlock <= G.p.lvl);
 
   // ---------------------------------------------------------- xp / kills / death (kernel hooks)
@@ -87,7 +96,7 @@
     {
     if (first) { p.treePts++; Gm.toast(LW.t('msg.treePoint'), LW.UIC.goldHi, 3.5); }
       const pen1 = Gm.resPenalty(); if (pen1 < pen0) { Gm.recalc(); Gm.toast(LW.t('msg.resPenalty', { n: pen1 }), LW.UIC.red, 5); } }
-    if (def.next) G.prog.unlocked[def.next] = true;
+    if (Gm.nextOf(def) && !def.branch) G.prog.unlocked[Gm.nextOf(def)] = true;
     Gm.toast(LW.t('msg.zoneCleared'), LW.UIC.goldHi, 3.5);
     if (def.final) F.campaignDone = 1;
     // the finale doesn't cut straight to the ending: the boss leaves a dawn-gold portal where he fell, so his loot can be picked up first
@@ -102,7 +111,10 @@
   };
   Gm.onDeath = () => { G.mode = 'dead'; G.deadT = 0; G.prog.flags.deaths = (G.prog.flags.deaths || 0) + 1;
     if (G.prog.hc) { G.prog.dead = { zone: G.zid, lvl: G.p.lvl }; Gm.save(); } };
-  Gm.respawn = () => { if (G.prog.dead) { G.mode = 'title'; LW.UI.open('title'); return; } const p = G.p; p.buffs = []; p.barrier = 0; Gm.recalc(); refill(); G.mode = 'play'; Gm.travel(G.zid, 'respawn'); };
+  Gm.respawn = () => { if (G.prog.dead) { G.mode = 'title'; LW.UI.open('title'); return; } const p = G.p; p.buffs = []; p.barrier = 0; Gm.recalc(); refill(); G.mode = 'play';
+    // dying in an endgame map loses the map: back to town, the map's zone is gone (the item was consumed when it was opened)
+    if (G.zone && G.zone.map) { const id = G.zid, hub = G.prog.mapHub || 'a8camp'; if (LW.Maps) LW.Maps.active = null; Gm.travel(hub, 'map'); delete LW.ZONES[id]; Gm.toast(LW.t('msg.mapLost'), LW.UIC.red, 4); return; }
+    Gm.travel(G.zid, 'respawn'); };
 
   // ---------------------------------------------------------- loot
   Gm.bagFree = () => G.p.bag.indexOf(null);
@@ -111,7 +123,7 @@
     if (o.k === 'gold') { p.gold += o.v; if (LW.TreeFx) LW.TreeFx.onGold(); C.text(o.x, o.y, '+' + o.v, '#f8e060'); LW.snd('gold'); return true; }
     if (o.k === 'orb') { C.heal(p.st.maxLife * .2); p.mp = Math.min(p.st.maxMana, p.mp + p.st.maxMana * .2); LW.snd('heal'); return true; }
     if (o.k === 'cur') { p.cur[o.v] = (p.cur[o.v] || 0) + 1; if (LW.Run) LW.Run.cur('found', o.v); C.text(o.x, o.y, LW.t('cur.' + o.v + '.name'), '#7fe0d0'); LW.snd('pick'); return true; }
-    if (o.k === 'item') { if (!manual && !o.v.map && o.v.rar < (LW.opts.lootMin || 0)) return false; const i = Gm.bagFree(); if (i < 0) { if (manual || !o.warned) { Gm.toast(LW.t('msg.bagFull'), LW.UIC.red); o.warned = 1; } return false; }
+    if (o.k === 'item') { if (!manual && (LW.Loot ? LW.Loot.wanted(o.v) !== true : !o.v.map && o.v.rar < (LW.opts.lootMin || 0))) return false; const i = Gm.bagFree(); if (i < 0) { if (manual || !o.warned) { Gm.toast(LW.t('msg.bagFull'), LW.UIC.red); o.warned = 1; } return false; }
       p.bag[i] = o.v; C.text(o.x, o.y, LW.Items.name(o.v), LW.UIC.rar[o.v.rar]); LW.snd(o.v.rar >= 2 ? 'rare' : 'item'); return true; }
     return false;
   };
@@ -159,7 +171,11 @@
   Gm.respec = () => { const p = G.p, c = Gm.respecCost(); if (p.gold < c) return false; p.gold -= c; const n = Object.keys(p.tree).filter(k => p.tree[k] && k !== LW.TREE.start).length; p.tree = { [LW.TREE.start]: true }; p.treeOrder = []; p.treePts += n; Gm.recalc(); return true; };
 
   // ---------------------------------------------------------- dialogue
-  Gm.say = (id, done) => { const d = id && LW.TEXT.dlg && LW.TEXT.dlg[id]; if (!Array.isArray(d) || !d.length || LW.opts.skipDlg) { done && done(); return; } LW.UI.open('dialog', { lines: d.map(l => Object.assign({}, l, { text: LW.cast(l.text) })), done }); };   // {cast} tokens -> names (js/cast.js)
+  // dialogue lines of a dlg id, with the route's variants applied (see Gm.route); choice lines survive "skip dialogue" (the pick matters)
+  Gm.lines = id => { const d = id && LW.TEXT.dlg && LW.TEXT.dlg[id]; if (!Array.isArray(d)) return [];
+    const ir = !!(G.prog && G.prog.flags.ironic), rt = Gm.route ? Gm.route() : 'a', ls = d.filter(l => (!l.only || l.only === (ir ? 'ironic' : 'sincere')) && (!l.route || l.route === rt)).map(l => Object.assign({}, l, { text: LW.cast(ir && l.ironic ? l.ironic : l.text) }));
+    return LW.opts.skipDlg ? ls.filter(l => l.choice) : ls; };
+  Gm.say = (id, done) => { const ls = Gm.lines(id); if (!ls.length) { done && done(); return; } LW.UI.open('dialog', { lines: ls, done }); };   // {cast} tokens -> names (js/cast.js)
   Gm.sayAll = (ids, done) => { ids = ids.filter(Boolean); const next = () => { if (!ids.length) { done && done(); return; } Gm.say(ids.shift(), next); }; next(); };
   Gm.bossWake = e => { const F = G.prog.flags, k = 'intro_' + e.id; if (e.def.intro && !F[k]) { F[k] = 1; Gm.say(e.def.intro); } LW.snd('roar'); };
 
@@ -182,7 +198,7 @@
     let sx = st.x, sy = st.y; if (how === 'prev') { const dx = Z.entry.x - Z.exit.x, dy = Z.entry.y - Z.exit.y, l = Math.hypot(dx, dy) || 1; for (let k = 1.5; k < 4; k += .5) { const x = st.x + dx / l * k, y = st.y + dy / l * k; if (!Z.blocked(x, y, .3)) { sx = x; sy = y; break; } } }
     else { const dx = Z.exit.x - st.x, dy = Z.exit.y - st.y, l = Math.hypot(dx, dy) || 1; for (let k = 1.2; k < 3; k += .4) { const x = st.x + dx / l * k, y = st.y + dy / l * k; if (!Z.blocked(x, y, .3)) { sx = x; sy = y; break; } } }
     p.x = sx; p.y = sy; p.inv = 1; p.cd = {}; C.cureAil(p); p.flask.n = p.flaskMax; p.mp = p.st.maxMana; if (how !== 'respawn') p.hp = Math.max(p.hp, p.st.maxLife * .5); else refill();
-    if (def.dev) { if (G.prog.unlocked.endcamp) G.prog.zone = 'endcamp'; } else if (def.map) G.prog.zone = G.prog.mapHub || 'a4camp'; else { G.prog.zone = id; G.prog.unlocked[id] = true; }   // never save inside a map (its zone def is not persistent)
+    if (def.dev) { if (G.prog.unlocked.endcamp) G.prog.zone = 'endcamp'; } else if (def.map) G.prog.zone = G.prog.mapHub || 'a8camp'; else { G.prog.zone = id; G.prog.unlocked[id] = true; }   // never save inside a map (its zone def is not persistent)
     Gm.recalc();
     const L = Gm.zoneLvl(def), camp = def.layout.type === 'camp';
     // chests (not in camps: the camp chest is decor)
@@ -190,8 +206,8 @@
     // NPCs
     (def.npcs || []).filter(n => !n.need || F[n.need]).forEach((n, i) => { const s = (Z.npcSpots || [])[i] || Z.randomFloor(); G.npcs.push(Object.assign({}, n, { x: s.x, y: s.y, spr: 'npc_' + n.id, ph: i * 1.7 })); });
     // set-piece props
-    if (id === 'a1boss' && LW.SPR.prop_throne && Z.bossSpot) { const b = Z.bossSpot, ex = Z.exit; Wd.addProp({ spr: 'prop_throne', x: b.x - 2.6, y: b.y, r: .6, dyn: true }); }
-    if (id === 'a3boss' && LW.SPR.prop_gate && Z.bossSpot) Wd.addProp({ spr: 'prop_gate', x: Z.exit.x - 1.2, y: Z.exit.y, r: 0, dyn: true });
+    if (id === 'a2boss' && LW.SPR.prop_throne && Z.bossSpot) { const b = Z.bossSpot, ex = Z.exit; Wd.addProp({ spr: 'prop_throne', x: b.x - 2.6, y: b.y, r: .6, dyn: true }); }
+    if (id === 'a7boss' && LW.SPR.prop_gate && Z.bossSpot) Wd.addProp({ spr: 'prop_gate', x: Z.exit.x - 1.2, y: Z.exit.y, r: 0, dyn: true });
     for (const l of Z.links || []) for (const e of [l.a, l.b]) Wd.addProp({ spr: e.up ? 'prop_stairs_up' : 'prop_stairs_down', x: e.x, y: e.y, r: 0, dyn: true, light: ['#9fd8ff', 34, .45] });
     // monsters
     if (def.packs && !camp) spawnPacks(def, Z, L);
@@ -228,11 +244,11 @@
   // (theme.portal, or derived from its palette; see LW.Themes.portalCol in world.js)
   Gm.portalCol = zid => { const z = LW.ZONES[zid]; return (z && (z.portal || LW.Themes.portalCol(z.theme))) || '#ffb060'; };
   function tintPortals(Z, def) { const set = (pr, zid, glow) => { if (!pr || !zid) return; const col = Gm.portalCol(zid), S = LW.portalSprite(col); pr.S = S; pr.spr = S.id; pr.light = [col, glow ? 56 : 34, glow ? .75 : .4]; };
-    set(Z.exitProp, def.map ? def.prev : def.next, true); set(Z.entryProp, def.prev, false);
+    set(Z.exitProp, def.map ? def.prev : Gm.nextOf(def), true); set(Z.entryProp, def.prev, false);
     if (G.exitLocked && Z.exitProp) { const S = LW.portalSprite('#6a6478'); Z.exitProp.S = S; Z.exitProp.spr = S.id; Z.exitProp.light = ['#6a6478', 30, .3]; } }   // sealed until the boss falls
   // a boss-sealed exit portal is not shown at all (no sprite, light, minimap dot or prompt) until the boss falls, then it opens with a flash
   Gm.lockExit = on => { const was = G.exitLocked; G.exitLocked = on; const Z = Wd.cur; if (Z && Z.exitProp) { Z.exitProp.hidden = !!on; if (G.zone) tintPortals(Z, G.zone);
-      if (was && !on && LW.Combat.part) { LW.Combat.part(Z.exit.x, Z.exit.y, 1, 30, Gm.portalCol(G.zone.next) || '#ffb060', 2, 1, -2); LW.snd('portal'); } } };
+      if (was && !on && LW.Combat.part) { LW.Combat.part(Z.exit.x, Z.exit.y, 1, 30, Gm.portalCol(Gm.nextOf(G.zone)) || '#ffb060', 2, 1, -2); LW.snd('portal'); } } };
 
   // ---------------------------------------------------------- interaction
   function findInteract() {
@@ -243,7 +259,7 @@
     LW.Camp.interact(consider);
     if (G.winPortal) consider(G.winPortal.x, G.winPortal.y, { label: LW.t('msg.winPortalUse'), fn: () => { LW.snd('portal'); G.winPortal = null; G.mode = 'ending'; LW.UI.open('ending'); } });
     if (def.map) consider(Z.exit.x, Z.exit.y, { label: LW.t('msg.enter', { zone: LW.t('zone.' + def.prev + '.name') }), fn: useExit, exit: true });
-    else if ((def.next || def.final || def.hub) && !G.exitLocked) consider(Z.exit.x, Z.exit.y, { label: def.next ? LW.t('msg.enter', { zone: LW.t('zone.' + def.next + '.name') }) : LW.t('ui.map.title'), fn: useExit, exit: true });
+    else if ((Gm.nextOf(def) || def.final || def.hub) && !G.exitLocked) consider(Z.exit.x, Z.exit.y, { label: Gm.nextOf(def) ? LW.t('msg.enter', { zone: LW.t('zone.' + Gm.nextOf(def) + '.name') }) : LW.t('ui.map.title'), fn: useExit, exit: true });
     // tower stairs: step onto the partner landing on the floor above / below
     for (const l of Z.links || []) for (const [s, t] of [[l.a, l.b], [l.b, l.a]]) consider(s.x, s.y, { label: LW.t(s.up ? 'msg.stairsUp' : 'msg.stairsDown', { n: t.f + 1 }), fn: () => useStairs(t) });
     if (def.prev && Z.entryGate) consider(Z.entryGate.x, Z.entryGate.y, { label: LW.t('msg.enter', { zone: LW.t('zone.' + def.prev + '.name') }), fn: () => Gm.travel(def.prev, 'prev') });
@@ -255,10 +271,10 @@
   function useExit() { const def = G.zone;
     if (def.map) { LW.Maps.leave(); return; }
     if (G.exitLocked) { Gm.toast(LW.t('msg.portalLocked'), LW.UIC.red); LW.snd('deny'); return; }
-    if (!def.next) { if (def.final || def.hub) LW.UI.open('map'); return; }
-    G.prog.unlocked[def.next] = true;
-    const F = G.prog.flags, cl = def.story && def.story.clear; if (cl && !def.boss && !F['clear_' + G.zid]) { F['clear_' + G.zid] = 1; Gm.say(cl, () => Gm.travel(def.next, 'next')); return; }
-    Gm.travel(def.next, 'next'); }
+    const nx = Gm.nextOf(def); if (!nx) { if (def.final || def.hub) LW.UI.open('map'); return; }
+    G.prog.unlocked[nx] = true;
+    const F = G.prog.flags, cl = def.story && def.story.clear; if (cl && !def.boss && !F['clear_' + G.zid]) { F['clear_' + G.zid] = 1; Gm.say(cl, () => Gm.travel(nx, 'next')); return; }
+    Gm.travel(nx, 'next'); }
   function talk(n) { const F = G.prog.flags, base = n.dlg, all = Object.keys(LW.TEXT.dlg || {}).filter(k => k === base || k.startsWith(base + '_')), k = 'talk_' + base, i = F[k] || 0;
     const open = () => { if (n.role === 'vendor') LW.UI.open('vendor'); };
     if (n.role === 'vendor') { if (i >= all.length) { open(); return; } F[k] = i + 1; Gm.say(all[i], open); return; }
@@ -330,15 +346,19 @@
   // ---------------------------------------------------------- saving
   // Gm.slot = character slot in play. Hardcore (prog.hc): death is final - prog.dead is written at once and the slot can no longer be played.
   Gm.slot = 0;
-  Gm.save = () => { const p = G.p; if (!p || Gm.noSave) return; LW.Store.save(Gm.slot, { v: 2, prog: G.prog, wisps: LW.Skills.wisps.filter(w => !w.tmp).length, p: { lvl: p.lvl, xp: p.xp, gold: p.gold, cur: p.cur, equip: p.equip, bag: p.bag, tree: p.tree, treeOrder: p.treeOrder, treePts: p.treePts, treeVer: LW.TREE.ver, bar: p.bar } }); if (LW.Stash) LW.Stash.save(); };
+  Gm.save = () => { const p = G.p; if (!p || Gm.noSave) return; LW.Store.save(Gm.slot, { v: 3, prog: G.prog, wisps: LW.Skills.wisps.filter(w => !w.tmp).length, p: { lvl: p.lvl, xp: p.xp, gold: p.gold, cur: p.cur, equip: p.equip, bag: p.bag, tree: p.tree, treeOrder: p.treeOrder, treePts: p.treePts, treeVer: LW.TREE.ver, bar: p.bar } }); if (LW.Stash) LW.Stash.save(); };
   Gm.playable = s => !!(s && s.p && s.prog && !s.prog.dead);
   Gm.hasSave = () => { const i = LW.Store.last(); return i >= 0 && Gm.playable(LW.Store.load(i)); };
   Gm.heroName = () => (G.prog && G.prog.name) || LW.t('ui.chars.defName');
   Gm.newGame = (hc, name) => { G.prog = newProg(); if (hc) G.prog.hc = 1; if (name) G.prog.name = name; G.p = Gm.newPlayer(); LW.Skills.wisps = []; Gm.recalc(); refill(); G.stock = null; G.stockZone = null; };
-  Gm.continueGame = () => { const s = LW.Store.load(Gm.slot); if (!Gm.playable(s)) return Gm.newGame(); G.prog = Object.assign(newProg(), s.prog); G.p = Gm.newPlayer(); Object.assign(G.p, s.p); while (G.p.bag.length < 40) G.p.bag.push(null);
+  Gm.continueGame = () => { const s = LW.Store.load(Gm.slot); if (!Gm.playable(s)) return Gm.newGame(); G.prog = Object.assign(newProg(), (s.v || 0) < 3 ? migrateActIds(s.prog) : s.prog); G.p = Gm.newPlayer(); Object.assign(G.p, s.p); while (G.p.bag.length < 40) G.p.bag.push(null);
     migrateRings(G.p); migrateTree(G.p, s.p.treeVer || 1);
     if (G.prog.cycle) { delete G.prog.cycle; delete G.prog.ngBase; }   // Deeper Night was removed
     LW.Skills.wisps = []; Gm.recalc(); refill(); for (let i = 0; i < (s.wisps || 0); i++) LW.Skills.wisps.push({ sk: Object.assign({ id: 'wisps' }, S.wisps), x: 0, y: 0, z: 1, t: 0, a: 0, ph: i }); };
+  // saves before v3 used the pre-Basin act numbers in zone / dialogue ids (a1z1 was the Dark Kingdom, now act 2): a1->a2, a2->a6, a3->a7, a4->a8
+  // in every id the prog holds (zone, mapHub, unlocked keys, flags such as boss_a1boss / talk_bram_a1). One pass, so a1->a2 never chains on to a6.
+  function migrateActIds(prog) { const N = { 1: 2, 2: 6, 3: 7, 4: 8 };
+    return JSON.parse(JSON.stringify(prog).replace(/(?<![A-Za-z0-9#.\-])a([1-4])(?=camp|z\d|boss|_[a-z]|"|$)/g, (m, d) => 'a' + N[d])); }
   // saves from when there were two ring slots: keep the first ring worn, the second goes to the satchel (or is sold if it is full)
   function migrateRings(p) { const e = p.equip; if (!('ring1' in e) && !('ring2' in e)) return; const a = e.ring1, b = e.ring2; delete e.ring1; delete e.ring2;
     e.ring = e.ring || a || b || null; const spare = e.ring === a ? b : e.ring === b ? a : (a || b); if (!spare) return; const i = p.bag.indexOf(null); if (i >= 0) p.bag[i] = spare; else p.gold += LW.Items.value(spare); }

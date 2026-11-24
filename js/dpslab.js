@@ -165,7 +165,13 @@
     const S = SK(), bar = (o.bar || b.bar || []).filter(id => id && S[id] && S[id].unlock <= b.lvl), rows = [];
     const mains = [null].concat(bar.filter(id => !S[id].primary && DL.isDamage(id) && S[id].kind !== 'summon' && !SINGLE[S[id].kind]));
     const T = o.T || 120;
-    for (const main of mains) {
+    for (const main of mains) rows.push(DL.row(b, main, Object.assign({}, o, { bar, T })));
+    const st = DL.sheet(b, o.extra);
+    let best = rows[0]; for (const r of rows) if (r.sustained > best.sustained) best = r;
+    return { st, ehp: DL.ehp(st, o.areaLvl || b.lvl), rows, best, opts: { targets: o.targets || 1, res: o.res || 0, moving: !!o.moving, utility: o.utility !== false, floor: o.floor || 0 } };
+  };
+  // one rotation (main = skill id spammed, or null = primary only); o.bar = the usable bar, o.T = sim length. Also used by js/lootfilter.js.
+  DL.row = (b, main, o) => { const bar = o.bar, T = o.T || 120;
       const base = Object.assign({}, o, { main, bar, T });
       const mx = DL.sim(b, Object.assign({}, base, { infinite: true, T: Math.min(T, 60) }));
       const lim = DL.sim(b, base);
@@ -173,14 +179,9 @@
       // net resource / s at full spam: gains (regen; for blood magic all life gained before the max-life clamp: regen + leech + heals) - spending. Measured on the infinite run.
       const gain = mx.blood ? mx.total.healPot / per : mx.st.manaRegen + (o.killsPerSec || 0) * mx.st.manaOnKill;
       const net = gain - spendRate, sustainable = lim.firstStarve < 0 || net >= 0;
-      rows.push({ main, max: Math.round(mx.steady), sustained: Math.round(sustainable ? mx.steady : lim.steady), sustainable, net: +net.toFixed(1),
+      return { main, max: Math.round(mx.steady), sustained: Math.round(sustainable ? mx.steady : lim.steady), sustainable, net: +net.toFixed(1),
         burstT: lim.firstStarve < 0 ? null : +lim.firstStarve.toFixed(1), burstDmg: lim.firstStarve < 0 ? null : lim.burstDmg, maxPools: mx.maxPools, avgPools: mx.avgPools,
-        curve: lim.curve, resCurve: lim.resCurve, poolsCurve: lim.poolsCurve, maxCurve: mx.curve, casts: lim.total.casts, echoes: lim.total.echoes, leechPerSec: +(lim.total.leech / lim.T).toFixed(1), blood: lim.blood });
-    }
-    const st = DL.sheet(b, o.extra);
-    let best = rows[0]; for (const r of rows) if (r.sustained > best.sustained) best = r;
-    return { st, ehp: DL.ehp(st, o.areaLvl || b.lvl), rows, best, opts: { targets: o.targets || 1, res: o.res || 0, moving: !!o.moving, utility: o.utility !== false, floor: o.floor || 0 } };
-  };
+        curve: lim.curve, resCurve: lim.resCurve, poolsCurve: lim.poolsCurve, maxCurve: mx.curve, casts: lim.total.casts, echoes: lim.total.echoes, leechPerSec: +(lim.total.leech / lim.T).toFixed(1), blood: lim.blood }; };
   // ---------------------------------------------------------- replay a recorded run (LW.Run log) under the CURRENT data (+ whatever patches were applied)
   // For every recorded build: recompute DpsLab.summary now and compare to what was recorded. Then per area / boss fight:
   //   bossNow  = recorded meet->kill time x (boss life now / then) / (sustained dps now / then)

@@ -72,7 +72,9 @@
     'mine', 'fungal', 'crystal', 'drowned', 'cindermaw', 'hellgate', 'flesh', 'ironchoir', 'garden', 'shattered', 'dreamthrone', 'eclipse',
     // acts 1, 3, 4, 5 (the open-sky themes skyisles / alphabet are left out: their walls are drops, which reads wrong as remix terrain)
     'basin', 'jongai', 'lodge', 'regret', 'reactor', 'outerdark', 'mall', 'highway', 'reef', 'boiler', 'cabins', 'casino',
-    'suburbs', 'manor', 'crypt', 'factory', 'netsu', 'weeping', 'hive', 'skydungeon', 'castle'];
+    'suburbs', 'manor', 'crypt', 'factory', 'netsu', 'weeping', 'hive', 'skydungeon', 'castle',
+    // the B-side acts (solid-ground themes only; the sky / sea / void ones are left out like skyisles)
+    'basement', 'hideout', 'restaurant', 'brewery', 'laundromat', 'washroom', 'cafeteria', 'hospital', 'airport', 'aquarium', 'golf', 'xmas', 'festival', 'grandma', 'granary', 'highland', 'scarland', 'london', 'slums', 'wolfden', 'hockey', 'floatmarket', 'poppies', 'grove', 'vineyard', 'ziggurat', 'penitentiary', 'runeprison', 'ossuary', 'trench', 'pavilion', 'monument', 'wintersiege', 'library', 'ballroom', 'oratory', 'parkinggarage', 'gallery'];
   // every map ends in a boss room of radius >= bossR (world.js bossRoom)
   M.LAYOUTS = [
     { type: 'path', size: 50, width: 4, rooms: 8, spurs: 2, rocks: .03, pits: 3, lows: 4, chests: 2 },
@@ -83,7 +85,14 @@
   // map bosses: drafted from the whole game (mini bosses get extra life to stand as a map's ruler)
   M.BOSSES = ['gravewarden', 'seneschal', 'morcant_shade', 'inquisitor', 'icewyrm', 'yselde', 'amalgam', 'overseer', 'bloom', 'azgoroth', 'morcant_ascendant',
     'lodgemother', 'liquidator', 'thegrasp', 'mannequeen', 'chiefeng', 'headmaid', 'sascha', 'foreman', 'netsu', 'ghastmother', 'windwarden',
-    'burnwater', 'odile_thrall', 'baron_flutia', 'colossus', 'magmabrute', 'ignarok'];
+    'burnwater', 'odile_thrall', 'baron_flutia', 'colossus', 'magmabrute', 'ignarok',
+    'liondance', 'pinkelephant_big', 'chiefsurgeon', 'mallsanta', 'balloondog', 'intervention', 'mudlord', 'alphatrainer', 'beastking', 'somna', 'vintus', 'mareth', 'stormgod',
+    'runekeeper', 'cursor', 'jailer', 'bestman'];
+  // SIGNATURE maps: map-only areas with their own fixed look (no remix): a share of maps rolls one of these instead
+  M.SIGNATURES = [
+    { id: 'parkinggarage', theme: 'parkinggarage', w: 1, layout: { type: 'tower', floors: 3, floor: 30 } },   // the highway look, stacked like Netsu
+    { id: 'gallery', theme: 'gallery', w: 1, layout: { mapdef: 'gallery_halls', type: 'rooms' } } ];
+  M.SIGNATURE_SHARE = .12;
   M.MAPDEF_SHARE = .65;    // share of maps shaped by a drawn template instead of LAYOUTS (js/maps.js mapdefFor)
   M.MAPDEF_SIZE = { ramparts_switchback: .72, graveyard_plots: .74, regret_fields: .78, jongai_ruins: .78, frozen_lake: .8, sascha_manor: .86, ship_deck: .88, sanguine_halls: .92 };   // big open templates shrunk for maps (~1.6x the old map area overall)
   M.BOSS_ROOM_R = 9;        // radius (tiles) of the room the map boss waits in
@@ -103,6 +112,6 @@
   M.MAPDROP = { base: .6, perQuant: .022, trashCap: 6, total: 8 };
   M.DROP = { normal: .004, magic: .03, rare: .12, campaignMinLvl: 78, bossExtra: .4 };
   M.STARTER = 3;            // T1 maps handed over when the Rune Gates first wake
-  M.CARVE_COST = t => Math.round(120 * t * t + 300);   // gold to carve a fresh normal map at the gate (tier <= best completed + 1)
+  M.CARVE_COST = t => Math.round(120 * t * t + 300);   // gold to carve a fresh normal map at the gate (only the highest tier completed, tier 1 before any)
   M.ATTUNE_CAP = 10;        // rune attunement levels (each = +1% quantity on maps bearing that rune)
 })();

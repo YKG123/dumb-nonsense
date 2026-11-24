@@ -1,4 +1,4 @@
-// Lanternwitch — ACT 2 "The Dark Kingdom" (levels 11-20; was act 1 before the Basin was added in front): enemies, bosses, zones. Ids + numbers only (text: js/text/en_act1.js).
+// Lanternwitch — ACT 2 "The Dark Kingdom" (levels 11-20): enemies, bosses, zones. Ids + numbers only (text: js/text/en_kingdom.js).
 // Tutorial act. Archetypes are introduced one zone at a time:
 //   Gloamwood: melee + swarm, then the CHARGER (wolf)      Graveyard: RANGED (archer) + CASTER (wisp), miniboss teaches slams
 //   Ramparts:  EXPLODER (tick) + first heavy (gargoyle)    Halls: LEAPER (spawn) + SUMMONER (bone-caller) + brute (armour)
@@ -10,36 +10,36 @@
     STONE = ['#9896ac', '#646280', '#3c3c58'], ICE = ['#e4faff', '#8fd8f8', '#3fa8c0'], STEEL = ['#b4bad0', '#6c7294', '#3a3c5a'];
 
   // ---------------------------------------------------------------- enemies
-  E.husk = { act: 1, spr: 'husk', ai: 'melee', hp: 1, dmg: 1, sp: 1.7, r: .32, elem: 'phys', res: { shadow: 20, fire: -20 },
+  E.husk = { act: 2, spr: 'husk', ai: 'melee', hp: 1, dmg: 1, sp: 1.7, r: .32, elem: 'phys', res: { shadow: 20, fire: -20 },
     atk: { range: .65, cd: 1.0, windup: .3 }, xp: 1, loot: 1, aggro: 8.5, blood: PLUM };
-  E.bat = { act: 1, spr: 'bat', ai: 'swarm', hp: .45, dmg: 1.15, sp: 3.3, r: .24, elem: 'phys',
+  E.bat = { act: 2, spr: 'bat', ai: 'swarm', hp: .45, dmg: 1.15, sp: 3.3, r: .24, elem: 'phys',
     atk: { range: .6, cd: .8 }, xp: .5, loot: .5, aggro: 9.5, blood: PLUM };
-  E.wolf = { act: 1, spr: 'wolf', ai: 'charger', hp: .9, dmg: 1.1, sp: 2.5, r: .36, elem: 'phys', res: { cold: 20 },
+  E.wolf = { act: 2, spr: 'wolf', ai: 'charger', hp: .9, dmg: 1.1, sp: 2.5, r: .36, elem: 'phys', res: { cold: 20 },
     atk: { range: 6, cd: 3.6, windup: .7, speed: 10.5, mult: 1.5 }, xp: 1.1, loot: 1, aggro: 9.5, blood: BLOOD };
-  E.skelarcher = { act: 1, spr: 'skelarcher', ai: 'ranged', hp: .7, dmg: 1, sp: 1.5, r: .3, elem: 'fire', res: { fire: 25, cold: -15 },
+  E.skelarcher = { act: 2, spr: 'skelarcher', ai: 'ranged', hp: .7, dmg: 1, sp: 1.5, r: .3, elem: 'fire', res: { fire: 25, cold: -15 },
     atk: { range: 7, keep: 4.5, cd: 2.4, speed: 5.5, count: 1, spread: 0, mult: 1, gfx: { c: ['#ffd0a0', '#ff7030', '#c82820'], size: 2, kind: 'arrow' } },
     xp: 1, loot: 1, aggro: 9.5, blood: BONE };
-  E.wisp = { act: 1, spr: 'wisp', ai: 'caster', hp: .6, dmg: 1.1, sp: 1.6, r: .28, elem: 'cold', res: { cold: 50, fire: -25 },
+  E.wisp = { act: 2, spr: 'wisp', ai: 'caster', hp: .6, dmg: 1.1, sp: 1.6, r: .28, elem: 'cold', res: { cold: 50, fire: -25 },
     atk: { range: 7.5, cd: 3.2, delay: 1.0, r: 1.3, mult: 1.4, count: 1 }, xp: 1.1, loot: 1, aggro: 9, light: ['#8fd8f8', 24, .5], blood: ICE };
-  E.skull = { act: 1, spr: 'skull', ai: 'swarm', hp: .4, dmg: 1.25, sp: 2.9, r: .24, elem: 'fire', res: { fire: 40, cold: -20 },
+  E.skull = { act: 2, spr: 'skull', ai: 'swarm', hp: .4, dmg: 1.25, sp: 2.9, r: .24, elem: 'fire', res: { fire: 40, cold: -20 },
     atk: { range: .6, cd: .9 }, xp: .3, loot: .2, aggro: 10, light: ['#ff9a40', 18, .45], blood: BONE };
-  E.necro = { act: 1, spr: 'necro', ai: 'summoner', hp: 1.1, dmg: .8, sp: 1.5, r: .32, elem: 'shadow', res: { shadow: 40 },
+  E.necro = { act: 2, spr: 'necro', ai: 'summoner', hp: 1.1, dmg: .8, sp: 1.5, r: .32, elem: 'shadow', res: { shadow: 40 },
     atk: { cd: 5.5, summon: 'skull', n: 2, max: 5 }, xp: 1.6, loot: 1.5, aggro: 9.5, light: ['#b88ae8', 22, .45], blood: PLUM };
-  E.thrall = { act: 1, spr: 'thrall', ai: 'melee', hp: .8, dmg: 1.1, sp: 2.3, r: .3, elem: 'phys',
+  E.thrall = { act: 2, spr: 'thrall', ai: 'melee', hp: .8, dmg: 1.1, sp: 2.3, r: .3, elem: 'phys',
     atk: { range: .65, cd: .8, windup: .2 }, xp: 1, loot: 1, aggro: 8.5, blood: BLOOD };
-  E.spawn = { act: 1, spr: 'spawn', ai: 'leaper', hp: 1, dmg: 1.2, sp: 2.2, r: .34, elem: 'shadow', res: { shadow: 25, fire: -25 },
+  E.spawn = { act: 2, spr: 'spawn', ai: 'leaper', hp: 1, dmg: 1.2, sp: 2.2, r: .34, elem: 'shadow', res: { shadow: 25, fire: -25 },
     atk: { range: 5, cd: 3.2, r: 1.1, mult: 1.3, air: .65 }, xp: 1.3, loot: 1.2, aggro: 9.5, blood: BLOOD };
-  E.leech = { act: 1, spr: 'leech', ai: 'exploder', hp: .5, dmg: 1.2, sp: 2.7, r: .28, elem: 'phys',
+  E.leech = { act: 2, spr: 'leech', ai: 'exploder', hp: .5, dmg: 1.2, sp: 2.7, r: .28, elem: 'phys',
     atk: { fuse: .7, r: 1.7, mult: 1.9 }, xp: .8, loot: .6, aggro: 9, blood: BLOOD };
-  E.gargoyle = { act: 1, spr: 'gargoyle', ai: 'melee', hp: 2.2, dmg: .7, sp: 1.25, r: .46, elem: 'phys', res: { cold: 25, light: -20 },
+  E.gargoyle = { act: 2, spr: 'gargoyle', ai: 'melee', hp: 2.2, dmg: .7, sp: 1.25, r: .46, elem: 'phys', res: { cold: 25, light: -20 },
     atk: { range: .85, cd: 1.6, windup: .55 }, xp: 2, loot: 1.8, heavy: true, aggro: 7.5, blood: STONE };
-  E.armour = { act: 1, spr: 'armour', ai: 'melee', hp: 2.4, dmg: .65, sp: 1.1, r: .44, elem: 'shadow', res: { shadow: 30, light: -25 },
+  E.armour = { act: 2, spr: 'armour', ai: 'melee', hp: 2.4, dmg: .65, sp: 1.1, r: .44, elem: 'shadow', res: { shadow: 30, light: -25 },
     atk: { range: .95, cd: 1.8, windup: .6 }, xp: 2.2, loot: 2, heavy: true, aggro: 8, light: ['#b88ae8', 20, .35], blood: STEEL };
 
   // ---------------------------------------------------------------- minibosses
   // The Gravewarden (lvl 3): slow, all telegraphed circles + a lumbering charge. Teaches "step out of the ring".
-  B.gravewarden = { act: 1, boss: true, idle: 'sway', mini: true, spr: 'gravewarden', hp: .3, dmg: 1, sp: 1.5, r: .7, elem: 'cold', res: { cold: 40, fire: -20 },
-    intro: 'a1_warden_intro', outro: 'a1_warden_outro',
+  B.gravewarden = { act: 2, boss: true, idle: 'sway', mini: true, spr: 'gravewarden', hp: .3, dmg: 1, sp: 1.5, r: .7, elem: 'cold', res: { cold: 40, fire: -20 },
+    intro: 'a2_warden_intro', outro: 'a2_warden_outro',
     phases: [
       { at: 1, sp: 1.5, moves: [
         { use: 'slam', w: 3, cd: 2.6, at: 'self', r: 2.4, delay: .9, mult: 2, elem: 'phys' },
@@ -55,8 +55,8 @@
         { use: 'rain', w: 1, cd: 3, n: 5, r: 1.2, delay: 1, spreadR: 4, dur: 1.5, mult: 1.4, elem: 'cold', track: false } ] } ] };
 
   // The Seneschal (lvl 8): fast duellist. Charges, blade fans, a bleeding floor.
-  B.seneschal = { act: 1, boss: true, idle: 'sway', laugh: { p: .2 }, mini: true, spr: 'seneschal', hp: .32, dmg: 1, sp: 2.3, r: .6, elem: 'phys', res: { shadow: 25 },
-    intro: 'a1_sen_intro', outro: 'a1_sen_outro',
+  B.seneschal = { act: 2, boss: true, idle: 'sway', laugh: { p: .2 }, mini: true, spr: 'seneschal', hp: .32, dmg: 1, sp: 2.3, r: .6, elem: 'phys', res: { shadow: 25 },
+    intro: 'a2_sen_intro', outro: 'a2_sen_outro',
     phases: [
       { at: 1, sp: 2.3, moves: [
         { use: 'flurry', w: 3, cd: 2.4, n: 2, windup: .65, speed: 14, len: 5.5, mult: 1.8 },
@@ -72,8 +72,8 @@
 
   // ---------------------------------------------------------------- act boss
   // Lord Morcant's blood-shade (lvl 10). P1 courtly: bats + fans. P2 blinks and bleeds the floor. P3 the hall itself turns on you.
-  B.morcant_shade = { act: 1, boss: true, idle: 'float', laugh: { p: .22, cd: 7 }, mini: false, spr: 'boss_morcant', hp: .9, dmg: 1, sp: 2.1, r: .6, elem: 'shadow', res: { shadow: 40, fire: -10 },
-    intro: 'a1_boss_intro', outro: 'a1_boss_outro',
+  B.morcant_shade = { act: 2, boss: true, idle: 'float', laugh: { p: .22, cd: 7 }, mini: false, spr: 'boss_morcant', hp: .9, dmg: 1, sp: 2.1, r: .6, elem: 'shadow', res: { shadow: 40, fire: -10 },
+    intro: 'a2_boss_intro', outro: 'a2_boss_outro',
     phases: [
       { at: 1, sp: 2.1, moves: [
         { use: 'laugh', w: 0, once: true },
@@ -108,27 +108,27 @@
       { use: 'charge', w: 1, cd: 3, windup: .8, speed: 12, mult: 1.7 } ] } ] };
 
   // ---------------------------------------------------------------- zones
-  Z.a1camp = { act: 2, lvl: 11, theme: 'gloamwood', next: 'a1z1', prev: 'outerdark', camp: true,
+  Z.a2camp = { act: 2, lvl: 11, theme: 'gloamwood', next: 'a2z1', prev: 'outerdark', camp: true,
     layout: { type: 'camp', size: 28, seed: 101, radius: 6.5 },
-    packs: null, mini: null, boss: null, story: { enter: 'a1camp_enter', clear: null }, music: 'hearth',
-    npcs: [{ id: 'bram', role: 'vendor', dlg: 'bram_a1' }] };   // Odile is aboard the Tranquility until act 3
-  Z.a1z1 = { act: 2, lvl: 11, theme: 'gloamwood', next: 'a1z2', prev: 'a1camp',
+    packs: null, mini: null, boss: null, story: { enter: 'a2camp_enter', clear: null }, music: 'hearth',
+    npcs: [{ id: 'bram', role: 'vendor', dlg: 'bram_a2' }] };   // Odile is aboard the Tranquility until act 3
+  Z.a2z1 = { act: 2, lvl: 11, theme: 'gloamwood', next: 'a2z2', prev: 'a2camp',
     layout: { mapdef: 'dark_forest', type: 'path', size: 44, seed: 111, width: 4, rooms: 7, spurs: 2, rocks: .03 },
     packs: { n: 16, size: [3, 5], table: [['husk', 6], ['bat', 3], ['wolf', 2]], magic: .14, rare: .04 },
-    mini: null, boss: null, story: { enter: 'a1z1_enter', clear: 'a1z1_clear' }, music: 'dusk' };
-  Z.a1z2 = { act: 2, lvl: 13, theme: 'graveyard', next: 'a1z3', prev: 'a1z1',
+    mini: null, boss: null, story: { enter: 'a2z1_enter', clear: 'a2z1_clear' }, music: 'dusk' };
+  Z.a2z2 = { act: 2, lvl: 13, theme: 'graveyard', next: 'a2z3', prev: 'a2z1',
     layout: { mapdef: 'graveyard_plots', type: 'open', size: 46, seed: 123, rocks: .05, lows: 10, clumps: 9, pits: 2, chests: 2 },
     packs: { n: 10, size: [3, 6], table: [['husk', 5], ['skelarcher', 3], ['wisp', 2], ['bat', 2], ['wolf', 1]], magic: .14, rare: .04 },
-    mini: 'gravewarden', boss: null, story: { enter: 'a1z2_enter', clear: 'a1z2_clear' }, music: 'graves' };
-  Z.a1z3 = { act: 2, lvl: 15, theme: 'ramparts', next: 'a1z4', prev: 'a1z2',
+    mini: 'gravewarden', boss: null, story: { enter: 'a2z2_enter', clear: 'a2z2_clear' }, music: 'graves' };
+  Z.a2z3 = { act: 2, lvl: 15, theme: 'ramparts', next: 'a2z4', prev: 'a2z2',
     layout: { mapdef: 'ramparts_switchback', type: 'rooms', size: 48, seed: 135, rooms: 8, width: 3, pits: 5, lows: 6, rocks: .015, chests: 2 },
     packs: { n: 22, size: [3, 6], table: [['skelarcher', 4], ['thrall', 4], ['leech', 3], ['gargoyle', 2], ['bat', 2]], magic: .14, rare: .04 },
-    mini: null, boss: null, story: { enter: 'a1z3_enter', clear: 'a1z3_clear' }, music: 'redmoon' };
-  Z.a1z4 = { act: 2, lvl: 18, theme: 'halls', next: 'a1boss', prev: 'a1z3',
+    mini: null, boss: null, story: { enter: 'a2z3_enter', clear: 'a2z3_clear' }, music: 'redmoon' };
+  Z.a2z4 = { act: 2, lvl: 18, theme: 'halls', next: 'a2boss', prev: 'a2z3',
     layout: { mapdef: 'sanguine_halls', type: 'rooms', size: 52, seed: 147, rooms: 9, width: 3, pillars: true, lows: 5, chests: 3 },
     packs: { n: 10, size: [3, 6], table: [['thrall', 5], ['spawn', 3], ['armour', 2], ['necro', 2], ['leech', 2]], magic: .14, rare: .04 },
-    mini: 'seneschal', boss: null, story: { enter: 'a1z4_enter', clear: 'a1z4_clear' }, music: 'waltz' };
-  Z.a1boss = { act: 2, lvl: 20, theme: 'throne', next: 'lotcamp', prev: 'a1z4',
+    mini: 'seneschal', boss: null, story: { enter: 'a2z4_enter', clear: 'a2z4_clear' }, music: 'waltz' };
+  Z.a2boss = { act: 2, lvl: 20, theme: 'throne', next: 'lotcamp', nextB: 'b3camp', branch: true, prev: 'a2z4',   // branch: the outro's choice picks route A (lotcamp) or B (b3camp)
     layout: { type: 'arena', size: 34, seed: 159, radius: 10, pillars: 6, approach: 7, width: 4 },
-    packs: null, mini: null, boss: 'morcant_shade', story: { enter: 'a1boss_enter', clear: 'a1_boss_outro' }, music: 'sovereign' };
+    packs: null, mini: null, boss: 'morcant_shade', story: { enter: 'a2boss_enter', clear: 'a2_boss_outro' }, music: 'sovereign' };
 })();

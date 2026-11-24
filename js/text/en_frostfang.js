@@ -1,13 +1,13 @@
-// ACT 2 "Frostfang" - all writing. (3x5 font glyphs only: A-Z 0-9 .!:-+/%',()?<>=*"[]_#;&)
+// ACT 6 "Frostfang" - all writing. (3x5 font glyphs only: A-Z 0-9 .!:-+/%',()?<>=*"[]_#;&)
 (function () {
   window.LW.addText({
     zone: {
-      a2camp: { name: 'Wintercamp', sub: 'A place to chill' },
-      a2z1: { name: 'Pine Forest', sub: 'Snowy pass' },
-      a2z2: { name: 'The Frozen Lake', sub: 'You\'re on thin ice' },
-      a2z3: { name: 'Red Dawn Cult', sub: 'Blood and shadow' },
-      a2z4: { name: 'Conestoga Cold Storage', sub: 'A big freezer' },
-      a2boss: { name: 'The Summit Altar', sub: 'The Blood Moon Rises' }
+      a6camp: { name: 'Wintercamp', sub: 'A place to chill' },
+      a6z1: { name: 'Pine Forest', sub: 'Snowy pass' },
+      a6z2: { name: 'The Frozen Lake', sub: 'You\'re on thin ice' },
+      a6z3: { name: 'Red Dawn Cult', sub: 'Blood and shadow' },
+      a6z4: { name: 'Conestoga Cold Storage', sub: 'A big freezer' },
+      a6boss: { name: 'The Summit Altar', sub: 'The Blood Moon Rises' }
     },
     enemy: {
       acolyte: { name: 'Dawn Acolyte' },
@@ -38,79 +38,79 @@
       cult_die: ['gg', 'ggwp', '...', 'good game']
     },
     dlg: {
-      a2camp_enter: [
+      a6camp_enter: [
         { who: 'cinder', text:'Flutia said north. This is extremely north.'},
         { who: 'wren', text:'Frostfang. {Vamplord.title} is up here somewhere, with his cult.'},
         { who: 'cinder', text:'This act is gonna be cold, ill keep you warm'},
         { who: 'wren', text:'Aww, how sweet'},
         { who: 'cinder', text:':)'}
       ],
-      bram_a2: [
+      bram_a6: [
         { who: 'bram', text:'Im still the shop guy, nothing changed'},
       ],
-      odile_a2: [
+      odile_a6: [
         { who: 'odile', text:'Ive never seen snow before'},
         { who: 'odile', text:'This place is cold'},
         { who: 'odile', text:'Have you killed {vamplord.title} yet?'},
         { who: 'wren', text:'Working on it'},
         { who: 'odile', text:'Gotcha'}
       ],
-      a2z1_enter: [
+      a6z1_enter: [
         { who: 'cinder', text:'Windchill is bad today'},
         { who: 'wren', text:'Youre telling me'},
       ],
-      a2z1_clear: [
+      a6z1_clear: [
         { who: 'wren', text:'Keep moving'},
       ],
-      a2z2_enter: [
+      a6z2_enter: [
         { who: 'wren', text:'Woah, frozen lake alert'},
         { who: 'cinder', text:'True'},
       ],
-      a2z2_clear: [
+      a6z2_clear: [
         { who: 'cinder', text:'cool area'},
         { who: 'wren', text:'agreed'}
       ],
-      a2z3_enter: [
+      a6z3_enter: [
         { who: 'cinder', text:'[object Object]'},
         { who: 'wren', text:'What?'},
         { who: 'cinder', text:'i was just messing with you haha'},
         { who: 'cinder', text:'but fr this place is evil we gotta kill the boss'}
       ],
-      a2z3_clear: [
+      a6z3_clear: [
         { who: 'wren', text:'there was a boss here'},
         { who: 'cinder', text:'yeah he seemed important'},
         { who: 'wren', text:'good thing we got him'}
       ],
-      a2_inq_intro: [
+      a6_inq_intro: [
         { who: 'inquisitor', text:'im evil btw i worship vampires'},
         { who: 'wren', text:'holy cr*p'},
         { who: 'inquisitor', text:'yep'}
       ],
-      a2_inq_outro: [
+      a6_inq_outro: [
         { who: 'inquisitor', text:'Noooo'},
         { who: 'cinder', text:'GOOD'}
       ],
-      a2z4_enter: [
+      a6z4_enter: [
         { who: 'cinder', text:'Cold vaults'},
         { who: 'wren', text:'yeah'},
       ],
-      a2_wyrm_intro: [
+      a6_wyrm_intro: [
         { who: 'cinder', text:'A wyrm'},
         { who: 'wren', text:'yeah'}
       ],
-      a2_wyrm_outro: [
+      a6_wyrm_outro: [
         { who: 'wren', text:'ok'},
         { who: 'cinder', text:'nice'}
       ],
-      a2z4_clear: [
+      a6z4_clear: [
         { who: 'wren', text:'we got this tbh'},
         { who: 'cinder', text:'the boss is coming'}
       ],
-      a2boss_enter: [
+      a6boss_enter: [
         { who: 'cinder', text:'uh oh'},
         { who: 'wren', text:'yeah thats the boss'}
       ],
-      a2_boss_intro: [
+      a6_boss_intro: [
         { who: 'yselde', text:'im evil btw i worship vampires'},
         { who: 'wren', text:'not again'},
         { who: 'yselde', text:'true im evil'},
@@ -118,7 +118,7 @@
         { who: 'yselde', text:'vamp it UP!'},
         { who: 'wren', text:'ill handle this'}
       ],
-      a2_boss_outro: [
+      a6_boss_outro: [
         { who: 'yselde', text:'dies'},
         { who: 'cinder', text:'good'},
         { who: 'wren', text:'good'},

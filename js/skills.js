@@ -137,7 +137,17 @@
     else if (!m.touch && LW.joy.id === null && cl > .3) { dx = (g.aim.x - p.x) / cl; dy = (g.aim.y - p.y) / cl; }
     else if (!p.moving) { const l = Math.hypot(a.x - p.x, a.y - p.y) || 1; dx = (a.x - p.x) / l; dy = (a.y - p.y) / l; }
     const x0 = p.x, y0 = p.y, hit = sk.dmg ? K.hit(sk) : null; p.inv = Math.max(p.inv, pr.inv || .4);
-    for (let k = 0; k < pr.dist / .2; k++) { C.part(p.x, p.y, .7, 2, COL.cold, 1, .4); if (!C.moveEnt(p, dx * .2, dy * .2, .28)) break; }
+    // the blink passes THROUGH decorations (props, low clutter, rocks) and over ledges (cliff feet between terraces): scan the line,
+    // stopping only at real walls / void / pits, and land on the furthest spot along it where the witch can stand. If that gets
+    // nowhere (a wall right ahead), fall back to the old slide along the wall.
+    const Z = LW.World.cur, hard = (x, y) => { const k = Z.kindAt(x, y); return k === 'wall' || k === 'void' || (k === 'pit' && Z.col(x, y) > 0); };   // shallow walkable pits are ground
+    let lx = null, ly = null; for (let s = .1; s <= pr.dist + 1e-6; s += .1) { const x = x0 + dx * s, y = y0 + dy * s;
+      if (hard(x, y) || hard(x - dy * .2, y + dx * .2) || hard(x + dy * .2, y - dx * .2)) break;   // no squeezing between diagonal wall corners
+      if (!Z.blocked(x, y, .28)) { lx = x; ly = y; } }
+    const sl = { x: x0, y: y0 }; for (let k = 0; k < pr.dist / .2; k++) if (!C.moveEnt(sl, dx * .2, dy * .2, .28)) break;
+    if (lx === null || Math.hypot(sl.x - x0, sl.y - y0) > Math.hypot(lx - x0, ly - y0)) { lx = sl.x; ly = sl.y; }
+    const steps = Math.max(1, Math.round(Math.hypot(lx - x0, ly - y0) / .2)); for (let k = 0; k <= steps; k++) C.part(x0 + (lx - x0) * k / steps, y0 + (ly - y0) * k / steps, .7, 2, COL.cold, 1, .4);
+    p.x = lx; p.y = ly;
     if (hit) { aoeS(x0, y0, area(pr.r || 1.5), sk, hit); aoeS(p.x, p.y, area(pr.r || 1.5), sk, hit); } LW.snd('blink'); };
   KIND.heal = (sk) => { const p = P(), pr = sk.params; C.heal(p.st.maxLife * pr.pct); if (pr.regen) p.regenBuf = { per: p.st.maxLife * pr.regen / pr.dur, t: pr.dur };
     if (pr.cleanse) { p.chill = 0; p.burn = 0; } C.part(p.x, p.y, .6, 20, COL.gold, 1.5, .8, -3); LW.snd('heal'); };
@@ -241,10 +251,12 @@
   // ---------------------------------------------------------- casting
   // cast(slot, auto) -> bool (true if the skill went off). On failure K.why = 'lock' | 'cd' | 'mana' | 'life' | 'target' | 'reserve'.
   // Timers: p.lockT = a mana skill's cast time (blocks everything); p.castT = the primary's shot recovery (blocks only the primary).
+  // movement skills (tag 'move': blink, and any later ones) ignore the cast lock and cancel it, so they always go off at once
+  K.isMove = sk => !!sk && (sk.tags || []).includes('move');
   K.cast = (slot, auto) => {
     const g = G(), p = g.p, id = p.bar[slot]; K.why = null; if (!id || !K.known(id)) return false; const sk = Object.assign({ id }, S[id]);
     if ((p.cd[id] || 0) > 0) { K.why = 'cd'; return false; }
-    if ((p.lockT || 0) > 0) { K.why = 'lock'; return false; }
+    const mv = K.isMove(sk); if (!mv && (p.lockT || 0) > 0) { K.why = 'lock'; return false; }   // movement skills cut through any cast lock
     if (C.frozen(p)) { K.why = 'frozen'; return false; }
     const free = LW.TreeFx && LW.TreeFx.isFree(sk), cost = free ? 0 : K.cost(sk), blood = raw().ks_bloodMagic;   // Candlemass: every 4th mana skill is free
     if (auto && cost && !blood && p.mp < cost + p.st.maxMana * .3) { K.why = 'reserve'; return false; }   // auto-cast keeps 30% of the pool in reserve
@@ -252,7 +264,8 @@
     const a = K.aimPoint(); K.autoNow = !!auto;
     if (KIND[sk.kind](sk, a) === false) { K.why = 'target'; return false; }
     if (cost) { if (blood) p.hp = Math.max(1, p.hp - cost); else p.mp -= cost; }
-    if (!sk.primary && sk.cast) p.lockT = sk.cast / p.st.castMult;
+    if (mv) { p.lockT = 0; p.castT = 0; K.buf = null; }   // a movement skill cancels the spell being cast (and any queued press): you move NOW
+    else if (!sk.primary && sk.cast) p.lockT = sk.cast / p.st.castMult;
     if (!sk.primary) { if (sk.cd) p.cd[id] = K.cdOf(sk); if (raw().ks_echo && sk.kind !== 'buff' && sk.kind !== 'heal' && sk.kind !== 'summon' && !(sk.tags || []).includes('move')) for (let i = 1; i <= +raw().ks_echo; i++) K.echo.push({ t: .35 * i, sk, a, mouse: G().aimMouse }); }   // each ks_echo source (tree, Echo Bell) adds a repeat
     if (LW.TreeFx) LW.TreeFx.onCast(sk);   // spends Static / the Blood Oath store, counts Candlemass casts
     p.cast = .2; const dx = a.x - p.x, dy = a.y - p.y; LW.Game.faceTo(dx, dy);
@@ -341,7 +354,10 @@
       if (u.acc >= pr.rate) { const t = nearestTo(u.x, u.y, pr.seek); if (t) { u.acc = 0; const a = Math.atan2(t.y - u.y, t.x - u.x), hit = K.hit(u.sk), n = 1 + (raw().projCount || 0);
           for (let j = 0; j < n; j++) { const aa = a + (j - (n - 1) / 2) * .15; C.shoot({ x: u.x, y: u.y, vx: Math.cos(aa) * pspd(pr.speed), vy: Math.sin(aa) * pspd(pr.speed), life: pr.life, r: pr.r, hit, pierce: (pr.pierce || 0) + (raw().pierce || 0), gfx: pr.gfx, z: .9, onHit: (q, e) => ail(e, u.sk, hit.avg) }); } } else u.acc = pr.rate; }
       if (u.t <= 0) K.turrets.splice(i, 1); }
-    // wisps
+    // wisps: the cap is live (base max + the tree's / gear's minionCount NOW), so respeccing +max wisps away dismisses the extras
+    // instead of keeping the ones summoned under the old cap. Tree moths (w.tmp) have their own caps.
+    if (S.wisps) { const cap = S.wisps.params.max + (raw().minionCount || 0); let n = K.wisps.filter(w => !w.tmp).length;
+      while (n > cap) { const j = K.wisps.findIndex(w => !w.tmp); const w = K.wisps[j]; C.part(w.x, w.y, 1, 8, COL.fire, 1.5, .4); K.wisps.splice(j, 1); n--; } }
     K.wisps.forEach((w, i) => { const pr = w.sk.params; w.t += dt; const a = g.t * .9 + i / K.wisps.length * 6.283, tx = p.x + Math.cos(a) * pr.leash, ty = p.y + Math.sin(a) * pr.leash;
       w.x += (tx - w.x) * Math.min(1, dt * 4); w.y += (ty - w.y) * Math.min(1, dt * 4);
       if (w.t >= pr.rate) { const t = nearestTo(w.x, w.y, pr.range); if (t) { w.t = 0; const an = Math.atan2(t.y - w.y, t.x - w.x), sk = w.sk;
