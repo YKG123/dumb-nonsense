@@ -2,7 +2,7 @@
 // ============================================================ English text: interface, tutorials, monster affixes, rare monster names
 LW.addText({
   ui: {
-    title: { start: 'New Journey', cont: 'Continue', chars: 'Characters', options: 'Options', prompt: '', warnNew: 'This will overwrite your saved journey' },
+    title: { start: 'New Journey', cont: 'Continue', chars: 'Characters', options: 'Options', debug: 'Debug Witch', prompt: '', warnNew: 'This will overwrite your saved journey' },
     chars: { title: 'Lanterns', empty: 'Slot {n}  -  unlit', new: 'New', newHc: 'New Hardcore', row: '{n}.  {name}  -  Level {lvl}', defName: '{wren}', name: 'Name your witch, then press Enter', nameHc: 'Name your HARDCORE witch, then press Enter', begin: 'Begin', hc: 'HARDCORE', fallen: 'Died in {zone}.', deaths: 'Deaths: {n}', play: 'Play', del: 'Delete', sure: 'Really delete?',
       export: 'Export Saves', import: 'Import Saves', impSure: 'Pick file...', impWarn: 'Importing replaces ALL characters and stashes here',
       impBad: 'That is not a Lantern Witch save file', impFail: 'Import failed (storage full?) - nothing changed', impOk: 'Saves imported', expFail: 'Export failed' },
@@ -14,7 +14,7 @@ LW.addText({
     tree: { search: 'Search  ( / )', found: '{n} found', pan: 'Drag or WASD: pan   Wheel: zoom', title: 'Constellations', pts: 'Points: {n}', alloc: 'Click to kindle', taken: 'Kindled', far: 'Not connected', respec: 'Rekindle all ({n}g)', undo: 'Undo', confirm: 'Click again to confirm',
       refund: 'Refund (R)', refundOn: 'Refunding', refundHint: '{g}g per point', refundCost: 'Refund {n} point(s) for {g}g:', refundMore: '+{n} more', refundClick: 'Click to refund', refundPoor: 'Not enough gold' },
     vendor: { sellRar: 'Sell {rar}', help: 'Right click: buy from {bram}, or sell from your satchel.', title: "Old {bram}'s Wares", buy: 'Buy', sell: 'Sell', stock: 'Stock', yours: 'Your satchel', poor: 'Not enough gold', restock: 'New stock arrives when you return from the wilds', worn: 'Equipped', buyback: 'Buy back (recently sold, click to rebuy)' },
-    map: { title: 'Waypoints', act: 'Act {n}', endgame: 'Endgame', travel: 'Travel', locked: 'Undiscovered', here: 'You are here', camp: 'Camp' },
+    map: { title: 'Waypoints', act: 'Act {n}', endgame: 'Endgame', travel: 'Travel', locked: 'Undiscovered', here: 'You are here', camp: 'Camp', route: 'Route {r}' },
     dlg: { next: 'Click or any key', skip: 'Esc: skip' },
     pause: { title: 'Paused', resume: 'Resume', options: 'Options', save: 'Save & quit to title', controls: 'Controls' },
     opt: { title: 'Options', tab: { gen: 'General', loot: 'Loot filter' },

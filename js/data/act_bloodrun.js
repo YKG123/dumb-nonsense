@@ -2,7 +2,7 @@
 // The witch sided with the vampire lord: the night is lifted (every B-side area is in DAYLIGHT) and her first job as his thrall is
 // to fetch blood. Town: the Basement Apartments (the thralls' rented basement). The Hideout (black-market alleys) -> the Chinese
 // restaurant (duck blood; mini: the Lion Dance) -> Delirium Brewery (blood beer; mini: the Pink Elephant) -> the Laundromat (inside the
-// machines; the hospital sends its bloody sheets here) -> the Public Washroom (a quick stop; closed for cleaning) -> the hospital Cafeteria -> the Hospital
+// machines; the hospital sends its bloody sheets here) -> the hospital Cafeteria -> the Public Washroom (a quick stop; closed for cleaning) -> the Hospital
 // (act boss: the Chief of Surgery, in the blood bank). Route B zones carry side:'b'; act 2's boss branches here (Z.a2boss.nextB).
 (function () {
   const LW = window.LW;
@@ -155,12 +155,12 @@
   Z.b3z4 = { act: 3, side: 'b', lvl: 26, theme: 'laundromat', next: 'b3z5', prev: 'b3z3',
     layout: { mapdef: 'b3_laundromat', type: 'rooms', size: 54, seed: 3241, chests: 3 },
     packs: P(13, [['lintbeast', 2], ['sock', 4], ['suds', 2], ['flatiron', 2], ['dryersheet', 2]]), mini: null, boss: null, story: { enter: 'b3z4_enter', clear: 'b3z4_clear' }, music: 'dusk' };
-  Z.b3z5 = { act: 3, side: 'b', lvl: 27, theme: 'washroom', next: 'b3z6', prev: 'b3z4',
-    layout: { mapdef: 'b3_washroom', type: 'rooms', size: 46, seed: 3251, chests: 2 },
-    packs: P(11, [['janitor', 4], ['sprayer', 2], ['mopbucket', 2], ['scrubber', 2], ['headcustodian', 1]]), mini: null, boss: null, story: { enter: 'b3z5_enter', clear: 'b3z5_clear' }, music: 'graves' };
-  Z.b3z6 = { act: 3, side: 'b', lvl: 28, theme: 'cafeteria', next: 'b3boss', prev: 'b3z5',
+  Z.b3z5 = { act: 3, side: 'b', lvl: 27, theme: 'cafeteria', next: 'b3z6', prev: 'b3z4',
     layout: { mapdef: 'b3_cafeteria', type: 'rooms', size: 52, seed: 3261, chests: 3 },
-    packs: P(13, [['lunchlady', 3], ['jello', 3], ['mysterymeat', 2], ['vendbot', 1], ['patient', 2]]), mini: null, boss: null, story: { enter: 'b3z6_enter', clear: null }, music: 'waltz' };
+    packs: P(13, [['lunchlady', 3], ['jello', 3], ['mysterymeat', 2], ['vendbot', 1], ['patient', 2]]), mini: null, boss: null, story: { enter: 'b3z5_enter', clear: 'b3z5_clear' }, music: 'waltz' };
+  Z.b3z6 = { act: 3, side: 'b', lvl: 28, theme: 'washroom', next: 'b3boss', prev: 'b3z5',
+    layout: { mapdef: 'b3_washroom', type: 'rooms', size: 46, seed: 3251, chests: 2 },
+    packs: P(11, [['janitor', 4], ['sprayer', 2], ['mopbucket', 2], ['scrubber', 2], ['headcustodian', 1]]), mini: null, boss: null, story: { enter: 'b3z6_enter', clear: 'b3z6_clear' }, music: 'graves' };
   Z.b3boss = { act: 3, side: 'b', lvl: 30, theme: 'hospital', next: 'b4camp', prev: 'b3z6',
     layout: { mapdef: 'b3_hospital', type: 'rooms', size: 56, seed: 3271, bossR: 9, chests: 3 },
     packs: P(15, [['nurse', 2], ['orderly', 2], ['patient', 4], ['surgeon', 3], ['defibot', 2], ['guard', 2]]), mini: null, boss: 'chiefsurgeon', story: { enter: 'b3boss_enter', clear: 'b3boss_clear' }, music: 'sovereign' };

@@ -182,6 +182,8 @@
         if (here) LW.tx(ctx, LW.t('ui.map.here'), x + 320, y + (bh >> 1) - 2, U.goldHi, 1, 2); else if (un) LW.tx(ctx, LW.t('ui.map.travel'), x + 320, y + (bh >> 1) - 2, hv ? U.goldHi : U.gold, 1, 2);
         if (hv && !here && M.click[0]) { UI.close(); LW.Game.travel(id, 'map'); } });
       LW.tx(ctx, LW.t('tip.map'), x0 + 14, y0 + 222, '#6a5e78');
+      // debug character: flip between the A and B routes so both sides' waypoints are reachable
+      if (g.prog.flags.debug && UI.btn(ctx, x0 + 262, y0 + 218, 64, 14, LW.t('ui.map.route', { r: LW.Game.route().toUpperCase() }))) g.prog.flags.route = LW.Game.route() === 'b' ? 'a' : 'b';
       if (UI.btn(ctx, x0 + 330, y0 + 218, 24, 14, 'X')) UI.close(); }
   });
 })();

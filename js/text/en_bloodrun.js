@@ -4,143 +4,358 @@
   const LW = window.LW;
   LW.addText({
     zone: {
-      b3camp: { name: 'Basement Apartments', sub: 'Unit B, for rent' },
-      b3z1: { name: 'The Hideout', sub: 'Black market blood' },
-      b3z2: { name: 'Golden Lotus Restaurant', sub: 'Try the duck blood soup' },
-      b3z3: { name: 'Delirium Brewery', sub: 'Brewed with real blood' },
-      b3z4: { name: 'Spin Cycle Laundromat', sub: 'Coin-op, open 24 hours' },
-      b3z5: { name: 'Public Washroom', sub: 'Closed for cleaning' },
-      b3z6: { name: 'Cafeteria', sub: 'Mystery Meat Monday' },
-      b3boss: { name: 'St. Clement Hospital', sub: 'Blood bank, sub-level 2' }
+      b3camp: {
+        name: "Basement Apartments",
+        sub: "Meets the legal standard",
+      },
+      b3z1: { name: "The Hideout", sub: "Shady deals" },
+      b3z2: {
+        name: "Golden Lotus Restaurant",
+        sub: "Pretty good place to eat",
+      },
+      b3z3: { name: "Delirium Brewery", sub: "It makes you senile" },
+      b3z4: { name: "The Laundromat", sub: "Open 24 hours" },
+      b3z5: { name: "Cafeteria", sub: "The hospital food court" },
+      b3z6: { name: "Public Washrooms", sub: "Closed for cleaning" },
+      b3boss: { name: "St. Clement Hospital", sub: "Blood department" },
     },
     enemy: {
-      thug: { name: 'Back Alley Thug' }, lookout: { name: 'Lookout' }, bloodfence: { name: 'Blood Fence' }, alleycat: { name: 'Alley Cat' },
-      cleaver: { name: 'Line Cook' }, wokmaster: { name: 'Wok Master' }, dumpling: { name: 'Angry Dumpling' }, liondancer: { name: 'Lion Dancer' },
-      brewer: { name: 'Brewer' }, pinkelephant: { name: 'Pink Elephant' }, barrel: { name: 'Runaway Barrel' }, foamling: { name: 'Foamling' },
-      lintbeast: { name: 'Lint Beast' }, sock: { name: 'Lost Sock' }, suds: { name: 'Suds' }, flatiron: { name: 'Flat Iron' }, dryersheet: { name: 'Dryer Sheet' },
-      janitor: { name: 'Janitor' }, sprayer: { name: 'Disinfectant Sprayer' }, mopbucket: { name: 'Mop Bucket Guy' }, scrubber: { name: 'Floor Scrubber' }, headcustodian: { name: 'Head Custodian' },
-      lunchlady: { name: 'Lunch Lady' }, jello: { name: 'Jello' }, jellocube: { name: 'Jello Cube' }, mysterymeat: { name: 'Mystery Meat' }, vendbot: { name: 'Vending Machine' },
-      nurse: { name: 'Nurse' }, orderly: { name: 'Orderly' }, patient: { name: 'Patient' }, surgeon: { name: 'Surgical Intern' }, defibot: { name: 'Defibrillator' }, guard: { name: 'Hospital Security' }
+      thug: { name: "Back Alley Thug" },
+      lookout: { name: "Lookout" },
+      bloodfence: { name: "Blood Fence" },
+      alleycat: { name: "Alley Cat" },
+      cleaver: { name: "Line Cook" },
+      wokmaster: { name: "Wok Master" },
+      dumpling: { name: "Angry Dumpling" },
+      liondancer: { name: "Lion Dancer" },
+      brewer: { name: "Brewer" },
+      pinkelephant: { name: "Pink Elephant" },
+      barrel: { name: "Runaway Barrel" },
+      foamling: { name: "Foamling" },
+      lintbeast: { name: "Lint Beast" },
+      sock: { name: "Lost Sock" },
+      suds: { name: "Suds" },
+      flatiron: { name: "Flat Iron" },
+      dryersheet: { name: "Dryer Sheet" },
+      janitor: { name: "Janitor" },
+      sprayer: { name: "Disinfectant Sprayer" },
+      mopbucket: { name: "Mop Bucket Guy" },
+      scrubber: { name: "Floor Scrubber" },
+      headcustodian: { name: "Head Custodian" },
+      lunchlady: { name: "Lunch Lady" },
+      jello: { name: "Jello" },
+      jellocube: { name: "Jello Cube" },
+      mysterymeat: { name: "Mystery Meat" },
+      vendbot: { name: "Vending Machine" },
+      nurse: { name: "Nurse" },
+      orderly: { name: "Orderly" },
+      patient: { name: "Patient" },
+      surgeon: { name: "Surgical Intern" },
+      defibot: { name: "Defibrillator" },
+      guard: { name: "Hospital Security" },
     },
     boss: {
-      liondance: { name: 'The Lion Dance', title: 'Two Guys, One Lion', p2: '*drum intensifies*' },
-      pinkelephant_big: { name: 'The Pink Elephant', title: 'Brewery Mascot (Real?)', p2: 'Am i real? Are YOU real?' },
-      chiefsurgeon: { name: '{chiefsurgeon}', title: 'Chief of Surgery', p2: 'Code red! CODE RED!', p3: 'I have done ten thousand transfusions. I can do one more.' }
+      liondance: {
+        name: "The Lion Dancers",
+        title: "Chinese Ambush",
+        p2: "*chinese drum sounds*",
+      },
+      pinkelephant_big: {
+        name: "???",
+        title: "Avatar of Delusion",
+        p2: "??????",
+      },
+      chiefsurgeon: {
+        name: "{chiefsurgeon}",
+        title: "Chief of Surgery",
+        p2: "Dissection time",
+        p3: "Cut her open!",
+      },
     },
-    npc: { neve: { name: '{neve}' }, gil: { name: '{gil}' } },
+    npc: { neve: { name: "{neve}" }, gil: { name: "{gil}" } },
     dlg: {
       // ---------------- the basement (camp)
       b3camp_enter: [
-        { who: 'wren', text:'Huh. Its daytime.'},
-        { who: 'cinder', text:'First time in like three hundred years. Enjoy it, traitor.', ironic:'First time in like three hundred years. Nice bit, boss.'},
-        { who: 'neve', text:'Oh! You must be the new thrall. Im {neve}. I do the cleaning.'},
-        { who: 'gil', text:'And im {gil}. I do the shop. Welcome to the harem.'},
-        { who: 'wren', text:'The WHAT'},
-        { who: 'neve', text:'Its platonic! Its a platonic harem. Its in the lease.'},
-        { who: 'morcant', text:'My thralls... welcome my newest servant. Hahahaha...'},
-        { who: 'morcant', text:'I need blood. A LOT of blood. Go get me some. Do not go in the sun yourself, its bad for business.'},
-        { who: 'wren', text:'Im not a vampire, sun is fine for me.'},
-        { who: 'morcant', text:'Hmm. Right. That is why I hired you. Go.'}
+        {
+          who: "wren",
+          text: "So this is where I live now",
+          ironic: "So this where I live now (ironically)",
+        },
+        {
+          who: "cinder",
+          text: "I still have my free will btw, only you are a thrall just let me go free",
+          ironic: "Ironic or not, this is morally wrong",
+        },
+        {
+          who: "neve",
+          text: "Woah hey a new roommate!",
+          ironic: "Living in a basement is morally wrong?",
+        },
+        {
+          who: "gil",
+          text: "We don't have any beds left, you can have the couch",
+        },
+        {
+          who: "wren",
+          text: "Hi guys nice to meet you!",
+          ironic:
+            "Hey guys nice to meet you I guess or whatever, im only here as a joke",
+        },
+        {
+          who: "neve",
+          text: "The vampire lord takes good care of us, we pay rent in blood",
+          ironic:
+            "A joke? Mate this is your life now, you're a blood pact vampslave like the rest of us",
+        },
+        {
+          who: "morcant",
+          text: "Hahahaha, how is my vampire harem (platonic) doing..",
+        },
+        {
+          who: "morcant",
+          text: "i need blood for the blood ritual... haha my master plan",
+        },
+        { who: "wren", text: "Yes master", ironic: "Heh, whatever" },
+        { who: "morcant", text: "hahahahahahaaaaaaaaa *sneezes blood*" },
       ],
-      gil_b3: [{ who: 'gil', text:'Shop is open. Thralls get no discount btw.'}],
-      gil_b3_b: [{ who: 'gil', text:'I used to sell insurance. This is better honestly.'}],
+      gil_b3: [
+        { who: "gil", text: "I got a side hustle flipping low level gear" },
+      ],
+      gil_b3_b: [
+        {
+          who: "gil",
+          text: "Sell me some stuff kid",
+        },
+      ],
       neve_b3: [
-        { who: 'neve', text:'The master needs blood for his master plan. Its very important.'},
-        { who: 'wren', text:'Whats the master plan?'},
-        { who: 'neve', text:'Oh I have no idea. Nobody does. Its a master plan.'}
+        {
+          who: "neve",
+          text: "The dryer in the basement doesnt work, we have to use the coin laundry",
+        },
+        { who: "wren", text: "Hmm, not great" },
+        {
+          who: "neve",
+          text: "True",
+        },
       ],
       neve_b3_b: [
-        { who: 'neve', text:'Theres a black market in the alleys behind us. They sell blood bags.'},
-        { who: 'neve', text:'Be careful, the alleys are shady even in the daytime.'}
+        {
+          who: "neve",
+          text: "Im an anime maid btw, ill be your friend",
+        },
+        {
+          who: "wren",
+          text: "deal!",
+        },
       ],
-      neve_b3_c: [{ who: 'neve', text:'I iron the masters capes every morning. He has forty capes. They are all the same cape.'}],
+      neve_b3_c: [
+        {
+          who: "neve",
+          text: "I've been a vampire slavethrall since i was 16",
+        },
+      ],
       // ---------------- the hideout
       b3z1_enter: [
-        { who: 'cinder', text:'So we are robbing a black market now. For a vampire.', ironic:'So we are robbing a black market now. For the bit.'},
-        { who: 'wren', text:'Technically they are criminals.'},
-        { who: 'cinder', text:'Technically so are you.'}
+        {
+          who: "cinder",
+          text: "Finding blood in an alleyway?",
+        },
+        { who: "wren", text: "They said there's a black market here" },
+        { who: "cinder", text: "<_<" },
       ],
       b3z1_clear: [
-        { who: 'wren', text:'Got some blood bags. Not enough though.'},
-        { who: 'cinder', text:'The fence said the good stuff comes from a restaurant down the street.'}
+        { who: "wren", text: "Okay" },
+        {
+          who: "cinder",
+          text: "fine",
+        },
       ],
       // ---------------- the restaurant
       b3z2_enter: [
-        { who: 'wren', text:'Smells amazing in here.'},
-        { who: 'cinder', text:'They make duck blood soup. Thats where the blood is going.'},
-        { who: 'wren', text:'We should get the soup after.'}
+        {
+          who: "wren",
+          text: "This place smells good",
+          ironic: "This place smells good (ironically)",
+        },
+        {
+          who: "cinder",
+          text: "I wish we could go back to killing the vampire lord",
+        },
+        {
+          who: "wren",
+          text: "He promised me my ancient runes, which are what I care about.",
+        },
       ],
-      lion_intro: [{ who: 'liondance', text:'*drum drum drum drum*'}, { who: 'cinder', text:'Its two guys in a lion!!'}],
-      lion_outro: [{ who: 'cinder', text:'Its just one guy now. The other guy ran away.'}],
+      lion_intro: [
+        { who: "liondance", text: "Chinese lion dance ambush!!!" },
+        { who: "cinder", text: "What the frig?!" },
+      ],
+      lion_outro: [
+        {
+          who: "cinder",
+          text: "that was freaky",
+        },
+      ],
       b3z2_clear: [
-        { who: 'wren', text:'The duck blood is all spoken for. They sold the rest to a brewery.'},
-        { who: 'cinder', text:'A brewery. That makes beer. With blood.'},
-        { who: 'wren', text:'Its called Delirium.'}
+        {
+          who: "wren",
+          text: "we got that done chinese style",
+        },
+        {
+          who: "cinder",
+          text: "Do you think you will ever consider stopping the vampire lord?",
+        },
+        {
+          who: "wren",
+          text: "Im a thrall, its a blood pact, i cannot betray him",
+          ironic:
+            "I'm just doing a meta-ironic social commentary bit right now, keep playing along",
+        },
       ],
       // ---------------- the brewery
       b3z3_enter: [
-        { who: 'cinder', text:'Do NOT drink anything in here boss.'},
-        { who: 'wren', text:'Why is there a pink elephant over there'},
-        { who: 'cinder', text:'There isnt. Dont look at it.'}
+        { who: "cinder", text: "This beer gives you dementia" },
+        { who: "wren", text: "This will affect my health" },
+        {
+          who: "cinder",
+          text: "The vapor is in the air which causes brain degredation",
+        },
       ],
-      pinkel_intro: [{ who: 'pinkelephant_big', text:'HONK'}, { who: 'wren', text:'Cinder do you see it too'}, { who: 'cinder', text:'...yes'}],
-      pinkel_outro: [{ who: 'wren', text:'It popped. Like a balloon.'}, { who: 'cinder', text:'I want to go home.'}],
+      pinkel_intro: [
+        { who: "pinkelephant_big", text: "Uwahahahhaha!" },
+        { who: "wren", text: "Oh man im losing it for real" },
+        { who: "cinder", text: "Focus, hero" },
+      ],
+      pinkel_outro: [
+        { who: "wren", text: "guhhhh.." },
+        { who: "cinder", text: "just get out of here fast" },
+      ],
       b3z3_clear: [
-        { who: 'wren', text:'The brewer says their blood supplier is a hospital laundry service.'},
-        { who: 'cinder', text:'Ew'},
-        { who: 'wren', text:'The sheets go through a laundromat first. Lets follow the sheets.'}
+        {
+          who: "wren",
+          text: "ugh, my clothes all stink now",
+        },
+        { who: "cinder", text: "that place wasn't healthy" },
+        {
+          who: "wren",
+          text: "euughhhhhh;",
+          ironic: "good thing i was just doing it ironically",
+        },
       ],
       // ---------------- the laundromat
       b3z4_enter: [
-        { who: 'wren', text:'The bloody sheets get washed here.'},
-        { who: 'cinder', text:'Boss why are you climbing into the washing machine'},
-        { who: 'wren', text:'The lint goes somewhere. I want to see where.'}
+        { who: "wren", text: "This could be a good place to get washed up" },
+        {
+          who: "cinder",
+          text: "They have full body washing machines here",
+        },
+        { who: "wren", text: "awesome, sign me up" },
       ],
       b3z4_clear: [
-        { who: 'cinder', text:'Ok the van with the sheets is going to St. Clement Hospital.'},
-        { who: 'wren', text:'{Vamplord.title} needs us at the hospital next. Do you mind if I go to the washroom first?'},
-        { who: 'cinder', text:'Okay'}
-      ],
-      // ---------------- the washroom
-      b3z5_enter: [
-        { who: 'wren', text:'Ok be right back'},
-        { who: 'cinder', text:'Boss the sign says closed for cleaning.'},
-        { who: 'wren', text:'Its an emergency.'},
-        { who: 'cinder', text:'The janitors look really mad.'}
-      ],
-      b3z5_clear: [
-        { who: 'wren', text:'Ok im good. Lets go.'},
-        { who: 'cinder', text:'You beat up the entire cleaning crew.'},
-        { who: 'wren', text:'They should have put up more signs.'}
+        {
+          who: "cinder",
+          text: "we are much cleaner now",
+        },
+        {
+          who: "wren",
+          text: "yes, now i can break into the hospital to get blood",
+        },
+        { who: "cinder", text: "erm, the moral implications?" },
       ],
       // ---------------- the cafeteria
-      b3z6_enter: [
-        { who: 'cinder', text:'The hospital cafeteria. The blood bank is right through here.'},
-        { who: 'wren', text:'Lets grab lunch first'},
-        { who: 'cinder', text:'Boss the lunch is attacking us.'}
+      b3z5_enter: [
+        {
+          who: "wren",
+          text: "they'll never expect me to infiltrate thru the cafeteria",
+        },
+        { who: "cinder", text: "sigh" },
       ],
+      b3z5_clear: [
+        { who: "wren", text: "Okay, gotta find the blood... ehh.. hold on" },
+        {
+          who: "wren",
+          text: "Cinder do you mind if I go to the bathroom first?",
+        },
+        { who: "cinder", text: "Sure, i'll wait here" },
+      ],
+      // ---------------- the washroom
+      b3z6_enter: [
+        {
+          who: "wren",
+          text: "Killing some janitorial staff should relieve my thrall related blood frenzy",
+        },
+      ],
+      b3z6_clear: [{ who: "wren", text: "Ahhh much better" }],
       // ---------------- the hospital
       b3boss_enter: [
-        { who: 'cinder', text:'Boss. This is a hospital. People need this blood.', ironic:'Boss. This is a hospital. Ok the bit is going too far now.'},
-        { who: 'wren', text:'We only take a little bit.', ironic:'Its fine we will give it back later. Probably.'},
-        { who: 'cinder', text:'Thats what he wants you to think.'}
+        {
+          who: "cinder",
+          text: "",
+          ironic: "We're robbing a hospital as a joke? {hero} please stop",
+        },
+        {
+          who: "wren",
+          text: "",
+          ironic: "Im getting sick of your dialogue please just shut up",
+        },
+        { who: "cinder", text: "" },
       ],
       chief_intro: [
-        { who: 'chiefsurgeon', text:'You are not authorized to be in the blood bank.'},
-        { who: 'wren', text:'Im a thrall. Im authorized by {vamplord}.'},
-        { who: 'chiefsurgeon', text:'Thats not a real authorization. Security!'}
+        {
+          who: "chiefsurgeon",
+          text: "Hoyl crap a VAMP",
+        },
+        {
+          who: "wren",
+          text: "Nooo, im just a thrall!",
+          ironic: "Dont worry its just a prank!",
+        },
+        {
+          who: "chiefsurgeon",
+          text: "NoooO!!!!",
+        },
       ],
       chief_outro: [
-        { who: 'chiefsurgeon', text:'Fine... take it... but you will need a lot more than this...'},
-        { who: 'wren', text:'I know. Its for a master plan.'}
+        {
+          who: "chiefsurgeon",
+          text: "dies",
+        },
+        {
+          who: "wren",
+          text: "excellent we got the blood",
+          ironic: "Its okay there's a camera right there it was for a video",
+        },
       ],
       b3boss_clear: [
-        { who: 'cinder', text:'Ok we have like a thousand blood bags. Can we be done being evil now', ironic:'Ok we have like a thousand blood bags. When does the betrayal start'},
-        { who: 'morcant', text:'Excellent, my thrall. Hahahaha... this will do for now.'},
-        { who: 'morcant', text:'Take the rest of the week off. You have earned it. Go somewhere nice. With {neve}.'},
-        { who: 'wren', text:'Wait really?'},
-        { who: 'morcant', text:'I am an evil lord, not an evil boss.'}
-      ]
-    }
+        {
+          who: "cinder",
+          text: "I wish you left me in that zombie in act 1, I feel sick",
+          ironic:
+            "We have killed a lot of people as a 'prank', this is intolerable.",
+        },
+        {
+          who: "wren",
+          text: "I have to do what i have to do",
+          ironic: "Its called dark humor, ever heard of it?",
+        },
+        {
+          who: "morcant",
+          text: "Hahaha, excellent work.... my thralls...",
+        },
+        {
+          who: "wren",
+          text: "Thank you, master (eyes are glazed over)",
+          ironic: "yeah, whatever *rolls eyes*",
+        },
+        {
+          who: "morcant",
+          text: "As reward for my thanksss... please take my vampire credit card...",
+        },
+        {
+          who: "morcant",
+          text: "You may go anywhere you like while i prepare for my dark ritual... not that anywhere is safe, hahahahhaa.....",
+        },
+      ],
+    },
   });
 })();

@@ -197,6 +197,7 @@
       let y = 150; if (this.has && UI.btn(ctx, W / 2 - 60, y, 120, 16, LW.t('ui.title.cont'))) LW.Game.start(true); if (this.has) y += 20;
       if (UI.btn(ctx, W / 2 - 60, y, 120, 16, LW.t('ui.title.chars'))) UI.open('chars');
       y += 20; if (UI.btn(ctx, W / 2 - 60, y, 120, 16, LW.t('ui.title.options'))) UI.open('options', { back: 'title' });
+      y += 20; if (UI.btn(ctx, W / 2 - 60, y, 120, 16, LW.t('ui.title.debug'))) LW.Game.startDebug();
       LW.txs(LW.t('ui.title.prompt'), W / 2, VH - 14, U.dim, 1, 1); }
   });
 

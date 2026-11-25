@@ -28,16 +28,16 @@ LW.addText({
     netsu: "Netsu",
     neko: "Neko-chan",
     // ---- B-side (route b: the witch sided with the vampire lord)
-    neve: "Neve", // the blue-haired maid thrall (lore npc in the B camps)
+    neve: "Aoi", // the blue-haired maid thrall (lore npc in the B camps)
     gil: "Gil", // the shop thrall (vendor in the B camps)
     bat: "Batrick", // the bat familiar that replaces Cinder from act 5b
-    chiefsurgeon: "Dr. Haemon",
-    beastking: { name: "Brock", title: "the Beast King" }, // werewolf juicer, rival #1 (act 5b)
-    stormgod: { name: "Vorrun", title: "the Storm Father" }, // rival #2, head of the pantheon (act 6b)
-    lovegod: { name: "Amarelle", title: "the goddess of love" }, // the bride (act 8b)
-    winegod: "Vintus",
-    seagod: "Mareth",
-    sleepgod: "Somna",
+    chiefsurgeon: "Dr. Blood",
+    beastking: { name: "Kagerou (Male)", title: "the Beast King" }, // werewolf juicer, rival #1 (act 5b)
+    stormgod: { name: "Stormboy", title: "the Storm Father" }, // rival #2, head of the pantheon (act 6b)
+    lovegod: { name: "Sarah", title: "the goddess of love" }, // the bride (act 8b)
+    winegod: "LCBO",
+    seagod: "Aquaman",
+    sleepgod: "Sleepo",
   },
   // dialogue speakers that are neither an npc nor a boss id
   speaker: { morcant: "{vamplord}" },

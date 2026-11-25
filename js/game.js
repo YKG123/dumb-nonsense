@@ -367,7 +367,12 @@
     if (ver === LW.TREE.ver) return; const n = Object.keys(p.tree).filter(k => p.tree[k] && k !== LW.TREE.start).length;
     p.tree = { [LW.TREE.start]: true }; p.treeOrder = []; p.treePts += n; if (n) setTimeout(() => Gm.toast(LW.t('msg.treeReset', { n }), LW.UIC.goldHi, 6), 1500); }
   // start(cont, slot = last played, hc): continue that slot, or begin a new (hardcore) character in it
-  Gm.start = (cont, slot, hc, name) => { Gm.slot = slot != null ? slot : Math.max(0, LW.Store.last()); LW.Store.setLast(Gm.slot); if (cont) Gm.continueGame(); else Gm.newGame(hc, name); LW.UI.close(); const z = G.prog.zone; Gm.travel(z && LW.ZONES[z] ? z : Gm.START, 'map'); };
+  Gm.start = (cont, slot, hc, name) => { Gm.noSave = false; Gm.slot = slot != null ? slot : Math.max(0, LW.Store.last()); LW.Store.setLast(Gm.slot); if (cont) Gm.continueGame(); else Gm.newGame(hc, name); LW.UI.close(); const z = G.prog.zone; Gm.travel(z && LW.ZONES[z] ? z : Gm.START, 'map'); };
+  // DEBUG character (title screen button): immortal, every campaign waypoint of both routes unlocked (the map gets an A/B route toggle),
+  // never saved, so no slot is touched. Use LW.dbg.level(n) / LW.dbg.gear() from the console to make it hit harder.
+  Gm.startDebug = () => { Gm.noSave = true; Gm.newGame(false, 'DEBUG'); G.p.god = true; G.prog.flags.debug = 1; G.prog.flags.nightDone = 1;
+    for (const id in LW.ZONES) { const z = LW.ZONES[id]; if (!z.map && !z.dev) G.prog.unlocked[id] = true; }
+    LW.UI.close(); Gm.travel(Gm.START, 'map'); };
   Gm.toEndgame = () => { G.prog.flags.nightDone = 1; G.prog.unlocked.endcamp = true; LW.UI.close(); G.mode = 'play'; Gm.travel('endcamp', 'map'); };
 
   // ---------------------------------------------------------- touch joystick

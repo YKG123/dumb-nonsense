@@ -143,7 +143,7 @@
     washer('giant_washer_b', 'wm2', ['#6a1a4a', '#902a6a', '#c04090', '#e070b8']);
   }
 
-  // ------------------------------------------------------------------------------------------------ ST. CLEMENT (end of the cafeteria)
+  // ------------------------------------------------------------------------------------------------ ST. CLEMENT (end of the laundromat)
   // a tall white hospital block with a blue glass curtain wall, a big red cross, a drive-up canopy over the doors
   {
     const W = 21, DOOR = 10.5, FV = 2.6;
@@ -151,7 +151,7 @@
     const tower = (u, v) => box(u, v, 6, 4, 15, 9, 11.5);
     const canopy = (u, v) => inR(u, v, DOOR - 3.5, 0, DOOR + 3.5, FV) && !(Math.abs(u - DOOR) < 3.1 && v < FV) ? 2.4 : 0;
     const post = (u, v) => (Math.abs(u - (DOOR - 3.2)) < .25 || Math.abs(u - (DOOR + 3.2)) < .25) && v < .5 ? 2.4 : 0;
-    reg('hospital_front', { zone: 'b3z6', w: W, d: 11, door: DOOR, exitV: FV, pad: 6,
+    reg('hospital_front', { zone: 'b3z4', w: W, d: 11, door: DOOR, exitV: FV, pad: 6,
       ramps: {
         white: ['#6a7074', '#868c90', '#a4aaae', '#c0c6c8', '#d8dcde', '#eceff0', '#ffffff'],
         glass: ['#10305a', '#1a4880', '#2a64a8', '#4688cc', '#70acec', '#c0e0ff'],
@@ -177,14 +177,14 @@
     });
   }
 
-  // ------------------------------------------------------------------------------------------------ PUBLIC WASHROOM (end of the laundromat)
+  // ------------------------------------------------------------------------------------------------ PUBLIC WASHROOM (end of the cafeteria)
   // a tiled block in the park with the two little figures on the sign, a frosted window strip and a vent on the roof
   {
     const W = 13, DOOR = 6.5, FV = 1;
     const hut = (u, v) => box(u, v, 1, FV, W - 1, 7, 3), vent = (u, v) => box(u, v, 9, 3, 10.6, 4.6, 4);
     // the two stick figures (3x5-ish) on the sign
     const fig = (u, z, cu) => { const x = u - cu, y = z - 2.15; return (Math.hypot(x, y - .42) < .1) || (Math.abs(x) < .05 && y > 0 && y < .32) || (Math.abs(Math.abs(x) - y * .4) < .05 && y > .12 && y < .3) || (Math.abs(Math.abs(x) - .04 - (-y) * .25) < .05 && y < 0 && y > -.3); };
-    reg('washroom_front', { zone: 'b3z4', w: W, d: 8, door: DOOR, exitV: FV, pad: 3,
+    reg('washroom_front', { zone: 'b3z5', w: W, d: 8, door: DOOR, exitV: FV, pad: 3,
       ramps: {
         tile: ['#2a4a62', '#3a6280', '#4e7c9c', '#6898b8', '#88b4d0', '#acd0e6', '#d4ecf8'],
         white: ['#6a7074', '#868c90', '#a2a8ac', '#bcc2c4', '#d4d8da', '#eaeef0', '#ffffff'],
