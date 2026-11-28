@@ -132,19 +132,33 @@
       e('cell', 'bott', 'hall', 4, null, STAIRS(3)), e('bott', 'b', 'hall', 4.4), e('cell', 'yd', 'corridor', 3.2, null, { v: ['yard'] }), e('yd', 'b', 'corridor', 3.2, null, { v: ['yard'], ramp: 'stairs', rampLen: 3 })],
     features: [{ t: 'structure', id: 'vat', x: .66, y: .32, count: 2, spread: .1 }, { t: 'structure', id: 'cask_rows', x: .6, y: .64, count: 2, spread: .08 }] });
 
-  // Spin Cycle Laundromat: the long shop floor with rows of washers and stacked dryers, the folding tables, the back office; then
-  // INTO the machines: a string of round drum rooms (perforated steel) joined by lint-choked hoses, out through the big industrial
-  // dryer at the end. The drum rooms have soapy puddles.
-  add({ id: 'b3_laundromat', sizeScale: 1.32, thick: 1.18, name: 'Spin Cycle Laundromat', theme: 'laundromat', type: 'rooms', frontScale: .45,
-    variants: [{ id: 'drums', name: 'Drum chain', w: 2 }, { id: 'twin', name: 'Two drums wide', w: 1 }],
-    scatter: { rocks: 0, pits: 1, lows: 1 },
-    nodes: [n('e', .08, .1, 3.0, 'hall', 'entry'), n('shop', .3, .2, [5.5, 6.0], 'machines'), n('fold', .62, .14, [3.5, 4.5], 'stalls', 'chest'), n('off', .12, .44, [3.0, 3.5], 'racks', 'chest'),
-      n('d1', .4, .48, [3.5, 4.0], 'ring', '', { paint: 'path' }), n('d2', .66, .44, [3.5, 4.0], 'crater', '', { paint: 'path' }), n('d3', .52, .72, [3.5, 4.0], 'ring', '', { paint: 'path' }),
-      n('d4', .26, .76, [3.0, 3.5], 'crater', 'chest', { paint: 'path', v: ['twin'] }), n('b', .84, .84, 7, 'circle', 'boss', { paint: 'path' }),
-      n('wm1', .35, .35, 2, 'none'), n('wm2', .64, .29, 2, 'none')],   // the giant washers stand here (landmarks giant_washer_a/b): the way into the drums
-    edges: [e('e', 'shop', 'hall', 4), e('shop', 'fold', 'hall', 4), e('shop', 'off', 'corridor', 3), e('shop', 'wm1', 'hall', 3), e('wm1', 'd1', 'tunnel', 2.6), e('fold', 'wm2', 'hall', 3), e('wm2', 'd2', 'tunnel', 2.6),
-      e('d1', 'd2', 'tunnel', 2.6), e('d1', 'd3', 'tunnel', 2.6), e('d2', 'd3', 'tunnel', 2.6), e('d3', 'b', 'tunnel', 3), e('d1', 'd4', 'tunnel', 2.4, null, { v: ['twin'] }), e('d4', 'd3', 'tunnel', 2.4, null, { v: ['twin'] })].map(x => Object.assign({ road: 0 }, x)),
-    features: [{ t: 'structure', id: 'washer_row', x: .3, y: .2, count: 2, spread: .08 }, { t: 'structure', id: 'dryer_stack', x: .45, y: .16, count: 2, spread: .12 }] });
+  // Spin Cycle Laundromat (reworked 2026-11-27: the old one was long hallways). ONE big fluorescent shop floor: rows of washers
+  // with aisles between them, a bank of dryers along the wall, the folding tables, the change machine corner and the back office
+  // behind a door. Two giant washers stand open at the back of the floor: the way INTO the machines, a tight cluster of drum rooms
+  // (perforated steel, soapy puddles) joined by short lint hoses, out through the big industrial dryer.
+  S.washer_bank = { name: 'Washer bank', tall: false, rows: [
+    ',,,,,,,,,,,,,',
+    ',===========,',
+    ',===========,',
+    ',,,,,,,,,,,,,'] };
+  S.fold_table = { name: 'Folding table', tall: false, rows: [
+    ',,,,,,,',
+    ',=====,',
+    ',,,,,,,'] };
+  add({ id: 'b3_laundromat', sizeScale: .98, thick: 1.05, name: 'Spin Cycle Laundromat', theme: 'laundromat', type: 'rooms', frontScale: .45,
+    variants: [{ id: 'drums', name: 'Drum cluster', w: 2 }, { id: 'twin', name: 'Three drums', w: 1 }],
+    scatter: { rocks: 0, pits: 1, lows: 0 },
+    nodes: [n('e', .12, .1, 3.5, 'hall', 'entry'), n('shop', .34, .24, [8, 9], 'racks'), n('dry', .6, .12, [4.5, 5], 'machines', '', { paint: 'path' }), n('fold', .64, .32, [4.5, 5], 'stalls', 'chest'),
+      n('off', .1, .4, [3.5, 4], 'cross', 'chest'),
+      n('wm1', .36, .45, 2, 'none'), n('wm2', .58, .48, 2, 'none'),   // the giant washers stand here (landmarks giant_washer_a/b): the way into the drums
+      n('d1', .37, .59, [4.5, 5], 'ring', '', { paint: 'path' }), n('d2', .59, .61, [4.5, 5], 'crater', '', { paint: 'path' }), n('d3', .45, .79, [4, 4.5], 'ring', 'chest', { paint: 'path', v: ['twin'] }),
+      n('b', .8, .8, 7, 'circle', 'boss', { paint: 'path' })],
+    edges: [e('e', 'shop', 'hall', 5), e('shop', 'dry', 'hall', 5.5), e('shop', 'fold', 'hall', 6), e('dry', 'fold', 'hall', 5), e('shop', 'off', 'corridor', 3),
+      e('shop', 'wm1', 'hall', 5), e('fold', 'wm2', 'hall', 5), e('wm1', 'd1', 'tunnel', 3.2), e('wm2', 'd2', 'tunnel', 3.2), e('d1', 'd2', 'tunnel', 3.4),
+      e('d2', 'b', 'tunnel', 3.6), e('d1', 'd3', 'tunnel', 3, null, { v: ['twin'] }), e('d3', 'b', 'tunnel', 3, null, { v: ['twin'] })].map(x => Object.assign({ road: 0 }, x)),
+    features: [{ t: 'area', fill: 'floor', pts: [[.06, .06], [.74, .06], [.74, .4], [.06, .4]], noise: .4 },   // the shop floor is one room
+      { t: 'structure', id: 'washer_bank', x: .32, y: .24, count: 5, spread: .14, on: 'open' }, { t: 'structure', id: 'dryer_stack', x: .6, y: .1, count: 3, spread: .08, on: 'open' },
+      { t: 'structure', id: 'fold_table', x: .64, y: .32, count: 3, spread: .06, on: 'open' }, { t: 'structure', id: 'washer_row', x: .2, y: .2, count: 2, spread: .06, on: 'open' }] });
 
   // Public Washroom: huge (as they are). The entry with a bank of sinks, then a braided maze of stall rows to the far end, a
   // shower room off to the side, the janitor's closet. Smallish map.
@@ -355,17 +369,20 @@
       e('x3', 'x5', 'road', 5.6, null, { road: 1.9, bend: 0 }), e('x4', 'x5', 'road', 5.6, null, { road: 1.9, bend: 0 }), e('x5', 'b', 'road', 5.6, null, { road: 1.9, bend: 0 }), e('x4', 'cr', 'road', 5, null, { road: 1.7, v: ['crescent'] })],
     features: [{ t: 'river', w: [3.6, 4.4], pts: [[-.05, .52], [.3, .5], [.6, .78], [1.05, .76]], bridges: 1, bw: 5 }] });
 
-  // The Slums: shanties packed along brown canals. Narrow lanes twisting between tin shacks, plank footbridges over the water,
-  // a scrap market, the dump hill, the Mudlord's pool by the big drain's mouth.
-  add({ id: 'b5_slums', sizeScale: 1.24, thick: 1.1, beads: { every: 10, r: [3, 4], shape: ['clearing', 'stalls'] }, name: 'The Slums', theme: 'slums', type: 'open', frontScale: .55,
+  // The Slums: shanties packed along brown canals. Narrow lanes twisting between tin shacks, plank footbridges over the canals,
+  // a scrap market, the dump hill. The canals drain into a big MUD POND (2026-11-27) lying between the market and the Mudlord's pool
+  // by the big drain: no way across it, so the way to the exit goes round, along the east shacks or the south shore.
+  add({ id: 'b5_slums', sizeScale: 1.16, thick: 1.1, beads: { every: 10, r: [3, 4], shape: ['clearing', 'stalls'] }, name: 'The Slums', theme: 'slums', type: 'open', frontScale: .55,
     variants: [{ id: 'canals', name: 'Canals', w: 2 }, { id: 'dump', name: 'Dump hill', w: 1 }],
-    scatter: { clumps: 0, rocks: .02, pits: 2, lows: 4 },
-    nodes: [n('e', .08, .1, 4, 'clearing', 'entry'), n('a', .3, .14, [4, 5], 'stalls'), n('b1', .18, .42, [4, 4.5], 'clearing', 'chest'), n('m', .5, .38, [6, 7], 'stalls'),
-      n('c', .78, .24, [4, 4.5], 'clearing', 'chest'), n('d', .42, .7, [4.5, 5], 'clearing'), n('f', .72, .6, [4, 5], 'stalls'), n('b', .88, .9, 7.5, 'pond', 'boss'),
-      n('dh', .2, .8, [5, 6], 'crater', '', { v: ['dump'] })],
-    edges: [e('e', 'a', 'path', 3.2), e('a', 'b1', 'path', 3), e('a', 'm', 'path', 3.2), e('b1', 'm', 'path', 3), e('m', 'c', 'path', 3), e('m', 'd', 'path', 3.2), e('m', 'f', 'path', 3.2),
-      e('c', 'f', 'path', 3), e('d', 'b', 'path', 3.2), e('f', 'b', 'path', 3.2), e('d', 'dh', 'path', 3, null, { v: ['dump'] })].map(x => Object.assign({ road: 0 }, x)),
-    features: [{ t: 'river', w: [2.6, 3.2], pts: [[.4, -.05], [.4, .3], [.62, .5], [.6, 1.05]], bridges: 2, bw: 2.6 }, { t: 'river', w: [2.2, 2.6], pts: [[-.05, .58], [.3, .56], [.55, .5]], bridges: 1, bw: 2.4, v: ['canals'] },
+    scatter: { clumps: 0, rocks: .02, pits: 1, lows: 4 },
+    nodes: [n('e', .08, .1, 4, 'clearing', 'entry'), n('a', .3, .14, [4, 5], 'stalls'), n('b1', .14, .42, [4, 4.5], 'clearing', 'chest'), n('m', .42, .36, [6, 7], 'stalls'),
+      n('c', .78, .18, [4, 4.5], 'clearing', 'chest'), n('f', .9, .5, [4, 4.5], 'stalls'), n('d', .26, .72, [4.5, 5], 'clearing'), n('b', .88, .9, 7.5, 'pond', 'boss'),
+      n('dh', .12, .88, [4.5, 5.5], 'crater', '', { v: ['dump'] })],
+    edges: [e('e', 'a', 'path', 3.2), e('a', 'b1', 'path', 3), e('a', 'm', 'path', 3.2), e('b1', 'm', 'path', 3), e('m', 'c', 'path', 3), e('c', 'f', 'path', 3.2),
+      e('f', 'b', 'path', 3.2, [[.94, .72]]), e('m', 'd', 'path', 3.2), e('b1', 'd', 'path', 3, null, { opt: .6 }), e('d', 'b', 'path', 3.2, [[.42, .94], [.66, .96]]),
+      e('d', 'dh', 'path', 3, null, { v: ['dump'] })].map(x => Object.assign({ road: 0 }, x)),
+    features: [{ t: 'lake', c: [.62, .66], rx: .21, ry: .17, shore: 1, noise: 1.4 },   // the mud pond
+      { t: 'river', w: [2.6, 3.2], pts: [[.46, -.05], [.52, .2], [.56, .48]], bridges: 1, bw: 2.6 }, { t: 'river', w: [2.2, 2.6], pts: [[-.05, .58], [.24, .56], [.44, .62]], bridges: 1, bw: 2.4, v: ['canals'] },
       { t: 'structure', id: 'shack', x: .5, y: .5, count: 10, spread: .45, on: 'solid' }, { t: 'structure', id: 'shack_row', x: .5, y: .5, count: 4, spread: .4, on: 'solid' },
       { t: 'structure', id: 'shack', x: .5, y: .5, count: 18, spread: .48, on: 'open' }, { t: 'structure', id: 'shack_row', x: .5, y: .5, count: 7, spread: .45, on: 'open' }] });   // shacks crammed into every open patch: the lanes run between them
 
@@ -498,20 +515,25 @@
       e('tm1', 'ba', 'road', 4, null, { road: 1.6, opt: .6 }), e('st', 'tm2', 'road', 4, null, { road: 1.6 }), e('ba', 'b', 'road', 4.6, null, { road: 1.8 }), e('tm2', 'b', 'road', 4, null, { road: 1.6 })],
     features: [{ t: 'structure', id: 'colonnade', x: .5, y: .5, count: 4, spread: .35 }] });
 
-  // The Ziggurat: climb a stepped temple to its summit. Concentric terraces rise level by level to the centre; on each ring a
-  // processional way runs halfway round, then a steep stair climbs to the next ring on the opposite side. The summit shrine opens into
-  // the storm.
-  add({ id: 'b6_ziggurat', sizeScale: 1.26, thick: 1, name: 'The Ziggurat', theme: 'ziggurat', type: 'open', frontScale: .7,
-    transform: { rot: '90', mirror: true, squash: [1, 1], jitter: 0 },
-    scatter: { clumps: 0, rocks: .006, pits: 0, lows: 1 },
-    nodes: [n('e', .06, .94, 4, 'rect', 'entry', { level: 0 }), n('a0', .5, .95, 3, 'rect', '', { level: 0 }), n('c0', .94, .94, 3.5, 'rect', 'chest', { level: 0 }),
-      n('a1', .88, .5, 3, 'rect', '', { level: 1 }), n('c1', .86, .14, 3, 'rect', '', { level: 1 }), n('a2', .5, .2, 3, 'rect', 'chest', { level: 2 }), n('c2', .22, .22, 3, 'rect', '', { level: 2 }),
-      n('a3', .26, .5, 3, 'rect', '', { level: 3 }), n('c3', .3, .7, 3, 'rect', '', { level: 3 }), n('a4', .66, .68, 3, 'rect', '', { level: 4 }), n('b', .5, .5, 5.5, 'shrine', 'boss', { level: 5 })],
-    edges: [e('e', 'a0', 'hall', 3.4), e('a0', 'c0', 'hall', 3.4), e('c0', 'a1', 'hall', 3.2, null, STAIRS(3, .3)), e('a1', 'c1', 'hall', 3.2), e('c1', 'a2', 'hall', 3.2, null, STAIRS(3, .3)),
-      e('a2', 'c2', 'hall', 3.2), e('c2', 'a3', 'hall', 3.2, null, STAIRS(3, .4)), e('a3', 'c3', 'hall', 3.2), e('c3', 'a4', 'hall', 3.2, null, STAIRS(3, .4)), e('a4', 'b', 'hall', 3.2, null, STAIRS(3, .4))],
-    features: [{ t: 'height', level: 1, pts: [[.12, .1], [.9, .1], [.9, .88], [.12, .88]], noise: 0 }, { t: 'height', level: 2, pts: [[.16, .16], [.82, .16], [.82, .82], [.16, .82]], noise: 0 },
-      { t: 'height', level: 3, pts: [[.2, .26], [.72, .26], [.72, .74], [.2, .74]], noise: 0 }, { t: 'height', level: 4, pts: [[.3, .32], [.7, .32], [.7, .7], [.3, .7]], noise: 0 },
-      { t: 'height', level: 5, pts: [[.4, .4], [.6, .4], [.6, .6], [.4, .6]], noise: 0 }],
+  // The Ziggurat (reworked 2026-11-27, after the dev_peak climb; the old one was a string of halls): a stepped temple you CLIMB.
+  // A jungle plaza round its foot, then four broad open terraces, each a full ring you can walk all the way round; one flight of
+  // stairs per face, turning a quarter round the temple each level, so the climb spirals up to the summit shrine and the storm.
+  add({ id: 'b6_ziggurat', sizeScale: .62, thick: .9, name: 'The Ziggurat', theme: 'ziggurat', type: 'open', frontScale: .7,
+    transform: { rot: 'none', mirror: true, squash: [1, 1], jitter: 0 },
+    scatter: { clumps: 0, rocks: .008, pits: 0, lows: 2 },
+    nodes: [n('e', .93, .9, 4, 'clearing', 'entry', { level: 0 }), n('c0', .07, .93, 3, 'clearing', 'chest', { level: 0 }), n('a0', .5, .955, 3, 'clearing', '', { level: 0 }),
+      n('a1', .5, .845, 2.6, 'none', '', { level: 1 }), n('b1', .16, .5, 2.6, 'none', '', { level: 1 }),
+      n('b2', .24, .5, 2.6, 'none', '', { level: 2 }), n('c2', .5, .24, 2.6, 'none', 'chest', { level: 2 }),
+      n('c3', .5, .32, 2.4, 'none', '', { level: 3 }), n('d3', .68, .5, 2.4, 'none', '', { level: 3 }),
+      n('d4', .605, .5, 2.2, 'none', '', { level: 4 }), n('e4', .5, .605, 2.2, 'none', '', { level: 4 }),
+      n('b', .5, .5, 4.5, 'shrine', 'boss', { level: 5 })],
+    edges: [e('e', 'a0', 'path', 4, [[.75, .96]]), e('e', 'c0', 'path', 3.5, [[.5, .97]], { opt: .7 }), e('a0', 'a1', 'path', 3.6, null, STAIRS(3)),
+      e('a1', 'b1', 'path', 3, [[.16, .84]]), e('b1', 'b2', 'path', 3.2, null, STAIRS(3)), e('b2', 'c2', 'path', 3, [[.24, .24]]), e('c2', 'c3', 'path', 3, null, STAIRS(3)),
+      e('c3', 'd3', 'path', 3, [[.68, .32]]), e('d3', 'd4', 'path', 2.8, null, STAIRS(3)), e('d4', 'e4', 'path', 2.6, [[.605, .605]]), e('e4', 'b', 'path', 2.8, null, STAIRS(3))].map(x => Object.assign({ road: 0 }, x)),
+    features: [{ t: 'area', fill: 'floor', pts: [[.02, .04], [.98, .04], [.98, .99], [.02, .99]], noise: 1.2 },   // the plaza round its foot
+      { t: 'height', level: 1, pts: [[.12, .12], [.88, .12], [.88, .88], [.12, .88]], noise: 0 }, { t: 'height', level: 2, pts: [[.2, .2], [.8, .2], [.8, .8], [.2, .8]], noise: 0 },
+      { t: 'height', level: 3, pts: [[.28, .28], [.72, .28], [.72, .72], [.28, .72]], noise: 0 }, { t: 'height', level: 4, pts: [[.36, .36], [.64, .36], [.64, .64], [.36, .64]], noise: 0 },
+      { t: 'height', level: 5, pts: [[.43, .43], [.57, .43], [.57, .57], [.43, .57]], noise: 0 }, { t: 'structure', id: 'colonnade', x: .5, y: .5, count: 3, spread: .36 }],
     level: 0 });
 
   // The Eye of the Hurricane: the temple's top floats in the eye of the storm. A ring of black basalt islands joined by narrow

@@ -52,6 +52,7 @@
     if (typeof hit === 'number') d = hit; else { const r = Bal.roll(hit); d = r.dmg; crit = r.crit; }
     d *= (o.mult || 1) * (1 - clamp(e.res[elem] || 0, -100, 90) / 100); if (e.st.shock > 0) d *= 1 + A.shockAmp * (1 + (raw.shockEffect || 0) / 100); if (e.vuln) d *= e.vuln;
     if (LW.TreeFx) d *= LW.TreeFx.vuln(e);   // tree mechanics: Brittle Bones (frozen), Contagion (hexed)
+    if (e.curses && LW.Skills.curseVuln) d *= LW.Skills.curseVuln(e, o);   // Doom Mark, Hound's Mark (o.minion: a minion's hit)
     if (e.invuln) { C.text(e.x, e.y, LW.t('msg.immune'), '#a0a0b0'); return 0; }
     d = Math.max(1, Math.round(d)); e.hp -= d; e.fl = .12; e.lastHit = g.t;
     // linked health (Grasp hands, Vael's doubles, Yselde's congregation): part of the damage also lands on the boss, even through its shield
@@ -79,7 +80,8 @@
     // keystones: burning enemies explode / chilled enemies shatter
     if (raw.ks_pyre && e.st.burn > 0) { C.addFx(pyreFx(e, 2.2)); C.aoe(e.x, e.y, 2.2, e.mhp * (e.rar ? .04 : .1), { elem: 'fire', noAil: false, kb: 2, quietSnd: true }); }
     if (raw.ks_shatter && (e.st.chill > 0 || e.st.freeze > 0)) { C.addFx(shatterFx(e, 2.2)); LW.snd('shatter'); C.aoe(e.x, e.y, 2.2, e.mhp * (e.rar ? .04 : .1), { elem: 'cold', kb: 2 }); }
-    if (LW.TreeFx) LW.TreeFx.onKill(e);   // Wildfire, Overload, Contagion, Soul Harvest, Gravecall
+    if (LW.TreeFx) LW.TreeFx.onKill(e);   // Wildfire, Overload, Contagion, Soul Harvest
+    if (LW.Skills && LW.Skills.onKill) LW.Skills.onKill(e);   // Black Contagion spreads from the corpse
     if (!e.noLoot) C.dropLoot(e);
     LW.AI && LW.AI.onDeath && LW.AI.onDeath(e);
     LW.Game.onKill(e);
@@ -111,6 +113,7 @@
   C.hitPlayer = (amount, elem = 'phys', o = {}) => {
     const g = G(), p = g.p; if (g.mode !== 'play' || p.hp <= 0) return 0; if (!o.dot && p.inv > 0) return 0;
     if (p.god) return 0;
+    if (o.src && o.src.curses && LW.Skills.curseWeak) amount *= LW.Skills.curseWeak(o.src);   // Wither Hex
     let d = o.pre ? amount : Bal.mitigate(amount, elem, p.st); p.wardT = 0;
     const ail = C.ailOf(p); if (ail.shock > 0) d *= 1 + ail.shockAmt;
     if (!o.dot && (elem === 'fire' || elem === 'cold' || elem === 'light')) C.ailPlayer(p, elem, d, o.src);
@@ -146,11 +149,12 @@
       if (!dead) {
         if (q.friendly) {
           for (const e of g.en) { if (e.dead || e.hide || e.spawnT > 0 || q.hitSet.has(e) || Math.hypot(e.x - q.x, e.y - q.y) > e.r + q.r) continue;
-            q.hitSet.add(e); const sp = Math.hypot(q.vx, q.vy) || 1; C.hitEnemy(e, q.hit, { kx: q.vx / sp * q.kb * 12, ky: q.vy / sp * q.kb * 12, mult: q.mult }); if (q.onHit) q.onHit(q, e);
+            q.hitSet.add(e); const sp = Math.hypot(q.vx, q.vy) || 1; C.hitEnemy(e, q.hit, { kx: q.vx / sp * q.kb * 12, ky: q.vy / sp * q.kb * 12, mult: (q.mult === undefined ? 1 : q.mult) * (q.amp || 1), minion: q.minion }); if (q.onHit) q.onHit(q, e);
             if (q.chain > 0) { const n = C.nearest(e.x, e.y, 6, q.hitSet); if (n) { q.chain--; const a = Math.atan2(n.y - q.y, n.x - q.x); q.vx = Math.cos(a) * sp; q.vy = Math.sin(a) * sp; q.l = Math.max(q.l, .5); C.part(q.x, q.y, q.z, 4, q.gfx.c, 2, .3); break; } }
             if (q.pierce > 0) { q.pierce--; continue; } dead = true; break; }
           if (!dead && LW.Game.hitProp) { if (LW.Game.hitProp(q.x, q.y, q.r)) dead = q.pierce-- <= 0; }
-        } else if (Math.hypot(p.x - q.x, p.y - q.y) < q.r + .22) { if (C.hitPlayer(q.dmg, q.elem, { src: q.src }) || p.inv <= 0) { dead = true; if (q.onHit) q.onHit(q, p); } }
+        } else if (C.allyShot && C.allyShot(q)) dead = true;   // the witch's minions have bodies (js/minions.js)
+        else if (Math.hypot(p.x - q.x, p.y - q.y) < q.r + .22) { if (C.hitPlayer(q.dmg, q.elem, { src: q.src }) || p.inv <= 0) { dead = true; if (q.onHit) q.onHit(q, p); } }
       }
       if (dead) { C.part(q.x, q.y, q.z, 6, q.gfx.c, 2.5, .3); if (q.onEnd) q.onEnd(q); pr.splice(i, 1); }
     }
@@ -160,7 +164,10 @@
   // aoe(x,y,r,hit,opts{elem,mult,kb,noAil,...}) : friendly area damage -> number of enemies hit
   C.aoe = (x, y, r, hit, o = {}) => { let n = 0; for (const e of G().en.slice()) { if (e.dead || e.hide || e.spawnT > 0) continue; const dd = Math.hypot(e.x - x, e.y - y); if (dd < r + e.r) { const l = dd || 1, kb = o.kb || 0; C.hitEnemy(e, hit, Object.assign({}, o, { kx: (e.x - x) / l * kb, ky: (e.y - y) / l * kb })); n++; } } if (LW.Game.hitProp) LW.Game.hitProp(x, y, r); return n; };
   // enemyAoe(x,y,r,dmg,elem,src) : hurts the player if inside -> bool
-  C.enemyAoe = (x, y, r, dmg, elem, src) => { const p = G().p; if (Math.hypot(p.x - x, p.y - y) < r + .2) { C.hitPlayer(dmg, elem, { src }); return true; } return false; };
+  // also hurts the witch's minions inside r. While an enemy brain is aimed at a minion (js/minions.js swaps G().p / C.hitPlayer for that
+  // minion), LW.Minions.realP / hitPlayer0 still point at the witch.
+  C.enemyAoe = (x, y, r, dmg, elem, src) => { const M = LW.Minions, p = (M && M.realP) || G().p, hp = (M && M.hitPlayer0) || C.hitPlayer; if (C.allyAoe) C.allyAoe(x, y, r, dmg, elem, src);
+    if (Math.hypot(p.x - x, p.y - y) < r + .2) { hp(dmg, elem, { src }); return true; } return false; };
   // Effects are plain objects in G.fx: {t (age), upd(f,dt)->false to remove, ground(f,ctx), over(f,ctx), light(f)} ; any may be omitted.
   C.addFx = f => { f.t = f.t || 0; G().fx.push(f); return f; };
   const iso = (ctx, x, y, r, c, gap) => { const [sx, sy] = w2s(x, y); LW.ering(ctx, sx, sy, r * 22.6, r * 11.3, c, gap); };   // world-space circle -> iso ellipse (1 tile = 22.6px wide diag)

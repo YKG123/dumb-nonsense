@@ -16,9 +16,9 @@
 //   crit     bonus crit chance %.  flatEff: effectiveness of added flat damage (default 1; flat is already scaled by dmg)
 //   Always build the hit with  hit = LW.Bal.skillHit(skill, st, ctx)  and pass it to Combat.shoot / aoe / zone / hitEnemy.
 //   Player stats that modify params (apply in the implementation, NOT baked in here):
-//     projCount -> +count (proj, turret, summon shots)      pierce / chain -> + to params.pierce / params.chain
+//     projCount -> +count (proj, boomerang, minion shots)      pierce / chain -> + to params.pierce / params.chain
 //     projSpeed -> x speed     st.areaMult -> x every radius (r, range of cone)     st.durMult -> x every `dur`
-//     (cooldowns are not scaled)  minionCount -> + params.max (summon)                 ks_echo -> repeat a damage skill after .35 s, once per ks_echo source (no cost; skills cost +50% mana; 'move'-tagged skills exempt from both)
+//     (cooldowns are not scaled)  minionCount -> + params.max (minion)                 ks_echo -> repeat a damage skill after .35 s, once per ks_echo source (no cost; skills cost +50% mana; 'move'-tagged skills exempt from both)
 //   Optional params shared by all damaging kinds:
 //     snd: LW.snd id to play on cast (default by element)
 //     ail:{burn:+%chance, shock:+%chance, freeze:seconds (guaranteed freeze; bosses are only chilled), freezeCh:% + freezeDur:s (chance-based freeze)}
@@ -38,21 +38,13 @@
 //   blink   Teleport `dist` tiles along the movement direction (aim direction if standing still), stopping at walls
 //           (step 0.2 tiles with Combat.moveEnt like the legacy game). `inv` s of invulnerability. If dmg > 0: Combat.aoe of radius
 //           `r` at BOTH the departure and arrival points.
-//   orbit   For `dur` s, `count` orbs circle the witch at radius `r`, angular speed `spin` rad/s. An orb touching an enemy
-//           (distance < `orbR` + e.r) hits it; each enemy can be hit at most once per `tick` s (shared by all orbs). Recast refreshes.
 //   target  Telegraphed strike at the aim point (auto-aim: nearest enemy; none: 3 tiles ahead): Combat.telegraph({r, t:delay})
 //           then Combat.aoe(x,y,r,hit,{kb}). `count` > 1 drops extra strikes scattered within `scatter` tiles, `gap` s apart.
 //   heal    Instantly restore `pct` x max life (x st.healMult); then `regen` x max life more spread over `dur` s. `cleanse`: remove ailments.
 //   arc     Instant lightning: hit the enemy nearest the aim point within `range` of the witch, then jump to the nearest
 //           un-hit enemy within `jump` tiles, `chain` times (stat chain adds). Each jump deals x`falloff` of the previous. Draw a jagged bolt fx.
-//   storm   For `dur` s, every `rate` s a strike lands on a random enemy within `range` of the witch (random point if none):
-//           Combat.aoe(x,y,r,hit). `follow`: the storm stays centred on the witch. hits = dur / rate.
 //   zone    Lingering ground circle at the aim point (max `range` from the witch): Combat.zone({r, dur, tick, friendly:true, hit}).
 //           NOTE: Combat.zone multiplies the hit by `tick`, so `dmg` is damage PER SECOND and hits = dur. `slow`: 0..1 slow on enemies inside.
-//   summon  Summon one lantern wisp (permanent, untargetable follower; they persist across zones). Maximum alive = `max` + st.raw.minionCount;
-//           casting at the cap re-summons the oldest (and re-rolls its stats). Each wisp hovers near the witch (`leash` tiles) and every
-//           `rate` s shoots a `proj`-style bolt (`speed`, `life`, `r`) at the nearest enemy within `range`. `dmg` = one wisp bolt.
-//           Wisps use the witch's crit and inc/more stats (tag 'minion') but NOT her cast speed. Wisp dps = n x dmg / rate.
 //   beam    Tether to the enemy nearest the aim point within `range`; for `dur` s deal one hit every `tick` s (Combat.hitEnemy,
 //           quiet numbers). Retargets to the nearest enemy if the target dies or leaves `range` x 1.3. The witch may move and
 //           fire her primary meanwhile (not a channel). hits = dur / tick.
@@ -65,9 +57,10 @@
 //   proj extras: `focus:[near, far]` = spread between neighbours set by cursor distance (cursor within `focusD[0]` tiles -> near,
 //           beyond `focusD[1]` -> far). `burst:{range, half, mult}` = on hitting an enemy the projectile bursts into a forward cone of
 //           ice from the impact point (range x areaMult); the cone also hits the struck enemy; cone hit = `mult` x the projectile hit.
-//   turret  Place a lantern on the ground at the aim point (max `range` away). It lasts `dur` s and every `rate` s fires a
-//           `proj`-style shot (`speed`, `life`, `r`, `pierce`) at the nearest enemy within `seek` tiles. Maximum `max` alive (oldest expires).
-//           Untargetable. Light source. hits = dur / rate.
+//   boomerang  Thrown blade: flies `range` tiles toward the aim (decelerating), then returns to the witch; pierces all, each enemy can be
+//           hit once going out and once coming back. projCount adds throws fanned `spread` rad apart.
+//   channel / clone / minion / curse / rift / plague: see the comments on flameblast, shadow_clone, infernal_seals, doom_mark,
+//           prism_rift and black_contagion below. Their logic lives in js/skills_more.js (minions: js/minions.js).
 //
 // BUDGET (verified by tools/check_build.js): primary = dmg x hits / cast vs 1.0 per 0.34 s. Mana skills keep the damage per cast of
 // the old cooldown budget (~0.75 x (2.5 + 0.9 x old cd) std hits) and are priced at ~2.8 std hits per Bal.manaCost unit, so a
@@ -87,10 +80,6 @@
       params: { speed: 7, life: 1.15, r: 0.6, count: 1, spread: 0.18, pierce: 999, chain: 0, kb: 0.15, falloff: 0.75, ail: { freezeCh: 30, freezeDur: 0.9 }, snd: 'frostpulse', gfx: { kind: 'pulse', size: 6, trail: false } } },
     hex_lance: { kind: 'proj', elem: 'shadow', tags: ['proj'], primary: true, unlock: 4, dmg: 1.5, cast: 0.55, cd: 0, mana: 0, icon: 'icon_skill_hex_lance',
       params: { speed: 10, life: 1.3, r: 0.42, count: 1, spread: 0.12, pierce: 1, chain: 0, kb: 0.5, leech: 2, gfx: { kind: 'shard', size: 4 } } },
-    candlebreath: { kind: 'cone', elem: 'fire', tags: ['area'], primary: true, unlock: 14, dmg: 0.85, cast: 0.34, cd: 0, mana: 0, icon: 'icon_skill_candlebreath',
-      params: { range: 3.2, half: 0.6, kb: 0.15, ail: { burn: 15 } } },
-    moths: { kind: 'proj', elem: 'shadow', tags: ['proj', 'minion'], primary: true, unlock: 20, dmg: 0.37, hits: 2, cast: 0.34, cd: 0, mana: 0, icon: 'icon_skill_moths',
-      params: { speed: 8, life: 1.6, r: 0.3, count: 2, spread: 0.5, side: 0.35, homing: 6, seek: 7, pierce: 0, chain: 0, kb: 0.05, gfx: { kind: 'orb', size: 2 } } },
 
     // ------------------------------------------------------------------ mana skills (slots 1-5)
     radiant_burst: { kind: 'nova', elem: 'fire', tags: ['area'], unlock: 1, dmg: 4.0, cd: 0, cast: 0.75, mana: 2.4, icon: 'icon_skill_radiant_burst',
@@ -99,40 +88,95 @@
       params: { dist: 3.4, inv: 0.45 } },
     mend: { kind: 'heal', elem: 'fire', tags: ['heal'], unlock: 2, dmg: 0, cd: 8, mana: 1.5, icon: 'icon_skill_mend',
       params: { pct: 0.26, regen: 0.06, dur: 3, cleanse: true } },
-    ember_orbit: { kind: 'orbit', elem: 'fire', tags: ['area'], unlock: 6, dmg: 1.0, hits: 10, cd: 0, cast: 0.5, mana: 3.0, icon: 'icon_skill_ember_orbit',
-      params: { dur: 7, count: 3, r: 1.3, spin: 3.2, orbR: 0.6, tick: 0.3, kb: 0.8 } },
-    comet: { kind: 'target', elem: 'fire', tags: ['area'], unlock: 7, dmg: 7.5, cd: 0, cast: 1, mana: 2.4, icon: 'icon_skill_comet',
+    comet: { kind: 'target', elem: 'fire', tags: ['area'], unlock: 6, dmg: 7.5, cd: 0, cast: 1, mana: 2.4, icon: 'icon_skill_comet',
       params: { r: 2.3, delay: 0.7, count: 1, scatter: 0, gap: 0, kb: 6, shake: 0.3, ail: { burn: 30 } } },
-    wisps: { kind: 'summon', elem: 'fire', tags: ['minion'], unlock: 8, dmg: 0.36, cd: 0, cast: 0.6, mana: 2.0, icon: 'icon_skill_wisps',
-      params: { max: 2, rate: 1.0, range: 7, leash: 1.6, speed: 10, life: 1.0, r: 0.25, gfx: { kind: 'orb', size: 2 } } },
-    frost_nova: { kind: 'nova', elem: 'cold', tags: ['area'], unlock: 3, dmg: 5.0, cd: 0, cast: 0.8, mana: 2.7, icon: 'icon_skill_frost_nova',
-      params: { r: 3.2, kb: 2, ail: { freeze: 1.2 }, shake: 0.2, flash: 0.4, rays: 32 } },
-    hexfire: { kind: 'zone', elem: 'shadow', tags: ['area', 'dot'], unlock: 5, dmg: 1.5, hits: 6, cd: 0, cast: 0.6, mana: 3.0, icon: 'icon_skill_hexfire',
-      params: { r: 2.4, dur: 6, tick: 0.5, range: 8, slow: 0.2, leech: 1 } },
-    chain_lightning: { kind: 'arc', elem: 'light', tags: [], unlock: 4, dmg: 4.2, cd: 0, cast: 0.55, mana: 1.5, crit: 5, icon: 'icon_skill_chain_lightning',
+    hexfire: { kind: 'zone', elem: 'shadow', tags: ['area', 'dot'], unlock: 3, dmg: 1.5, hits: 6, cd: 0, cast: 0.6, mana: 3.0, icon: 'icon_skill_hexfire',
+      params: { r: 2.4, dur: 6, tick: 0.5, slow: 0.2, leech: 1 } },
+    chain_lightning: { kind: 'arc', elem: 'light', tags: [], unlock: 3, dmg: 4.2, cd: 0, cast: 0.55, mana: 1.5, crit: 5, icon: 'icon_skill_chain_lightning',
       params: { range: 9, jump: 4.5, chain: 5, falloff: 0.85, ail: { shock: 20 } } },
-    glass_ward: { kind: 'buff', elem: 'cold', tags: ['buff'], unlock: 16, dmg: 0, cd: 12, mana: 2.0, icon: 'icon_skill_glass_ward',
+    glass_ward: { kind: 'buff', elem: 'cold', tags: ['buff'], unlock: 10, dmg: 0, cd: 12, mana: 2.0, icon: 'icon_skill_glass_ward',
       params: { dur: 6, barrier: 0.25, refillWard: true, onHitChill: true, stats: { moreTaken: -20, resAll: 15 } } },
-    winter_lantern: { kind: 'turret', elem: 'cold', tags: ['proj', 'minion'], unlock: 10, dmg: 0.55, hits: 16, cd: 0, cast: 0.6, mana: 3.0, icon: 'icon_skill_winter_lantern',
-      params: { dur: 8, rate: 0.5, range: 6, seek: 7, max: 2, speed: 13, life: 0.9, r: 0.28, pierce: 1, gfx: { kind: 'shard', size: 3 } } },
     // three shards that burst forward into cones of ice; cursor near the witch = wide fan, far = tight volley on one target
-    ice_shot: { kind: 'proj', elem: 'cold', tags: ['proj', 'area'], unlock: 6, dmg: 0.9, hits: 5.5, cd: 0, cast: 0.6, mana: 1.8, icon: 'icon_skill_ice_shot',
+    ice_shot: { kind: 'proj', elem: 'cold', tags: ['proj', 'area'], unlock: 5, dmg: 0.9, hits: 5.5, cd: 0, cast: 0.6, mana: 1.8, icon: 'icon_skill_ice_shot',
       params: { speed: 15, life: 0.8, r: 0.3, count: 3, focus: [0.42, 0.035], focusD: [1.5, 7], pierce: 0, chain: 0, kb: 0.2,
         burst: { range: 2.6, half: 0.5, mult: 0.85 }, ail: { freezeCh: 12, freezeDur: 0.6 }, gfx: { kind: 'shard', size: 4 } } },
     // icicles swirl around the witch; every cast adds a stack (own duration), damage ticks scale with stacks
-    shard_vortex: { kind: 'vortex', elem: 'cold', tags: ['area'], unlock: 11, dmg: 0.25, hits: 12, cd: 0, cast: 0.4, mana: 1.1, icon: 'icon_skill_shard_vortex',
+    shard_vortex: { kind: 'vortex', elem: 'cold', tags: ['area'], unlock: 8, dmg: 0.25, hits: 12, cd: 0, cast: 0.4, mana: 1.1, icon: 'icon_skill_shard_vortex',
       params: { max: 8, per: 3, dur: 6, tick: 0.5, r: 2.0, spin: 4.2, kb: 0.3 } },
-    soul_siphon: { kind: 'beam', elem: 'shadow', tags: ['dot'], unlock: 9, dmg: 0.65, hits: 12, cd: 0, cast: 0.5, mana: 2.2, icon: 'icon_skill_soul_siphon',
-      params: { range: 7, dur: 3, tick: 0.25, leech: 4 } },
-    storm_call: { kind: 'storm', elem: 'light', tags: ['area'], unlock: 12, dmg: 0.75, hits: 15, cd: 0, cast: 0.7, mana: 3.9, crit: 4, icon: 'icon_skill_storm_call',
-      params: { dur: 6, rate: 0.4, range: 6, r: 1.0, follow: true, ail: { shock: 15 } } },
-    wick_burn: { kind: 'buff', elem: 'shadow', tags: ['buff'], unlock: 24, dmg: 0, cd: 14, mana: 0, icon: 'icon_skill_wick_burn',
+    wick_burn: { kind: 'buff', elem: 'shadow', tags: ['buff'], unlock: 16, dmg: 0, cd: 14, mana: 0, icon: 'icon_skill_wick_burn',
       params: { dur: 8, lifeCost: 0.15, stats: { moreDamage: 30, castSpeed: 20 } } },
-    daybreak: { kind: 'nova', elem: 'light', tags: ['area'], unlock: 30, dmg: 3.5, hits: 8, cd: 0, cast: 1.2, mana: 7.5, crit: 5, icon: 'icon_skill_daybreak',
-      params: { r: 5.5, pulses: 8, gap: 0.5, kb: 3, clearProj: true, shake: 0.5, flash: 1, ail: { shock: 30 }, rays: 20, rayDur: 0.45 } },
+
+    // ------------------------------------------------------------------ added 2026-11-27: more elements early, minions, curses, rifts, channels
+    // lightning boomerang: flies out, slows, comes home; pierces everything and can hit each enemy on the way out AND back
+    spectral_throw: { kind: 'boomerang', elem: 'light', tags: ['proj'], primary: true, unlock: 1, dmg: 0.72, hits: 1.6, cast: 0.4, cd: 0, mana: 0, crit: 3, icon: 'icon_skill_spectral_throw',
+      params: { speed: 13, range: 5.2, r: 0.45, spread: 0.28, kb: 0.12, ail: { shock: 6 }, snd: 'whoosh' } },
+    // a short fan of shadow kunai (Ethereal Knives): best point-blank, every knife that lands counts
+    night_kunai: { kind: 'proj', elem: 'shadow', tags: ['proj'], primary: true, unlock: 2, dmg: 0.35, hits: 3,   // budget: 3 of 5 hit (measured 5 at 1.5 tiles, 3.9 at 2.5, 2.7 at 3.5)
+      cast: 0.36, cd: 0, mana: 0, icon: 'icon_skill_night_kunai',
+      params: { speed: 15, life: 0.26, r: 0.24, count: 5, spread: 0.11, scatter: 0.9, speedVar: 0.18, pierce: 0, chain: 0, kb: 0.1, snd: 'kunai', gfx: { kind: 'kunai', size: 3, trail: false } } },
+    // a long bone-white lance of shadow that pierces every enemy in a line
+    grave_spear: { kind: 'proj', elem: 'shadow', tags: ['proj'], unlock: 2, dmg: 3.2, hits: 1.3, cd: 0, cast: 0.55, mana: 1.5, crit: 6, icon: 'icon_skill_grave_spear',
+      params: { speed: 20, life: 0.7, r: 0.34, count: 1, spread: 0.1, pierce: 999, chain: 0, kb: 0.6, snd: 'spear', gfx: { kind: 'spear', size: 4, trail: false } } },
+    // CHANNEL: hold the key. Mana `mana` up front, then `drain` mana units per second; the witch walks at Bal.CHAN_MOVE x speed. The circle grows
+    // for `maxT` s (/ cast speed: channelling speed is cast speed); release (or run dry / full charge on auto-cast) = one explosion at x(1 + (maxMul-1) x charge).
+    // hits = maxMul (a full charge). Full charge costs mana + drain x maxT = 3.6 units for 10 std hits (2.8 / unit, the mana-skill budget).
+    flameblast: { kind: 'channel', elem: 'fire', tags: ['area'], unlock: 4, dmg: 2.0, hits: 5, cd: 0, cast: 0.3, mana: 0.6, icon: 'icon_skill_flameblast',
+      params: { mode: 'blast', drain: 1.2, maxT: 2.5, maxMul: 5, r0: 1.1, r1: 3.4, growEase: 3, kb: 3, shake: 0.5, ail: { burn: 25 } } },
+    // the spirit camera: a viewfinder (rectangle with a +) slides away from the witch and shrinks while you hold; release = SNAP:
+    // everything inside the frame is hit and enemy shots in it are developed out of existence. Half speed while aiming.
+    // Low base (1.0), high cap (x9 full): damage x(1 + 8 x charge^1.6), so a snap at half charge is only ~3.6x. The framed bit of
+    // the screen freezes as a photo until the effect ends.
+    snapshot: { kind: 'channel', elem: 'light', tags: ['area'], unlock: 6, dmg: 1.0, hits: 9, cd: 0, cast: 0.3, mana: 0.5, crit: 10, icon: 'icon_skill_snapshot',
+      params: { mode: 'photo', drain: 1.4, maxT: 2.0, maxMul: 9, curve: 1.6, d0: 1.4, d1: 8, distEase: 3, w0: 96, h0: 64, w1: 36, h1: 26, clearProj: true, ail: { shock: 20 } } },
+    // SHADOW CLONE: a shade of the witch stands beside her for `dur` s and re-casts every SHADOW damage skill she casts (primary too),
+    // from its own spot at the same aim, at `echo` x damage, for free. Not a minion (no minion damage, doesn't count to the limit).
+    // Worth it: over 12 s a shadow primary alone (~2.9 std hits/s) gives 0.4 x 2.9 x 12 ~ 14 std hits per clone = ~5.8 std per mana unit,
+    // twice what spending the same mana on a spell buys - and the clones also repeat your shadow mana skills. Two clones (cap) eat
+    // ~0.4 mana units/s, about all of the base regen. cloneCount (tree) raises the cap.
+    shadow_clone: { kind: 'clone', elem: 'shadow', tags: ['buff'], unlock: 6, dmg: 0, cd: 0, cast: 0.5, mana: 5.0, icon: 'icon_skill_shadow_clone',   // mana: priced on the FREE primary echo: dur 12 x (1 / 0.34 s) x .4 = 14 std hits per clone, ~2.8 per mana unit
+      params: { dur: 12, max: 2, echo: 0.4, side: 1.1 } },
+    // ---- MINIONS: walking / flying allies with a body. `max` + minionCount alive (noLimit: ignores it, `cap` instead). life = std enemy
+    // hits they survive (x Bal.mDmg at your level, x (1 + minionLife%)); enemies near them attack them instead of you. Permanent ones
+    // (no `dur`) follow you between zones. dmg = one attack; ai: 'ranged' (keep near, shoot), 'slam' (walk up, telegraphed area slam),
+    // 'skull' (flies at the nearest enemy and bites, lives `dur` s), 'decoy' (planted at the aim point, taunts, bursts when struck).
+    infernal_seals: { kind: 'minion', elem: 'fire', tags: ['minion', 'proj'], unlock: 4, dmg: 0.55, cd: 0, cast: 0.6, mana: 1.8, icon: 'icon_skill_infernal_seals',
+      params: { ai: 'ranged', max: 3, life: 6, rate: 1.4, range: 7, leash: 2.4, sp: 3.8, r: 0.34, speed: 8, splash: 0.9, spr: 'minion_seal' } },
+    rime_brutes: { kind: 'minion', elem: 'cold', tags: ['minion', 'area'], unlock: 5, dmg: 1.4, cd: 0, cast: 0.7, mana: 2.2, icon: 'icon_skill_rime_brutes',
+      params: { ai: 'slam', max: 2, life: 14, rate: 1.8, windup: 0.45, slam: 1.5, aggro: 7, leash: 2.6, sp: 4.6, r: 0.45, kb: 3, spr: 'minion_brute' } },
+    storm_skulls: { kind: 'minion', elem: 'light', tags: ['minion'], unlock: 1, dmg: 0.3, hits: 10, cd: 0, cast: 0.35, mana: 1.1, icon: 'icon_skill_storm_skulls',
+      params: { ai: 'skull', noLimit: true, cap: 20, dur: 4, rate: 0.45, sp: 7.5, r: 0.22, range: 9, spr: 'minion_skull' } },
+    rimecaps: { kind: 'minion', elem: 'cold', tags: ['minion', 'area'], unlock: 3, dmg: 1.0, hits: 3, cd: 0, cast: 0.5, mana: 1.6, icon: 'icon_skill_rimecaps',
+      params: { ai: 'decoy', max: 3, life: 25, dur: 20, taunt: 6, burst: 1.7, every: 0.35, r: 0.45, spr: 'minion_cap' } },
+    // ---- CURSES: a hex circle at the aim point; enemies inside carry the curse for `dur` s. One curse per enemy (+curseLimit; the
+    // newest replaces the oldest). curseEffect scales the numbers. taken: % more damage taken; weak: % less damage dealt; slow: % slower;
+    // minionTaken: % more damage taken from minions.
+    // curse mana = the damage it adds over dur (priced in tools/check_build.js): ~70% of your damage lands on cursed foes; you deal ~4 std
+    // hits/s, minions ~3; Wither Hex is defensive: its 'weak' counts 60%, its slow 30% of an equal damage boost
+    doom_mark: { kind: 'curse', elem: 'shadow', tags: ['curse'], unlock: 4, dmg: 0, cd: 0, cast: 0.4, mana: 1.6, icon: 'icon_skill_doom_mark',
+      params: { r: 2.6, dur: 8, eff: { taken: 20 } } },
+    wither_hex: { kind: 'curse', elem: 'cold', tags: ['curse'], unlock: 7, dmg: 0, cd: 0, cast: 0.4, mana: 1.7, icon: 'icon_skill_wither_hex',
+      params: { r: 2.8, dur: 8, eff: { weak: 25, slow: 20 } } },
+    hound_mark: { kind: 'curse', elem: 'fire', tags: ['curse', 'minion'], unlock: 8, dmg: 0, cd: 0, cast: 0.4, mana: 2.4, icon: 'icon_skill_hound_mark',
+      params: { r: 2.6, dur: 8, eff: { minionTaken: 40 } } },
+    // ---- RIFTS: a tear at the aim point for `dur` s (`max` of each kind); YOUR projectiles that pass through it change, once per rift:
+    // split: +n copies fanned `ang` rad (copies can't split again) | explode: blasts on hit / at the end for `mult` x the shot, as fire |
+    // amp: x`mult` damage, x`speed`, +`pierce`, bigger.
+    // rift mana = what it adds to your FREE primary over its life (priced in tools/check_build.js): dur x (1 / 0.34 s) x 60% of shots
+    // through it x the bonus per shot (split: n copies, half land; explode: mult x ~1.33 targets; amp: mult - 1 + 0.15 per pierce)
+    prism_rift: { kind: 'rift', elem: 'light', tags: ['proj'], unlock: 5, dmg: 0, cd: 0, cast: 0.35, mana: 5.0, icon: 'icon_skill_prism_rift',
+      params: { mode: 'split', n: 2, ang: 0.32, r: 1.1, dur: 8, max: 2 } },
+    ember_rift: { kind: 'rift', elem: 'fire', tags: ['proj'], unlock: 6, dmg: 0, cd: 0, cast: 0.35, mana: 4.0, icon: 'icon_skill_ember_rift',
+      params: { mode: 'explode', mult: 0.6, er: 1.4, r: 1.1, dur: 8, max: 2 } },
+    lens_rift: { kind: 'rift', elem: 'cold', tags: ['proj'], unlock: 7, dmg: 0, cd: 0, cast: 0.35, mana: 2.5, icon: 'icon_skill_lens_rift',
+      params: { mode: 'amp', mult: 1.35, speed: 1.25, pierce: 1, r: 1.1, dur: 8, max: 2 } },
+    // PLAGUE (Contagion / Spirit Plague): enemies in the circle at the aim point rot for `dur` s, `dmg` shadow damage per second.
+    // A plagued enemy that dies passes it to everyone within `spread` tiles (fresh duration); when it simply runs out it jumps to
+    // `jump` nearby healthy enemies. hits = dur (one target).
+    black_contagion: { kind: 'plague', elem: 'shadow', tags: ['area', 'dot'], unlock: 5, dmg: 1.4, hits: 5, cd: 0, cast: 0.5, mana: 2.4, icon: 'icon_skill_black_contagion',
+      params: { r: 1.8, dur: 5, tick: 0.25, spread: 3.5, jump: 1 } },
   };
   LW.SKILL_ORDER = Object.keys(S).sort((a, b) => S[a].unlock - S[b].unlock || (S[b].primary ? 1 : 0) - (S[a].primary ? 1 : 0));
-  // Early game: every element has a primary and a mana skill by level 5 (mid act 1): cold L2-3, lightning L3-4, shadow L4-5.
+  // Early game (2026-11-27): by level 4 every element has a primary and 2+ mana skills, plus one minion skill and one curse to try.
   // slot 0 primary, 1 Space, 2 Shift, 3 E, 4 R, 5 Q. Later unlocks fill the first empty slot of their type.
   LW.START_BAR = ['ember', 'blink', 'radiant_burst', null, null, null];
 })();

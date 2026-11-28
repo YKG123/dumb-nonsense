@@ -6,7 +6,7 @@ For every sound in js/art/sfx_data.js:
   beep loudness   = the SND[name] oscillator from core.js rendered offline (same envelope / pitch ramp as LW.sfx)
 Loudness = BS.1770 K-weighted level of the loudest 200 ms window (short sounds read quieter, as they sound).
 gain = beep / sample, written as LW.SFXGAIN into sfx_data.js; LW.snd multiplies by it. The beeps' own mix is the reference,
-so a pickup stays a tick and a boom stays big. Gains are clamped to -24..+6 dB (no clipping from big boosts).
+so a pickup stays a tick and a boom stays big. Gains are clamped to -40..+6 dB (no clipping from big boosts).
 """
 import base64, json, os, re, subprocess, sys
 import numpy as np
@@ -41,11 +41,15 @@ def loud(x):   # K-weighted dB of the loudest 200 ms window
     return -0.691 + 10 * np.log10(ms + 1e-12)
 
 gains = {}
+# locked (approved) sounds keep the gain they already have (tools/sfx_locked.json; see pack_sfx.py)
+LOCKED = set(json.load(open(os.path.join(here, 'sfx_locked.json')))) if os.path.exists(os.path.join(here, 'sfx_locked.json')) else set()
+m = re.search(r'LW\.SFXGAIN = (\{.*?\});', data_js); OLDG = json.loads(m.group(1)) if m else {}
 print(f'{"sound":8s} {"beep":>7s} {"sample":>7s} {"gain":>7s}')
 for n, b64 in sorted(DATA.items()):
     if n not in SND: continue
+    if n in LOCKED and n in OLDG: gains[n] = OLDG[n]; continue
     lb, ls = loud(beep(*SND[n])), loud(decode(b64) * VOL.get(n, 1) * MASTER)
-    db = float(np.clip(lb - ls, -24, 6)); gains[n] = round(10 ** (db / 20), 3)
+    db = float(np.clip(lb - ls, -40, 6)); gains[n] = round(10 ** (db / 20), 3)
     print(f'{n:8s} {lb:7.1f} {ls:7.1f} {db:+6.1f}dB')
 if '--dry' not in sys.argv:
     line = 'LW.SFXGAIN = ' + json.dumps(gains) + ';  // tools/sfx_level.py: per-sound gain matching each sample to its synth beep\n'

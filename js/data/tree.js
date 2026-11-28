@@ -93,8 +93,8 @@
     ['la', 'lantern', 180, 'keystone', {
       t1: { incMinion: 10 }, t2: { lessCost: 5 },
       a1: { incMinion: 10 }, a2: { incMinion: 10 }, a3: { incMinion: 10 }, NA: { incMinion: 20, minionCount: 1 }, a4: { incMinion: 10 },
-      b1: { duration: 8 }, b2: { lessCost: 5 }, b3: { incSecondary: 10 }, NB: { duration: 15, lessCost: 8, incSecondary: 12 }, b4: { incSecondary: 10 },
-      m: { incMinion: 5, duration: 4 }, NC: { incMinion: 26, minionCount: 1 }, e1: { incMinion: 10 }, K1: { moreMinion: 25, minionCount: 1, moreSelf: -35 },
+      b1: { curseEffect: 10 }, b2: { duration: 8 }, b3: { curseEffect: 10 }, NB: { curseEffect: 20, duration: 10, lessCost: 6 }, b4: { curseEffect: 10 },
+      m: { incMinion: 5, minionLife: 6 }, NC: { incMinion: 26, minionCount: 1 }, e1: { incMinion: 10 }, K1: { moreMinion: 25, minionCount: 1, moreSelf: -35 },
       s1: { lessCost: 6 }, s2: { lessCost: 5 }, SE: { ks_echo: 1, lessCost: -10 } }],
   ];
   const OUTER = {
@@ -103,16 +103,16 @@
     co: { c1: { ward: 15 }, c2: { incWard: 12 }, NX: { ward: 30, incWard: 20, resCold: 10, avoidFreeze: 35, chillSelf: 20 }, o1: { incMana: 8 }, o2: { incManaRegen: 12 }, OA: { incMana: 12, incManaRegen: 20, mana: 30 }, o5: { incCold: 10 }, o7: { chillEffect: 8 }, o3: { incWard: 12 }, o4: { duration: 8 }, OB: { incWard: 25, ward: 40, resAll: 4 }, o6: { incWard: 10 }, o8: { freezeChance: 3 }, GM: { skillLevelCold: 1, incCold: 16 } },
     he: { c1: { incArmour: 12 }, c2: { resAll: 4, ailDurSelf: 8 }, NX: { incArmour: 20, resAll: 6, resCap: 1, ailDurSelf: 20 }, o1: { flaskHeal: 10 }, o2: { flaskCharges: 1 }, OA: { flaskHeal: 20, flaskCharges: 1, incHealing: 10 }, o5: { resAll: 4 }, o7: { incArmour: 12 }, o3: { lifeRegenPct: .4 }, o4: { incHealing: 8 }, OB: { lifeRegenPct: 1, incHealing: 10 }, o6: { incArmour: 12 }, o8: { resAll: 4 }, GM: { resCap: 2, resAll: 10, incArmour: 20 } },
     sh: { c1: { leech: .3 }, c2: { lifeOnKill: 5 }, NX: { leech: .8, lifeOnKill: 8, manaOnKill: 3 }, o1: { incDot: 10 }, o2: { duration: 8 }, OA: { incDot: 20, duration: 10, incShadow: 10 }, o5: { incShadow: 10 }, o7: { area: 5 }, o3: { resShadow: 10 }, o4: { incShadow: 10 }, OB: { resShadow: 15, leech: .5, incHealing: 10 }, o6: { incDot: 10 }, o8: { lifeOnKill: 5 }, GM: { skillLevelShadow: 1, incShadow: 16 } },
-    la: { c1: { goldFind: 12 }, c2: { itemFind: 8 }, NX: { goldFind: 20, itemFind: 14, xpGain: 5 }, o1: { incMinion: 10 }, o2: { incMinion: 10 }, OA: { incMinion: 20, minionCount: 1 }, o5: { incSecondary: 10 }, o7: { incPrimary: 10 }, o3: { cdr: 4 }, o4: { lessCost: 4 }, OB: { cdr: 8, lessCost: 6, duration: 8 }, o6: { xpGain: 3 }, o8: { itemFind: 6 }, GM: { skillLevel: 1, incDamage: 10 } },
+    la: { c1: { minionLife: 12 }, c2: { goldFind: 10 }, NX: { ks_goldenTouch: 1, goldFind: 15, minionLife: 10 }, o1: { incMinion: 10 }, o2: { incMinion: 10 }, OA: { incMinion: 20, minionCount: 1 }, o5: { incSecondary: 10 }, o7: { incPrimary: 10 }, o3: { cdr: 4 }, o4: { lessCost: 4 }, OB: { cdr: 8, lessCost: 6, duration: 8 }, o6: { xpGain: 3 }, o8: { itemFind: 6 }, GM: { skillLevel: 1, incDamage: 10 } },
   };
   // v2 outer domain stats. w/u/r = W/E/S wheel [6 ring smalls] + centre; p/q/g/x/y/k = cheap travel nodes.
   const OUT2 = {
-    fi: { p1: { incFire: 4 }, p2: { castSpeed: 2 }, w: [{ incFire: 5 }, { igniteChance: 4 }, { incDot: 5 }, { incFire: 5 }, { incArea: 5 }, { incFire: 5 }], WN: { incFire: 18, incDot: 14, igniteChance: 8 },
+    fi: { p1: { incFire: 4 }, p2: { castSpeed: 2 }, w: [{ incFire: 5 }, { igniteChance: 4 }, { incDot: 5 }, { incFire: 5 }, { incArea: 5 }, { incFire: 5 }], WN: { incFire: 14, castSpeed: 8, incArea: 10 },
       q1: { resFire: 6 }, q2: { incArmour: 5 }, u: [{ resFire: 5 }, { incArmour: 6 }, { avoidBurn: 8 }, { incArmour: 6 }, { thorns: 8 }, { lifeRegenPct: .2 }], EN: { resFire: 12, avoidBurn: 30, incArmour: 15, lifeRegenPct: .6 },
       x1: { incDamage: 3 }, y1: { incArmour: 4 }, g1: { incFire: 4 }, g2: { incFire: 4 },
       r: [{ incFire: 5 }, { igniteChance: 4 }, { incDot: 5 }, { incFire: 5 }, { duration: 4 }, { incDot: 5 }], SN: { ks_wildfire: 1, incDot: 12, igniteChance: 6 },
       k1: { incFire: 5 }, AK: { ks_cinderTrail: 1, moreFire: 10, castSpeed: -10 } },
-    li: { p1: { incLight: 4 }, p2: { critChance: 1 }, w: [{ incLight: 5 }, { critMulti: 6 }, { incLight: 5 }, { critChance: 1 }, { shockChance: 4 }, { incLight: 5 }], WN: { incLight: 18, critMulti: 20, shockChance: 6 },
+    li: { p1: { incLight: 4 }, p2: { critChance: 1 }, w: [{ incLight: 5 }, { critMulti: 6 }, { incLight: 5 }, { critChance: 1 }, { castSpeed: 2 }, { incLight: 5 }], WN: { incLight: 18, critMulti: 20, shockChance: 6 },
       q1: { moveSpeed: 2 }, q2: { incMana: 4 }, u: [{ moveSpeed: 2 }, { avoidShock: 8 }, { incManaRegen: 6 }, { resLight: 6 }, { castSpeed: 2 }, { incMana: 4 }], EN: { moveSpeed: 5, avoidShock: 30, incManaRegen: 15, resLight: 10 },
       x1: { incDamage: 3 }, y1: { moveSpeed: 1 }, g1: { incLight: 4 }, g2: { castSpeed: 2 },
       r: [{ critChance: 1 }, { incLight: 5 }, { critMulti: 6 }, { incProj: 5 }, { incLight: 5 }, { critChance: 1 }], SN: { ks_arcLash: 1, critChance: 3, critMulti: 10 },
@@ -127,16 +127,16 @@
       x1: { resAll: 2 }, y1: { incArmour: 4 }, g1: { flaskHeal: 4 }, g2: { flaskHeal: 4 },
       r: [{ flaskHeal: 5 }, { ailDurSelf: 4 }, { flaskHeal: 5 }, { ailDurSelf: 4 }, { incHealing: 4 }, { flaskHeal: 5 }], SN: { ks_hearthGuard: 1, flaskHeal: 12 },
       k1: { flaskHeal: 5 }, AK: { ks_phoenix: 1, moreLife: -12 } },
-    sh: { p1: { incShadow: 4 }, p2: { incDot: 4 }, w: [{ incShadow: 5 }, { incDot: 5 }, { incShadow: 5 }, { duration: 4 }, { incShadow: 5 }, { incDot: 5 }], WN: { incShadow: 18, incDot: 14 },
+    sh: { p1: { incShadow: 4 }, p2: { incDot: 4 }, w: [{ incShadow: 5 }, { incDot: 5 }, { incShadow: 5 }, { duration: 4 }, { incShadow: 5 }, { incDot: 5 }], WN: { cloneCount: 1, incShadow: 12, duration: 8 },
       q1: { leech: .15 }, q2: { resShadow: 5 }, u: [{ leech: .2 }, { resShadow: 6 }, { lifeOnKill: 3 }, { leech: .2 }, { resShadow: 6 }, { lifeOnKill: 3 }], EN: { resShadow: 12, leech: .4, lifeOnKill: 6 },
       x1: { incDamage: 3 }, y1: { lifeOnKill: 2 }, g1: { incShadow: 4 }, g2: { incShadow: 4 },
       r: [{ incShadow: 5 }, { area: 3 }, { incDot: 5 }, { incShadow: 5 }, { duration: 4 }, { incShadow: 5 }], SN: { ks_contagion: 1, incShadow: 10 },
       k1: { incShadow: 5 }, AK: { ks_soulHarvest: 1, moreLife: -10 } },
     la: { p1: { incMinion: 4 }, p2: { duration: 3 }, w: [{ incMinion: 5 }, { duration: 4 }, { incMinion: 5 }, { lessCost: 2 }, { incMinion: 5 }, { incMinion: 5 }], WN: { incMinion: 20, duration: 10 },
-      q1: { goldFind: 4 }, q2: { itemFind: 2 }, u: [{ goldFind: 5 }, { itemFind: 3 }, { goldFind: 5 }, { xpGain: 1 }, { itemFind: 3 }, { goldFind: 5 }], EN: { ks_goldenTouch: 1, goldFind: 15 },
+      q1: { minionLife: 4 }, q2: { minionLife: 4 }, u: [{ minionLife: 6 }, { incMinion: 4 }, { minionLife: 6 }, { duration: 4 }, { minionLife: 6 }, { minionLife: 6 }], EN: { minionLife: 35, incMinion: 10 },
       x1: { incDamage: 3 }, y1: { lessCost: 2 }, g1: { incDamage: 3 }, g2: { critChance: 1 },
       r: [{ critChance: 1 }, { incDamage: 4 }, { critMulti: 6 }, { incDamage: 4 }, { critChance: 1 }, { incDamage: 4 }], SN: { ks_lucky: 1 },
-      k1: { incMinion: 5 }, AK: { ks_mothSwarm: 1, moreSelf: -15 } },
+      k1: { minionLife: 5 }, AK: { minionCount: 1, minionLife: 20, moreMinion: 10, moreSelf: -20 } },
   };
   // the old (inner) small nodes were written at the v1 budget: halve them. Whole-number stats are left alone.
   const WHOLE = /^(flaskCharges|minionCount|chain|projCount|pierce|skillLevel)/;
@@ -176,7 +176,7 @@
     ['li', 'co', [{ incLight: 4 }, { critChance: 1 }, { incDamage: 3 }, { chillEffect: 3 }, { incCold: 4 }], { incLight: 3 }, { incCold: 3 }, 'notable', { ks_prism: 1, incLight: 8, incCold: 8 }],
     ['co', 'he', [{ ward: 8 }, { resCold: 5 }, { incWard: 4 }, { incArmour: 5 }, { incArmour: 5 }], { incWard: 3 }, { incArmour: 3 }, 'notable', { ks_iceArmour: 1, ward: 25 }],
     ['he', 'sh', [{ lifeRegenPct: .2 }, { thorns: 8 }, { incDamage: 3 }, { leech: .2 }, { incShadow: 4 }], { lifeRegenPct: .1 }, { incShadow: 3 }, 'notable', { ks_painBank: 1, lifeRegenPct: .4 }],
-    ['sh', 'la', [{ incShadow: 4 }, { duration: 3 }, { incDamage: 3 }, { lessCost: 2 }, { incMinion: 4 }], { incShadow: 3 }, { incMinion: 3 }, 'notable', { ks_gravecall: 1, incMinion: 10 }],
+    ['sh', 'la', [{ incShadow: 4 }, { duration: 3 }, { incDamage: 3 }, { lessCost: 2 }, { incMinion: 4 }], { incShadow: 3 }, { incMinion: 3 }, 'notable', { curseLimit: 1, curseEffect: 10 }],
     ['la', 'fi', [{ incMinion: 4 }, { lessCost: 2 }, { incDamage: 3 }, { castSpeed: 2 }, { incFire: 4 }], { lessCost: 2 }, { incFire: 3 }, 'notable', { ks_kindling: 1, lessCost: 4 }],
   ];
   HYB.forEach(([a, b, rs, ca, cb, kind, cst], i) => {

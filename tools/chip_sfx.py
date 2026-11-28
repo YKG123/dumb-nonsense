@@ -218,6 +218,39 @@ def S_chant():  # a congregation's low chant: two pulse voices a fifth apart, sl
 def S_slurp():  # a wet drinking draw (blood drain)
     return [Nz(0, .45, lambda t: 6 + 4 * t / .45, lambda t: 10 * min(1, t / .1) * max(0, 1 - t / .45)), P(0, .4, vib(slide(160, 420, .4), 2, 25), lambda t: 7 * max(0, 1 - t / .4), const(25))]
 
+# ---- 2026-11-27 skills (re-done after playtest: "too loud, too high, quacks"). Modelled on 'ice' and 'boom': low, short, decaying.
+def S_whoosh():  # Spectral Throw (a primary): an airy swish - a hiss sweeping down from mid to low, a faint low hum under it, no whistle
+    return [Nz(0, .15, slide(6, 10, .15), lambda t: 8 * min(1, t / .025) * np.exp(-t * 14)), T(0, .07, slide(240, 160, .07), const(15))]
+def S_kunai():  # Night Kunai (a primary): a dull little 'tk' of steel into cloth
+    return [Nz(0, .035, const(8), exd(7, 90)), T(0, .03, slide(260, 160, .03), const(15))]
+def S_spear():  # Grave Spear: a low thrum and a hard rising scrape
+    return [T(0, .18, slide(98, 196, .12), const(15)), Nz(0, .2, slide(9, 3, .18), exd(13, 12)), P(0, .16, slide(220, 880, .14), exd(10, 12), const(25))]
+def S_shutter():  # Spirit Snapshot, take 3 ("still not satisfying"): a whole camera, not just a click.
+    # KA (mirror slap, with a kick under it) - shk (the curtain) - CHAK (the heavy shutter: a deep kick + a metallic ring) -
+    # then the film advance: a quick winding ratchet, tk-tk-tk-tk-tk, fading out under a soft motor whirr.
+    v = [Nz(0, .008, const(0), const(14)), P(0, .005, const(1500), const(11), const(12)), T(0, .035, slide(190, 80, .035), const(15)),
+         Nz(.038, .028, const(3), lambda t: 8 * (1 - t / .028)),
+         Nz(.07, .07, const(2), exd(15, 34)), Nz(.07, .05, const(5), exd(9, 45), short=True), T(.07, .09, slide(230, 50, .085), const(15)),
+         P(.07, .012, slide(900, 520, .012), const(12), const(25)),
+         Nz(.17, .17, const(11), lambda t: 3 * (1 - t / .17))]
+    for k in range(5):
+        at = .18 + k * .032; v += [Nz(at, .007, const(1), const(10 - k * 1.2)), Nz(at, .012, const(6), exd(7 - k, 120), short=True)]
+    return v
+def S_curse():  # a hex: a short sour low drop
+    return [P(0, .22, vib(seq([hz('E4'), hz('C4'), hz('A#3')], .06), .4, 10), exd(9, 9), const(50)), T(0, .2, slide(130, 82, .2), const(15))]
+def S_rift():  # tearing the air open: a rising hiss and a shimmering arpeggio
+    return [Nz(0, .3, slide(12, 2, .28), exd(12, 7)), P(0, .3, arp(hz('D5'), [0, 7, 14, 19], 1 / 50), exd(10, 8), const(12))]
+def S_plague():  # rot taking hold: wet bubbling over a sick low warble
+    return [Nz(0, .4, lambda t: 9 + (int(t * 30) % 3), lambda t: 9 * abs(np.sin(t * 60)) * np.exp(-t * 4)), P(0, .35, vib(slide(196, 131, .35), 1.2, 7), exd(8, 6), const(50))]
+def S_slam():  # a Rime Brute's slam: a heavy thud and cracking ice
+    return [T(0, .22, slide(140, 40, .2), const(15)), Nz(0, .35, slide(7, 13, .3), exd(15, 9)), Nz(.04, .12, const(0), exd(8, 25), short=True)]
+def S_bite():  # a Storm Skull's bite: a low dry crunch
+    return [Nz(0, .05, const(10), exd(9, 60)), T(0, .05, slide(200, 110, .05), const(15))]
+def S_spore():  # a Rimecap spawning / bursting: a soft low puff
+    return [Nz(0, .2, slide(10, 13, .2), lambda t: 8 * min(1, t / .015) * np.exp(-t * 14))]
+def S_seal():  # an Infernal Seal spitting fire: a small low 'pff' (no more barking)
+    return [Nz(0, .12, slide(8, 12, .12), exd(8, 26)), T(0, .06, slide(180, 110, .06), const(15))]
+
 SOUNDS = {k[2:]: v for k, v in globals().items() if k.startswith('S_')}
 
 if __name__ == '__main__':

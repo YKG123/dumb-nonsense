@@ -54,7 +54,7 @@
   I.req = it => { if (!it || it.map) return 1; let r = (D.bases[it.base] || {}).lvl || 1; if (it.uq && D.uniques[it.uq]) r = Math.max(r, D.uniques[it.uq].lvl);
     for (const a of it.aff || []) { const d = D.affixes[a.id] || {}; r = Math.max(r, Math.ceil((B.TIERS[a.tier] || 1) * .85), Math.ceil((d.minIlvl || 1) * .85)); }
     return Math.max(1, Math.min(B.MAXLVL, r)); };
-  I.canWear = (it, lvl) => I.req(it) <= lvl;
+  I.canWear = (it, lvl) => I.req(it) <= lvl || !!(LW.G && LW.G.prog && LW.G.prog.flags.debug);   // the debug witch ignores level requirements
   // gen({ilvl, mf, minRar, slot?, rar?, base?, uq?}) -> item
   I.gen = (o = {}) => {
     const ilvl = Math.max(1, Math.min(B.MAXLVL, Math.round(o.ilvl || 1))), mf = 1 + (o.mf || 0) / 100;

@@ -7,7 +7,8 @@ LW.addText({
     hiss: "HSSSSS!",
     toll: "DONG...",
     wail: "*SOBS*",
-    pull: "HOSTILE TAKEOVER!",
+    pull: "HOSTILE TAKEOVER!",   // Netsu only (its pull moves say: 'fx.pull')
+    pullDef: "COME CLOSER...",
     dark: "LIGHTS OUT",
     quartet: "FOUR OF A KIND!",
     vessel: "VESSEL SHATTERED!",

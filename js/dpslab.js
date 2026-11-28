@@ -8,7 +8,11 @@
 //   - leech: every hit leeches (st.leech + 1.5% if shadow) and separately the skill's own params.leech, EACH capped at 5% max life
 //     per hit (x healMult) - so it scales with the number of hits (= number of pools on the ground x targets), exactly like the game.
 //   - lasting skills: ground zones (hexfire) stack without limit (every cast and every echo adds a pool for dur x durMult);
-//     vortex stacks / turrets up to `max`; orbit / storm / beam are single (recast replaces); wisps are permanent.
+//     vortex stacks up to `max`; beam is single (recast replaces); permanent minions (seals, brutes) are assumed out from the start,
+//     storm skulls live `dur` s each (auto-cast keeps ~6 out); rimecaps deal nothing here (they need enemies hitting them).
+//   - channels (flameblast, snapshot) are charged to full: lock = charge time, cost = start + drain x charge time.
+//   - shadow clones re-cast every shadow damage cast at `echo` x; curses multiply the damage their eff.taken / minionTaken says;
+//     rifts are not modelled (they depend on where you stand).
 //   - ks_echo: each source (tree Twice Told, Echo Bell) repeats non-move damage skills .35 s apart for free; the skill costs x1.5 mana.
 //   - conditional keystones are evaluated live: ks_lastLight (40% more below 35% life - blood magic drains you into it),
 //     ks_stillness (opts.moving), burn (fire, highest dps wins), shock (+20% taken).
@@ -24,8 +28,9 @@
 (function () {
   const DL = LW.DpsLab = {};
   const Bal = () => LW.Bal, SK = () => LW.SKILLS;
-  const LASTING = { zone: 1, orbit: 1, storm: 1, beam: 1, vortex: 1, turret: 1, summon: 1 };
-  const SINGLE = { orbit: 1, storm: 1, beam: 1 };
+  const LASTING = { zone: 1, beam: 1, vortex: 1, minion: 1, plague: 1 };
+  const SINGLE = { beam: 1, plague: 1 };
+  const NOECHO = { buff: 1, heal: 1, minion: 1, clone: 1, curse: 1, rift: 1 };   // channels echo their release (js/skills_more.js chanRelease), not the start
   DL.isDamage = id => { const s = SK()[id]; return !!(s && s.dmg && s.kind !== 'blink'); };
 
   // ---------------------------------------------------------- build -> stat sources -> sheet
@@ -70,7 +75,8 @@
     const heal = n => { tot.healPot += n * st.healMult; const b0 = P.hp; P.hp = Math.min(st.maxLife, P.hp + n * st.healMult); return P.hp - b0; };
     // one hit on targets [0, k): returns damage dealt
     const hitN = (h, mult, k, skl, from = 0) => { let dealt = 0; k = Math.min(from + k, nT);
-      for (let i = from; i < k; i++) { const D = dum[i]; const r = B.roll(h); let d = r.dmg * mult * (1 - (o.res || 0) / 100); if (D.shock > 0) d *= 1 + A.shockAmp * (1 + (st.raw.shockEffect || 0) / 100); d = Math.max(1, Math.round(d)); dealt += d;
+      const cm = curseMult(skl);
+      for (let i = from; i < k; i++) { const D = dum[i]; const r = B.roll(h); let d = r.dmg * mult * cm * (1 - (o.res || 0) / 100); if (D.shock > 0) d *= 1 + A.shockAmp * (1 + (st.raw.shockEffect || 0) / 100); d = Math.max(1, Math.round(d)); dealt += d;
         const el = h.elem, raw = st.raw;
         if (el === 'fire' && rng() * 100 < A.burnChance + (raw.igniteChance || 0)) { const bd = d * A.burnPct * (1 + ((raw.incDot || 0) + (raw.incFire || 0) * .5) / 100); if (bd > D.burnDps || D.burn <= 0) D.burnDps = bd; D.burn = A.burnDur * st.durMult; }
         else if (el === 'light' && rng() * 100 < A.shockChance + (raw.shockChance || 0)) D.shock = A.shockDur * st.durMult;
@@ -78,11 +84,13 @@
         const cap = st.maxLife * .05, le = d * ((st.leech || 0) + (el === 'shadow' ? A.shadowLeech : 0)) / 100; if (le > 0) tot.leech += heal(Math.min(le, cap));
         if (skl.params && skl.params.leech) tot.leech += heal(Math.min(d * skl.params.leech / 100, cap)); }
       return dealt; };
+    const curseMult = skl => { let m = 1; for (const e of em) if (e.k === 'curse') { const f = 1 + (st.raw.curseEffect || 0) / 100, ef = e.eff; m *= 1 + (ef.taken || 0) * f / 100; if ((skl.tags || []).includes('minion')) m *= 1 + (ef.minionTaken || 0) * f / 100; } return m; };
+    const chanT = s => s.params.maxT / st.castMult;   // channelling speed is cast speed
     const deal = (d, src) => { tot.all += d; tot[src] += d; bucket += d; if (firstStarve < 0) burstDmg += d; };
     const nProj = c => (c || 1) + (st.raw.projCount || 0);
     const srcOf = s => s.primary ? 'primary' : LASTING[s.kind] ? 'lasting' : 'main';
     // ---- per kind: what one cast (or echo) does
-    const fire = (s, isEcho) => { const pr = s.params || {}, h = B.skillHit(s, st, ctx()), src = srcOf(s), dur = (pr.dur || 0) * st.durMult;
+    const fire = (s, isEcho, isClone) => { const pr = s.params || {}, h = B.skillHit(s, st, ctx()), src = srcOf(s), dur = (pr.dur || 0) * st.durMult;
       const tgt = (s.tags || []).includes('area') ? nT : Math.min(nT, 1 + (pr.pierce || 0) + (st.raw.pierce || 0) + (pr.chain || 0) + (st.raw.chain || 0));
       switch (s.kind) {
         case 'proj': deal(hitN(h, (s.hits || 1) * nProj(pr.count) / (pr.count || 1), tgt, s), src); break;
@@ -91,38 +99,46 @@
         case 'nova': { const n = pr.pulses || s.hits || 1; for (let i = 0; i < n; i++) em.push({ k: 'once', t: (pr.gap || 0) * i, hit: h, mult: 1, tg: nT, sk: s, src }); break; }
         case 'target': { const n = pr.count || 1; for (let i = 0; i < n; i++) em.push({ k: 'once', t: (pr.delay || 0) + (pr.gap || 0) * i, hit: h, mult: 1, tg: nT, sk: s, src }); break; }
         case 'zone': em.push({ k: 'pool', id: s.id, t: dur, every: pr.tick, acc: 0, hit: h, mult: pr.tick, tg: nT, sk: s, src }); break;
-        case 'orbit': case 'storm': case 'beam': { for (let i = em.length - 1; i >= 0; i--) if (em[i].id === s.id) em.splice(i, 1);
-          const every = s.kind === 'orbit' ? pr.dur / (s.hits || 10) : s.kind === 'storm' ? pr.rate : pr.tick;
-          em.push({ k: 'single', id: s.id, t: dur, every, acc: 0, hit: h, mult: 1, tg: s.kind === 'orbit' ? nT : 1, sk: s, src }); break; }
+        case 'beam': { for (let i = em.length - 1; i >= 0; i--) if (em[i].id === s.id) em.splice(i, 1);
+          em.push({ k: 'single', id: s.id, t: dur, every: pr.tick, acc: 0, hit: h, mult: 1, tg: 1, sk: s, src }); break; }
+        case 'plague': { for (let i = em.length - 1; i >= 0; i--) if (em[i].id === s.id) em.splice(i, 1);
+          em.push({ k: 'single', id: s.id, t: dur, every: pr.tick, acc: 0, hit: h, mult: pr.tick, tg: nT, sk: s, src }); break; }   // it spreads: assume every target rots
+        case 'boomerang': deal(hitN(h, (s.hits || 1) * nProj(1), nT, s), src); break;
+        case 'channel': em.push({ k: 'once', t: chanT(s), hit: B.skillHit(s, st, ctx(), pr.maxMul),   // full charge (the curve only punishes early releases)
+           mult: 1, tg: s.params.mode === 'blast' ? nT : Math.min(nT, 3), sk: s, src }); break;
+        case 'minion': { if (pr.ai === 'decoy') break; const mine = em.filter(e => e.id === s.id), max = pr.noLimit ? 6 : (pr.max || 1) + (st.raw.minionCount || 0); if (mine.length >= max) em.splice(em.indexOf(mine[0]), 1);
+          em.push({ k: 'wisp', id: s.id, t: pr.dur ? dur : 1e9, every: pr.rate, acc: rng() * pr.rate, hit: h, mult: pr.ai === 'ranged' ? nProj(1) : 1, tg: pr.ai === 'slam' ? nT : 1, sk: s, src }); break; }
+        case 'clone': { const mine = em.filter(e => e.id === s.id); if (mine.length >= pr.max + (st.raw.cloneCount || 0)) em.splice(em.indexOf(mine[0]), 1);
+          em.push({ k: 'clone', id: s.id, t: dur, every: 1e9, acc: 0, echo: pr.echo }); break; }
+        case 'curse': { for (let i = em.length - 1; i >= 0; i--) if (em[i].id === s.id) em.splice(i, 1); em.push({ k: 'curse', id: s.id, t: dur, every: 1e9, acc: 0, eff: pr.eff }); break; }
         case 'vortex': { const mine = em.filter(e => e.id === s.id); if (mine.length >= (pr.max || 1)) em.splice(em.indexOf(mine[0]), 1);
           em.push({ k: 'stack', id: s.id, t: dur, every: pr.tick, acc: 0, hit: h, mult: 1, tg: nT, sk: s, src }); break; }
-        case 'turret': { const mine = em.filter(e => e.id === s.id); if (mine.length >= (pr.max || 1)) em.splice(em.indexOf(mine[0]), 1);
-          em.push({ k: 'turret', id: s.id, t: dur, every: pr.rate, acc: 0, hit: h, mult: nProj(1), tg: Math.min(nT, 1 + (pr.pierce || 0)), sk: s, src }); break; }
-        case 'summon': { const max = (pr.max || 1) + (st.raw.minionCount || 0), mine = em.filter(e => e.id === s.id); if (mine.length >= max) em.splice(em.indexOf(mine[0]), 1);
-          em.push({ k: 'wisp', id: s.id, t: 1e9, every: pr.rate, acc: rng() * pr.rate, hit: h, mult: 1, tg: 1, sk: s, src }); break; }
         case 'heal': heal(st.maxLife * pr.pct); P.heal = { t: pr.dur, per: st.maxLife * (pr.regen || 0) / (pr.dur || 1) }; break;
         case 'buff': { if (pr.lifeCost) P.hp -= Math.min(P.hp - 1, P.hp * pr.lifeCost); buffs = buffs.filter(x => x.id !== s.id); buffs.push({ id: s.id, t: (pr.dur || 0) * st.durMult, stats: pr.stats || {} }); rederive(); break; }
       }
-      if (isEcho) tot.echoes++; };
+      if (isEcho) tot.echoes++;
+      if (!isClone && s.elem === 'shadow' && s.dmg && !NOECHO[s.kind] && s.kind !== 'beam' && s.kind !== 'vortex') for (const c of em.filter(e => e.k === 'clone')) fire(Object.assign({}, s, { dmg: s.dmg * c.echo }), false, true); };
     // ---- bar
     const bar = (o.bar || b.bar || []).filter(Boolean).filter(id => S[id] && S[id].unlock <= b.lvl);
     const prim = o.primary !== undefined ? o.primary : bar.find(id => S[id].primary) || (b.bar && b.bar[0]);
     const main = o.main || null;
-    const maintain = bar.filter(id => !S[id].primary && id !== main && LASTING[S[id].kind] && S[id].kind !== 'zone' && S[id].dmg);   // ground zones stack: they are a 'main' (spammed), not kept up
+    const maintain = bar.filter(id => !S[id].primary && id !== main && (LASTING[S[id].kind] && S[id].kind !== 'zone' && S[id].dmg && S[id].params.ai !== 'decoy' || S[id].kind === 'clone' || S[id].kind === 'curse'));   // ground zones stack: they are a 'main' (spammed), not kept up
     const util = o.utility === false ? [] : bar.filter(id => !S[id].primary && (S[id].kind === 'buff' || S[id].kind === 'heal'));
-    // wisps persist across zones: assume they are already out
-    for (const id of maintain) if (S[id].kind === 'summon') { const s = sk(id), max = (s.params.max || 1) + (st.raw.minionCount || 0); for (let i = 0; i < max; i++) fire(s); }
+    // permanent minions follow you between zones: assume they are already out
+    for (const id of maintain) if (S[id].kind === 'minion' && !S[id].params.dur) { const s = sk(id), max = (s.params.max || 1) + (st.raw.minionCount || 0); for (let i = 0; i < max; i++) fire(s); }
     const cost = s => B.skillCost(s, st);
     const canPay = c => o.infinite || !c || (blood() ? P.hp - c >= Math.max(1, (o.floor || 0) * st.maxLife) : P.mp >= c);
     const pay = c => { if (!c) return; tot.spent += c; if (o.infinite) return; if (blood()) P.hp = Math.max(1, P.hp - c); else P.mp -= c; };
     const wantLasting = id => { const s = S[id], mine = em.filter(e => e.id === id), lock = (s.cast || 0) / st.castMult;
-      if (s.kind === 'summon') return mine.length < (s.params.max || 1) + (st.raw.minionCount || 0);
+      if (s.kind === 'minion') return s.params.noLimit ? mine.length < 6 : mine.length < (s.params.max || 1) + (st.raw.minionCount || 0);
+      if (s.kind === 'clone') return mine.length < s.params.max + (st.raw.cloneCount || 0) || mine.some(e => e.t <= lock + .1);
       if (SINGLE[s.kind]) return !mine.length || mine[0].t <= lock + .1;
       const max = s.params.max || 1; return mine.length < max || mine.some(e => e.t <= lock + .1); };
     const tryCast = (id, starveCounts) => { const s = sk(id), c = cost(s); if ((P.cd[id] || 0) > 0) return false;
       if (!canPay(c)) { if (starveCounts) { tot.starved++; if (firstStarve < 0) firstStarve = t; } return false; }
       pay(c); tot.casts++; fire(s); if (s.cd) P.cd[id] = s.cd; if (s.cast) P.lockT = s.cast / st.castMult;
-      if (echoN() && s.kind !== 'buff' && s.kind !== 'heal' && s.kind !== 'summon' && !(s.tags || []).includes('move')) for (let i = 1; i <= echoN(); i++) echoQ.push({ t: .35 * i, s });
+      if (s.kind === 'channel') { const T = chanT(s); pay(B.manaCost(B.skillLevel(st, s)) * s.params.drain * st.costMult * s.params.maxT / st.castMult); P.lockT = T + s.cast / st.castMult; }
+      if (echoN() && !NOECHO[s.kind] && !(s.tags || []).includes('move')) for (let i = 1; i <= echoN(); i++) echoQ.push({ t: .35 * i, s });
       return true; };
     let t = 0, sec = 0;
     for (let step = 0; t < T; step++, t += dt) {
@@ -163,7 +179,7 @@
   // -> { st, ehp, rows:[{main, max, sustained, sustainable, net, burstT, burstDmg, maxPools, avgPools, curve, resCurve, poolsCurve}], best, primary }
   DL.analyze = (b, o = {}) => {
     const S = SK(), bar = (o.bar || b.bar || []).filter(id => id && S[id] && S[id].unlock <= b.lvl), rows = [];
-    const mains = [null].concat(bar.filter(id => !S[id].primary && DL.isDamage(id) && S[id].kind !== 'summon' && !SINGLE[S[id].kind]));
+    const mains = [null].concat(bar.filter(id => !S[id].primary && DL.isDamage(id) && S[id].kind !== 'minion' && !SINGLE[S[id].kind]));
     const T = o.T || 120;
     for (const main of mains) rows.push(DL.row(b, main, Object.assign({}, o, { bar, T })));
     const st = DL.sheet(b, o.extra);

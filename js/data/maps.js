@@ -49,23 +49,9 @@
   };
   M.ELEMS = ['fire', 'cold', 'light', 'shadow'];
 
-  // ---- veils: shaders applied to every colour of the area (theme ramps, lights, weather, props, monsters, the boss)
-  //   duo:[dark, light, keep]  = duotone by luminance, keeping `keep` (0..1) of the original colour
-  //   hue:deg                  = rotate hue (+ luminance-driven extra spin `spin`), sat multiplier `sat`
-  //   inv                      = photographic negative          gamma: contrast curve on luminance
-  M.VEILS = {
-    none:        { w: 2 },
-    bloodmoon:   { w: 3, duo: ['#12040a', '#ffb0a0', .3], gamma: 1.1, amb: '#b06070' },
-    voidtouched: { w: 3, duo: ['#06040e', '#dcc0ff', .2], gamma: 1.2, amb: '#6a5a9a' },
-    spectral:    { w: 3, duo: ['#020e14', '#c0fff4', .15], amb: '#5a9aa0' },
-    gilded:      { w: 2, duo: ['#140a02', '#fff0b0', .25], amb: '#a08a5a' },
-    ashen:       { w: 3, duo: ['#0c0a0a', '#e8e0d8', .1], gamma: .95, amb: '#7a7470' },
-    frostbitten: { w: 2, duo: ['#040a18', '#f0fbff', .3], amb: '#6a88b0' },
-    blighted:    { w: 2, duo: ['#040c04', '#d8ff90', .25], amb: '#6a8a50' },
-    prismatic:   { w: 2, hue: 140, spin: 220, sat: 1.35 },
-    inverted:    { w: 1, inv: true },
-    umbral:      { w: 2, gamma: 1.7, duo: ['#000000', '#ffd8c0', .45], amb: '#5a4050' },
-  };
+  // ---- veils (colour shaders over a whole map) were removed 2026-11-27 - playtest: "they all suck". Only 'none' is left; the
+  // recolour pipeline in js/maps.js short-circuits on it. Keep the one entry: map generation still draws a pick from this table.
+  M.VEILS = { none: { w: 1 } };
 
   // ---- remix sources. Terrain gives floor/wall/low/void (+ hgt), dressing gives path/pit/rock + props + weather + lights.
   M.THEMES = ['gloamwood', 'graveyard', 'ramparts', 'halls', 'throne', 'frostpine', 'mirrorlake', 'monastery', 'glacier', 'summit',

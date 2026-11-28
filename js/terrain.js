@@ -362,7 +362,7 @@
         if (F.fill === 'rocks') cellsOf(F, (i, d, x, y) => { if (K[i] === FLOOR && hash(x * 3 + 1, y * 7 + 2) < (F.density || .12)) K[i] = ROCK; });
         else if (kk !== undefined) cellsOf(F, i => { K[i] = kk; }); }
       if (F.t === 'lake') { const isl = F.island || 0, sh = F.shore || 0;
-        cellsOf(Object.assign({}, F, { noise: F.noise === undefined ? 1.6 : F.noise }), (i, d) => { const depth = d / Math.max(1, (F.rx || F.r || .1) * xf.scale); K[i] = isl && depth > 1 - isl ? FLOOR : PIT; });
+        cellsOf(Object.assign({}, F, { noise: F.noise === undefined ? 1.6 : F.noise }), (i, d) => { const depth = d / Math.max(1, (F.rx || F.r || .1) * xf.scale); K[i] = isl && depth > 1 - isl ? FLOOR : PIT; if (K[i] === PIT) KP[i] = 1; });   // keep: the middle of a big lake doesn't fade to black
         if (sh > 0) { const big = Object.assign({}, F, { noise: 1 }); if (F.c) { big.rx = (F.rx || F.r || .1) + sh / xf.scale; big.ry = (F.ry || F.r || F.rx || .1) + sh / xf.scale; } cellsOf(big, i => { if (K[i] === WALL) K[i] = FLOOR; }); } }
       if (F.t === 'river') { const P = (F.pts || []).map(tw); if (P.length < 2) continue; const S = samples(P, P.length > 2, false), w = roll(F.w || 3, rng), ph = rng() * 9;
         for (const q of S) G.disc(q.x, q.y, w / 2 + (vn(q.s * .3 + ph, 1.7) - .5) * .9, PIT, 0);
@@ -382,6 +382,7 @@
     for (const f of postB) f();
     // ---- structures
     const placed = [];
+    const wetUnder = (g, x0, y0) => { for (let y = 0; y < g.length; y++) for (let x = 0; x < g[y].length; x++) if (g[y][x] !== ' ' && K[(y0 + y) * N + x0 + x] === PIT) return true; return false; };
     for (const F of md.features) if (F.t === 'structure') { const S = structOf(md, F.id); if (!S) continue; const cnt = F.count || 1, [cx, cy] = tw([F.x, F.y]), sp = (F.spread || 0) * xf.scale;
       for (let c = 0; c < cnt; c++) { let ok = false;
         for (let t = 0; t < 40 && !ok; t++) { const a = rng() * 6.283, d = c === 0 && cnt === 1 ? 0 : sp * Math.sqrt(rng()), x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d;
@@ -392,6 +393,7 @@
           let g = orient(S.rows, rot, mir); if (fixed) { if (xf.mir) g = g[0].split('').map((_, x) => g.map(r => r[x]).join('')); g = orient(g, Math.round(xf.rot / (Math.PI / 2)), false); }
           const h = g.length, w = g[0].length, x0 = Math.round(x - w / 2), y0 = Math.round(y - h / 2);
           if (x0 < 4 || y0 < 4 || x0 + w > N - 4 || y0 + h > N - 4) continue;
+          if (on !== 'any' && wetUnder(g, x0, y0)) continue;   // copies never stand in a lake / river / pond (2026-11-27: shacks in the Slums' mud pond)
           if (placed.some(p => x0 < p[2] + 2 && x0 + w + 2 > p[0] && y0 < p[3] + 2 && y0 + h + 2 > p[1])) continue;
           placed.push([x0, y0, x0 + w, y0 + h]); ok = true;
           stamp(G, g, x0, y0, { ruin: roll(F.ruin !== undefined ? F.ruin : (S.ruin || 0), rng), skin: skinIdx(F.skin || S.skin), tall: F.tall !== undefined ? F.tall : S.tall !== false, rng,  targets, NF, NP, SKN, HS, LC, struct: true });

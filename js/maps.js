@@ -37,16 +37,10 @@
   // ================================================================ veils (colour shaders)
   const VF = {};
   const toHex = c => '#' + c.map(v => clamp(Math.round(v), 0, 255).toString(16).padStart(2, '0')).join('');
-  function rgb2hsl(r, g, b) { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; if (mx === mn) return [0, 0, l]; const d = mx - mn, s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn);
-    const h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return [h * 60, s, l]; }
-  function hsl2rgb(h, s, l) { h = ((h % 360) + 360) % 360 / 360; if (!s) return [l * 255, l * 255, l * 255]; const q = l < .5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
-    const f = t => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < .5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; }; return [f(h + 1 / 3) * 255, f(h) * 255, f(h - 1 / 3) * 255]; }
   const veilFn = id => { if (VF[id]) return VF[id]; const v = D.VEILS[id] || D.VEILS.none; let f;
-    if (!v.duo && !v.hue && !v.inv && !v.gamma) f = c => c;
+    if (!v.duo && !v.gamma) f = c => c;
     else { const d0 = v.duo && LW.hex(v.duo[0]), d1 = v.duo && LW.hex(v.duo[1]), keep = v.duo ? v.duo[2] : 0, gm = v.gamma || 1;
       f = c => { let [r, g, b] = c; const lu = (.299 * r + .587 * g + .114 * b) / 255, t = Math.pow(lu, gm);
-        if (v.inv) return [255 - r, 255 - g, 255 - b];
-        if (v.hue) { const [h, s, l] = rgb2hsl(r, g, b); [r, g, b] = hsl2rgb(h + v.hue + (v.spin || 0) * lu, Math.min(1, s * (v.sat || 1) + .08), l); }
         if (d0) return [0, 1, 2].map(i => lerp(d0[i] + (d1[i] - d0[i]) * t, c[i] * (lu > 0 ? t / lu : 1), keep));
         if (gm !== 1 && lu > 0) return [r, g, b].map(x => x * t / lu);
         return [r, g, b]; }; }
@@ -136,7 +130,7 @@
     for (const m of it.aff) { L.push({ t: modText(m), c: Uc.blue, h: 10, icon: RN.icon(m.rune, 8, D.RUNECOL[m.rune]) }); if (adv) L.push({ t: '   ' + LW.t('maps.tip.modRune', { rune: RN.name(m.rune), lo: D.MODS[m.id].lo, hi: D.MODS[m.id].hi }), c: '#7a7090' }); }
     L.push({ t: '-', c: Uc.goldLo, sep: 1 });
     L.push({ t: LW.t('maps.tip.quant', { v: M.quant(it) }), c: Uc.goldHi }); L.push({ t: LW.t('maps.tip.rarity', { v: M.rarity(it) }), c: Uc.goldHi });
-    if (adv) { L.push({ t: LW.t('maps.tip.recipe', { a: LW.t('maps.terrain.' + a.terrain), b: LW.t('maps.terrain.' + a.dress), v: LW.t('maps.veilName.' + a.veil) }), c: '#7a7090' });
+    if (adv) { L.push({ t: LW.t('maps.tip.recipe', { a: LW.t('maps.terrain.' + a.terrain), b: LW.t('maps.terrain.' + a.dress) }), c: '#7a7090' });
       L.push({ t: LW.t('maps.tip.boss', { name: M.bossName(a.boss) }), c: '#7a7090' }); }
     L.push({ t: LW.t('maps.tip.use'), c: Uc.dim }); return L; };
 

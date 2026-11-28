@@ -126,6 +126,7 @@
   af('p_incSecondary', 'p', 'incSecondary', 'incTag', 1.2, 'weapon lantern amulet', 35, 'incUse', { sm: { lantern: 0.6, amulet: 0.4 } });
   af('p_incMinion', 'p', 'incMinion', 'incMinion', 1, 'lantern weapon amulet', 45, 0, { sm: { weapon: 0.6, amulet: 0.4 } });
   af('p_minionCount', 'p', 'minionCount', 'one', 1, 'lantern', 12, 0, { minIlvl: 20 });
+  af('p_minionLife', 'p', 'minionLife', 'incMinion', 1, 'lantern amulet robe', 35, 0, { sm: { amulet: 0.5, robe: 0.6 } });   // 2026-11-27: minion-life builds (Rimecaps)
   af('p_moveSpeed', 'p', 'moveSpeed', 'moveSpeed', 0.8, 'boots', 110);
   af('p_thorns', 'p', 'thorns', 'thorns', 1, 'hat robe gloves', 30, 0, { sm: { hat: 0.6, gloves: 0.5 } });
   af('p_skillAll', 'p', 'skillLevel', 'one', 1, 'weapon amulet', 6, 'skillLevel', { minIlvl: 26 });
@@ -138,6 +139,8 @@
   const RS = ARM + ' lantern amulet ring';
   af('s_resFire', 's', 'resFire', 'res', 1, RS, 70);
   af('s_resCold', 's', 'resCold', 'res', 1, RS, 70);
+  af('s_castMove', 's', 'castMove', 'castMove', 1, 'boots', 45);   // 2026-11-27: negates part of the move penalty while casting / channelling
+  af('s_curseEffect', 's', 'curseEffect', 'incTag', 0.7, 'hat amulet lantern', 25);
   af('s_resLight', 's', 'resLight', 'res', 1, RS, 70);
   af('s_resShadow', 's', 'resShadow', 'res', 1, RS, 70);
   af('s_resAll', 's', 'resAll', 'resAll', 1, RS, 25, 0, { minIlvl: 8 });

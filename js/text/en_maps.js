@@ -23,11 +23,7 @@ LW.addText({
       baron_flutia: 'Poison Baron', inquisitor: 'Flame Inquisitor', icewyrm: 'Frost Wyrm', yselde: 'Cult Hierophant',
       colossus: 'Crystal Colossus', magmabrute: 'Magma Brute', ignarok: 'Molten Demon', amalgam: 'Flesh Amalgam',
       overseer: 'Machine Overseer', bloom: 'Psychic Eye', azgoroth: 'Dream King', morcant_ascendant: 'Ascended Vampire' },
-    // name parts: "<veil> <terrain> <dressing>"
-    veil: { bloodmoon: 'Bloodmoon', voidtouched: 'Voidtouched', spectral: 'Spectral', gilded: 'Gilded', ashen: 'Ashen', frostbitten: 'Frostbitten',
-      blighted: 'Blighted', prismatic: 'Prismatic', inverted: 'Inverted', umbral: 'Umbral' },
-    veilName: { none: 'no veil', bloodmoon: 'the Bloodmoon veil', voidtouched: 'the Void veil', spectral: 'the Spectral veil', gilded: 'the Gilded veil', ashen: 'the Ashen veil',
-      frostbitten: 'the Frost veil', blighted: 'the Blight veil', prismatic: 'the Prismatic veil', inverted: 'the Inverted veil', umbral: 'the Umbral veil' },
+    // name parts: "<terrain> <dressing>" (veils removed)
     terrain: { gloamwood: 'Gloamwood', graveyard: 'Graveyard', ramparts: 'Ramparts', halls: 'Halls', throne: 'Throne Room', frostpine: 'Pinewood', mirrorlake: 'Mirror Lake',
       monastery: 'Monastery', glacier: 'Glacier', summit: 'Summit', mine: 'Mine', fungal: 'Grotto', crystal: 'Hollows', drowned: 'Sunken Halls', cindermaw: 'Cinder Maw',
       hellgate: 'Hellgate', flesh: 'Flesh Pits', ironchoir: 'Foundry', garden: 'Garden', shattered: 'Isles', dreamthrone: 'Dream Court', eclipse: 'Eclipse',
@@ -53,7 +49,7 @@ LW.addText({
       bossLife: 'Map boss has {v}% more Life and drops another Map', pArea: 'Players have {a}% reduced Area of Effect',
     },
     tip: { head: 'Map  -  Tier {t}  (Level {l})', noMods: 'Uninscribed', modRune: 'rune of {rune}  (T1 {lo} .. T10 {hi})',
-      quant: '+{v}% Item Quantity', rarity: '+{v}% Item Rarity', recipe: '{a} remixed with {b}, under {v}', boss: 'Ruled by an echo of {name}',
+      quant: '+{v}% Item Quantity', rarity: '+{v}% Item Rarity', recipe: '{a} remixed with {b}', boss: 'Ruled by an echo of {name}',
       use: 'Open it at a Rune Gate' },
     craft: { done: 'Inscribed', kindled: 'Map upgraded', needNormal: 'Needs an uninscribed map', needMagic: 'Needs a magic map',
       needRare: 'Needs a rare map', needMods: 'Needs a map with modifiers', full: 'No room for another rune', maxTier: 'Already the highest tier', nothing: 'It has no effect' },

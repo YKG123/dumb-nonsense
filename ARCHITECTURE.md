@@ -43,6 +43,10 @@ tools/chip_sfx.py          sound-chip (NES 2A03-style) sound effects -> tools/ch
 tools/layout_lab.js        ASCII layouts in node; SHAPE=loop / PLAN='[...]' force a layout shape or an explicit segment plan (see world.js "plan layouts")
 tools/check_maps.js        validates runes / map mods / veils / remix pools          tools/runes_trace.py  rune PNGs -> js/data/runes_glyphs.js
 js/dpslab.js               LW.DpsLab: simulated cast loop -> max / sustained dps, burst from a full pool, pools, net mana|life per s, effective hp; replay(run)
+js/skills_more.js          skill kinds added 2026-11-27 (boomerang, channel, clone, curse, rift, plague) + kunai / spear projectile art; plugs into
+                           js/skills.js via K.KIND / K.hooks {update, reset, cast, draw} / K.auto (auto-cast rules)
+js/minions.js              LW.Minions: minions with bodies (kind 'minion': seals, brutes, skulls, rimecaps). Wraps LW.AI.update so enemies can target
+                           them (G().p proxy + C.hitPlayer swap); C.allyShot / C.allyAoe let enemy shots and blasts hit them. Art: js/art/sprites_minions.js
 js/treefx.js               LW.TreeFx: behaviours of the passive-tree mechanic nodes (ks_wildfire, ks_phoenix, ks_mothSwarm ...), via hooks in combat/skills/game
 js/run.js                  LW.Run: run recorder (areas, builds, items, tree order, bosses, damage samples) per slot in localStorage; Pause -> Run log -> Dump
 js/ui/lab.js               screens 'dpslab' (Inventory -> DPS lab, or from the Run log) and 'runlog'

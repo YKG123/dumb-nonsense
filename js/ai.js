@@ -155,6 +155,7 @@
       else if (M.fx === 'regen') { if (G().t - (e.lastHit || -9) > 3) e.hp = Math.min(e.mhp, e.hp + e.mhp * M.pct / 100 * dt); }
       else if (M.fx === 'blink') { A.mt[m] = (A.mt[m] === undefined ? M.cd : A.mt[m]) - dt; if (A.mt[m] <= 0 && d > 2.5) { A.mt[m] = M.cd; const p = P(); for (let t = 0; t < 8; t++) { const an = rnd(6.28), x = p.x + Math.cos(an) * 1.6, y = p.y + Math.sin(an) * 1.6; if (!LW.World.cur.blocked(x, y, e.r)) { C.part(e.x, e.y, .6, 10, COL.shadow, 2, .4); e.x = x; e.y = y; C.part(x, y, .6, 10, COL.shadow, 2, .4); break; } } } } }
     if (e.auraT > 0) { e.auraT -= dt; e.spMul = e.auraSp; e.dmgMul = e.auraDmg; } else { e.spMul = 1; e.dmgMul = 1; }
+    if (e.curses && LW.Skills.curseSum) { const sl = LW.Skills.curseSum(e, 'slow'); if (sl) e.spMul *= Math.max(.2, 1 - sl / 100); }   // Wither Hex
   };
   AI.onDeath = e => { const od = e.def.onDeath || {}, el = elemOf(e); if (LW.Boss.died) LW.Boss.died(e);
     if (od.explode) { const R = od.explode.r || 1.5; C.telegraph({ x: e.x, y: e.y, r: R, t: .55, fire: () => { C.enemyAoe(e.x, e.y, R, hurt(e, od.explode.mult || 1), el, null); C.addFx(C.ringFx(e.x, e.y, R, LW.UIC.elem[el] || '#ff7030', .3)); C.part(e.x, e.y, .3, 16, COL[el] || COL.fire, 3, .5); LW.snd('boom'); } }); }

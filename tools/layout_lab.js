@@ -8,7 +8,7 @@
 'use strict';
 const path = require('path'), root = path.resolve(__dirname, '..');
 global.window = global;
-const fakeCtx = new Proxy({}, { get: () => () => ({ addColorStop() { } }) });
+const fakeCtx = new Proxy({}, { get: (o, k) => k === 'getImageData' || k === 'createImageData' ? (x, y, w, h) => ({ data: new Uint8ClampedArray(Math.max(1, (k === 'getImageData' ? w * h : x * y)) * 4), width: w, height: h }) : () => ({ addColorStop() { } }) });
 global.document = { getElementById: () => ({ getContext: () => fakeCtx, addEventListener() { }, style: {} }), createElement: () => ({ getContext: () => fakeCtx }), addEventListener() { } };
 global.addEventListener = () => { }; global.innerWidth = 960; global.innerHeight = 540; global.performance = global.performance || { now: Date.now }; global.requestAnimationFrame = () => { }; global.localStorage = { getItem: () => null, setItem() { } }; global.navigator = {}; global.location = { search: '' };
 const merge = (d, s) => { for (const k in s) { if (s[k] && typeof s[k] === 'object' && !Array.isArray(s[k])) merge(d[k] = d[k] || {}, s[k]); else d[k] = s[k]; } return d; };

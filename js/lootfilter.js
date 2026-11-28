@@ -7,6 +7,7 @@
 // rotation sim). Results are cached per item until the build changes, and judging runs on a per-frame time budget (Loot.tick), so a
 // boss shower of drops never hitches: an item not judged yet is "pending" (not auto-picked, label hidden until it is).
 // Maps always pass; items you are too low level to wear are judged as if worn (you will level into them). Rarity filter (opts.lootMin) applies on top.
+// Uniques this character doesn't have (not equipped, in the bag or in the stash) always pass.
 (function () {
   const L = LW.Loot = {}, cache = new WeakMap(), queue = [], EPS = .005, T = 60;
   let sig = null, sigN = 0, base = null;
@@ -37,8 +38,15 @@
 
   // verdict for an item: { up, strict } or null while pending (queued for judging)
   L.verdict = it => { const s = curSig(), c = cache.get(it); if (c && c.sig === s) return c.v; if (!queue.includes(it)) queue.push(it); return null; };
-  // does the item pass the filter? true / false, or null = not judged yet. Maps and non-equipment always pass; rarity is NOT checked here.
-  L.pass = it => { const md = LW.opts.upFilter || 0; if (!md || !it || it.map || !it.slot || !G().p) return true; const v = L.verdict(it); return v ? (md === 2 ? v.strict : v.up) : null; };
+  // ---- uniques you don't have: not equipped, not in the bag, not in the stash this character uses (hardcore has its own).
+  // The set of owned unique ids is rebuilt at most once per frame.
+  let ownT = -1, own = null;
+  L.owned = uq => { const g = G(), p = g.p; if (!own || ownT !== g.t) { ownT = g.t; own = new Set(); const add = it => { if (it && it.uq) own.add(it.uq); };
+      Object.values(p.equip || {}).forEach(add); (p.bag || []).forEach(add); const st = LW.Stash && LW.Stash.get(); if (st) for (const tab of st.tabs) tab.forEach(add); }
+    return own.has(uq); };
+  // does the item pass the filter? true / false, or null = not judged yet. Maps, non-equipment and uniques you don't own always pass;
+  // rarity is NOT checked here.
+  L.pass = it => { const md = LW.opts.upFilter || 0; if (!md || !it || it.map || !it.slot || !G().p) return true; if (it.uq && !L.owned(it.uq)) return true; const v = L.verdict(it); return v ? (md === 2 ? v.strict : v.up) : null; };
   // the whole pickup rule (rarity + upgrade filter): null = pending
   L.wanted = it => { if (!it) return false; if (it.map) return true; if (it.rar < (LW.opts.lootMin || 0)) return false; return L.pass(it); };
 

@@ -49,6 +49,9 @@
   // standard spell hit at skill level sl (skill level = character level + "+skill level" bonuses)
   B.spellBase = sl => 9 * (1 + 0.11 * (sl - 1)) * Math.pow(1.018, sl - 1); // sl1 9, 10 21, 20 39, 30 63, 40 95, 60 193
   B.manaCost = sl => 6 * (1 + 0.07 * (sl - 1));                            // standard mana-skill cost unit (skill.mana multiplies)
+  B.REACH = 12;                                                           // how far from the witch a ground-placed spell may land (comet, zones, curses, rifts, contagion, rimecaps, inferno): about the edge of the screen, so it lands on the cursor
+  B.CHAN_MOVE = 0.65;                                                     // move speed x this while channelling (every channel skill: Inferno, Snapshot)
+  B.CAST_MOVE = 0.85;                                                     // move speed x this while any spell is being cast (primary shots too); channels use B.CHAN_MOVE
   B.PRIMARY_CAST = 0.34;                                                   // seconds per primary cast at 0% cast speed
 
   // ---------------------------------------------------------- stat aggregation
@@ -116,7 +119,8 @@
   // dpsOf(skill, st) -> damage per second against ONE target, before monster resists and ailments (burn / shock), following how
   // js/skills.js actually deals each kind's damage. `hits` in the skill data = expected hits per cast on one target (lasting kinds:
   // over their base duration). Instant kinds (proj, cone, nova, target, arc) = while spamming them; lasting kinds (orbit, zone, storm,
-  // beam, turret, vortex) = while one cast is up (x turret max, x vortex max stacks); summons = all wisps out. Twice Told / Echo Bell (ks_echo) repeats instant
+  // beam, vortex, plague) = while one cast is up (x vortex max stacks); minions = all of them out (skulls: as many as one cast's worth
+  // per second); channels = a full charge. Twice Told / Echo Bell (ks_echo) repeats instant
   // casts and stacks extra zones. Utility skills (no dmg) -> 0.
   B.dpsOf = (skill, st, ctx) => { if (!skill.dmg) return 0;
     const h = B.skillHit(skill, st, ctx), per = h.avg * (1 + h.crit / 100 * (h.critMulti / 100 - 1)), pr = skill.params || {}, raw = st.raw || {};
@@ -128,11 +132,15 @@
       case 'nova': return per * (pr.pulses || hits) * rate * echo;
       case 'target': return per * (pr.count || 1) * rate * echo;
       case 'zone': return per * hits / pr.dur * echo;                    // per second inside one zone; echoes drop a second zone
-      case 'orbit': case 'storm': case 'beam': return per * hits / pr.dur;
+      case 'beam': return per * hits / pr.dur;
       case 'vortex': return per * (pr.max || 1) / pr.tick;              // all stacks up
-      case 'turret': return per * nProj(1) / pr.rate * (pr.max || 1);
-      case 'summon': return per / pr.rate * ((pr.max || 1) + (raw.minionCount || 0));
+      case 'boomerang': return per * hits * nProj(1) * rate;
+      case 'channel': return per * pr.maxMul * st.castMult / (pr.maxT + (skill.cast || .3));   // charge to full, release, repeat
+      case 'plague': return per;                                         // dmg is per second
+      case 'minion': if (pr.noLimit) return per / pr.rate * 6;   // ~6 skulls kept up (what auto-cast aims for)
+        return pr.ai === 'decoy' ? 0 : per * nProj(1) / pr.rate * ((pr.max || 1) + (raw.minionCount || 0));
       default: return per * hits * rate; } };
+  // channels: `mana` is the price to start; the drain per second is paid by js/skills_more.js (see chanCostPerSec)
   B.skillCost = (skill, st) => skill.mana ? Math.max(1, Math.round(B.manaCost(B.skillLevel(st, skill)) * skill.mana * st.costMult * (st.raw && st.raw.ks_echo && !skill.primary && !(skill.tags || []).includes('move') ? 1.5 : 1))) : 0;
 
   // damage the player takes. elem: 'phys'|'fire'|'cold'|'light'|'shadow'
@@ -169,6 +177,7 @@
     leech: l => 0.4 + 0.02 * l, lifeOnKill: l => 2 + 0.5 * l, manaOnKill: l => 1 + 0.2 * l,
     goldFind: l => 8 + 0.8 * l, itemFind: l => 5 + 0.5 * l, xpGain: l => 2 + 0.1 * l, avoid: l => 12 + 0.45 * l,   // avoid: ailment avoidance on you (chance / reduced effect)
     thorns: l => 0.04 * B.mLife(l), incMinion: l => 14 + 1.9 * l, incDot: l => 12 + 1.5 * l, incTag: l => 10 + 1.2 * l, // incTag: incProj / incArea
+    castMove: l => Math.min(45, 12 + 0.55 * l),   // boots: % of the casting / channelling slow negated (12% at ilvl 1, 30% ilvl 33, 45% cap)
     one: l => 1,                          // fixed-value affixes (+1 skill level, +1 projectile): gate with minIlvl instead
   };
   // base-item implicit defences at item level l (mult 1): robe armour ~1.5, hat .8, gloves/boots .6 ; ward robe 1, others .5

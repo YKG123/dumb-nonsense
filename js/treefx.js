@@ -5,7 +5,7 @@
 //              hitPlayer -> onHurt(d, o, wardBroke), cheatDeath(p)
 //   skills.js  K.hit -> ctxMult(sk) (live "more" multiplier) · K.cast -> isFree(sk), onCast(sk)
 //   game.js    drinkFlask -> onFlask() · pickup gold -> onGold()
-// Per-character live state is p.tf (never saved). Tree moths are Lantern Wisps with w.tmp set ('swarm' | 'grave') and w.life.
+// Per-character live state is p.tf (never saved).
 // Not modelled by LW.DpsLab (they are situational); tools/check_build.js only checks that every flag is placed and has text.
 (function () {
   const C = LW.Combat, Bal = LW.Bal, COL = C.COL, rnd = LW.rnd;
@@ -21,9 +21,6 @@
     C.addFx(C.ringFx(p.x, p.y, R, COL[elem][1], .45)); C.part(p.x, p.y, .5, Math.round(14 * R), COL[elem], 3 * R, .6, 2); };
   const buff = (id, t, stats, icon) => { const p = P(); p.buffs = p.buffs.filter(b => b.id !== id); p.buffs.push({ id, t, max: t, stats, icon }); LW.Game.recalc(); };
   const arcFx = (a, b, col) => C.addFx({ x: b.x, y: b.y, dur: .18, ground(f, ctx) { LW.Skills.bolt(ctx, [a.x, a.y], [b.x, b.y], col); } });
-  const addMoth = (x, y, kind, cap) => { const K = LW.Skills, mine = K.wisps.filter(w => w.tmp === kind); if (mine.length >= cap) K.wisps.splice(K.wisps.indexOf(mine[0]), 1);
-    K.wisps.push({ sk: Object.assign({ id: 'wisps' }, LW.SKILLS.wisps), x, y, z: 1, t: rnd(1), a: rnd(6.28), ph: rnd(6.28), tmp: kind, life: 8 });
-    C.part(x, y, .8, 10, kind === 'grave' ? COL.shadow : COL.gold, 2, .5); };
   // a lightning bolt that leaps from a to b ({x,y}; pass an enemy to follow it) in a tall arc (an upside-down U): the head races
   // along the arc for `travel` s, onLand() fires when it touches down, then the whole arc crackles and flickers out
   const arcBolt = (a, b, onLand, travel = .2) => { const x0 = a.x, y0 = a.y, N = 14, H = 1.3 + Math.hypot(b.x - x0, b.y - y0) * .35;
@@ -65,8 +62,7 @@
     if (r.ks_overload && e.st.shock > 0) discharge(e);
     // Contagion: hex everything nearby
     if (r.ks_contagion) { let n = 0; for (const o of C.enemiesIn(e.x, e.y, 3)) if (o !== e) { o.hexT = g.t + 4; n++; } if (n) C.addFx(C.ringFx(e.x, e.y, 3, COL.shadow[1], .4)); }
-    if (r.ks_soulHarvest) { s.souls = Math.min(20, s.souls + 1); s.soulT = 10; }
-    if (r.ks_gravecall && (e.rar >= 2 || e.boss || Math.random() < .15)) addMoth(e.x, e.y, 'grave', 6); };
+    if (r.ks_soulHarvest) { s.souls = Math.min(20, s.souls + 1); s.soulT = 10; } };
   TF.onHurt = (d, o, wardBroke) => { const r = raw(), s = S(), p = P();
     if (!o.dot && r.ks_soulHarvest && s.souls > 0) s.souls = Math.max(0, s.souls - 5);
     if (r.ks_painBank && d > 0) s.bank = Math.min(p.st.maxLife * .5, s.bank + d * .25);
@@ -87,7 +83,7 @@
   TF.onGold = () => { if (!raw().ks_goldenTouch) return; const p = P(); C.heal(p.st.maxLife * .02, true); p.mp = Math.min(p.st.maxMana, p.mp + p.st.maxMana * .02); };
 
   // ---------------------------------------------------------- per frame (play mode only)
-  C.hooks.update.push(dt => { const g = G(), p = g.p; if (!p || !p.st || p.hp <= 0) return; const r = p.st.raw, s = S(), K = LW.Skills;
+  C.hooks.update.push(dt => { const g = G(), p = g.p; if (!p || !p.st || p.hp <= 0) return; const r = p.st.raw, s = S();
     for (const k of ['novaT', 'iceT', 'phoenixT']) if (s[k] > 0) s[k] -= dt;
     if (s.souls > 0 && (s.soulT -= dt) <= 0) s.souls = 0;
     if (!r.ks_soulHarvest) s.souls = 0; if (!r.ks_painBank) s.bank = 0;
@@ -97,9 +93,6 @@
     if (r.ks_cinderTrail && p.moving && (s.trailT -= dt) <= 0) { s.trailT = .3; const prim = LW.SKILLS[p.bar[0]] || { dmg: 1 }, hit = Bal.skillHit(Object.assign({}, prim, { elem: 'fire', tags: ['area', 'dot'] }), p.st, null, .35);
       const mine = g.fx.filter(f => f.cinder); if (mine.length >= 10) g.fx.splice(g.fx.indexOf(mine[0]), 1);
       C.zone({ friendly: true, cinder: 1, x: p.x, y: p.y, r: .9 * p.st.areaMult, dur: 2, tick: .5, hit, elem: 'fire', col: '#ff7030' }); }
-    // Moth Swarm: a moth every 3 s, four at most
-    if (r.ks_mothSwarm && (s.mothT -= dt) <= 0) { s.mothT = 3; addMoth(p.x, p.y, 'swarm', 4); }
-    for (let i = K.wisps.length - 1; i >= 0; i--) { const w = K.wisps[i]; if (w.tmp && (w.life -= dt) <= 0) { C.part(w.x, w.y, 1, 8, w.tmp === 'grave' ? COL.shadow : COL.gold, 1.5, .4); K.wisps.splice(i, 1); } }
     // hexed enemies smoke a little
     for (const e of g.en) if (e.hexT > g.t && !e.dead && Math.random() < dt * 4) C.part(e.x, e.y, .8, 1, COL.shadow, .6, .6, -2); });
 

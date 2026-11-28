@@ -21,7 +21,8 @@
       const old = p.bar.indexOf(id); if (old >= 0 && old !== slot) p.bar[old] = p.bar[slot] && !!S[p.bar[slot]].primary === !!sk.primary ? p.bar[slot] : null; p.bar[slot] = id; this.msg = ''; LW.snd('equip'); },
     draw(ctx) { const p = P(), x0 = 20, y0 = 10; UI.dim(ctx); LW.panel(ctx, x0, y0, 440, 250, LW.t('ui.skills.title')); let hover = null;
       LW.tx(ctx, LW.t('ui.skills.assign'), x0 + 12, y0 + 10, U.dim);
-      LW.SKILL_ORDER.forEach((id, i) => { const sk = S[id], x = x0 + 12 + (i % 8) * 26, y = y0 + 22 + ((i / 8) | 0) * 30, known = sk.unlock <= p.lvl, hv = UI.hov(x, y, 22, 22);
+      LW.SKILL_ORDER.forEach((id, i) => { const sk = S[id], x = x0 + 10 + (i % 9) * 24, y = y0 + 20 + ((i / 9) | 0) * 24,   // 9 x 4 grid (36 skills)
+ known = sk.unlock <= p.lvl, hv = UI.hov(x, y, 22, 22);
         UI.slot(ctx, x, y, 22, this.sel === id, hv); if (!known) ctx.globalAlpha = .3; UI.icon(ctx, sk.icon, x + 3, y + 3); ctx.globalAlpha = 1;
         if (!known) LW.tx(ctx, String(sk.unlock), x + 11, y + 8, U.red, 1, 1); if (p.bar.includes(id)) LW.R(x + 2, y + 19, 18, 1, U.goldHi);
         if (sk.primary) LW.R(x + 1, y + 1, 2, 2, U.gold);
@@ -54,7 +55,8 @@
     ward: '.###.#######.#######.###.', prism: '..#...#.#..#.#.#...######', eye: '......###.##.##.###......', drip: '#...#.#.#...#.........#..',
     area: '.###.#...##.#.##...#.###.', arrow: '..#.....#.#####...#...#..', crit: '..#....#..##.##..#....#..', hour: '#####.###...#...###.#####',
     cast: '#.#...#.#...#.#.#.#.#.#..', blade: '..#...###.#.#.#..#....#..', spark: '..#...#.#.#...#.#.#...#..', wisp: '.###.#.#.###########.#.#.',
-    coin: '.###.#...#######...#.###.', dot: '.......#...###...#.......' };
+    coin: '.###.#...#######...#.###.', dot: '.......#...###...#.......',
+    cap: '.###.#####.....#.#...###.', hex: '#...#.#.#...#...#.#.#...#', twin: '##.##.#.#..#.#.#.#.##.##', ring: '.###.#...##...##...#.###.' };
   const FAM = { incLife: ['heart', '#e05050'], moreLife: ['heart', '#e05050'], lifeRegenPct: ['plus', '#ff7a70'], incHealing: ['plus', '#ff7a70'],
     leech: ['drop', '#b02838'], lifeOnKill: ['drop', '#b02838'], flaskHeal: ['flask', '#ff6a5a'], incMana: ['drop', '#5a9af0'], incManaRegen: ['drop', '#5a9af0'],
     lessCost: ['coin', '#7fb8f0'], cdr: ['coin', '#7fb8f0'], incArmour: ['shield', '#b8b0a8'], ward: ['ward', '#7fe0d0'], incWard: ['ward', '#7fe0d0'],
@@ -62,7 +64,8 @@
     incFire: ['flame', '#ff8a40'], igniteChance: ['flame', '#ff8a40'], moreFire: ['flame', '#ff8a40'], incLight: ['bolt', '#f8ec70'], incCold: ['flake', '#8fd8f8'], chillEffect: ['flake', '#8fd8f8'],
     incShadow: ['eye', '#b88ae8'], incDot: ['drip', '#9ad060'], incArea: ['area', '#ffb060'], area: ['area', '#ffb060'], incProj: ['arrow', '#d8d0c0'], projSpeed: ['arrow', '#d8d0c0'],
     critChance: ['crit', '#ffffff'], critMulti: ['crit', '#ffffff'], duration: ['hour', '#c8a868'], castSpeed: ['cast', '#a0f0b0'], incDamage: ['blade', '#f0e4c8'],
-    incSecondary: ['spark', '#9ab0ff'], incMinion: ['wisp', '#ffa040'], moreMinion: ['wisp', '#ffa040'] };
+    incSecondary: ['spark', '#9ab0ff'], incMinion: ['wisp', '#ffa040'], moreMinion: ['wisp', '#ffa040'], minionCount: ['wisp', '#ffd060'],
+    minionLife: ['cap', '#a8e4fc'], curseEffect: ['hex', '#c870e0'], curseLimit: ['hex', '#c870e0'], cloneCount: ['twin', '#9a6ad8'], goldFind: ['coin', '#f0c040'] };
   const famOf = n => { const k = Object.keys(n.stats || {}).find(s => !s.startsWith('ks_')); return FAM[k] || ['dot', '#c8a868']; };
   const shade = (c, f) => '#' + LW.hex(c).map(v => Math.round(v * f + 16 * (1 - f)).toString(16).padStart(2, '0')).join('');
   const glyph = (ctx, name, x, y, col, s = 1) => { const m = ICON[name]; ctx.fillStyle = col; for (let i = 0; i < 25; i++) if (m[i] === '#') ctx.fillRect(x + (i % 5) * s, y + ((i / 5) | 0) * s, s, s); };

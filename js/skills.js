@@ -1,10 +1,11 @@
 'use strict';
 // ============================================================ LW.Skills — implements every skill `kind` from the header of js/data/skills.js
 // with the Combat kernel primitives. Bar: p.bar[0] = primary (auto-fire / hold LMB), p.bar[1..5] = Space Shift E R Q (hold to repeat),
-// per-skill auto-cast toggle LW.opts.autoCast[id]. Minions (wisps) persist across zones; turrets / orbits / storms / beams are per zone.
+// per-skill auto-cast toggle LW.opts.autoCast[id]. Beams / vortex are per zone. The newer kinds (boomerang, channel, clone, curse, rift, plague)
+// live in js/skills_more.js and the walking minions in js/minions.js; they plug in through K.KIND / K.hooks / K.auto.
 (function () {
   const C = LW.Combat, Bal = LW.Bal, S = LW.SKILLS, COL = C.COL, rnd = LW.rnd, clamp = LW.clamp;
-  const K = LW.Skills = { wisps: [], active: [], echo: [] };
+  const K = LW.Skills = { active: [], echo: [], hooks: { update: [], reset: [], cast: [], draw: [] }, auto: {}, dmgScale: 1 };
   const G = () => LW.G, P = () => LW.G.p, U = () => LW.UIC;
   // ---------------------------------------------------------- bindings (rebindable in the Grimoire; LW.opts.binds[slot] = KeyboardEvent.code or 'Mouse0'..'Mouse4')
   // Mouse-first defaults: fewer letter keys under the WASD hand.
@@ -22,7 +23,7 @@
   // ---------------------------------------------------------- helpers
   const raw = () => P().st.raw;
   const ctxOf = sk => { const p = P(); return { moving: !!p.moving, lowLife: p.hp < p.st.maxLife * .35, mult: LW.TreeFx ? LW.TreeFx.ctxMult(sk) : 1 }; };
-  K.hit = (sk, mult = 1) => Bal.skillHit(sk, P().st, ctxOf(sk), mult);
+  K.hit = (sk, mult = 1) => Bal.skillHit(sk, P().st, ctxOf(sk), mult * K.dmgScale);   // dmgScale: shadow clones re-cast at a fraction
   const area = r => r * P().st.areaMult, dur = d => d * P().st.durMult, pspd = s => s * (1 + (raw().projSpeed || 0) / 100);
   K.cdOf = sk => (sk.cd || 0) * P().st.cdrMult;   // utility skills only; damage skills are gated by mana + cast time
   K.cost = sk => Bal.skillCost(sk, P().st);
@@ -36,27 +37,33 @@
     if (sk.params.leech && dealt) C.heal(Math.min(dealt * sk.params.leech / 100, p.st.maxLife * .05), true); }
   const hitE = (e, sk, hit, o = {}) => { const d = C.hitEnemy(e, hit, o); ail(e, sk, d); return d; };
   const aoeS = (x, y, r, sk, hit, o = {}) => { let n = 0; for (const e of C.enemiesIn(x, y, r)) { if (e.spawnT > 0) continue; const l = Math.hypot(e.x - x, e.y - y) || 1, kb = o.kb || 0; hitE(e, sk, hit, Object.assign({}, o, { kx: (e.x - x) / l * kb, ky: (e.y - y) / l * kb })); n++; } LW.Game.hitProp(x, y, r); return n; };
-  K.aoe = aoeS;
+  K.aoe = aoeS; K.ail = ail; K.hitE = hitE;
+  K.gfxDraw = {};   // custom projectile art by gfx.kind (js/skills_more.js: kunai, spear)
   const flash = v => { if (v) G().flash = Math.max(G().flash || 0, v * .5); };
   const sndOf = el => el === 'cold' ? 'ice' : el === 'light' ? 'zap' : el === 'shadow' ? 'dark' : 'cast';
 
   // aim: the world point the witch is aiming at, and the preferred target enemy
-  K.aimPoint = () => { const g = G(), p = g.p; if (g.aimMouse) return { x: g.aim.x, y: g.aim.y }; const t = K.autoTarget(); if (t) return { x: t.x, y: t.y }; return { x: p.x + (p.mvx || .7) * 3, y: p.y + (p.mvy || .7) * 3 }; };
+  // a spell you cast yourself with a mouse aims at the cursor, whatever key cast it; auto-casts / auto-fire, gamepad and touch aim at the nearest enemy
+  K.aimPoint = auto => { const g = G(), p = g.p; if (!auto && g.aimMouse) return { x: g.aim.x, y: g.aim.y }; const t = K.autoTarget(); if (t) return { x: t.x, y: t.y }; return { x: p.x + (p.mvx || .7) * 3, y: p.y + (p.mvy || .7) * 3 }; };
   K.autoTarget = (range = 10) => { const p = P(); let b = null, bd = range; for (const e of G().en) { if (e.dead || e.hide || e.asleep || e.spawnT > 0 || e.faded) continue; const d = Math.hypot(e.x - p.x, e.y - p.y); if (d < bd && C.los(p.x, p.y, e.x, e.y)) { bd = d; b = e; } } return b; };
-  const nearestTo = (x, y, maxd, skip) => { let b = null, bd = maxd; for (const e of G().en) { if (e.dead || e.hide || e.spawnT > 0 || (skip && skip.has(e)) || e.asleep && !e.seen) continue; const d = Math.hypot(e.x - x, e.y - y); if (d < bd) { bd = d; b = e; } } return b; };
+  const nearestTo = K.nearestTo = (x, y, maxd, skip) => { let b = null, bd = maxd; for (const e of G().en) { if (e.dead || e.hide || e.spawnT > 0 || (skip && skip.has(e)) || e.asleep && !e.seen) continue; const d = Math.hypot(e.x - x, e.y - y); if (d < bd) { bd = d; b = e; } } return b; };
 
   // ---------------------------------------------------------- kinds
-  const KIND = {};
+  const KIND = K.KIND = {};
   function shootProj(sk, x0, y0, ang, spread, hit, extra) {
     const pr = sk.params, r = raw(), n = (pr.count || 1) + (r.projCount || 0), sp = pspd(pr.speed);
+    const sp0 = spread == null ? (pr.spread || .14) : spread;
     for (let i = 0; i < n; i++) {
-      const a = ang + (i - (n - 1) / 2) * (spread == null ? (pr.spread || .14) : spread);
+      // pr.scatter (0..1): STRATIFIED random cone - the fan is cut into n equal slices and each shot lands at a random angle inside
+      // its own slice (x scatter), so it reads random but stays balanced (never all to one side). pr.speedVar: +-fraction of speed.
+      const a = ang + (i - (n - 1) / 2) * sp0 + (pr.scatter ? rnd(.5, -.5) * pr.scatter * sp0 : 0);
+      const spI = pr.speedVar ? sp * (1 + rnd(pr.speedVar, -pr.speedVar)) : sp;
       let sx = x0, sy = y0; if (pr.side) { const s = (i % 2 ? 1 : -1) * pr.side; sx += -Math.sin(ang) * s; sy += Math.cos(ang) * s; }
-      const q = C.shoot(Object.assign({ x: sx, y: sy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: pr.life, r: pr.r, hit, pierce: (pr.pierce || 0) + (r.pierce || 0), chain: (pr.chain || 0) + (r.chain || 0), kb: pr.kb || .25, gfx: pr.gfx,
+      const q = C.shoot(Object.assign({ x: sx, y: sy, vx: Math.cos(a) * spI, vy: Math.sin(a) * spI, life: pr.life, r: pr.r, hit, pierce: (pr.pierce || 0) + (r.pierce || 0), chain: (pr.chain || 0) + (r.chain || 0), kb: pr.kb || .25, gfx: pr.gfx,
         onHit: (q, e) => ail(e, sk, hit.avg * (q.mult || 1), q.mult || 1) }, extra || {}));
       if (pr.bounceChain) q.bounce = q.chain;   // ricochets off walls once per chain
       if (pr.falloff) { q.mult = 1; const up0 = q.upd; q.upd = (q, dt) => { if (up0) up0(q, dt); q.mult = 1 - pr.falloff * clamp(1 - q.l / q.life, 0, 1); }; }
-      if (pr.gfx && pr.gfx.kind === 'pulse') pulseInit(q);
+      if (pr.gfx && pr.gfx.kind === 'pulse') pulseInit(q); else if (pr.gfx && K.gfxDraw[pr.gfx.kind]) q.draw = K.gfxDraw[pr.gfx.kind];
       if (pr.homing || pr.wobble) { q.wob = 0; q.upd = (q, dt) => { const s = Math.hypot(q.vx, q.vy) || 1; let h = Math.atan2(q.vy, q.vx);
         if (pr.homing) { const t = nearestTo(q.x, q.y, pr.seek || 7, q.hitSet); if (t) { let d = Math.atan2(t.y - q.y, t.x - q.x) - h; d = Math.atan2(Math.sin(d), Math.cos(d)); h += clamp(d, -pr.homing * dt, pr.homing * dt); } }
         if (pr.wobble) { q.wob -= dt; if (q.wob <= 0) { q.wob = 1 / 12; q.wa = rnd(pr.wobble, -pr.wobble); } h += (q.wa || 0) * dt * 6; }
@@ -151,9 +158,8 @@
     if (hit) { aoeS(x0, y0, area(pr.r || 1.5), sk, hit); aoeS(p.x, p.y, area(pr.r || 1.5), sk, hit); } LW.snd('blink'); };
   KIND.heal = (sk) => { const p = P(), pr = sk.params; C.heal(p.st.maxLife * pr.pct); if (pr.regen) p.regenBuf = { per: p.st.maxLife * pr.regen / pr.dur, t: pr.dur };
     if (pr.cleanse) { p.chill = 0; p.burn = 0; } C.part(p.x, p.y, .6, 20, COL.gold, 1.5, .8, -3); LW.snd('heal'); };
-  KIND.orbit = (sk) => { const pr = sk.params; K.orbit = { sk, t: dur(pr.dur), a: 0, hitT: new Map() }; LW.snd('cast'); };
   KIND.target = (sk, a) => { const p = P(), pr = sk.params, R = area(pr.r), n = pr.count || 1;
-    let tx = a.x, ty = a.y; const l = Math.hypot(tx - p.x, ty - p.y); if (l > 10) { tx = p.x + (tx - p.x) / l * 10; ty = p.y + (ty - p.y) / l * 10; }
+    let tx = a.x, ty = a.y; const l = Math.hypot(tx - p.x, ty - p.y); if (l > LW.Bal.REACH) { tx = p.x + (tx - p.x) / l * LW.Bal.REACH; ty = p.y + (ty - p.y) / l * LW.Bal.REACH; }
     // each strike: a comet falls from the sky onto (x,y) (its shadow grows on the ground - no hitbox circle), then explodes
     const strike = (x, y) => { C.addFx(cometFx(x, y, R, sk.elem, pr.delay, () => { const hit = K.hit(sk); aoeS(x, y, R, sk, hit, { kb: pr.kb || 0 });
       C.addFx(explodeFx(x, y, R, sk.elem)); C.addFx(scorchFx(x, y, R)); const k = R / 2.3; C.part(x, y, .3, Math.round(26 * k), COL[sk.elem], 4.5 * k, .8, 6);
@@ -225,8 +231,7 @@
     v.st.push({ t: dur(pr.dur), age: 0, ics }); while (v.st.length > pr.max) v.st.shift();
     C.part(p.x, p.y, .7, 8, COL.cold, 2.5, .4); LW.snd('ice'); };
   K.vortexStacks = () => K.vortex ? K.vortex.st.length : 0;
-  KIND.storm = (sk) => { K.storm = { sk, t: dur(sk.params.dur), acc: 0 }; LW.snd('zap'); };
-  KIND.zone = (sk, a) => { const p = P(), pr = sk.params; let tx = a.x, ty = a.y; const l = Math.hypot(tx - p.x, ty - p.y); if (l > pr.range) { tx = p.x + (tx - p.x) / l * pr.range; ty = p.y + (ty - p.y) / l * pr.range; }
+  KIND.zone = (sk, a) => { const p = P(), pr = sk.params; let tx = a.x, ty = a.y; const l = Math.hypot(tx - p.x, ty - p.y); if (l > LW.Bal.REACH) { tx = p.x + (tx - p.x) / l * LW.Bal.REACH; ty = p.y + (ty - p.y) / l * LW.Bal.REACH; }
     const hit = K.hit(sk), R = area(pr.r);
     C.addFx(Object.assign({ skId: sk.id, x: tx, y: ty, r: R, dur: dur(pr.dur), tick: pr.tick, acc: 0, col: COL[sk.elem][1] }, {
       upd(f, dt) { f.acc += dt; for (const e of C.enemiesIn(f.x, f.y, f.r)) { if (pr.slow) { e.st.chill = Math.max(e.st.chill, .3); e.chillAmt = Math.max(e.chillAmt || 0, pr.slow); } }
@@ -234,9 +239,6 @@
       ground(f, ctx) { const fade = Math.min(1, (f.dur - f.t) * 2, f.t * 4), [sx, sy] = LW.World.w2s(f.x, f.y); ctx.globalAlpha = .25 * fade; LW.ell(ctx, sx, sy, Math.round(f.r * 22.6), Math.round(f.r * 11.3), f.col); ctx.globalAlpha = fade; C.isoRing(ctx, f.x, f.y, f.r, COL[sk.elem][0], 2); ctx.globalAlpha = 1; if (Math.random() < .6) C.part(f.x + rnd(f.r, -f.r) * .7, f.y + rnd(f.r, -f.r) * .7, 0, 1, COL[sk.elem], .5, .6, -2); },
       light(f) { LW.Light.add(f.x, f.y, .3, f.r * 28, f.col, .4); } }));
     LW.snd('dark'); };
-  KIND.summon = (sk) => { const p = P(), pr = sk.params, max = pr.max + (raw().minionCount || 0);
-    while (K.wisps.filter(w => !w.tmp).length >= max) K.wisps.splice(K.wisps.findIndex(w => !w.tmp), 1);   // tree moths (w.tmp) don't count
-    K.wisps.push({ sk, x: p.x, y: p.y, z: 1, t: rnd(1), a: rnd(6.28), ph: rnd(6.28) }); C.part(p.x, p.y, .8, 12, COL.fire, 2, .5); LW.snd('cast'); };
   KIND.beam = (sk, a) => { const pr = sk.params; let t = nearestTo(a.x, a.y, 3); const p = P(); if (!t || Math.hypot(t.x - p.x, t.y - p.y) > pr.range) t = K.autoTarget(pr.range); if (!t) return false;
     K.beam = { sk, t: dur(pr.dur), tgt: t, acc: 0 }; LW.snd('dark'); };
   KIND.buff = (sk) => { const p = P(), pr = sk.params;
@@ -244,15 +246,15 @@
     p.buffs = p.buffs.filter(b => b.id !== sk.id); const b = { id: sk.id, t: dur(pr.dur), max: dur(pr.dur), stats: pr.stats || {}, onHitChill: !!pr.onHitChill };
     p.buffs.push(b); LW.Game.recalc(); if (pr.barrier) p.barrier = p.st.maxLife * pr.barrier; if (pr.refillWard) p.ward = p.st.maxWard;
     C.addFx(C.ringFx(p.x, p.y, 1.4, COL[sk.elem][1], .5)); LW.snd('heal'); };
-  KIND.turret = (sk, a) => { const p = P(), pr = sk.params; let tx = a.x, ty = a.y; const l = Math.hypot(tx - p.x, ty - p.y); if (l > pr.range) { tx = p.x + (tx - p.x) / l * pr.range; ty = p.y + (ty - p.y) / l * pr.range; }
-    if (LW.World.cur.blocked(tx, ty, .2)) { tx = p.x; ty = p.y; }
-    const mine = K.turrets = (K.turrets || []); while (mine.length >= pr.max) mine.shift(); mine.push({ sk, x: tx, y: ty, t: dur(pr.dur), acc: 0 }); LW.snd('ice'); };
 
   // ---------------------------------------------------------- casting
   // cast(slot, auto) -> bool (true if the skill went off). On failure K.why = 'lock' | 'cd' | 'mana' | 'life' | 'target' | 'reserve'.
   // Timers: p.lockT = a mana skill's cast time (blocks everything); p.castT = the primary's shot recovery (blocks only the primary).
   // movement skills (tag 'move': blink, and any later ones) ignore the cast lock and cancel it, so they always go off at once
   K.isMove = sk => !!sk && (sk.tags || []).includes('move');
+  // which skills Twice Told / Echo Bell repeat: damage casts only (no buffs, heals, summons, curses, rifts, clones, channels)
+  const NOECHO = { buff: 1, heal: 1, minion: 1, clone: 1, curse: 1, rift: 1, channel: 1 };   // channels: the START never echoes; their release does (js/skills_more.js chanRelease)
+  K.echoes = sk => !NOECHO[sk.kind] && !(sk.tags || []).includes('move');
   K.cast = (slot, auto) => {
     const g = G(), p = g.p, id = p.bar[slot]; K.why = null; if (!id || !K.known(id)) return false; const sk = Object.assign({ id }, S[id]);
     if ((p.cd[id] || 0) > 0) { K.why = 'cd'; return false; }
@@ -261,13 +263,15 @@
     const free = LW.TreeFx && LW.TreeFx.isFree(sk), cost = free ? 0 : K.cost(sk), blood = raw().ks_bloodMagic;   // Candlemass: every 4th mana skill is free
     if (auto && cost && !blood && p.mp < cost + p.st.maxMana * .3) { K.why = 'reserve'; return false; }   // auto-cast keeps 30% of the pool in reserve
     if (cost) { if (blood) { if (p.hp - cost < 1) { K.why = 'life'; if (!auto) say(LW.t('msg.noLife'), '#e05a5a'); return false; } } else if (p.mp < cost) { K.why = 'mana'; if (!auto) say(LW.t('msg.noMana'), '#7fb8f0'); return false; } }
-    const a = K.aimPoint(); K.autoNow = !!auto;
+    const a = K.aimPoint(auto); K.autoNow = !!auto; K.castSlot = slot;
+    if (mv && K.chan && K.chanRelease) K.chanRelease();   // blinking out of a channel lets it go off first
     if (KIND[sk.kind](sk, a) === false) { K.why = 'target'; return false; }
     if (cost) { if (blood) p.hp = Math.max(1, p.hp - cost); else p.mp -= cost; }
     if (mv) { p.lockT = 0; p.castT = 0; K.buf = null; }   // a movement skill cancels the spell being cast (and any queued press): you move NOW
     else if (!sk.primary && sk.cast) p.lockT = sk.cast / p.st.castMult;
-    if (!sk.primary) { if (sk.cd) p.cd[id] = K.cdOf(sk); if (raw().ks_echo && sk.kind !== 'buff' && sk.kind !== 'heal' && sk.kind !== 'summon' && !(sk.tags || []).includes('move')) for (let i = 1; i <= +raw().ks_echo; i++) K.echo.push({ t: .35 * i, sk, a, mouse: G().aimMouse }); }   // each ks_echo source (tree, Echo Bell) adds a repeat
+    if (!sk.primary) { if (sk.cd) p.cd[id] = K.cdOf(sk); if (raw().ks_echo && K.echoes(sk)) for (let i = 1; i <= +raw().ks_echo; i++) K.echo.push({ t: .35 * i, sk, a, mouse: G().aimMouse }); }   // each ks_echo source (tree, Echo Bell) adds a repeat
     if (LW.TreeFx) LW.TreeFx.onCast(sk);   // spends Static / the Blood Oath store, counts Candlemass casts
+    for (const h of K.hooks.cast) h(sk, a, slot);   // shadow clones re-cast it
     p.cast = .2; const dx = a.x - p.x, dy = a.y - p.y; LW.Game.faceTo(dx, dy);
     return true;
   };
@@ -277,18 +281,15 @@
   // run out (or its beam lost its target / the zone sits where no enemy is), never spammed while it is still working.
   const ENDING = .25;
   const stillUp = (sk) => { const p = P();
-    if (sk.kind === 'storm') return K.storm && K.storm.sk.id === sk.id && K.storm.t > ENDING;
-    if (sk.kind === 'orbit') return K.orbit && K.orbit.sk.id === sk.id && K.orbit.t > ENDING;
     if (sk.kind === 'vortex') { const v = K.vortex; return !!v && v.sk.id === sk.id && v.st.length >= sk.params.max && v.st[0].t > 1; }   // keep stacking until full, then top up as the oldest fades
     if (sk.kind === 'beam') return K.beam && K.beam.sk.id === sk.id && K.beam.t > ENDING && K.beam.tgt && !K.beam.tgt.dead;
     if (sk.kind === 'buff') return p.buffs.some(b => b.id === sk.id && b.t > ENDING);
-    if (sk.kind === 'turret') { const mine = (K.turrets || []).filter(u => u.sk.id === sk.id); return mine.length >= sk.params.max && mine.every(u => u.t > ENDING); }
     if (sk.kind === 'zone') { const near = K.autoTarget(7); return G().fx.some(f => f.skId === sk.id && f.dur - f.t > ENDING && near && Math.hypot(near.x - f.x, near.y - f.y) < f.r); }
     return false; };
-  const wantAuto = (sk) => { const p = P(), near = K.autoTarget(7);
+  const wantAuto = (sk) => { const p = P(), near = K.autoTarget(7), R = K.auto[sk.kind];
+    if (R) return R(sk, near);   // the newer kinds decide for themselves (js/skills_more.js, js/minions.js)
     if (stillUp(sk)) return false;
     if (sk.kind === 'heal') return p.hp < p.st.maxLife * .6;
-    if (sk.kind === 'summon') return K.wisps.filter(w => !w.tmp).length < sk.params.max + (raw().minionCount || 0);
     if (sk.kind === 'blink') return !!near && Math.hypot(near.x - p.x, near.y - p.y) < 1.6;
     if (sk.kind === 'buff') return !!near && (!sk.params.lifeCost || p.hp > p.st.maxLife * .6);
     if (sk.kind === 'nova') return !!near && Math.hypot(near.x - p.x, near.y - p.y) < area(sk.params.r) * .9;
@@ -305,7 +306,8 @@
     const prev = K.prevHeld || (K.prevHeld = []);
     if (K.buf && (K.buf.t -= dt) <= 0) K.buf = null;
     if (!g.ui) for (let s = 1; s < 6; s++) { const id = p.bar[s], held = K.held(K.bind(s)) || g.touchSlot === s, press = held && !prev[s]; prev[s] = held;
-      if (!id || !K.known(id)) { if (press) say(LW.t(id ? 'skillUi.unlock' : 'msg.emptySlot', { n: id && S[id].unlock }), U().dim); continue; }
+      if (K.chanHold === s) { if (held) continue; K.chanHold = null; }   // a released channel (blinked out of, ran dry) needs the key let go before it can start again
+      if (!id || !K.known(id)) { if (press) say(LW.t(id && S[id] ? 'skillUi.unlock' : 'msg.emptySlot', { n: id && S[id] && S[id].unlock }), U().dim); continue; }
       if (held || (K.buf && K.buf.s === s)) { if (K.cast(s, false)) { if (K.buf && K.buf.s === s) K.buf = null; continue; }
         if (press) { if (K.why === 'lock' || K.why === 'frozen' || (K.why === 'cd' && p.cd[id] < .6)) K.buf = { s, t: .6 }; else if (K.why === 'cd') say(LW.t('msg.notReady', { t: p.cd[id].toFixed(1) }), U().dim); else if (K.why === 'target') say(LW.t('msg.noTarget'), U().dim); else if (K.why === 'life') say(LW.t('msg.noLife'), U().red); } }
       else if (LW.opts.autoCast[id] && (p.cd[id] || 0) <= 0 && wantAuto(Object.assign({ id }, S[id]))) K.cast(s, true); }
@@ -323,12 +325,6 @@
     let changed = false; for (let i = p.buffs.length - 1; i >= 0; i--) { const b = p.buffs[i]; b.t -= dt; if (b.t <= 0) { p.buffs.splice(i, 1); changed = true; if (S[b.id] && S[b.id].params.barrier) p.barrier = 0; } }
     if (changed) LW.Game.recalc();
     if (p.regenBuf) { p.regenBuf.t -= dt; C.heal(p.regenBuf.per * dt, true); if (p.regenBuf.t <= 0) p.regenBuf = null; }
-    // orbit
-    const o = K.orbit; if (o) { o.t -= dt; const pr = o.sk.params; o.a += pr.spin * dt; const R = area(pr.r), hit = K.hit(o.sk);
-      for (let i = 0; i < pr.count; i++) { const a = o.a + i / pr.count * 6.283, x = p.x + Math.cos(a) * R, y = p.y + Math.sin(a) * R;
-        for (const e of C.enemiesIn(x, y, pr.orbR)) { if (e.spawnT > 0) continue; const last = o.hitT.get(e) || -9; if (g.t - last < pr.tick) continue; o.hitT.set(e, g.t); hitE(e, o.sk, hit, { kx: Math.cos(a) * pr.kb, ky: Math.sin(a) * pr.kb }); }
-        if (Math.random() < .5) g.pt.push({ x, y, z: .7, vx: 0, vy: 0, vz: .5, l: .25, c: COL.fire[(Math.random() * 3) | 0], g: 0 }); }
-      if (o.t <= 0) K.orbit = null; }
     // vortex: stacks tick down on their own; one area hit per tick x live stacks
     const vx = K.vortex; if (vx) { const pr = vx.sk.params; vx.a += pr.spin * dt;
       for (let i = vx.st.length - 1; i >= 0; i--) { const s = vx.st[i]; s.t -= dt; s.age += dt; if (s.t <= 0) vx.st.splice(i, 1); }
@@ -338,33 +334,14 @@
             hitE(e, vx.sk, hit, { mult: n, kx: (-(e.y - p.y) / l + (e.x - p.x) / l * .4) * pr.kb, ky: ((e.x - p.x) / l + (e.y - p.y) / l * .4) * pr.kb, quiet: Math.random() < .4 }); }
           LW.Game.hitProp(p.x, p.y, R); }
         if (g.pt.length < 600) for (const s of vx.st) if (Math.random() < .15) { const ic = s.ics[0], [x, y] = vortexPos(vx, s, ic, p); g.pt.push({ x, y, z: ic.z, vx: 0, vy: 0, vz: -.3, l: .3, c: COL.cold[(Math.random() * 2) | 0], g: 0 }); } } }
-    // storm
-    const sm = K.storm; if (sm) { sm.t -= dt; sm.acc += dt; const pr = sm.sk.params; while (sm.acc >= pr.rate) { sm.acc -= pr.rate;
-        const c = C.enemiesIn(p.x, p.y, pr.range).filter(e => !e.asleep && e.spawnT <= 0), e = c.length ? LW.pick(c) : null, x = e ? e.x : p.x + rnd(pr.range, -pr.range), y = e ? e.y : p.y + rnd(pr.range, -pr.range);
-        aoeS(x, y, area(pr.r), sm.sk, K.hit(sm.sk)); C.addFx({ x, y, dur: .2, over(f, ctx) { const [sx, sy] = LW.World.w2s(f.x, f.y); LW.pline(ctx, sx + 6, sy - 90, sx - 2, sy - 40, '#f8ec70'); LW.pline(ctx, sx - 2, sy - 40, sx + 2, sy, '#ffffe0'); }, light(f) { LW.Light.add(f.x, f.y, .5, 50, '#f8ec70', .9); } });
-        C.part(x, y, .2, 10, COL.light, 3, .4); LW.snd('zap'); }
-      if (sm.t <= 0) K.storm = null; }
     // beam
     const bm = K.beam; if (bm) { bm.t -= dt; const pr = bm.sk.params; let t = bm.tgt;
       if (!t || t.dead || Math.hypot(t.x - p.x, t.y - p.y) > pr.range * 1.3) t = bm.tgt = K.autoTarget(pr.range);
       if (t) { bm.acc += dt; while (bm.acc >= pr.tick) { bm.acc -= pr.tick; hitE(t, bm.sk, K.hit(bm.sk), { quiet: true }); } }
       if (bm.t <= 0) K.beam = null; }
-    // turrets
-    if (K.turrets) for (let i = K.turrets.length - 1; i >= 0; i--) { const u = K.turrets[i], pr = u.sk.params; u.t -= dt; u.acc += dt;
-      if (u.acc >= pr.rate) { const t = nearestTo(u.x, u.y, pr.seek); if (t) { u.acc = 0; const a = Math.atan2(t.y - u.y, t.x - u.x), hit = K.hit(u.sk), n = 1 + (raw().projCount || 0);
-          for (let j = 0; j < n; j++) { const aa = a + (j - (n - 1) / 2) * .15; C.shoot({ x: u.x, y: u.y, vx: Math.cos(aa) * pspd(pr.speed), vy: Math.sin(aa) * pspd(pr.speed), life: pr.life, r: pr.r, hit, pierce: (pr.pierce || 0) + (raw().pierce || 0), gfx: pr.gfx, z: .9, onHit: (q, e) => ail(e, u.sk, hit.avg) }); } } else u.acc = pr.rate; }
-      if (u.t <= 0) K.turrets.splice(i, 1); }
-    // wisps: the cap is live (base max + the tree's / gear's minionCount NOW), so respeccing +max wisps away dismisses the extras
-    // instead of keeping the ones summoned under the old cap. Tree moths (w.tmp) have their own caps.
-    if (S.wisps) { const cap = S.wisps.params.max + (raw().minionCount || 0); let n = K.wisps.filter(w => !w.tmp).length;
-      while (n > cap) { const j = K.wisps.findIndex(w => !w.tmp); const w = K.wisps[j]; C.part(w.x, w.y, 1, 8, COL.fire, 1.5, .4); K.wisps.splice(j, 1); n--; } }
-    K.wisps.forEach((w, i) => { const pr = w.sk.params; w.t += dt; const a = g.t * .9 + i / K.wisps.length * 6.283, tx = p.x + Math.cos(a) * pr.leash, ty = p.y + Math.sin(a) * pr.leash;
-      w.x += (tx - w.x) * Math.min(1, dt * 4); w.y += (ty - w.y) * Math.min(1, dt * 4);
-      if (w.t >= pr.rate) { const t = nearestTo(w.x, w.y, pr.range); if (t) { w.t = 0; const an = Math.atan2(t.y - w.y, t.x - w.x), sk = w.sk;
-          C.shoot({ x: w.x, y: w.y, z: 1, vx: Math.cos(an) * pspd(pr.speed), vy: Math.sin(an) * pspd(pr.speed), life: pr.life, r: pr.r, hit: K.hit(sk), gfx: pr.gfx }); } else w.t = pr.rate; } });
+    for (const h of K.hooks.update) h(dt);
   };
-  K.reset = () => { K.active = []; K.echo = []; K.orbit = null; K.vortex = null; K.storm = null; K.beam = null; K.turrets = []; const p = P(); if (p) for (const w of K.wisps) { w.x = p.x; w.y = p.y; } };
-  K.rebuildWisps = () => { const p = P(); K.wisps = K.wisps.filter(w => w.sk && S[w.sk.id]); };
+  K.reset = () => { K.active = []; K.echo = []; K.vortex = null; K.beam = null; for (const h of K.hooks.reset) h(); };
 
   // ---------------------------------------------------------- drawing (registered as kernel hooks)
   // icicle position: fresh icicles fly out from the witch, fading ones drift outward and drop
@@ -379,15 +356,11 @@
   C.hooks.depth.push(dl => { const g = G(), v = K.vortex, p = g.p;
     if (v && p) for (const s of v.st) { const fade = s.t < .4 ? s.t / .4 : 1; for (const ic of s.ics) { const [x, y, a] = vortexPos(v, s, ic, p), z = ic.z + Math.sin(g.t * 3 + ic.bob) * .08 - (s.t < .4 ? (.4 - s.t) : 0);
       dl.push({ k: x + y, fn: ctx => drawIcicle(ctx, x, y, z, a, fade) }); } }
-    for (const w of K.wisps) dl.push({ k: w.x + w.y, fn: ctx => { const [sx, sy] = LW.World.w2s(w.x, w.y, 1.1 + Math.sin(g.t * 5 + w.ph) * .12); const c = w.tmp === 'grave' ? ['#4a2a7a', '#9a6ad8', '#e0c8ff'] : w.tmp ? ['#a07020', '#f0c060', '#fff8d0'] : ['#c82820', '#ff7030', '#fff0b0']; LW.disc(ctx, Math.round(sx), Math.round(sy), 3, c[0]); LW.disc(ctx, Math.round(sx), Math.round(sy), 2, c[1]); LW.disc(ctx, Math.round(sx), Math.round(sy) - 1, 1, c[2]); } });
-    for (const u of K.turrets || []) dl.push({ k: u.x + u.y, fn: ctx => { const [sx, sy] = LW.World.w2s(u.x, u.y), X = Math.round(sx), Y = Math.round(sy); LW.R(X - 3, Y - 12, 7, 10, '#2c5c94'); LW.R(X - 2, Y - 11, 5, 8, '#8fd8f8'); LW.R(X - 1, Y - 9, 3, 4, '#f0fcff'); LW.R(X - 4, Y - 13, 9, 2, '#1a2a40'); LW.R(X - 4, Y - 2, 9, 2, '#1a2a40'); LW.R(X, Y - 16, 1, 3, '#1a2a40'); } }); });
+    for (const h of K.hooks.draw) h(dl); });
   C.hooks.over.push(ctx => { const g = G(), p = g.p; if (!p) return;
-    const o = K.orbit; if (o) { const pr = o.sk.params, R = area(pr.r); for (let i = 0; i < pr.count; i++) { const a = o.a + i / pr.count * 6.283, [sx, sy] = LW.World.w2s(p.x + Math.cos(a) * R, p.y + Math.sin(a) * R, .8); LW.disc(ctx, Math.round(sx), Math.round(sy), 3, '#c82820'); LW.disc(ctx, Math.round(sx), Math.round(sy), 2, '#ff7030'); LW.disc(ctx, Math.round(sx), Math.round(sy), 1, '#fff0b0'); } }
     const bm = K.beam; if (bm && bm.tgt && !bm.tgt.dead) { bolt(ctx, [p.x, p.y], [bm.tgt.x, bm.tgt.y], COL.shadow); }
     if (p.barrier > 0) { const [sx, sy] = LW.World.w2s(p.x, p.y); ctx.globalAlpha = .5; LW.ering(ctx, sx, sy - 14, 13, 17, '#a8e4fc', 2); ctx.globalAlpha = 1; } });
-  C.hooks.lights.push(() => { const g = G(), p = g.p; if (!p) return; for (const w of K.wisps) LW.Light.add(w.x, w.y, 1.1, 26, '#ff9040', .55);
-    for (const u of K.turrets || []) LW.Light.add(u.x, u.y, .6, 40, '#8fd8f8', .6);
-    const o = K.orbit; if (o) LW.Light.add(p.x, p.y, .6, 50, '#ff7030', .5);
+  C.hooks.lights.push(() => { const g = G(), p = g.p; if (!p) return;
     const v = K.vortex; if (v) LW.Light.add(p.x, p.y, .7, 30 + area(v.sk.params.r) * 8 + v.st.length * 3, '#8fd8f8', .25 + v.st.length * .05);
     const bm = K.beam; if (bm && bm.tgt) LW.Light.add(bm.tgt.x, bm.tgt.y, .6, 30, '#b88ae8', .6); });
 

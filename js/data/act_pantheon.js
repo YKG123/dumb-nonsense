@@ -138,7 +138,7 @@
     layout: { mapdef: 'b6_sunken', type: 'open', size: 58, seed: 6251, chests: 3 },
     packs: P(13, [['merfolk', 4], ['drownedpriest', 2], ['crabknight', 2], ['siren', 2], ['stormeel', 2]]), mini: 'mareth', boss: null, story: { enter: 'b6z5_enter', clear: 'b6z5_clear' }, music: 'graves' };
   Z.b6z6 = { act: 6, side: 'b', lvl: 58, theme: 'ziggurat', next: 'b6boss', prev: 'b6z5',
-    layout: { mapdef: 'b6_ziggurat', type: 'open', size: 58, seed: 6261, chests: 3 },
+    layout: { mapdef: 'b6_ziggurat', type: 'open', size: 58, seed: 6261, chests: 3, mobScale: .6 },   // open terraces: thinner packs
     packs: P(13, [['templeguard', 4], ['sunpriest', 3], ['stonelion', 2], ['serpent', 2], ['idol', 1]]), mini: null, boss: null, story: { enter: 'b6z6_enter', clear: 'b6z6_clear' }, music: 'sovereign' };
   Z.b6boss = { act: 6, side: 'b', lvl: 60, theme: 'hurricane', next: 'b7camp', prev: 'b6z6',
     layout: { mapdef: 'b6_hurricane', type: 'open', size: 56, seed: 6271, bossR: 10, chests: 2 },

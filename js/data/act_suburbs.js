@@ -131,7 +131,7 @@
         { use: 'summon', w: 1, cd: 2.8, id: 'emberintern', n: 4, max: 8 } ] },
       // P2 hostile takeover: drags you in, then the flames go out in a ring
       { at: .66, say: 'boss.netsu.p2', sp: 2.4, moves: [
-        { use: 'pull', w: 3, cd: 2.8, dur: 1.8, str: 2.1, elem: 'fire', then: { use: 'nova', n: 2, speed: 5, mult: 1.8, elem: 'fire', gap: .7 } },
+        { use: 'pull', say: 'fx.pull', w: 3, cd: 2.8, dur: 1.8, str: 2.1, elem: 'fire', then: { use: 'nova', n: 2, speed: 5, mult: 1.8, elem: 'fire', gap: .7 } },
         { use: 'beam', w: 2, cd: 3.2, beams: 3, len: 9, dur: 2.6, rotSpeed: 1.2, windup: .9, mult: 1.6, elem: 'fire' },
         { use: 'teleport', w: 2, cd: 2.2, to: 'far', then: { use: 'volley', n: 7, spread: .9, speed: 7, mult: .7, elem: 'fire', bursts: 2, gap: .35 } },
         { use: 'pools', w: 1, cd: 2.2, n: 3, r: 1.4, dur: 6, mult: .6, elem: 'fire', at: 'player' },
@@ -141,7 +141,7 @@
         { use: 'enrage', w: 0, once: true, sp: 1.1, cdMult: .85, dmgMult: 1.1 },
         { use: 'laugh', w: 0, once: true },
         { use: 'meteor', w: 3, cd: 2.6, n: 3, gap: .5, delay: 1.5, r: 2.4, mult: 2.6, elem: 'fire', pool: { dur: 6, mult: .5 } },
-        { use: 'pull', w: 2, cd: 2.8, dur: 1.6, str: 2.3, elem: 'fire', then: { use: 'ring', n: 18, speed: 4.6, mult: .7, elem: 'fire', rings: 2, gap: .45, twist: .2 } },
+        { use: 'pull', say: 'fx.pull', w: 2, cd: 2.8, dur: 1.6, str: 2.3, elem: 'fire', then: { use: 'ring', n: 18, speed: 4.6, mult: .7, elem: 'fire', rings: 2, gap: .45, twist: .2 } },
         { use: 'teleport', w: 2, cd: 2, to: 'center', then: { use: 'spiral', arms: 4, rate: 7, speed: 4.6, dur: 3.5, mult: .6, elem: 'fire' } },
         { use: 'nova', w: 1, cd: 2.6, speed: 5, width: .8, mult: 2, elem: 'fire', n: 2, gap: .9 },
         { use: 'wall', w: 1, cd: 3, gapW: 3, speed: 4.2, mult: 2.4, elem: 'fire', dir: 'aim' },

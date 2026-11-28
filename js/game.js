@@ -302,6 +302,9 @@
   };
 
   // ---------------------------------------------------------- per-frame play update
+  // move speed x this while casting (Bal.CAST_MOVE) or channelling (Bal.CHAN_MOVE); boots' castMove negates part of the slow
+  const castSlow = p => { const m = Math.min(p.chanMul === undefined ? 1 : p.chanMul, (p.lockT || 0) > 0 || (p.castT || 0) > 0 ? Bal.CAST_MOVE : 1), neg = Math.min(100, (p.st.raw && p.st.raw.castMove) || 0) / 100;
+    return 1 - (1 - m) * (1 - neg); };
   function updatePlayer(dt) {
     const p = G.p, st = p.st, K = LW.K, M = LW.mouse;
     p.inv = Math.max(0, p.inv - dt); p.cast = Math.max(0, p.cast - dt); if (p.slowT > 0) p.slowT -= dt;   // slowT/slowAmt: webs, wails (js/boss_moves.js)
@@ -316,14 +319,14 @@
     let mx = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0), my = (K.KeyS || K.ArrowDown ? 1 : 0) - (K.KeyW || K.ArrowUp ? 1 : 0);
     if (LW.joy.id !== null) { mx = LW.joy.x; my = LW.joy.y; }
     const ml = Math.hypot(mx, my);
-    if (ml > .15 && !frozen) { // same ON-SCREEN speed in every direction (iso squash would otherwise make left/right ~2x faster than up/down).
+    if (ml > .15 && !frozen && p.chanMul !== 0) {   // chanMul: channelled spells slow (or root) the witch; any other cast (lockT / castT running) slows her to Bal.CAST_MOVE // same ON-SCREEN speed in every direction (iso squash would otherwise make left/right ~2x faster than up/down).
       // screen dir (ux,uy) -> world: x = sx/32 + sy/16, y = sy/16 - sx/32 ; screen speed 16 px per moveSpeed unit
-      const ux = mx / ml, uy = my / ml, sp = st.moveSpeed * Math.min(ml, 1) * (p.slowT > 0 ? 1 - (p.slowAmt || .4) : 1) * C.chillMult(p), wx = ux / 2 + uy, wy = uy - ux / 2, wl = Math.hypot(wx, wy); p.mvx = wx / wl; p.mvy = wy / wl; Gm.movePlayer(wx * sp * dt, wy * sp * dt); p.walk += dt * 9 * st.moveSpeed / 4.3; p.moving = true;   // NOT normalised: (wx,wy) is already sized for equal on-screen speed
+      const ux = mx / ml, uy = my / ml, sp = st.moveSpeed * Math.min(ml, 1) * castSlow(p) * (p.slowT > 0 ? 1 - (p.slowAmt || .4) : 1) * C.chillMult(p), wx = ux / 2 + uy, wy = uy - ux / 2, wl = Math.hypot(wx, wy); p.mvx = wx / wl; p.mvy = wy / wl; Gm.movePlayer(wx * sp * dt, wy * sp * dt); p.walk += dt * 9 * st.moveSpeed / 4.3; p.moving = true;   // NOT normalised: (wx,wy) is already sized for equal on-screen speed
       if (p.cast <= 0) { if (mx < -.1) p.dx = -1; else if (mx > .1) p.dx = 1; p.back = my < -.1; } }
     else { p.walk = 0; p.moving = false; }
     // aim
     const [ax, ay] = Wd.s2w(M.x, M.y); G.aim.x = ax; G.aim.y = ay;
-    G.aimMouse = !G.uiHover && !M.touch && [0, 1, 2, 3, 4, 5].some(s => { const b = LW.Skills.bind(s); return LW.Skills.isMouse(b) && M.down[+b.slice(5)]; });   // a mouse-cast spell aims at the cursor
+    G.aimMouse = !M.touch && LW.joy.id === null;   // playing with a mouse: every spell you cast aims at the cursor (LW.Skills.aimPoint)
     // interaction
     G.interact = findInteract();
     if (LW.pressed.KeyF && G.interact) G.interact.fn();
@@ -346,15 +349,17 @@
   // ---------------------------------------------------------- saving
   // Gm.slot = character slot in play. Hardcore (prog.hc): death is final - prog.dead is written at once and the slot can no longer be played.
   Gm.slot = 0;
-  Gm.save = () => { const p = G.p; if (!p || Gm.noSave) return; LW.Store.save(Gm.slot, { v: 3, prog: G.prog, wisps: LW.Skills.wisps.filter(w => !w.tmp).length, p: { lvl: p.lvl, xp: p.xp, gold: p.gold, cur: p.cur, equip: p.equip, bag: p.bag, tree: p.tree, treeOrder: p.treeOrder, treePts: p.treePts, treeVer: LW.TREE.ver, bar: p.bar } }); if (LW.Stash) LW.Stash.save(); };
+  Gm.save = () => { const p = G.p; if (!p || Gm.noSave) return; LW.Store.save(Gm.slot, { v: 3, prog: G.prog, minions: LW.Minions ? LW.Minions.saveList() : [], p: { lvl: p.lvl, xp: p.xp, gold: p.gold, cur: p.cur, equip: p.equip, bag: p.bag, tree: p.tree, treeOrder: p.treeOrder, treePts: p.treePts, treeVer: LW.TREE.ver, bar: p.bar } }); if (LW.Stash) LW.Stash.save(); };
   Gm.playable = s => !!(s && s.p && s.prog && !s.prog.dead);
   Gm.hasSave = () => { const i = LW.Store.last(); return i >= 0 && Gm.playable(LW.Store.load(i)); };
   Gm.heroName = () => (G.prog && G.prog.name) || LW.t('ui.chars.defName');
-  Gm.newGame = (hc, name) => { G.prog = newProg(); if (hc) G.prog.hc = 1; if (name) G.prog.name = name; G.p = Gm.newPlayer(); LW.Skills.wisps = []; Gm.recalc(); refill(); G.stock = null; G.stockZone = null; };
+  Gm.newGame = (hc, name) => { G.prog = newProg(); if (hc) G.prog.hc = 1; if (name) G.prog.name = name; G.p = Gm.newPlayer(); if (LW.Minions) LW.Minions.clear(); Gm.recalc(); refill(); G.stock = null; G.stockZone = null; };
   Gm.continueGame = () => { const s = LW.Store.load(Gm.slot); if (!Gm.playable(s)) return Gm.newGame(); G.prog = Object.assign(newProg(), (s.v || 0) < 3 ? migrateActIds(s.prog) : s.prog); G.p = Gm.newPlayer(); Object.assign(G.p, s.p); while (G.p.bag.length < 40) G.p.bag.push(null);
     migrateRings(G.p); migrateTree(G.p, s.p.treeVer || 1);
     if (G.prog.cycle) { delete G.prog.cycle; delete G.prog.ngBase; }   // Deeper Night was removed
-    LW.Skills.wisps = []; Gm.recalc(); refill(); for (let i = 0; i < (s.wisps || 0); i++) LW.Skills.wisps.push({ sk: Object.assign({ id: 'wisps' }, S.wisps), x: 0, y: 0, z: 1, t: 0, a: 0, ph: i }); };
+    // skills removed from the game (2026-11-27: frost nova, daybreak, storm call, candlebreath, ember orbit, wisps, winter lantern) leave their slot empty
+    G.p.bar = G.p.bar.map((id, i) => id && S[id] && !!S[id].primary === (i === 0) ? id : i === 0 ? LW.START_BAR[0] : null);
+    if (LW.Minions) LW.Minions.clear(); Gm.recalc(); refill(); if (LW.Minions) LW.Minions.restore(s.minions || []); };
   // saves before v3 used the pre-Basin act numbers in zone / dialogue ids (a1z1 was the Dark Kingdom, now act 2): a1->a2, a2->a6, a3->a7, a4->a8
   // in every id the prog holds (zone, mapHub, unlocked keys, flags such as boss_a1boss / talk_bram_a1). One pass, so a1->a2 never chains on to a6.
   function migrateActIds(prog) { const N = { 1: 2, 2: 6, 3: 7, 4: 8 };
@@ -372,6 +377,13 @@
   // never saved, so no slot is touched. Use LW.dbg.level(n) / LW.dbg.gear() from the console to make it hit harder.
   Gm.startDebug = () => { Gm.noSave = true; Gm.newGame(false, 'DEBUG'); G.p.god = true; G.prog.flags.debug = 1; G.prog.flags.nightDone = 1;
     for (const id in LW.ZONES) { const z = LW.ZONES[id]; if (!z.map && !z.dev) G.prog.unlocked[id] = true; }
+    // gear: a top-base rare staff and boots with every affix at its best tier and highest roll; the boots fill moveSpeed to its cap
+    const I = LW.Items, ID = LW.ITEMDATA, top = Bal.tierFor(Bal.MAXLVL), mk = (base, ids) => { const it = I.gen({ base, rar: 2, ilvl: Bal.MAXLVL });
+      it.aff = ids.map(id => { const a = ID.affixes[id], tier = a.curve === 'one' ? 0 : top; return { id, kind: a.kind, tier, stat: a.stat, v: I.affRange(a, tier, it.slot)[1] }; }); return it; };
+    G.p.equip.weapon = mk('staff_6', ['p_incDamage', 'p_flatAll', 'p_skillAll', 's_castSpeed', 's_critChance', 's_critMulti']);
+    const boots = G.p.equip.boots = mk('boots_w_6', ['p_moveSpeed', 'p_life', 's_resAll']), ms = boots.aff[0];
+    ms.v = Math.max(ms.v, 60 - (boots.imp.moveSpeed || 0));   // Bal.derive clamps moveSpeed at +60%
+    Gm.recalc(); refill();
     LW.UI.close(); Gm.travel(Gm.START, 'map'); };
   Gm.toEndgame = () => { G.prog.flags.nightDone = 1; G.prog.unlocked.endcamp = true; LW.UI.close(); G.mode = 'play'; Gm.travel('endcamp', 'map'); };
 
@@ -392,7 +404,11 @@
       if (G.mode === 'play' && !G.ui) updatePlay(dt);
       else if (G.mode === 'dead') { G.deadT += dt; C.update(dt); Wd.updateWeather(dt); }
     }
+    // some effects (shadow pools, burning ground...) emit particles from their draw code; while the world is paused nothing
+    // moves or ages them, so they'd pile up and all burst out on unpause - drop whatever drawing added while paused
+    const sim = (G.mode === 'play' && !G.ui) || G.mode === 'dead', ptN = G.pt ? G.pt.length : 0;
     LW.Render.frame();
+    if (!sim && G.pt && G.pt.length > ptN) G.pt.length = ptN;
     Gm.applyCursor(!!LW.UI.wantHand);
     LW.endFrame();
   };

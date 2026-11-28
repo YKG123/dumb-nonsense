@@ -266,7 +266,7 @@
         else { const c = COL[el], k = 1 - (f.t - track - hold) / .25; for (let o = -3; o <= 3; o++) if (Math.abs(o) <= 3 * k + .5) LW.pline(ctx, x0, y0 + o, x1, y1 + o, Math.abs(o) >= 2 ? c[2] : Math.abs(o) === 1 ? c[1] : c[0]); } },
       light(f) { if (fired) for (let s = 2; s < len; s += 3) LW.Light.add(e.x + Math.cos(a) * s, e.y + Math.sin(a) * s, .8, 30, UE[el], .5); } }); }
   // vacuum (Netsu): drags you toward it, then the flames go out in a ring. Walk against the pull / blink out.
-  M.pull = (e, m) => { const dur = m.dur || 1.8, str = m.str || 2.1; LW.snd('portal'); pose(e, 'rear', dur); say(e, 'fx.pull', '#ffb070');
+  M.pull = (e, m) => { const dur = m.dur || 1.8, str = m.str || 2.1; LW.snd('portal'); pose(e, 'rear', dur); say(e, m.say || 'fx.pullDef', '#ffb070');   // m.say: a boss's own line (Netsu: HOSTILE TAKEOVER)
     C.addFx({ dur, upd(f, dt) { if (e.dead) return false; const p = P(), dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy);
         if (d > 1.1 && G().mode === 'play') LW.Game.movePlayer(dx / d * str * dt, dy / d * str * dt);
         if (G().pt.length < 600) for (let i = 0; i < 2; i++) { const a = rnd(6.283), r = rnd(7, 3), x = e.x + Math.cos(a) * r, y = e.y + Math.sin(a) * r, c = colOf(m, m.elem || e.def.elem); G().pt.push({ x, y, z: rnd(1), vx: -Math.cos(a) * r * 1.6, vy: -Math.sin(a) * r * 1.6, vz: 0, l: .55, c: c[(Math.random() * 3) | 0], g: 0 }); }
