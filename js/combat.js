@@ -27,6 +27,12 @@
   C.realP = () => real ? real.p : (LW.Minions && LW.Minions.realP) || G().p;
   C.realHit = () => real ? real.hit : (LW.Minions && LW.Minions.hitPlayer0) || C.hitPlayer;
   const NET = () => LW.Net && LW.Net.on ? LW.Net : null;
+  // C.asPhantom(ph, fn): online, another player's spell is re-run HERE for its look only (js/net.js): G().p = ph.p (a stand-in with their
+  // position and stats), and nothing it does counts - no damage, healing, ailments, curses, broken props; shots are ghosts. Effects,
+  // shots and skill timers made meanwhile remember the phantom and keep running as one (their later bursts are looks only too).
+  C.phantom = null;
+  C.asPhantom = (ph, fn) => { if (!ph) return fn(); const g = G(), p0 = g.p, h0 = C.phantom, K = LW.Skills, act = K.active; g.p = ph.p; C.phantom = ph; K.active = [];
+    try { return fn(); } finally { for (const a of K.active) { if (!a.ph) a.ph = ph; act.push(a); } K.active = act; g.p = p0; C.phantom = h0; } };
   // C.enemyCtx > 0 while monster code runs (brains, boss moves, their effects, death blasts): effects added then are tagged f._en,
   // so the host can record what they draw for the guests (js/net.js)
   C.enemyCtx = 0;
@@ -66,7 +72,7 @@
   // hitEnemy(e, hit, opts) -> damage dealt.  hit = Bal.skillHit(...) result (rolled here) OR a plain number (fixed damage, give opts.elem)
   // opts: {elem, mult, kx, ky (knockback impulse), noAil, noLeech, quiet (no number), src}
   C.hitEnemy = (e, hit, o = {}) => {
-    if (!e || e.dead) return 0; const g = G(), p = g.p, st = p.st, raw = st.raw, A = Bal.AIL;
+    if (!e || e.dead || C.phantom) return 0; const g = G(), p = g.p, st = p.st, raw = st.raw, A = Bal.AIL;
     let d, crit = false; const elem = o.elem || (hit && hit.elem) || 'fire';
     if (typeof hit === 'number') d = hit; else { const r = Bal.roll(hit); d = r.dmg; crit = r.crit; }
     d *= (o.mult || 1) * (1 - clamp(e.res[elem] || 0, -100, 90) / 100); if (e.st.shock > 0) d *= 1 + A.shockAmp * (1 + (raw.shockEffect || 0) / 100); if (e.vuln) d *= e.vuln;
@@ -93,7 +99,8 @@
   };
   C.wake = e => { if (!e.asleep) return; e.asleep = false; e.seen = true; for (const o of G().en) if (o.asleep && Math.hypot(o.x - e.x, o.y - e.y) < 4.5) { o.asleep = false; o.seen = true; } };
   C.kill = (e, elem) => {
-    if (e.dead) return; const N = NET();
+    if (e.dead) return; C.noShare++; try { kill0(e, elem); } finally { C.noShare--; } };   // kills run on every machine: their bursts / sounds aren't shared
+  const kill0 = (e, elem) => { const N = NET();
     if (e.mirror && !(N && N.applying)) { if (N) N.reportHit(e, e.mhp * 10, elem, {}); return; }   // a guest can't kill a mirror itself: ask the host
     e.dead = true; e.hp = 0; const g = G(), p = g.p, raw = p.st.raw;
     if (N && N.host) N.killed(e, elem);
@@ -109,7 +116,7 @@
     if (!e.mirror) LW.AI && LW.AI.onDeath && asEnemy(() => LW.AI.onDeath(e));   // death effects (splits, explosions) happen on the host
     LW.Game.onKill(e);
   };
-  C.heal = (n, quiet) => { const p = G().p; if (p.hp <= 0) return; n *= p.st.healMult; const b = p.hp; p.hp = Math.min(p.st.maxLife, p.hp + n); if (!quiet && p.hp - b >= 1) { C.text(p.x, p.y, '+' + Math.round(p.hp - b), '#80f060'); C.part(p.x, p.y, .5, 10, COL.green, 1.5, .8, -3); } };
+  C.heal = (n, quiet) => { const p = G().p; if (C.phantom || p.hp <= 0) return; n *= p.st.healMult; const b = p.hp; p.hp = Math.min(p.st.maxLife, p.hp + n); if (!quiet && p.hp - b >= 1) { C.text(p.x, p.y, '+' + Math.round(p.hp - b), '#80f060'); C.part(p.x, p.y, .5, 10, COL.green, 1.5, .8, -3); } };
 
   // ---------------------------------------------------------- player damage
   // ---------------------------------------------------------- ailments on the player (numbers: Bal.PAIL)
@@ -157,11 +164,16 @@
   // shoot({x,y,vx,vy, life=1.2, r=.3, friendly:true, hit (Bal.skillHit result, friendly) | dmg (number, enemy), elem,
   //        pierce=0, chain=0, bounce=0 (wall ricochets), fork=0, z=.7, kb=.25, gfx:{c:[3 colours], size:3, kind:'orb'|'shard'|'bolt', light:'#rgb'|null, trail:true},
   //        onHit(q,target), onEnd(q), upd(q,dt) (custom steering), src, wallPass:false }) -> q
-  C.shoot = o => { const q = Object.assign({ life: 1.2, r: .3, friendly: true, pierce: 0, chain: 0, z: .7, kb: .25, elem: o.hit ? o.hit.elem : 'phys' }, o); q.l = q.life; q.gfx = Object.assign({ c: COL[q.elem] || COL.gold, size: 3, kind: 'orb', trail: true }, o.gfx); q.hitSet = new Set(); G().pr.push(q); return q; };
-  function updProj(dt) {
+  C.shoot = o => { const q = Object.assign({ life: 1.2, r: .3, friendly: true, pierce: 0, chain: 0, z: .7, kb: .25, elem: o.hit ? o.hit.elem : 'phys' }, o); if (C.phantom) { q.ghost = true; q._ph = C.phantom; } q.l = q.life; q.gfx = Object.assign({ c: COL[q.elem] || COL.gold, size: 3, kind: 'orb', trail: true }, o.gfx); q.hitSet = new Set(); G().pr.push(q); return q; };
+  function updProj(dt) { C.noShare++; try { updProj0(dt); } finally { C.noShare--; } }   // shots' trails / bursts: every machine draws its own copies
+  C.noShare = 0;
+  function updProj0(dt) {
     const g = G(), p = g.p, pr = g.pr, w = Wd();
     for (let i = pr.length - 1; i >= 0; i--) {
-      const q = pr[i]; if (q.upd) q.upd(q, dt); if (w.gz && q.zb === undefined) q.zb = w.gz(q.x, q.y); q.x += q.vx * dt; q.y += q.vy * dt; q.l -= dt;
+      const q = pr[i]; if (q._ph) { C.asPhantom(q._ph, () => projStep(q, i, dt)); continue; } projStep(q, i, dt); } }
+  function projStep(q, i, dt) { const g = G(), p = g.p, pr = g.pr, w = Wd();
+    {
+      if (q.upd) q.upd(q, dt); if (w.gz && q.zb === undefined) q.zb = w.gz(q.x, q.y); q.x += q.vx * dt; q.y += q.vy * dt; q.l -= dt;
       const isW = w.gz ? (x, y) => wallAt(w, x, y, q.zb) : (x, y) => w.hgt(x, y) > 0.9;
       let dead = q.l <= 0 || (!q.wallPass && isW(q.x, q.y));
       if (w.gz && !dead) { const gq = w.gz(q.x, q.y); q.zb = gq > q.zb ? gq : Math.max(gq, q.zb - dt * 2.4); }
@@ -170,9 +182,9 @@
         if (bx || !by) q.vx = -q.vx; if (by || !bx) q.vy = -q.vy; q.x = ox; q.y = oy; q.bounce--; q.l = Math.max(q.l, .4); dead = false; C.part(q.x, q.y, q.z, 4, q.gfx.c, 2, .3); }
       if (q.gfx.trail && Math.random() < .6 && g.pt.length < 600) g.pt.push({ x: q.x, y: q.y, z: q.z + C.projBase(q), vx: rnd(.6, -.6), vy: rnd(.6, -.6), vz: rnd(.5), l: .25, c: q.gfx.c[(Math.random() * 3) | 0], g: 0 });
       if (!dead) {
-        if (q.ghost) { }   // another player's shot (online): looks only
-        else if (q.net) { if (Math.hypot(p.x - q.x, p.y - q.y) < q.r + .22 && (C.hitPlayer(q.dmg, q.elem, { src: q.src }) || p.inv <= 0)) { dead = true; NET() && NET().shotHit(q); } }   // guest: the host's enemy shot (moved by snapshots); I judge my own dodge
-        else if (q.friendly) {
+        if (q.ghost && !q._ph) { }   // another player's shot without its caster (online): looks only
+        else if (q.net) { if (C.allyShot && C.allyShot(q)) { dead = true; NET() && NET().shotHit(q); } else if (Math.hypot(p.x - q.x, p.y - q.y) < q.r + .22 && (C.hitPlayer(q.dmg, q.elem, { src: q.src }) || p.inv <= 0)) { dead = true; NET() && NET().shotHit(q); } }   // guest: the host's enemy shot (moved by snapshots); I judge my own dodge
+        else if (q.friendly) {   // (a phantom's ghost runs this too: its hits do nothing, but it stops / chains / bursts where the real one did)
           for (const e of g.en) { if (e.dead || e.hide || e.spawnT > 0 || q.hitSet.has(e) || Math.hypot(e.x - q.x, e.y - q.y) > e.r + q.r) continue;
             q.hitSet.add(e); const sp = Math.hypot(q.vx, q.vy) || 1; C.hitEnemy(e, q.hit, { kx: q.vx / sp * q.kb * 12, ky: q.vy / sp * q.kb * 12, mult: (q.mult === undefined ? 1 : q.mult) * (q.amp || 1), minion: q.minion }); if (q.onHit) q.onHit(q, e);
             if (q.chain > 0) { const n = C.nearest(e.x, e.y, 6, q.hitSet); if (n) { q.chain--; const a = Math.atan2(n.y - q.y, n.x - q.x); q.vx = Math.cos(a) * sp; q.vy = Math.sin(a) * sp; q.l = Math.max(q.l, .5); C.part(q.x, q.y, q.z, 4, q.gfx.c, 2, .3); break; } }
@@ -195,7 +207,7 @@
     const net = NET() && NET().host ? NET().aoeOthers(x, y, r, dmg, elem, { src }) : false;   // online: the other players inside it too
     if (Math.hypot(p.x - x, p.y - y) < r + .2) { hp(dmg, elem, { src }); return true; } return net; };
   // Effects are plain objects in G.fx: {t (age), upd(f,dt)->false to remove, ground(f,ctx), over(f,ctx), light(f)} ; any may be omitted.
-  C.addFx = f => { f.t = f.t || 0; if (C.tgt && f._tg === undefined) f._tg = C.tgt; if (C.enemyCtx > 0 || C.tgt) f._en = true; if (LW.Net && LW.Net.applying) f._net = true; G().fx.push(f); return f; };   // _net: made by another player's message (not re-sent)   // _tg: see C.withTarget
+  C.addFx = f => { f.t = f.t || 0; if (C.tgt && f._tg === undefined) f._tg = C.tgt; if (C.enemyCtx > 0 || C.tgt) f._en = true; if (LW.Net && LW.Net.applying) f._net = true; if (C.phantom) f._ph = C.phantom; G().fx.push(f); return f; };   // _net: made by another player's message (not re-sent)   // _tg: see C.withTarget
   const iso = (ctx, x, y, r, c, gap) => { const [sx, sy] = w2s(x, y); LW.ering(ctx, sx, sy, r * 22.6, r * 11.3, c, gap); };   // world-space circle -> iso ellipse (1 tile = 22.6px wide diag)
   C.isoRing = iso;
   // ---- keystone death blasts (the player's own explosions: big and satisfying, never a hazard-style ring)
@@ -276,7 +288,7 @@
     const g = G(), p = g.p;
     for (let i = g.pt.length - 1; i >= 0; i--) { const q = g.pt[i]; q.l -= dt; if (q.l <= 0) { g.pt[i] = g.pt[g.pt.length - 1]; g.pt.pop(); continue; } q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.vz -= q.g * dt; if (q.z < 0) { q.z = 0; q.vz *= -.4; } }
     for (let i = g.txt.length - 1; i >= 0; i--) if ((g.txt[i].t -= dt) <= 0) g.txt.splice(i, 1);
-    for (let i = g.fx.length - 1; i >= 0; i--) { const f = g.fx[i]; f.t += dt; if (f.upd && (f._en ? asEnemy(() => f._tg ? C.withTarget(f._tg, () => f.upd(f, dt)) : f.upd(f, dt)) : f.upd(f, dt)) === false || !f.upd && f.t > (f.dur || .5)) g.fx.splice(g.fx.indexOf(f), 1); }
+    for (let i = g.fx.length - 1; i >= 0; i--) { const f = g.fx[i]; f.t += dt; if (f.upd && (f._ph ? C.asPhantom(f._ph, () => f.upd(f, dt)) : f._en ? asEnemy(() => f._tg ? C.withTarget(f._tg, () => f.upd(f, dt)) : f.upd(f, dt)) : f.upd(f, dt)) === false || !f.upd && f.t > (f.dur || .5)) g.fx.splice(g.fx.indexOf(f), 1); }
     if (g.mode !== 'play') return;
     p.dotT = (p.dotT || 0) - dt;
     updProj(dt);
@@ -303,7 +315,7 @@
   // ---------------------------------------------------------- drawing (called by render.js in this order)
   const SH = 'rgba(4,6,14,.4)';
   C.drawGround = ctx => { const g = G();
-    for (const f of g.fx) if (f.ground) { if (f._tg) C.withTarget(f._tg, () => f.ground(f, ctx)); else f.ground(f, ctx); }   // aimed at another player: drawn around them
+    for (const f of g.fx) if (f.ground) { if (f._ph) C.asPhantom(f._ph, () => f.ground(f, ctx)); else if (f._tg) C.withTarget(f._tg, () => f.ground(f, ctx)); else f.ground(f, ctx); }   // aimed at another player: drawn around them
     for (const e of g.en) { if (e.spawnT > 0) { const [sx, sy] = w2s(e.x, e.y); ctx.globalAlpha = clamp(1 - e.spawnT * 2, 0, 1) * .6; LW.ell(ctx, sx, sy, 8, 4, '#6a4aa0'); ctx.globalAlpha = 1; continue; } if (e.hide) continue; const [sx, sy] = w2s(e.x, e.y), rr = Math.round(e.r * 19 * (e.z > .5 ? Math.max(.4, 1 - e.z * .08) : 1)); if (sx < -40 || sx > LW.W + 40 || sy < -40 || sy > LW.VH + 60) continue; LW.ell(ctx, sx, sy, rr, rr >> 1, SH);
       if (e.rar === 1 || e.rar === 2) LW.ering(ctx, sx, sy, rr + 2, (rr >> 1) + 1, e.rar === 1 ? '#5a88f0' : '#f8d040'); }
     for (const o of g.drops) { const [sx, sy] = w2s(o.x, o.y); LW.ell(ctx, sx, sy, 3, 1, SH); }
@@ -339,14 +351,14 @@
     for (const q of g.pr) if (q.gfx.light !== null) A(q.x, q.y, q.z + C.projBase(q), 22 + q.gfx.size * 2, q.gfx.light || q.gfx.c[1], .6);
     for (const e of g.en) if (e.def.light && e.spawnT <= 0 && !e.hide) A(e.x, e.y, .8, e.def.light[1], e.def.light[0], e.def.light[2] || .45);
     for (const o of g.drops) if (o.k !== 'gold') A(o.x, o.y, .3, o.k === 'item' ? 14 + o.v.rar * 4 : 10, o.k === 'item' ? RARC[o.v.rar] : o.k === 'orb' ? '#ff5a3c' : '#7fe0d0', .35);
-    for (const f of g.fx) if (f.light) { if (f._tg) C.withTarget(f._tg, () => f.light(f)); else f.light(f); }
+    for (const f of g.fx) if (f.light) { if (f._ph) C.asPhantom(f._ph, () => f.light(f)); else if (f._tg) C.withTarget(f._tg, () => f.light(f)); else f.light(f); }
     for (const h of C.hooks.lights) h(); };
   C.drawOver = ctx => { const g = G(), p = g.p;
     for (const q of g.pr) { const [sx, sy] = w2s(q.x, q.y), X = Math.round(sx), Y = Math.round(sy - (q.z + C.projBase(q)) * 16), c = q.gfx.c, s = q.gfx.size;
       if (q.draw) q.draw(q, ctx, X, Y);
       else if (q.gfx.kind === 'shard' || q.gfx.kind === 'bolt' || q.gfx.kind === 'arrow') { const sp = Math.hypot(q.vx, q.vy) || 1, ux = (q.vx - q.vy) / sp * .7, uy = (q.vx + q.vy) / sp * .35, len = s * 2; LW.pline(ctx, X - ux * len, Y - uy * len, X + ux * len, Y + uy * len, c[1]); LW.pline(ctx, X - ux * len * .5, Y - uy * len * .5, X + ux * len, Y + uy * len, c[0]); if (q.gfx.kind === 'bolt') LW.pline(ctx, X - ux * len, Y - uy * len + 1, X + ux * len, Y + uy * len + 1, c[2]); }
       else { LW.disc(ctx, X, Y, s, c[2]); LW.disc(ctx, X, Y, Math.max(1, s - 1), c[1]); LW.disc(ctx, X, Y, Math.max(0, s - 2), c[0]); } }
-    for (const f of g.fx) if (f.over) { if (f._tg) C.withTarget(f._tg, () => f.over(f, ctx)); else f.over(f, ctx); }
+    for (const f of g.fx) if (f.over) { if (f._ph) C.asPhantom(f._ph, () => f.over(f, ctx)); else if (f._tg) { if (!f.vision) C.withTarget(f._tg, () => f.over(f, ctx)); } else f.over(f, ctx); }   // vision fx (Lights Out) aimed at another player: only on their screen
     for (const q of g.pt) { const [sx, sy] = w2s(q.x, q.y), s = q.l > .2 ? 2 : 1; ctx.fillStyle = q.c; ctx.fillRect(Math.round(sx), Math.round(sy - q.z * 16), s, s); }
     for (const e of g.en) if (e._gl && e.spawnT <= 0 && !e.faded && !e.hide) { const q = e._gl; if (q[3]) { C.posed(ctx, q[3], q[4], q[5]); if (q[3].a < 1) ctx.globalAlpha = q[3].a; } ctx.drawImage(q[0], q[1], q[2]); if (q[3]) { ctx.globalAlpha = 1; ctx.restore(); } }   // eyes that shine in the dark (sprite glow chars)
     for (const h of C.hooks.over) h(ctx);

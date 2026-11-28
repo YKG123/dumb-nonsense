@@ -248,8 +248,8 @@
   // a buffer every frame; on release the framed part of it becomes a still that hangs there, anchored to the world, until the
   // animation ends - so whatever was in shot stays in the photo even if it just died.
   let shotBuf = null;
-  C.hooks.over.unshift(() => { const c = K.chan; if ((!c || c.sk.params.mode !== 'photo') && !photoEchoes) return; const cv = LW.cv;
-    if (!shotBuf || shotBuf.width !== cv.width || shotBuf.height !== cv.height) shotBuf = LW.mk(cv.width, cv.height); const g = shotBuf.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.drawImage(cv, 0, 0); });
+  C.hooks.over.unshift(Object.assign(() => { const c = K.chan; if ((!c || c.sk.params.mode !== 'photo') && !photoEchoes && !K.photoWatch) return; const cv = LW.cv;   // photoWatch: another player is framing a Snapshot (online)
+    if (!shotBuf || shotBuf.width !== cv.width || shotBuf.height !== cv.height) shotBuf = LW.mk(cv.width, cv.height); const g = shotBuf.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.drawImage(cv, 0, 0); }, { _noRec: 1 }));   // _noRec: not part of the look shared online (js/net.js)
   function photoFire(c, mult, u) { const sk = c.sk, pr = sk.params, rc = photoRect(c), hit = K.hit(sk, mult), g = G(), p = P(); let n = 0;
     // the still (taken before anyone is hit / killed)
     // the canvas backing store is LW.DPX device px per game px: crop in device px, keep full resolution
@@ -317,7 +317,7 @@
   // ================================================================= curses
   // e.curses = [{ id, t (game time it ends), eff:{taken, weak, slow, minionTaken} (already scaled), elem }]
   const CURSE_COL = { shadow: ['#e0c8ff', '#9a6ad8', '#4a2a7a'], cold: ['#f0fcff', '#8fd8f8', '#3a78b8'], fire: ['#ffd0a0', '#ff7030', '#c82820'], light: COL.light };
-  K.applyCurse = (e, sk) => { const g = G(), pr = sk.params, lim = 1 + (raw().curseLimit || 0), f = (1 + (raw().curseEffect || 0) / 100) * (e.boss ? .6 : 1), eff = {};
+  K.applyCurse = (e, sk) => { if (C.phantom) return; const g = G(), pr = sk.params, lim = 1 + (raw().curseLimit || 0), f = (1 + (raw().curseEffect || 0) / 100) * (e.boss ? .6 : 1), eff = {};
     for (const k in pr.eff) eff[k] = pr.eff[k] * f;
     e.curses = (e.curses || []).filter(c => c.id !== sk.id && c.t > g.t); e.curses.push({ id: sk.id, t: g.t + dur(pr.dur), eff, elem: sk.elem, ph: rnd(6) });
     while (e.curses.length > lim) e.curses.shift(); };
@@ -368,12 +368,16 @@
       light(f) { LW.Light.add(x, y, .3, R * 26, col[1], .5 * (1 - f.t / D)); } }; }
 
   // ================================================================= rifts
-  // K.rifts = [{ sk, uid, x, y, r, t, max }]. Each friendly projectile is changed once per rift (q.rifts[uid]); split copies can't split.
+  // K.rifts = [{ sk, uid, x, y, ux, uy (unit vector ALONG the tear), hl (half length), hw (half thickness), t, max }]: a long rectangle
+  // standing across the witch -> aim line. Each friendly projectile is changed once per rift (q.rifts[uid]); split copies can't split.
   let riftUid = 0;
-  KIND.rift = (sk, a) => { const p = P(), pr = sk.params, at = clampTo(p, a, Bal.REACH), L = K.rifts || (K.rifts = []), mine = L.filter(r => r.sk.id === sk.id);
+  KIND.rift = (sk, a) => { const p = P(), pr = sk.params, at = clampTo(p, a, Bal.REACH), L = K.rifts || (K.rifts = []), owner = C.phantom ? C.phantom.owner : null, mine = L.filter(r => r.sk.id === sk.id && r.owner === owner);
     if (mine.length >= pr.max) L.splice(L.indexOf(mine[0]), 1);
-    L.push({ sk, uid: ++riftUid, x: at.x, y: at.y, r: area(pr.r), t: dur(pr.dur), max: dur(pr.dur), ph: rnd(6) });
-    C.part(at.x, at.y, 1, 14, RIFT_COL[pr.mode], 2, .5); LW.snd('rift'); };
+    const aim = Math.atan2(at.y - p.y, at.x - p.x) + Math.PI / 2, ux = Math.cos(aim), uy = Math.sin(aim), hl = area(pr.len) / 2;
+    L.push({ sk, owner, uid: ++riftUid, x: at.x, y: at.y, ux, uy, hl, hw: pr.w / 2, t: dur(pr.dur), max: dur(pr.dur), ph: rnd(6) });
+    for (let i = 0; i < 14; i++) { const k = rnd(hl, -hl); C.part(at.x + ux * k, at.y + uy * k, 1, 1, RIFT_COL[pr.mode], 2, .5); } LW.snd('rift'); };
+  // is (x, y) (plus a body radius) inside the tear's rectangle?
+  const inRift = (rf, x, y, r) => { const dx = x - rf.x, dy = y - rf.y; return Math.abs(dx * rf.ux + dy * rf.uy) <= rf.hl + r && Math.abs(-dx * rf.uy + dy * rf.ux) <= rf.hw + r; };
   const RIFT_COL = { split: ['#ffffff', '#f8ec70', '#8fd8f8', '#ff9ad8', '#b8f070'], explode: ['#fff0b0', '#ff9a40', '#ff5a28', '#c82820'], amp: ['#ffffff', '#c8f0ff', '#8fd8f8', '#4a90c8'] };
   function riftBoom(q, x, y) { const pr = q.riftEx; if (!pr || q.booms >= 4) return; q.booms = (q.booms || 0) + 1; const R = area(pr.er), hit = Object.assign({}, q.hit, { elem: 'fire' });
     for (const e of C.enemiesIn(x, y, R)) if (e.spawnT <= 0) C.hitEnemy(e, hit, { mult: pr.mult * (q.mult === undefined ? 1 : q.mult) * (q.amp || 1), elem: 'fire', quiet: Math.random() < .4 });
@@ -388,22 +392,30 @@
     C.part(q.x, q.y, q.z, 5, RIFT_COL[pr.mode], 1.5, .3); }
   function riftUpdate(dt) { const L = K.rifts; if (!L || !L.length) return; const g = G();
     for (let i = L.length - 1; i >= 0; i--) if ((L[i].t -= dt) <= 0) L.splice(i, 1);
-    for (const q of g.pr.slice()) { if (!q.friendly) continue; for (const rf of L) { if (Math.hypot(q.x - rf.x, q.y - rf.y) > rf.r + q.r) continue; const m = q.rifts || (q.rifts = {}); if (m[rf.uid]) continue; m[rf.uid] = 1; riftPass(rf, q); } }
-    for (const rf of L) if (g.pt.length < 600 && Math.random() < .5) { const cs = RIFT_COL[rf.sk.params.mode]; g.pt.push({ x: rf.x + rnd(.3, -.3), y: rf.y + rnd(.3, -.3), z: rnd(1.6, .3), vx: rnd(.6, -.6), vy: rnd(.6, -.6), vz: rnd(.5, -.5), l: .4, c: cs[(Math.random() * cs.length) | 0], g: 0 }); } }
-  // a standing tear in the air: jagged glowing lips round a black slit full of drifting specks; a faint ring on the ground shows its reach
-  function drawRift(ctx, rf) { const g = G(), pr = rf.sk.params, cs = RIFT_COL[pr.mode], [sx, sy] = w2s(rf.x, rf.y), fade = Math.min(1, (rf.max - rf.t) * 5, rf.t * 2), open = Math.min(1, (rf.max - rf.t) * 4), H = Math.round(26 * open), Wd = Math.max(1, Math.round(6 * open));
-    const X = Math.round(sx), Yb = Math.round(sy) - 4;
-    ctx.globalAlpha = .5 * fade; C.isoRing(ctx, rf.x, rf.y, rf.r, cs[1]); ctx.globalAlpha = fade;
-    for (let k = 0; k < H; k++) { const v = k / H, w = Math.max(0, Math.round(Wd * Math.sin(v * Math.PI) + Math.sin(g.t * 9 + k * .9 + rf.ph) * .8)), y = Yb - k;
-      if (w <= 0) continue; LW.R(X - w, y, w * 2 + 1, 1, '#0a0614');
-      const c1 = pr.mode === 'split' ? cs[(Math.floor(k / 3 + g.t * 8) % (cs.length - 1)) + 1] : cs[1 + ((k + Math.floor(g.t * 10)) % 3 === 0 ? 1 : 0)];
-      LW.R(X - w - 1, y, 1, 1, c1); LW.R(X + w + 1, y, 1, 1, c1); if (Math.random() < .08) LW.R(X + Math.round(rnd(w, -w)), y, 1, 1, cs[0]); }
+    for (const q of g.pr.slice()) { if (!q.friendly) continue; const qo = q._ph ? q._ph.owner : q.ghost ? -1 : null;   // a rift only changes its own caster's shots
+      for (const rf of L) { if (rf.owner !== qo || !inRift(rf, q.x, q.y, q.r)) continue; const m = q.rifts || (q.rifts = {}); if (m[rf.uid]) continue; m[rf.uid] = 1; if (q._ph) C.asPhantom(q._ph, () => riftPass(rf, q)); else riftPass(rf, q); } }
+    for (const rf of L) if (g.pt.length < 600 && Math.random() < .8) { const cs = RIFT_COL[rf.sk.params.mode], k = rnd(rf.hl, -rf.hl); g.pt.push({ x: rf.x + rf.ux * k + rnd(.15, -.15), y: rf.y + rf.uy * k + rnd(.15, -.15), z: rnd(.3, 0), vx: rnd(.6, -.6), vy: rnd(.6, -.6), vz: rnd(1.6, .6), l: .6, c: cs[(Math.random() * cs.length) | 0], g: 0 }); } }
+  // a long rectangular tear lying open on the ground across your line of fire: a black void with jagged glowing lips that ripple
+  // along both long edges, light-motes rising out of it (riftUpdate). Flat, so it reads as the same rectangle from any angle.
+  function drawRift(ctx, rf) { const g = G(), pr = rf.sk.params, cs = RIFT_COL[pr.mode], fade = Math.min(1, (rf.max - rf.t) * 5, rf.t * 2), open = Math.min(1, (rf.max - rf.t) * 4);
+    const pt = (a, b) => w2s(rf.x + rf.ux * a - rf.uy * b, rf.y + rf.uy * a + rf.ux * b), hl = rf.hl, hw = rf.hw * open, n = Math.max(6, Math.round(hl * 4));
+    // the lip of one long side at step i: wobbling in and out, pinched toward the two short ends
+    const lip = (i, side) => { const a = -hl + 2 * hl * i / n, end = Math.min(1, (hl - Math.abs(a)) * 2.5 + .25); return pt(a, side * hw * end * (1 + .18 * Math.sin(g.t * 7 + i * 1.3 + rf.ph + side))); };
+    const A = [], B = []; for (let i = 0; i <= n; i++) { A.push(lip(i, 1)); B.push(lip(i, -1)); }
+    ctx.globalAlpha = .85 * fade; ctx.fillStyle = '#0a0614'; ctx.beginPath(); ctx.moveTo(A[0][0], A[0][1]);
+    for (const q of A) ctx.lineTo(q[0], q[1]); for (let i = n; i >= 0; i--) ctx.lineTo(B[i][0], B[i][1]); ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = fade;
+    for (let i = 0; i < n; i++) { const c = pr.mode === 'split' ? cs[((i + Math.floor(g.t * 8)) % (cs.length - 1)) + 1] : cs[1 + ((i + Math.floor(g.t * 10)) % 3 === 0 ? 1 : 0)];
+      LW.pline(ctx, A[i][0], A[i][1], A[i + 1][0], A[i + 1][1], c); LW.pline(ctx, B[i][0], B[i][1], B[i + 1][0], B[i + 1][1], c); }
+    LW.pline(ctx, A[0][0], A[0][1], B[0][0], B[0][1], cs[1]); LW.pline(ctx, A[n][0], A[n][1], B[n][0], B[n][1], cs[1]);
+    // sparks glinting in the void
+    for (let k = 0; k < 3; k++) { const a = Math.sin(g.t * (1.3 + k) + rf.ph * (k + 1)) * hl * .85, [x, y] = pt(a, 0); LW.R(Math.round(x), Math.round(y), 1, 1, cs[0]); }
     ctx.globalAlpha = 1; }
 
   // ================================================================= plague (Black Contagion)
   // e.plague = { sk, hit, t (s left), tick, acc, num (damage not yet shown), jumps }
   const PLG = ['#e0c8ff', '#9a6ad8', '#4a2a7a', '#7a9a48'];
-  function infect(e, sk, hit, jumps) { if (e.dead) return; const old = e.plague; e.plague = { sk, hit, t: dur(sk.params.dur), tick: 0, num: 0, numT: .5, jumps: Math.max(jumps, old ? old.jumps : 0) }; C.part(e.x, e.y, .8, 6, PLG, 1.2, .5, -2); }
+  function infect(e, sk, hit, jumps) { if (e.dead || C.phantom) return; const old = e.plague; e.plague = { sk, hit, t: dur(sk.params.dur), tick: 0, num: 0, numT: .5, jumps: Math.max(jumps, old ? old.jumps : 0) }; C.part(e.x, e.y, .8, 6, PLG, 1.2, .5, -2); }
   KIND.plague = (sk, a) => { const p = P(), pr = sk.params, at = clampTo(p, a, Bal.REACH), R = area(pr.r), hit = K.hit(sk);
     for (const e of C.enemiesIn(at.x, at.y, R)) if (e.spawnT <= 0) infect(e, sk, hit, pr.jump);
     C.addFx(C.ringFx(at.x, at.y, R, PLG[1], .5)); C.addFx(cloudFx(at.x, at.y, R)); LW.snd('plague'); };
@@ -438,19 +450,21 @@
       if (cl.t <= 0) { C.part(cl.x, cl.y, .7, 14, COL.shadow, 1.5, .5, -1); K.clones.splice(i, 1); } } });
   K.hooks.reset.push(() => { const p = P(); photoEchoes = 0; if (K.chan) { K.chan = null; if (p) p.chanMul = undefined; } K.rifts = []; K.clones = []; });   // stationary shades stay behind in the old zone
   K.hooks.draw.push(dl => { for (const cl of K.clones || []) dl.push({ k: cl.x + cl.y, fn: ctx => drawClone(ctx, cl) });
-    for (const rf of K.rifts || []) dl.push({ k: rf.x + rf.y, fn: ctx => drawRift(ctx, rf) }); });
+ });
+  C.hooks.ground.push(ctx => { for (const rf of K.rifts || []) drawRift(ctx, rf); });   // rifts lie flat on the ground
   C.hooks.ground.push(ctx => { const c = K.chan; if (c && c.sk.params.mode === 'blast') drawBlastCircle(ctx, c); });
   C.hooks.over.push(ctx => { const g = G(), c = K.chan;
     if (c && c.sk.params.mode === 'photo') { const u = chargeOf(c), rc = photoRect(c), full = u >= 1; drawPhoto(ctx, c, rc, full ? (Math.floor(g.t * 8) & 1 ? '#ffffff' : '#f8ec70') : '#f8ec70', .65 + .35 * u);
       LW.R(rc.x + 2, rc.y + rc.h + 2, Math.round((rc.w - 4) * u), 1, '#f8ec70'); if (Math.floor(g.t * 2) & 1) LW.R(rc.x + rc.w - 5, rc.y + 3, 2, 2, '#ff4040'); }   // charge meter + a blinking REC dot
     // curse sigils over cursed enemies: a small turning ring with three beads, in the curse's colour
-    for (const e of g.en) { if (!e.curses || e.dead || e.hide || e.topY === undefined) continue; const live = e.curses.filter(c => c.t > g.t); if (!live.length) continue;
+    // (online: curses are synced, so every screen draws its own sigils: not part of the shared recordings)
+    if (!LW.REC) for (const e of g.en) { if (!e.curses || e.dead || e.hide || e.topY === undefined) continue; const live = e.curses.filter(c => c.t > g.t); if (!live.length) continue;
       const [sx] = w2s(e.x, e.y); live.forEach((c, i) => { const col = CURSE_COL[c.elem] || COL.shadow, X = Math.round(sx) + (i - (live.length - 1) / 2) * 9, Y = e.topY - 5, a = g.t * 3 + c.ph;
         LW.ering(ctx, X, Y, 4, 2, col[2]); for (let k = 0; k < 3; k++) { const t = a + k * 2.094; LW.R(Math.round(X + Math.cos(t) * 4), Math.round(Y + Math.sin(t) * 2), 1, 1, col[0]); } }); } });
   C.hooks.lights.push(() => { const p = P(); if (!p) return; const c = K.chan;
     if (c && c.sk.params.mode === 'blast') LW.Light.add(c.x, c.y, .3, 30 + 50 * chargeOf(c), '#ff5a28', .4 + .5 * chargeOf(c));
     if (c && c.sk.params.mode === 'gun') LW.Light.add(p.x + Math.cos(c.ang) * .5, p.y + Math.sin(c.ang) * .5, .7, 14 + 16 * chargeOf(c), '#9a6ad8', .25 + .35 * chargeOf(c));
-    for (const rf of K.rifts || []) LW.Light.add(rf.x, rf.y, 1, 34, RIFT_COL[rf.sk.params.mode][1], .6);
+    for (const rf of K.rifts || []) for (const k of [-.6, 0, .6]) LW.Light.add(rf.x + rf.ux * rf.hl * k, rf.y + rf.uy * rf.hl * k, 1, 30, RIFT_COL[rf.sk.params.mode][1], .5);
     for (const cl of K.clones || []) LW.Light.add(cl.x, cl.y, .8, 18, '#9a6ad8', .35); });
 
   // ================================================================= auto-cast rules (true = cast now)
@@ -460,4 +474,29 @@
   K.auto.curse = (sk, near) => !!near && !(near.curses || []).some(c => c.id === sk.id && c.t > G().t + 1);
   K.auto.rift = (sk, near) => !!near && (K.rifts || []).filter(r => r.sk.id === sk.id && r.t > 1).length < 1;
   K.auto.plague = (sk, near) => !!near && !near.plague;
+
+  // ================================================================= other players' clones / channels, online (js/net.js)
+  // net.js sends what they are (a clone at x,y; an Inferno circle at x,y charged t s; a Snapshot frame; a gatling spinning up), and every
+  // machine draws / animates them with the code above, as the caster's phantom (G().p = their stand-in, C.asPhantom: nothing counts).
+  // c = { sk, x, y, ang, want, t, tier, maxed, acc } like K.chan.
+  K.photoWatch = 0;
+  K.remote = {
+    clone: (ctx, cl) => drawClone(ctx, cl),
+    cloneLight: cl => LW.Light.add(cl.x, cl.y, .8, 18, '#9a6ad8', .35),
+    chanGround: (ctx, c) => { if (c.sk.params.mode === 'blast') drawBlastCircle(ctx, c); },
+    chanOver: (ctx, c) => { if (c.sk.params.mode !== 'photo') return; const g = G(), u = chargeOf(c), rc = photoRect(c), full = u >= 1;
+      drawPhoto(ctx, c, rc, full ? (Math.floor(g.t * 8) & 1 ? '#ffffff' : '#f8ec70') : '#f8ec70', .65 + .35 * u); LW.R(rc.x + 2, rc.y + rc.h + 2, Math.round((rc.w - 4) * u), 1, '#f8ec70'); },
+    chanLight: c => { const p = P(), m = c.sk.params.mode, u = chargeOf(c);
+      if (m === 'blast') LW.Light.add(c.x, c.y, .3, 30 + 50 * u, '#ff5a28', .4 + .5 * u);
+      else if (m === 'gun') LW.Light.add(p.x + Math.cos(c.ang) * .5, p.y + Math.sin(c.ang) * .5, .7, 14 + 16 * u, '#9a6ad8', .25 + .35 * u); },
+    // per frame: the circle's sparks and its tier pops, or the gatling's darts at the caster's rate (castMult: their cast speed)
+    chanTick: (c, dt, castMult) => { const pr = c.sk.params, g = G();
+      if (pr.mode === 'blast') { const u = chargeOf(c), tr = blastTier(u); if (tr > (c.tier || 1)) blastStep(c, tr, false); c.tier = tr; if (u >= 1 && !c.maxed) { c.maxed = true; blastStep(c, tr, true); }
+        if (g.pt.length < 600) { const R = blastR(pr, u); for (let i = 0; i < 2; i++) { const a = rnd(6.283); g.pt.push({ x: c.x + Math.cos(a) * R, y: c.y + Math.sin(a) * R, z: .1, vx: -Math.cos(a) * R * .9, vy: -Math.sin(a) * R * .9, vz: rnd(1.2, .3), l: .5, c: COL.fire[(Math.random() * 3) | 0], g: -1 }); } } }
+      else if (pr.mode === 'gun') { c.acc = (c.acc || 0) + dt * gunRate(c, castMult || 1); let n = 0; while (c.acc >= 1 && n++ < 4) { c.acc -= 1; gunDart({ sk: c.sk, ang: c.ang, echo: true }); } } },
+    // let go: the same eruptions / snap (and Twice Told repeats) as chanRelease
+    release: c => { const pr = c.sk.params, u = chargeOf(c), mult = 1 + (pr.maxMul - 1) * Math.pow(u, pr.curve || 1); if (pr.mode === 'gun') return;
+      const fire = () => { if (pr.mode === 'blast') blastFire(c, mult, u); else photoFire(c, mult, u); }; fire();
+      const nE = +(raw().ks_echo || 0); if (nE) { let k = 0; if (pr.mode === 'photo') photoEchoes++;
+        C.addFx({ t: 0, upd(f) { while (k < nE && f.t >= .35 * (k + 1)) { k++; fire(); } if (k >= nE && pr.mode === 'photo') photoEchoes--; return k < nE; } }); } } };
 })();

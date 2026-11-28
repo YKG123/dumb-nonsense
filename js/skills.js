@@ -29,7 +29,7 @@
   K.cost = sk => Bal.skillCost(sk, P().st);
   K.known = id => S[id] && S[id].unlock <= P().lvl;
   // extra ailments from params.ail + leech, applied after a hit landed
-  function ail(e, sk, dealt, pow = 1) { const a = sk.params.ail, p = P(); if (e.dead) { if (sk.params.leech && dealt) C.heal(Math.min(dealt * sk.params.leech / 100, p.st.maxLife * .05), true); return; }
+  function ail(e, sk, dealt, pow = 1) { if (C.phantom) return; const a = sk.params.ail, p = P(); if (e.dead) { if (sk.params.leech && dealt) C.heal(Math.min(dealt * sk.params.leech / 100, p.st.maxLife * .05), true); return; }
     if (a) { if (a.burn && Math.random() * 100 < a.burn) { e.st.burnDps = Math.max(e.st.burnDps, dealt * Bal.AIL.burnPct); e.st.burn = Bal.AIL.burnDur * p.st.durMult; }
       if (a.shock && Math.random() * 100 < a.shock) e.st.shock = Bal.AIL.shockDur * p.st.durMult;
       if (a.freeze) { if (e.boss) { e.st.chill = Bal.AIL.chillDur; e.chillAmt = .15; } else e.st.freeze = a.freeze * p.st.durMult; }
@@ -143,6 +143,7 @@
     if (near) { const l = Math.hypot(p.x - near.x, p.y - near.y) || 1; dx = (p.x - near.x) / l; dy = (p.y - near.y) / l; }
     else if (!m.touch && LW.joy.id === null && cl > .3) { dx = (g.aim.x - p.x) / cl; dy = (g.aim.y - p.y) / cl; }
     else if (!p.moving) { const l = Math.hypot(a.x - p.x, a.y - p.y) || 1; dx = (a.x - p.x) / l; dy = (a.y - p.y) / l; }
+    if (C.phantom) { const l = Math.hypot(a.x - p.x, a.y - p.y) || 1; dx = (a.x - p.x) / l; dy = (a.y - p.y) / l; }   // another player's blink (online): toward where they landed
     const x0 = p.x, y0 = p.y, hit = sk.dmg ? K.hit(sk) : null; p.inv = Math.max(p.inv, pr.inv || .4);
     // the blink passes THROUGH decorations (props, low clutter, rocks) and over ledges (cliff feet between terraces): scan the line,
     // stopping only at real walls / void / pits, and land on the furthest spot along it where the witch can stand. If that gets
@@ -223,6 +224,7 @@
     for (let i = 0; i <= pr.chain + (raw().chain || 0) && t; i++) { seen.add(t); hitE(t, sk, hit, { mult }); pts.push([t.x, t.y]); mult *= pr.falloff; src = t; t = nearestTo(src.x, src.y, pr.jump, seen); }
     C.addFx({ pts, dur: .25, over(f, ctx) { for (let i = 1; i < f.pts.length; i++) bolt(ctx, f.pts[i - 1], f.pts[i], COL.light); }, light(f) { for (const q of f.pts) LW.Light.add(q[0], q[1], .6, 30, '#f8ec70', .6); } });
     LW.snd('zap'); };
+  K.bolt = (...v) => bolt(...v);   // (online: another player's beam, js/net.js)
   function bolt(ctx, a, b, c) { const [x0, y0] = LW.World.w2s(a[0], a[1], .7), [x1, y1] = LW.World.w2s(b[0], b[1], .7); let px = x0, py = y0; const n = 6; for (let i = 1; i <= n; i++) { const u = i / n, x = x0 + (x1 - x0) * u + (i < n ? rnd(4, -4) : 0), y = y0 + (y1 - y0) * u + (i < n ? rnd(4, -4) : 0); LW.pline(ctx, px, py, x, y, c[i & 1 ? 0 : 1]); px = x; py = y; } }
   K.bolt = bolt;
   // Shard Vortex: every cast adds one stack (own timer) of `per` icicles; at `max` the oldest stack is replaced
@@ -319,7 +321,7 @@
       if (want) { if (K.cast(0, !hold)) p.castT = (prim.cast || Bal.PRIMARY_CAST) / st.castMult; }
     }
     // timers
-    for (let i = K.active.length - 1; i >= 0; i--) { const a = K.active[i]; a.t -= dt; if (a.t <= 0) { K.active.splice(i, 1); a.fn(); } }
+    for (let i = K.active.length - 1; i >= 0; i--) { const a = K.active[i]; a.t -= dt; if (a.t <= 0) { K.active.splice(i, 1); if (a.ph) C.asPhantom(a.ph, a.fn); else a.fn(); } }   // a.ph: another player's spell re-run for its look (online)
     for (let i = K.echo.length - 1; i >= 0; i--) { const e = K.echo[i]; e.t -= dt; if (e.t <= 0) { K.echo.splice(i, 1); KIND[e.sk.kind](e.sk, e.mouse ? { x: g.aim.x, y: g.aim.y } : K.aimPoint()); } }   // a mouse-aimed cast echoes at the cursor even after the button is let go
     // buffs
     let changed = false; for (let i = p.buffs.length - 1; i >= 0; i--) { const b = p.buffs[i]; b.t -= dt; if (b.t <= 0) { p.buffs.splice(i, 1); changed = true; if (S[b.id] && S[b.id].params.barrier) p.barrier = 0; } }
@@ -353,9 +355,12 @@
     ctx.globalAlpha = fade; LW.pline(ctx, X - ux * len, Y - uy * len + 1, X + ux * len * .5, Y + uy * len * .5 + 1, ICE[5]);
     LW.pline(ctx, X - ux * len, Y - uy * len, X + ux * len * .7, Y + uy * len * .7, ICE[3]); LW.pline(ctx, X - ux * len * .6, Y - uy * len * .6 - 1, X + ux * len * .4, Y + uy * len * .4 - 1, ICE[2]);
     LW.pline(ctx, X - ux * len * .1, Y - uy * len * .1, X + ux * len, Y + uy * len, ICE[1]); LW.R(Math.round(X + ux * len), Math.round(Y + uy * len), 1, 1, ICE[0]); ctx.globalAlpha = 1; }
+  // the icicles of vortex v around p (also another player's, online: js/net.js)
+  K.vortexDl = (dl, v, p) => { const g = G(); for (const s of v.st) { const fade = s.t < .4 ? s.t / .4 : 1; for (const ic of s.ics) { const [x, y, a] = vortexPos(v, s, ic, p), z = ic.z + Math.sin(g.t * 3 + ic.bob) * .08 - (s.t < .4 ? (.4 - s.t) : 0);
+      dl.push({ k: x + y, fn: ctx => drawIcicle(ctx, x, y, z, a, fade) }); } } };
+  K.vortexIcicles = per => { const ics = []; for (let i = 0; i < per; i++) ics.push({ ph: rnd(6.283), rr: rnd(1, .45), z: rnd(1.1, .45), sp: rnd(1.25, .8), bob: rnd(6.283) }); return ics; };
   C.hooks.depth.push(dl => { const g = G(), v = K.vortex, p = g.p;
-    if (v && p) for (const s of v.st) { const fade = s.t < .4 ? s.t / .4 : 1; for (const ic of s.ics) { const [x, y, a] = vortexPos(v, s, ic, p), z = ic.z + Math.sin(g.t * 3 + ic.bob) * .08 - (s.t < .4 ? (.4 - s.t) : 0);
-      dl.push({ k: x + y, fn: ctx => drawIcicle(ctx, x, y, z, a, fade) }); } }
+    if (v && p) K.vortexDl(dl, v, p);
     for (const h of K.hooks.draw) h(dl); });
   C.hooks.over.push(ctx => { const g = G(), p = g.p; if (!p) return;
     const bm = K.beam; if (bm && bm.tgt && !bm.tgt.dead) { bolt(ctx, [p.x, p.y], [bm.tgt.x, bm.tgt.y], COL.shadow); }

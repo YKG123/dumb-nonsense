@@ -285,8 +285,9 @@
       later(e, .25, () => Bo.run(e, m.then || { use: 'ring', n: 18, speed: 4.2, mult: .7, elem: 'shadow', rings: 2, gap: .45 })); });
     return wu + .9; };
   // lights out (Odile, the blind oracle): the dark closes in to a small circle around you; her pages and her eyes still glow
+  // (vision: true = only the targeted player's screen goes dark online; js/combat.js / js/net.js)
   M.lightsout = (e, m) => { const dur = m.dur || 5.5; LW.snd('dark'); say(e, 'fx.dark', '#b88ae8');
-    C.addFx({ dur, over(f, ctx) { const k = Math.min(1, f.t * 2.5, (f.dur - f.t) * 2), p = P(), [sx, sy] = w2s(p.x, p.y, .6), r = 44 + 5 * Math.sin(f.t * 3), H = LW.VH || LW.H || 270;
+    C.addFx({ dur, vision: true, over(f, ctx) { const k = Math.min(1, f.t * 2.5, (f.dur - f.t) * 2), p = P(), [sx, sy] = w2s(p.x, p.y, .6), r = 44 + 5 * Math.sin(f.t * 3), H = LW.VH || LW.H || 270;
         ctx.save(); ctx.fillStyle = '#05030a';
         for (const [rr, al] of [[r * 1.35, .5], [r, .4]]) { ctx.globalAlpha = al * k; ctx.beginPath(); ctx.rect(-40, -40, LW.W + 80, H + 80); ctx.ellipse(sx, sy, rr, rr * .7, 0, 0, 6.283); ctx.fill('evenodd'); }
         ctx.restore();

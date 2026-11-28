@@ -5,6 +5,16 @@
   const G = () => LW.G, P = () => LW.G.p;
 
   // ---------------------------------------------------------- grimoire
+  // the grid: one labelled row per group - the primaries, then the mana skills by element (fire, cold, lightning, shadow), then rifts and
+  // curses side by side on the last row. Inside a row: by element, then by unlock level.
+  const ELEM = { fire: 0, cold: 1, light: 2, shadow: 3 };
+  const ROWS = [[['primary', sk => sk.primary]], [['fire', sk => !sk.primary && sk.elem === 'fire']], [['cold', sk => !sk.primary && sk.elem === 'cold']],
+    [['light', sk => !sk.primary && sk.elem === 'light']], [['shadow', sk => !sk.primary && sk.elem === 'shadow']], [['rift', sk => sk.kind === 'rift'], ['curse', sk => sk.kind === 'curse']]];
+  const LATE = { rift: 1, curse: 1 };   // their own row, not their element's
+  let grid = null;
+  const menuGrid = () => grid || (grid = ROWS.map(row => row.map(([k, f]) => ({ k, ids: LW.SKILL_ORDER.filter(id => f(S[id]) && (k === 'rift' || k === 'curse' || !LATE[S[id].kind]))
+    .sort((a, b) => (ELEM[S[a].elem] ?? 9) - (ELEM[S[b].elem] ?? 9) || S[a].unlock - S[b].unlock) }))));
+  const ROWC = { primary: '#f0d060', rift: '#c8a0f0', curse: '#c87090' };
   UI.register('skills', {
     open() { this.sel = null; this.rebind = null; this.msg = ''; },
     update() { if (this.rebind != null) { this.capture(); return; } if (LW.pressed.Escape) UI.close(); },
@@ -21,15 +31,19 @@
       const old = p.bar.indexOf(id); if (old >= 0 && old !== slot) p.bar[old] = p.bar[slot] && !!S[p.bar[slot]].primary === !!sk.primary ? p.bar[slot] : null; p.bar[slot] = id; this.msg = ''; LW.snd('equip'); },
     draw(ctx) { const p = P(), x0 = 20, y0 = 10; UI.dim(ctx); LW.panel(ctx, x0, y0, 440, 250, LW.t('ui.skills.title')); let hover = null;
       LW.tx(ctx, LW.t('ui.skills.assign'), x0 + 12, y0 + 10, U.dim);
-      LW.SKILL_ORDER.forEach((id, i) => { const sk = S[id], x = x0 + 10 + (i % 9) * 24, y = y0 + 20 + ((i / 9) | 0) * 24,   // 9 x 4 grid (36 skills)
+      // the rows: a coloured label, then the skills (rifts and curses share the last row)
+      const cell = (id, x, y) => { const sk = S[id],
  known = sk.unlock <= p.lvl, hv = UI.hov(x, y, 22, 22);
         UI.slot(ctx, x, y, 22, this.sel === id, hv); if (!known) ctx.globalAlpha = .3; UI.icon(ctx, sk.icon, x + 3, y + 3); ctx.globalAlpha = 1;
         if (!known) LW.tx(ctx, String(sk.unlock), x + 11, y + 8, U.red, 1, 1); if (p.bar.includes(id)) LW.R(x + 2, y + 19, 18, 1, U.goldHi);
         if (sk.primary) LW.R(x + 1, y + 1, 2, 2, U.gold);
         if (LW.opts.autoCast[id] && !sk.primary) LW.R(x + 18, y + 2, 2, 2, '#80f060');
-        if (hv) { hover = id; if (M.click[0] && known) { this.sel = id; LW.snd('ui'); } if (M.click[2] && known && !sk.primary) { LW.opts.autoCast[id] = !LW.opts.autoCast[id]; LW.Game.saveOpts(); LW.snd('ui'); } } });
+        if (hv) { hover = id; if (M.click[0] && known) { this.sel = id; LW.snd('ui'); } if (M.click[2] && known && !sk.primary) { LW.opts.autoCast[id] = !LW.opts.autoCast[id]; LW.Game.saveOpts(); LW.snd('ui'); } } };
+      menuGrid().forEach((row, r) => { const y = y0 + 20 + r * 23; let x = x0 + 10;
+        for (const g of row) { const col = ROWC[g.k] || U.elem[g.k] || U.text; LW.tx(ctx, LW.t('ui.skills.row.' + g.k), x, y + 8, col); x += 30;
+          g.ids.forEach((id, i) => cell(id, x + i * 24, y)); x += g.ids.length * 24 + 8; } });
       // bar
-      const by = y0 + 130; LW.tx(ctx, LW.t('ui.skills.bar'), x0 + 12, by - 10, U.dim);
+      const by = y0 + 174; LW.tx(ctx, LW.t('ui.skills.bar'), x0 + 12, by - 9, U.dim);
       for (let i = 0; i < 6; i++) { const x = x0 + 12 + i * 34, id = p.bar[i], hv = UI.hov(x, by, 28, 28); UI.slot(ctx, x, by, 28, false, hv); if (id) UI.icon(ctx, S[id].icon, x + 6, by + 6);
         const kh = UI.hov(x, by + 29, 28, 8), rb = this.rebind === i; if (rb || kh) { LW.R(x, by + 29, 28, 8, rb ? '#3a5040' : U.bg3); LW.frame(ctx, x, by + 29, 28, 8, rb ? U.green : U.gold); }
         LW.tx(ctx, rb ? '...' : LW.Skills.slotKey(i), x + 14, by + 31, rb ? U.green : kh ? U.goldHi : U.dim, 1, 1); if (kh && M.click[0] && this.rebind == null) { this.rebind = i; this.msg = ''; LW.snd('ui'); }
@@ -39,7 +53,7 @@
       
       if (UI.btn(ctx, x0 + 140, by + 48, 70, 16, LW.t('ui.skills.resetKeys'))) { LW.opts.binds = null; this.rebind = null; LW.Game.saveOpts(); LW.snd('ui'); }
       if (this.rebind != null) LW.tx(ctx, LW.t('ui.skills.press'), x0 + 12, by + 67, U.green); else if (this.msg) LW.tx(ctx, this.msg, x0 + 12, by + 67, U.red);
-      LW.wrap(LW.t('ui.skills.help'), 52).forEach((s, i) => LW.tx(ctx, s, x0 + 12, by + 72 + i * 7, '#6a5e78'));
+      LW.wrap(LW.t('ui.skills.help'), 42).forEach((s, i) => LW.tx(ctx, s, x0 + 232, y0 + 206 + i * 7, '#6a5e78'));
       // detail
       const id = hover || this.sel; if (id) { const L = LW.Skills.desc(id); L.forEach((l, i) => LW.tx(ctx, l.t, x0 + 232, y0 + 22 + i * 8, l.c)); }
       if (UI.btn(ctx, x0 + 410, y0 + 232, 24, 14, 'X')) UI.close(); }

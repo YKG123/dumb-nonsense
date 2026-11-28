@@ -81,6 +81,22 @@
     for (const n of g.npcs) dot(n.x, n.y, '#80f060', 3); dot(p.x, p.y, '#ffffff', 3);
     LW.txs(LW.t('ui.hud.overlay'), W / 2, VH - 52, U.dim, 1, 1); };
   let hudLabels = [];
+  // ---------------------------------------------------------- boss resistances: a little icon per element the boss resists, in that element's
+  // colour, sitting just above the boss bar. Right end of the bar by default; if the (centred) name would reach that far they move to
+  // the left end, and if it is wider than the bar they go just past the end of the name - never on top of it.
+  const RES_ICON = {
+    fire:   ['...x...', '..xx...', '..xxx..', '.xxyxx.', '.xyyyx.', '.xyyyx.', '..xxx..'],
+    cold:   ['...x...', '.x.x.x.', '..xyx..', 'xxyyyxx', '..xyx..', '.x.x.x.', '...x...'],
+    light:  ['....xx.', '...xx..', '..xx...', '.xyyyx.', '...xx..', '..xx...', '.xx....'],
+    shadow: ['..xxx..', '.xxy...', 'xxy....', 'xy.....', 'xxy....', '.xxy...', '..xxx..'],
+    phys:   ['xxxxxxx', 'xyyyyyx', 'xyyyyyx', '.xyyyx.', '.xyyyx.', '..xyx..', '...x...'] };
+  const RES_ORDER = ['fire', 'cold', 'light', 'shadow', 'phys'];
+  function resIcons(b, name, bx, bw, by) { const els = RES_ORDER.filter(k => (b.res && b.res[k] || 0) > 0); if (!els.length) return;
+    const S = 10, w = els.length * S - 1, nw = LW.textW(name), n0 = (W >> 1) - (nw >> 1) - 3, n1 = (W >> 1) + (nw >> 1) + 3, y = by - 10;
+    let x = bx + bw - w; if (x < n1) x = bx; if (x + w > n0 && x < n1) x = n1;   // right end, else left end, else past the name
+    els.forEach((k, i) => { const X = x + i * S, c = U.elem[k] || '#d8d0c0', rows = RES_ICON[k];
+      LW.R(X, y, 9, 9, '#0a0810'); LW.frame(LW.ctx, X, y, 9, 9, c); LW.ctx.globalAlpha = .9;
+      rows.forEach((r, yy) => { for (let xx = 0; xx < 7; xx++) if (r[xx] !== '.') LW.R(X + 1 + xx, y + 1 + yy, 1, 1, r[xx] === 'y' ? '#fff4d0' : c); }); LW.ctx.globalAlpha = 1; }); }
   UI.drawHud = ctx => {
     const g = G(), p = g.p, st = p.st, Z = LW.World.cur;
     // ground item labels
@@ -108,7 +124,8 @@
       const n = String(p.treePts), bw = LW.textW(n) + 5, bx = x + 22 - bw; LW.R(bx, y - 6, bw, 9, '#0a0810'); LW.R(bx + 1, y - 5, bw - 2, 7, '#d02838'); LW.tx(ctx, n, bx + 3, y - 4, '#ffffff');
       LW.txs(LW.t('ui.hud.treePts', { n: p.treePts }), W - 4, y + 15, on ? U.goldHi : U.gold, 1, 2); }
     // boss bar
-    const b = g.boss; if (b && !b.dead && !b.asleep) { const bw = 200, bx = (W - bw) >> 1, by = 16; const mb = b.mapBoss && LW.Maps; LW.txs(mb ? LW.Maps.bossName(b.id) : LW.t('boss.' + b.id + '.name'), W / 2, 5, '#ff9080', 1, 1);
+    const b = g.boss; if (b && !b.dead && !b.asleep) { const bw = 200, bx = (W - bw) >> 1, by = 16; const mb = b.mapBoss && LW.Maps, bn = mb ? LW.Maps.bossName(b.id) : LW.t('boss.' + b.id + '.name'); LW.txs(bn, W / 2, 5, '#ff9080', 1, 1);
+      resIcons(b, bn, bx, bw, by);
       LW.R(bx - 1, by - 1, bw + 2, 6, '#0a0810'); LW.R(bx, by, Math.round(bw * b.hp / b.mhp), 4, b.invuln ? '#c0a050' : '#c82838'); LW.R(bx, by, Math.round(bw * b.hp / b.mhp), 1, '#ff8080');
       const ph = b.def.phases || []; for (let i = 1; i < ph.length; i++) LW.R(bx + Math.round(bw * ph[i].at), by - 1, 1, 6, '#f0d060');
       if (mb) LW.txs(LW.Maps.bossTitle(b.id), W / 2, by + 7, U.dim, 1, 1); else if (LW.has('boss.' + b.id + '.title')) LW.txs(LW.t('boss.' + b.id + '.title'), W / 2, by + 7, U.dim, 1, 1); }

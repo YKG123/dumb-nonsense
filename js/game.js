@@ -134,7 +134,7 @@
     return false;
   };
   const BREAK = /urn|crate|barrel|cask|pot|jar|box|pod|sac|egg/;
-  Gm.hitProp = (x, y, r) => { const Z = Wd.cur; if (!Z) return false; let hit = false;
+  Gm.hitProp = (x, y, r) => { const Z = Wd.cur; if (!Z || C.phantom) return false; let hit = false;   // (phantom: another player's spell, looks only)
     for (let i = Z.props.length - 1; i >= 0; i--) { const q = Z.props[i]; if (q.hidden || !q.r || q.npc || q.chest || !BREAK.test(q.spr)) continue; if (Math.hypot(q.x - x, q.y - y) > r + q.r + .1) continue;
       Wd.removeProp(q); hit = true; C.part(q.x, q.y, .4, 14, ['#c89a78', '#96705c', '#6a4a44'], 2.5, .5); LW.snd('hit');
       const L = Gm.zoneLvl(G.zone); if (Math.random() < .3) C.drop('gold', q.x, q.y, Math.max(1, Math.round(Bal.goldAmt(L) * 1.5))); if (Math.random() < .06) C.drop('orb', q.x, q.y, 0); if (Math.random() < .015) C.drop('cur', q.x, q.y, LW.Items.rollCurrency(L)); if (Math.random() < .025) C.drop('item', q.x, q.y, LW.Items.gen({ ilvl: L })); }

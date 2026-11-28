@@ -166,17 +166,18 @@
       params: { r: 2.8, dur: 8, eff: { weak: 25, slow: 20 } } },
     hound_mark: { kind: 'curse', elem: 'fire', tags: ['curse', 'minion'], unlock: 8, dmg: 0, cd: 0, cast: 0.4, mana: 2.4, icon: 'icon_skill_hound_mark',
       params: { r: 2.6, dur: 8, eff: { minionTaken: 40 } } },
-    // ---- RIFTS: a tear at the aim point for `dur` s (`max` of each kind); YOUR projectiles that pass through it change, once per rift:
+    // ---- RIFTS: a long rectangular tear at the aim point for `dur` s (`max` of each kind), standing ACROSS the line from the witch to
+    // the aim (so your shots cross it): `len` tiles long (x area), `w` tiles thick. YOUR projectiles that pass through change, once per rift:
     // split: +n copies fanned `ang` rad (copies can't split again) | explode: blasts on hit / at the end for `mult` x the shot, as fire |
     // amp: x`mult` damage, x`speed`, +`pierce`, bigger.
     // rift mana = what it adds to your FREE primary over its life (priced in tools/check_build.js): dur x (1 / 0.34 s) x 60% of shots
     // through it x the bonus per shot (split: n copies, half land; explode: mult x ~1.33 targets; amp: mult - 1 + 0.15 per pierce)
     prism_rift: { kind: 'rift', elem: 'light', tags: ['proj'], unlock: 5, dmg: 0, cd: 0, cast: 0.35, mana: 5.0, icon: 'icon_skill_prism_rift',
-      params: { mode: 'split', n: 2, ang: 0.32, r: 1.1, dur: 8, max: 2 } },
+      params: { mode: 'split', n: 2, ang: 0.32, len: 5, w: 0.9, dur: 8, max: 2 } },
     ember_rift: { kind: 'rift', elem: 'fire', tags: ['proj'], unlock: 6, dmg: 0, cd: 0, cast: 0.35, mana: 4.0, icon: 'icon_skill_ember_rift',
-      params: { mode: 'explode', mult: 0.6, er: 1.4, r: 1.1, dur: 8, max: 2 } },
+      params: { mode: 'explode', mult: 0.6, er: 1.4, len: 5, w: 0.9, dur: 8, max: 2 } },
     lens_rift: { kind: 'rift', elem: 'cold', tags: ['proj'], unlock: 7, dmg: 0, cd: 0, cast: 0.35, mana: 2.5, icon: 'icon_skill_lens_rift',
-      params: { mode: 'amp', mult: 1.35, speed: 1.25, pierce: 1, r: 1.1, dur: 8, max: 2 } },
+      params: { mode: 'amp', mult: 1.35, speed: 1.25, pierce: 1, len: 5, w: 0.9, dur: 8, max: 2 } },
     // PLAGUE (Contagion / Spirit Plague): enemies in the circle at the aim point rot for `dur` s, `dmg` shadow damage per second.
     // A plagued enemy that dies passes it to everyone within `spread` tiles (fresh duration); when it simply runs out it jumps to
     // `jump` nearby healthy enemies. hits = dur (one target).

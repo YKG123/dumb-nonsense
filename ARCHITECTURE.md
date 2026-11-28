@@ -41,6 +41,8 @@ js/net.js                  LW.Net: online co-op (P2P, up to 4). Host runs the wo
                            shared XP / boss credit, party travel, ghost + revive. Hooks: Combat (withTarget, mirrors, enemyAoe/shots on avatars),
                            Game.travel (seeded instances), AI/Boss.update (nearest player). Screens: js/ui/online.js. Transport: js/lib/trystero_nostr.js
                            (vendored Trystero, rebuilt by tools/net/build_trystero.sh). Test with ?net=local (two tabs over http, BroadcastChannel).
+                           Player spells travel as cast events re-run as PHANTOMS (Combat.asPhantom: looks only) + lasting-spell state;
+                           only the host's monster effects are sent as recorded draw commands (LW.REC).
 tools/shot.js              headless chromium driver (screenshots, eval, input)
 js/ui/camp.js              camp services: LW.Stash (shared stash, Maps tab) + the Grafting Loom (LW.Items.graft, late-game item breeding)
 tools/chip_sfx.py          sound-chip (NES 2A03-style) sound effects -> tools/chip/<name>.wav; pick "chip" in tools/sfx_picks.json, then tools/pack_sfx.py

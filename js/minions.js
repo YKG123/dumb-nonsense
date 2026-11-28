@@ -25,8 +25,9 @@
   const LIGHT = { ranged: ['#ff8a40', 26, .5], slam: ['#8fd8f8', 30, .45], skull: ['#f8ec70', 20, .55], decoy: ['#a8e4fc', 24, .45] };
 
   // ---------------------------------------------------------- summon / die
+  let muid = 0;   // uid: online co-op names minions so the host's monsters can fight other players' minions (js/net.js)
   function make(sk, x, y) { const pr = sk.params, body = pr.ai !== 'skull', mhp = body ? lifeOf(sk) : 0;
-    return { sk, id: sk.id, kind: pr.ai, x, y, z: pr.ai === 'skull' ? 1 : 0, r: pr.r || .35, hp: mhp, mhp, body, t: pr.dur ? dur(pr.dur) : Infinity, max: pr.dur ? dur(pr.dur) : 0,
+    return { uid: ++muid, sk, id: sk.id, kind: pr.ai, x, y, z: pr.ai === 'skull' ? 1 : 0, r: pr.r || .35, hp: mhp, mhp, body, t: pr.dur ? dur(pr.dur) : Infinity, max: pr.dur ? dur(pr.dur) : 0,
       cd: rnd(.6, .2), wind: 0, face: -1, ph: rnd(6.283), alt: .75 + rnd(.75), flash: 0, age: 0, burstT: 0, ai: { los: true }, slow: 1, spMul: 1, lifeT: 0 }; }
   function freeNear(x, y, rmin, rmax) { const W = LW.World.cur; for (let k = 0; k < 14; k++) { const a = rnd(6.283), d = rnd(rmax, rmin), nx = x + Math.cos(a) * d, ny = y + Math.sin(a) * d; if (!W.blocked(nx, ny, .3)) return { x: nx, y: ny }; } return { x, y }; }
   K.KIND.minion = (sk, a) => { const p = P(), pr = sk.params, mine = M.list.filter(m => m.id === sk.id && !m.dead);
@@ -94,8 +95,8 @@
   function slamAt(m) { const R = area(m.sk.params.slam); return { x: m.x + Math.cos(m.sa) * R * .55, y: m.y + Math.sin(m.sa) * R * .55, R }; }
   function slam(m) { const pr = m.sk.params, s = slamAt(m), hit = K.hit(m.sk); m.cd = pr.rate;
     for (const e of C.enemiesIn(s.x, s.y, s.R)) { if (e.spawnT > 0) continue; const l = dist(e, s) || 1; K.hitE(e, m.sk, hit, { minion: true, kx: (e.x - s.x) / l * pr.kb, ky: (e.y - s.y) / l * pr.kb }); }
-    LW.Game.hitProp(s.x, s.y, s.R); C.addFx(C.ringFx(s.x, s.y, s.R, '#a8e4fc', .35)); C.addFx(crackFx(s.x, s.y, s.R));
-    C.part(s.x, s.y, .2, 22, COL.cold, s.R * 2.2, .5, 4); C.shake(.12); sndOnce('slam', .1); }
+    LW.Game.hitProp(s.x, s.y, s.R); slamLook(s.x, s.y, s.R); M.emit('slam', [s.x, s.y, s.R]); C.shake(.12); }
+  function slamLook(x, y, R) { C.addFx(C.ringFx(x, y, R, '#a8e4fc', .35)); C.addFx(crackFx(x, y, R)); C.part(x, y, .2, 22, COL.cold, R * 2.2, .5, 4); sndOnce('slam', .1); }
   // frost cracks running out over the ground from the slam
   function crackFx(x, y, R) { const L = []; for (let i = 0; i < 7; i++) { const a = rnd(6.283), pts = [[0, 0]]; let cx = 0, cy = 0, ang = a; for (let k = 0; k < 4; k++) { ang += rnd(.6, -.6); cx += Math.cos(ang) * R * .28; cy += Math.sin(ang) * R * .28; pts.push([cx, cy]); } L.push(pts); }
     return { x, y, upd(f) { return f.t < 1.1; }, ground(f, ctx) { const u = f.t / 1.1; ctx.globalAlpha = 1 - u;
@@ -138,13 +139,24 @@
     if (m.bashT > 0) { m.bashT -= dt; const e = m.bashE;
       if (!m.bashHit && m.bashT <= BASH * (1 - BASH_HIT)) { m.bashHit = true;
         if (e && !e.dead) { K.hitE(e, m.sk, K.hit(m.sk), { minion: true, kx: (e.x - m.x) * .5, ky: (e.y - m.y) * .5 }); const l = dist(m, e) || 1, ix = e.x - (e.x - m.x) / l * e.r * .8, iy = e.y - (e.y - m.y) / l * e.r * .8;
-          C.addFx(sparkFx(ix, iy, (m.z + .6) / 2)); C.part(ix, iy, .7, 6, COL.light, 2.5, .25); sndOnce('bite', .07); } } }
+          biteLook(ix, iy, (m.z + .6) / 2); M.emit('bite', [ix, iy, (m.z + .6) / 2]); } } }
     const dx = tx - m.x, dy = ty - m.y, l = Math.hypot(dx, dy) || 1, s = Math.min(l, sp * dt); m.x += dx / l * s; m.y += dy / l * s; m.moving = true;   // flies: no walls
     if (g.pt.length < 600 && Math.random() < .35) g.pt.push({ x: m.x, y: m.y, z: m.z + .3, vx: rnd(.6, -.6), vy: rnd(.6, -.6), vz: rnd(.6), l: .2, c: COL.light[(Math.random() * 3) | 0], g: 0 }); };
   BR.decoy = (m, dt) => { m.moving = false; m.burstT -= dt; if (m.pend > 0 && m.burstT <= 0) { burst(m, m.pend); m.pend = 0; m.burstT = m.sk.params.every; } };
   function burst(m, k, last) { const sk = m.sk, pr = sk.params, R = area(pr.burst) * (last ? 1.3 : 1), hit = K.hit(sk, m.mhp / Math.max(1, baseLife(sk)) * k);
     for (const e of C.enemiesIn(m.x, m.y, R)) { if (e.spawnT > 0) continue; const l = dist(e, m) || 1; K.hitE(e, sk, hit, { minion: true, kx: (e.x - m.x) / l * 1.5, ky: (e.y - m.y) / l * 1.5, quiet: Math.random() < .3 }); }
-    C.addFx(C.ringFx(m.x, m.y, R, '#c8f0ff', .35)); C.part(m.x, m.y, .6, 18, KCOL.decoy, R * 1.8, .7, -1); m.puff = .25; sndOnce('spore', .12); }
+    burstLook(m.x, m.y, R); M.emit('burst', [m.x, m.y, R]); m.puff = .25; }
+  function biteLook(x, y, z) { C.addFx(sparkFx(x, y, z)); C.part(x, y, .7, 6, COL.light, 2.5, .25); sndOnce('bite', .07); }
+  function burstLook(x, y, R) { C.addFx(C.ringFx(x, y, R, '#c8f0ff', .35)); C.part(x, y, .6, 18, KCOL.decoy, R * 1.8, .7, -1); sndOnce('spore', .12); }
+  // online (js/net.js): M.emit tells the other players about an attack's look; M.look replays one they told us about.
+  // M.remote draws another player's minion from what they send (no brain here: it lives on its owner's machine).
+  M.emit = () => { };
+  M.look = (k, a) => k === 'slam' ? slamLook(a[0], a[1], a[2]) : k === 'bite' ? biteLook(a[0], a[1], a[2]) : k === 'burst' ? burstLook(a[0], a[1], a[2]) : null;
+  M.remote = { draw: (ctx, m) => drawM(ctx, m),
+    ground: (ctx, m) => { if (m.wind > 0) { const s = slamAt(m), u = 1 - m.wind / m.sk.params.windup; C.isoRing(ctx, s.x, s.y, s.R, '#a8e4fc', 3); C.isoRing(ctx, s.x, s.y, s.R * u, '#ffffff'); }
+      if (m.kind === 'decoy') { ctx.globalAlpha = .25; C.isoRing(ctx, m.x, m.y, m.sk.params.taunt * .25, '#8fd8f8', 4); ctx.globalAlpha = 1; } },
+    light: m => { const L = LIGHT[m.kind]; LW.Light.add(m.x, m.y, .6 + m.z, L[1], L[0], L[2]); },
+    over: (ctx, m) => { if (m._gl) { ctx.globalAlpha = m._gl[3]; ctx.drawImage(m._gl[0], m._gl[1], m._gl[2]); ctx.globalAlpha = 1; } } };
 
   // ---------------------------------------------------------- per frame
   K.hooks.update.push(dt => { const g = G(), p = P(); if (!p) return;
