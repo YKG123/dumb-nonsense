@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Validates the endgame map system data: runes (glyphs + text), map mods, veils, remix themes, bosses, shrine stats.
+// Validates the endgame map system data: runes (glyphs + text), map mods, remix themes, bosses, shrine stats.
 // usage: node tools/check_maps.js
 'use strict';
 const path = require('path'), fs = require('fs'), root = path.resolve(__dirname, '..');
@@ -25,7 +25,6 @@ for (const id in D.MODS) { const m = D.MODS[id];
   if (m.side === 'p' && !stat[m.stat]) err('player mod ' + id + ' unknown stat ' + m.stat);
   if (m.el && !/\{el\}/.test(T.maps.mod[id] || '')) err('mod ' + id + ' rolls an element but its text has no {el}'); }
 for (const r of D.RUNES) if (!perRune[r]) err('rune ' + r + ' carries no map mod');
-for (const v in D.VEILS) { if (v !== 'none' && !T.maps.veil[v]) err('veil ' + v + ' has no adjective'); if (!T.maps.veilName[v]) err('veil ' + v + ' has no name'); }
 for (const th of D.THEMES) { if (!T.maps.terrain[th]) err('theme ' + th + ' has no terrain name'); if (!T.maps.dress[th]) err('theme ' + th + ' has no dressing name');
   if (!Object.values(LW.ZONES).some(z => z.theme === th)) console.log('note: theme ' + th + ' is used by no campaign zone (its enemies come from a random zone)'); }
 for (const b of D.BOSSES) if (!LW.BOSSES[b]) err('map boss ' + b + ' is not in LW.BOSSES');
@@ -33,6 +32,6 @@ for (const e of D.ELEMS) if (!T.maps.el[e]) err('element ' + e + ' has no text')
 // art ids exist somewhere in js/art
 const art = fs.readdirSync(path.join(root, 'js/art')).map(f => fs.readFileSync(path.join(root, 'js/art', f), 'utf8')).join('\n');
 for (const id of D.FUSE_BASE.concat(D.FUSE_ACC, ['prop_ruinarch', 'prop_altar'])) if (!art.includes("'" + id + "'") && !art.includes('"' + id + '"')) err('fuse sprite ' + id + ' not registered in js/art');
-console.log(`maps: ${D.RUNES.length} runes, ${Object.keys(D.MODS).length} mods, ${Object.keys(D.VEILS).length} veils, ${D.THEMES.length} themes -> ${D.THEMES.length * (D.THEMES.length - 1)} terrain/dressing pairs, ${D.BOSSES.length} bosses`);
+console.log(`maps: ${D.RUNES.length} runes, ${Object.keys(D.MODS).length} mods, ${D.THEMES.length} themes -> ${D.THEMES.length * (D.THEMES.length - 1)} terrain/dressing pairs, ${D.BOSSES.length} bosses`);
 for (const t of [1, 5, 10]) console.log(`  T${t}: level ${D.level(t)}, quantity per mod ${D.QUANT(t).toFixed(1)}%`);
 console.log(errs ? `\n${errs} ERROR(S)` : '\nOK: maps check passed'); process.exit(errs ? 1 : 0);

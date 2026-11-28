@@ -109,8 +109,14 @@
     const ids = [e.def.outro]; if (def.story && def.story.clear && def.story.clear !== e.def.outro) ids.push(def.story.clear);
     Gm.sayAll(ids, after);
   };
-  Gm.onDeath = () => { G.mode = 'dead'; G.deadT = 0; G.prog.flags.deaths = (G.prog.flags.deaths || 0) + 1;
+  Gm.onDeath = () => { G.prog.flags.deaths = (G.prog.flags.deaths || 0) + 1;
+    // online (js/net.js), softcore: you fall as a ghost where you stand until someone revives you (or the whole party is down)
+    if (LW.Net && LW.Net.on && !G.prog.hc) { const p = G.p; p.ghost = true; p.hp = 0; p.buffs = []; LW.Net.died(); return; }
+    G.mode = 'dead'; G.deadT = 0;
     if (G.prog.hc) { G.prog.dead = { zone: G.zid, lvl: G.p.lvl }; Gm.save(); } };
+  // online: a partner stood over your ghost long enough (or the party respawned): back on your feet at half life
+  Gm.revive = full => { const p = G.p; if (!p.ghost) return; p.ghost = false; Gm.recalc(); p.hp = p.st.maxLife * (full ? 1 : .5); p.mp = Math.max(p.mp, p.st.maxMana * .5); p.inv = 2; C.cureAil(p);
+    C.part(p.x, p.y, .8, 30, C.COL.gold, 2.5, 1, -2); LW.snd('heal'); };
   Gm.respawn = () => { if (G.prog.dead) { G.mode = 'title'; LW.UI.open('title'); return; } const p = G.p; p.buffs = []; p.barrier = 0; Gm.recalc(); refill(); G.mode = 'play';
     // dying in an endgame map loses the map: back to town, the map's zone is gone (the item was consumed when it was opened)
     if (G.zone && G.zone.map) { const id = G.zid, hub = G.prog.mapHub || 'a8camp'; if (LW.Maps) LW.Maps.active = null; Gm.travel(hub, 'map'); delete LW.ZONES[id]; Gm.toast(LW.t('msg.mapLost'), LW.UIC.red, 4); return; }
@@ -180,11 +186,12 @@
   Gm.bossWake = e => { const F = G.prog.flags, k = 'intro_' + e.id; if (e.def.intro && !F[k]) { F[k] = 1; Gm.say(e.def.intro); } LW.snd('roar'); };
 
   // ---------------------------------------------------------- zones
-  Gm.travel = (id, how = 'map') => {
+  // o.seed: the instance to load (online: everyone loads the host's instance; js/net.js wraps Gm.travel to sync the party)
+  Gm.travel = (id, how = 'map', o) => {
     let def = LW.ZONES[id]; if (!def) { console.error('no zone ' + id); return; }
     if (G.ui && G.ui !== 'map') LW.UI.close(); if (G.ui === 'map') LW.UI.close();
     // every visit is a fresh instance (new seed + size, see Bal.zoneLayout); dying keeps the instance you died in. Maps keep their own seed.
-    let key = id; const keep = how === 'respawn' && G.inst && G.inst.id === id, seed = def.map ? def.layout.seed : keep ? G.inst.seed : 1 + ((Math.random() * 1e9) | 0);
+    let key = id; const keep = how === 'respawn' && G.inst && G.inst.id === id, seed = def.map ? def.layout.seed : o && o.seed ? o.seed : keep ? G.inst.seed : 1 + ((Math.random() * 1e9) | 0);
     const lay = Bal.zoneLayout(def, seed, Gm.zoneLvl(def));
     if (lay.seed) { def = Object.assign({}, def, { layout: Object.assign({}, def.layout, lay) }); if (!def.map) key = id + '#' + seed; G.inst = { id, seed }; }
     G.mode = 'loading'; G.load = { id, def, how, p: 0 }; G.zone = def; G.zid = id;
@@ -197,7 +204,7 @@
     const st = how === 'prev' ? Z.exit : (Z.entryGate || Z.entry);
     let sx = st.x, sy = st.y; if (how === 'prev') { const dx = Z.entry.x - Z.exit.x, dy = Z.entry.y - Z.exit.y, l = Math.hypot(dx, dy) || 1; for (let k = 1.5; k < 4; k += .5) { const x = st.x + dx / l * k, y = st.y + dy / l * k; if (!Z.blocked(x, y, .3)) { sx = x; sy = y; break; } } }
     else { const dx = Z.exit.x - st.x, dy = Z.exit.y - st.y, l = Math.hypot(dx, dy) || 1; for (let k = 1.2; k < 3; k += .4) { const x = st.x + dx / l * k, y = st.y + dy / l * k; if (!Z.blocked(x, y, .3)) { sx = x; sy = y; break; } } }
-    p.x = sx; p.y = sy; p.inv = 1; p.cd = {}; C.cureAil(p); p.flask.n = p.flaskMax; p.mp = p.st.maxMana; if (how !== 'respawn') p.hp = Math.max(p.hp, p.st.maxLife * .5); else refill();
+    p.x = sx; p.y = sy; p.inv = 1; p.cd = {}; if (p.ghost) { p.ghost = false; refill(); } C.cureAil(p); p.flask.n = p.flaskMax; p.mp = p.st.maxMana; if (how !== 'respawn') p.hp = Math.max(p.hp, p.st.maxLife * .5); else refill();
     if (def.dev) { if (G.prog.unlocked.endcamp) G.prog.zone = 'endcamp'; } else if (def.map) G.prog.zone = G.prog.mapHub || 'a8camp'; else { G.prog.zone = id; G.prog.unlocked[id] = true; }   // never save inside a map (its zone def is not persistent)
     Gm.recalc();
     const L = Gm.zoneLvl(def), camp = def.layout.type === 'camp';
@@ -209,10 +216,11 @@
     if (id === 'a2boss' && LW.SPR.prop_throne && Z.bossSpot) { const b = Z.bossSpot, ex = Z.exit; Wd.addProp({ spr: 'prop_throne', x: b.x - 2.6, y: b.y, r: .6, dyn: true }); }
     if (id === 'a7boss' && LW.SPR.prop_gate && Z.bossSpot) Wd.addProp({ spr: 'prop_gate', x: Z.exit.x - 1.2, y: Z.exit.y, r: 0, dyn: true });
     for (const l of Z.links || []) for (const e of [l.a, l.b]) Wd.addProp({ spr: e.up ? 'prop_stairs_up' : 'prop_stairs_down', x: e.x, y: e.y, r: 0, dyn: true, light: ['#9fd8ff', 34, .45] });
-    // monsters
-    if (def.packs && !camp) spawnPacks(def, Z, L);
-    if (def.mini && LW.BOSSES[def.mini]) { const b = Z.bossSpot || Z.exit; C.spawnEnemy(def.mini, b.x, b.y, L + 1, 3); }
-    if (def.boss && LW.BOSSES[def.boss]) { const b = Z.bossSpot; C.spawnEnemy(def.boss, b.x, b.y, L, 3); }
+    // monsters (an online guest gets the host's monsters instead: js/net.js)
+    const guest = LW.Net && LW.Net.guest;
+    if (def.packs && !camp && !guest) spawnPacks(def, Z, L);
+    if (def.mini && LW.BOSSES[def.mini] && !guest) { const b = Z.bossSpot || Z.exit; C.spawnEnemy(def.mini, b.x, b.y, L + 1, 3); }
+    if (def.boss && LW.BOSSES[def.boss] && !guest) { const b = Z.bossSpot; C.spawnEnemy(def.boss, b.x, b.y, L, 3); }
     Gm.lockExit(!!def.boss && !G.bossDead);
     if (Z.entryProp) Z.entryProp.hidden = !def.prev;
     tintPortals(Z, def);
@@ -222,7 +230,7 @@
     LW.Maps.onEnter(Z);
     G.mode = 'play'; G.flash = .6;
     Gm.toast(LW.t('zone.' + id + '.name'), LW.UIC.goldHi, 3); if (LW.has('zone.' + id + '.sub')) Gm.toast(LW.t('zone.' + id + '.sub'), LW.UIC.dim, 3);
-    LW.snd('portal'); Gm.save();
+    LW.snd('portal'); Gm.save(); if (LW.Net) LW.Net.entered();
     if (def.story && def.story.enter && !F['enter_' + id]) { F['enter_' + id] = 1; Gm.say(def.story.enter); }
     else if (id === Gm.START && !F.tipFire) { F.tipFire = 1; Gm.toast(LW.t('tip.autofire'), LW.UIC.text, 6); }
   }
@@ -314,10 +322,13 @@
     p.wardT += dt; if (p.wardT > Bal.BASE.wardDelay && p.ward < st.maxWard) p.ward = Math.min(st.maxWard, p.ward + st.maxWard * Bal.BASE.wardRate * dt);
     if (p.flask.t > 0) { p.flask.t -= dt; C.heal(p.flask.per * dt, true); }
     C.updateAil(p, dt); const frozen = C.frozen(p);   // burn ticks, chill / freeze / shock timers (js/combat.js)
-    if (LW.pressed.KeyV) Gm.drinkFlask(false); else if (LW.opts.autoFlask && p.hp < st.maxLife * .35 && p.hp > 0) Gm.drinkFlask(true);
+    // online the world never pauses: with a screen open (or as a ghost) the witch just stands there
+    const idle = !!G.ui || p.ghost;
+    if (LW.pressed.KeyV && !idle) Gm.drinkFlask(false); else if (LW.opts.autoFlask && p.hp < st.maxLife * .35 && p.hp > 0) Gm.drinkFlask(true);
     // movement (screen-relative input -> world)
     let mx = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0), my = (K.KeyS || K.ArrowDown ? 1 : 0) - (K.KeyW || K.ArrowUp ? 1 : 0);
     if (LW.joy.id !== null) { mx = LW.joy.x; my = LW.joy.y; }
+    if (idle) mx = my = 0;
     const ml = Math.hypot(mx, my);
     if (ml > .15 && !frozen && p.chanMul !== 0) {   // chanMul: channelled spells slow (or root) the witch; any other cast (lockT / castT running) slows her to Bal.CAST_MOVE // same ON-SCREEN speed in every direction (iso squash would otherwise make left/right ~2x faster than up/down).
       // screen dir (ux,uy) -> world: x = sx/32 + sy/16, y = sy/16 - sx/32 ; screen speed 16 px per moveSpeed unit
@@ -328,9 +339,9 @@
     const [ax, ay] = Wd.s2w(M.x, M.y); G.aim.x = ax; G.aim.y = ay;
     G.aimMouse = !M.touch && LW.joy.id === null;   // playing with a mouse: every spell you cast aims at the cursor (LW.Skills.aimPoint)
     // interaction
-    G.interact = findInteract();
-    if (LW.pressed.KeyF && G.interact) G.interact.fn();
-    for (const c of G.chests) if (!c.opened && Math.hypot(p.x - c.x, p.y - c.y) < .9) openChest(c);
+    G.interact = p.ghost ? null : findInteract();
+    if (LW.pressed.KeyF && G.interact && !G.ui) G.interact.fn();
+    if (!p.ghost) for (const c of G.chests) if (!c.opened && Math.hypot(p.x - c.x, p.y - c.y) < .9) openChest(c);
   }
   function updatePlay(dt) {
     G.t += dt; updatePlayer(dt); if (LW.Run) LW.Run.update(dt); LW.Skills.update(dt); C.update(dt); LW.Maps.update(dt); Wd.updateWeather(dt);
@@ -395,18 +406,19 @@
   let last = performance.now();
   Gm.frame = now => {
     let dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now;
+    if (LW.Net) LW.Net.tick(dt);
     for (let i = G.toasts.length - 1; i >= 0; i--) if ((G.toasts[i].t -= dt) <= 0) G.toasts.splice(i, 1);
     if (G.mode === 'loading') { G.load.p = Wd.stepLoad(40); if (G.load.p >= 1) enterZone(); }
     else {
       LW.UI.wantHand = false;   // UI.hov / UI.btn raise it again this frame if the mouse is over something clickable
       hotkeys();
       LW.UI.update(dt);
-      if (G.mode === 'play' && !G.ui) updatePlay(dt);
+      if (G.mode === 'play' && (!G.ui || (LW.Net && LW.Net.on))) updatePlay(dt);   // online the game never pauses
       else if (G.mode === 'dead') { G.deadT += dt; C.update(dt); Wd.updateWeather(dt); }
     }
     // some effects (shadow pools, burning ground...) emit particles from their draw code; while the world is paused nothing
     // moves or ages them, so they'd pile up and all burst out on unpause - drop whatever drawing added while paused
-    const sim = (G.mode === 'play' && !G.ui) || G.mode === 'dead', ptN = G.pt ? G.pt.length : 0;
+    const sim = (G.mode === 'play' && (!G.ui || (LW.Net && LW.Net.on))) || G.mode === 'dead', ptN = G.pt ? G.pt.length : 0;
     LW.Render.frame();
     if (!sim && G.pt && G.pt.length > ptN) G.pt.length = ptN;
     Gm.applyCursor(!!LW.UI.wantHand);

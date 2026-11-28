@@ -11,7 +11,8 @@
   // the witch, wearing her equipped gear (LW.Doll bakes the look from the items' icon palettes; see sprites_player.js)
   function drawPlayer(c) { const g = G(), p = g.p, [sx, sy] = Wd.w2s(p.x, p.y), D = LW.Doll && LW.Doll.get(p); if (!D) return;
     const fr = p.walk > 0 ? (Math.floor(p.walk) & 3) : 0, fl = p.dx > 0, V = p.back ? D.back : D.front, img = (fl ? V.ff : V.f)[fr], H = D.held;
-    if (p.inv > 0 && Math.floor(g.t * 20) & 1) c.globalAlpha = .45;
+    if (p.ghost) c.globalAlpha = .35 + .1 * Math.sin(g.t * 3);   // fallen online: a ghost until revived
+    else if (p.inv > 0 && Math.floor(g.t * 20) & 1) c.globalAlpha = .45;
     const X = Math.round(sx) - 12, Y = Math.round(sy) - 30, by = fr & 1 ? 0 : 1, lift = p.cast > 0 ? 4 : 0;
     const hx = fl ? X + 24 - H.x - H.w : X + H.x, hy = Y + H.y + by - lift, held = fl ? H.ff : H.f;
     if (p.back) c.drawImage(held, hx, hy); c.drawImage(img, X - 4, Y); if (!p.back) c.drawImage(held, hx, hy); c.globalAlpha = 1;
@@ -77,7 +78,7 @@
   R.frame = () => {
     const g = G(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.imageSmoothingEnabled = false;
     if (g.mode === 'loading') R.loading();
-    else if ((g.mode === 'play' || g.mode === 'dead' || g.mode === 'ending') && Wd.cur && g.p) { R.world(); if (g.mode !== 'ending') LW.UI.drawHud(ctx); }
+    else if ((g.mode === 'play' || g.mode === 'dead' || g.mode === 'ending') && Wd.cur && g.p) { R.world(); if (g.mode !== 'ending') { LW.UI.drawHud(ctx); if (LW.Net) LW.Net.drawHud(ctx); } }
     else { ctx.fillStyle = '#05040a'; ctx.fillRect(0, 0, W, VH); }
     LW.UI.draw(ctx);
   };

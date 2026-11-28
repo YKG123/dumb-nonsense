@@ -196,8 +196,10 @@
       LW.txs(LW.t('game.title'), W / 2, 104, U.goldHi, 3, 1); LW.txs(LW.t('game.subtitle'), W / 2, 126, '#ff6a50', 1, 1);
       let y = 150; if (this.has && UI.btn(ctx, W / 2 - 60, y, 120, 16, LW.t('ui.title.cont'))) LW.Game.start(true); if (this.has) y += 20;
       if (UI.btn(ctx, W / 2 - 60, y, 120, 16, LW.t('ui.title.chars'))) UI.open('chars');
+      y += 20; if (UI.btn(ctx, W / 2 - 60, y, 120, 16, LW.t('ui.title.online'))) UI.open('online');
       y += 20; if (UI.btn(ctx, W / 2 - 60, y, 120, 16, LW.t('ui.title.options'))) UI.open('options', { back: 'title' });
-      y += 20; if (UI.btn(ctx, W / 2 - 60, y, 120, 16, LW.t('ui.title.debug'))) LW.Game.startDebug();
+      // the DEBUG witch only with ?debug in the URL (also ?debug=1)
+      if (LW.Q.has('debug')) { y += 20; if (UI.btn(ctx, W / 2 - 60, y, 120, 16, LW.t('ui.title.debug'))) LW.Game.startDebug(); }
       LW.txs(LW.t('ui.title.prompt'), W / 2, VH - 14, U.dim, 1, 1); }
   });
 
@@ -244,13 +246,14 @@
   // ---------------------------------------------------------- pause / options / controls
   UI.register('pause', {
     update() {},
-    draw(ctx) { UI.dim(ctx); const x = W / 2 - 70, y = 40; LW.panel(ctx, x, y, 140, 170, LW.t('ui.pause.title'));
+    draw(ctx) { UI.dim(ctx); const x = W / 2 - 70, y = 30; LW.panel(ctx, x, y, 140, 212, LW.t('ui.pause.title'));
       if (UI.btn(ctx, x + 15, y + 16, 110, 16, LW.t('ui.pause.resume'))) UI.close();
       if (UI.btn(ctx, x + 15, y + 38, 110, 16, LW.t('ui.pause.options'))) UI.open('options', { back: 'pause' });
       if (UI.btn(ctx, x + 15, y + 60, 110, 16, LW.t('ui.pause.controls'))) UI.open('controls');
       if (UI.btn(ctx, x + 15, y + 82, 110, 16, LW.t('ui.map.title'))) UI.open('map');
       if (UI.btn(ctx, x + 15, y + 104, 110, 16, (LW.Run && LW.Run.on ? '* ' : '') + LW.t('ui.pause.runlog'))) UI.open('runlog');
-      if (UI.btn(ctx, x + 15, y + 140, 110, 16, LW.t('ui.pause.save'))) { LW.Game.save(); UI.close(true); LW.G.mode = 'title'; UI.open('title'); } }
+      if (UI.netPause) UI.netPause(ctx, x + 15, y + 128);   // online co-op (js/ui/online.js)
+      if (UI.btn(ctx, x + 15, y + 186, 110, 16, LW.t('ui.pause.save'))) { LW.Game.save(); UI.close(true); LW.G.mode = 'title'; UI.open('title'); } }
   });
   const LOOTR = () => LW.TEXT.rarity || ['Normal', 'Magic', 'Rare', 'Unique'];
   UI.register('options', {

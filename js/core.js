@@ -78,13 +78,16 @@ const LW = window.LW = {};
   };
 
   // ---------------------------------------------------------- pixel drawing helpers (g = any 2d context)
-  LW.R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
+  // LW.REC (online co-op, js/net.js): while set, drawing on the main canvas or on the recorder itself is captured as commands instead
+  // (the host records the monsters' effects this way and the guests replay them). rec(g) = the recorder to capture into, or null.
+  LW.REC = null; const rec = g => LW.REC && (g === LW.REC || g === ctx) ? LW.REC : null;
+  LW.R = (x, y, w, h, c) => { if (LW.REC) return LW.REC.cmd('R', x, y, w, h, c); ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
   LW.rect = (g, x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
-  LW.frame = (g, x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, 1); g.fillRect(x, y + h - 1, w, 1); g.fillRect(x, y, 1, h); g.fillRect(x + w - 1, y, 1, h); };
-  LW.disc = (g, cx, cy, r, c) => { g.fillStyle = c; for (let y = -r; y <= r; y++) { const w = Math.floor(Math.sqrt(r * r - y * y) + .5); g.fillRect(cx - w, cy + y, w * 2 + 1, 1); } };
-  LW.ell = (g, cx, cy, rx, ry, c) => { g.fillStyle = c; cx = Math.round(cx); cy = Math.round(cy); if (ry < 1) { g.fillRect(cx - rx, cy, rx * 2 + 1, 1); return; } for (let y = -ry; y <= ry; y++) { const w = Math.floor(rx * Math.sqrt(1 - y * y / (ry * ry)) + .5); g.fillRect(cx - w, cy + y, w * 2 + 1, 1); } };
-  LW.ering = (g, cx, cy, rx, ry, c, gap = 0) => { g.fillStyle = c; const n = Math.max(8, Math.ceil(rx * 5)); for (let i = 0; i < n; i++) { if (gap && (i % gap) === 0) continue; const a = i / n * 6.2832; g.fillRect(Math.round(cx + Math.cos(a) * rx), Math.round(cy + Math.sin(a) * ry), 1, 1); } };
-  LW.pline = (g, x0, y0, x1, y1, c) => { if (c) g.fillStyle = c; x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1); const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx + dy; for (let n = 0; n < 700; n++) { g.fillRect(x0, y0, 1, 1); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } } };
+  LW.frame = (g, x, y, w, h, c) => { if (rec(g)) return LW.REC.cmd('frame', x, y, w, h, c); g.fillStyle = c; g.fillRect(x, y, w, 1); g.fillRect(x, y + h - 1, w, 1); g.fillRect(x, y, 1, h); g.fillRect(x + w - 1, y, 1, h); };
+  LW.disc = (g, cx, cy, r, c) => { if (rec(g)) return LW.REC.cmd('disc', cx, cy, r, c); g.fillStyle = c; for (let y = -r; y <= r; y++) { const w = Math.floor(Math.sqrt(r * r - y * y) + .5); g.fillRect(cx - w, cy + y, w * 2 + 1, 1); } };
+  LW.ell = (g, cx, cy, rx, ry, c) => { if (rec(g)) return LW.REC.cmd('ell', cx, cy, rx, ry, c); g.fillStyle = c; cx = Math.round(cx); cy = Math.round(cy); if (ry < 1) { g.fillRect(cx - rx, cy, rx * 2 + 1, 1); return; } for (let y = -ry; y <= ry; y++) { const w = Math.floor(rx * Math.sqrt(1 - y * y / (ry * ry)) + .5); g.fillRect(cx - w, cy + y, w * 2 + 1, 1); } };
+  LW.ering = (g, cx, cy, rx, ry, c, gap = 0) => { if (rec(g)) return LW.REC.cmd('ering', cx, cy, rx, ry, c, gap); g.fillStyle = c; const n = Math.max(8, Math.ceil(rx * 5)); for (let i = 0; i < n; i++) { if (gap && (i % gap) === 0) continue; const a = i / n * 6.2832; g.fillRect(Math.round(cx + Math.cos(a) * rx), Math.round(cy + Math.sin(a) * ry), 1, 1); } };
+  LW.pline = (g, x0, y0, x1, y1, c) => { if (rec(g)) return LW.REC.cmd('pline', x0, y0, x1, y1, c); if (c) g.fillStyle = c; x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1); const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx + dy; for (let n = 0; n < 700; n++) { g.fillRect(x0, y0, 1, 1); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } } };
 
   // 3x5 pixel font. Uppercase only: tx() upper-cases everything, so text files may use normal case.
   const FONT = LW.FONT = {
@@ -96,7 +99,7 @@ const LW = window.LW = {};
   // tx(g, str, x, y, color, scale=1, align=0)  align: 0 left, 1 centre, 2 right. Each glyph cell is 4px wide (3 + 1 gap), 5 tall.
   LW.textW = (str, s = 1) => String(str).length * 4 * s - s;
   const HFONT = '"DejaVu Sans Mono", "Noto Sans Mono", "Liberation Mono", Menlo, Consolas, monospace';
-  LW.tx = (g, str, x, y, c, s = 1, al = 0) => { if (!(LW.opts && LW.opts.pixelFont) && g === ctx && LW.DPX > 1) return txHi(g, String(str), x, y, c, s, al);
+  LW.tx = (g, str, x, y, c, s = 1, al = 0) => { if (rec(g)) return LW.REC.cmd('tx', String(str), x, y, c, s, al); if (!(LW.opts && LW.opts.pixelFont) && g === ctx && LW.DPX > 1) return txHi(g, String(str), x, y, c, s, al);
     str = String(str).toUpperCase(); const w = str.length * 4 * s - s; x = Math.round(al === 1 ? x - w / 2 : al === 2 ? x - w : x); y = Math.round(y); g.fillStyle = c; for (let i = 0; i < str.length; i++) { const f = FONT[str[i]]; if (f) for (let j = 0; j < 15; j++) if (f[j] === '1') g.fillRect(x + i * 4 * s + (j % 3) * s, y + ((j / 3) | 0) * s, s, s); } };
   // hi-res text on the main canvas: real glyphs (mixed case) centred in the same 4x5 cells as the pixel font
   function txHi(g, str, x, y, c, s, al) { const w = str.length * 4 * s - s; x = Math.round(al === 1 ? x - w / 2 : al === 2 ? x - w : x); y = Math.round(y);

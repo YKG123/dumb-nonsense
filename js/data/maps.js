@@ -4,7 +4,7 @@
 // A MAP is a droppable bag item inscribed with ancient runes (the player's own hand-drawn glyphs, js/data/runes_glyphs.js):
 //   { uid, map:true, slot:'map', rar 0..2, tier 1..10, ilvl, seed, sigil:<rune id>, aff:[{id, rune, v, el?}], q, r }
 // Using it at a RUNE GATE (camps, after the campaign) opens a one-off area REMIXED from existing content:
-//   terrain theme  x  dressing theme  x  veil shader  x  layout  x  enemy tables of both  x  a boss drafted from the whole game
+//   terrain theme  x  dressing theme  x  layout  x  enemy tables of both  x  a boss drafted from the whole game
 //   + fused props (two existing sprites combined) + rune shrines (touch for a buff) + a rune seal under the boss.
 // Killing the map boss completes the map: atlas progress, rune attunement (+quantity on future maps bearing that rune), map drops.
 //
@@ -49,9 +49,7 @@
   };
   M.ELEMS = ['fire', 'cold', 'light', 'shadow'];
 
-  // ---- veils (colour shaders over a whole map) were removed 2026-11-27 - playtest: "they all suck". Only 'none' is left; the
-  // recolour pipeline in js/maps.js short-circuits on it. Keep the one entry: map generation still draws a pick from this table.
-  M.VEILS = { none: { w: 1 } };
+  // (veils - colour shaders over a whole map - were removed 2026-11-27, playtest: "they all suck"; their code is gone too)
 
   // ---- remix sources. Terrain gives floor/wall/low/void (+ hgt), dressing gives path/pit/rock + props + weather + lights.
   M.THEMES = ['gloamwood', 'graveyard', 'ramparts', 'halls', 'throne', 'frostpine', 'mirrorlake', 'monastery', 'glacier', 'summit',

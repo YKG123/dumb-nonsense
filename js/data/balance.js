@@ -50,6 +50,7 @@
   B.spellBase = sl => 9 * (1 + 0.11 * (sl - 1)) * Math.pow(1.018, sl - 1); // sl1 9, 10 21, 20 39, 30 63, 40 95, 60 193
   B.manaCost = sl => 6 * (1 + 0.07 * (sl - 1));                            // standard mana-skill cost unit (skill.mana multiplies)
   B.REACH = 12;                                                           // how far from the witch a ground-placed spell may land (comet, zones, curses, rifts, contagion, rimecaps, inferno): about the edge of the screen, so it lands on the cursor
+  B.PARTY = { life: 0.7, dmg: 0.1 };                                      // online co-op (js/net.js): monsters get +70% life and +10% damage per extra player
   B.CHAN_MOVE = 0.65;                                                     // move speed x this while channelling (every channel skill: Inferno, Snapshot)
   B.CAST_MOVE = 0.85;                                                     // move speed x this while any spell is being cast (primary shots too); channels use B.CHAN_MOVE
   B.PRIMARY_CAST = 0.34;                                                   // seconds per primary cast at 0% cast speed

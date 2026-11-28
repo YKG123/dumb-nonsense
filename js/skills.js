@@ -297,7 +297,7 @@
 
   // ---------------------------------------------------------- per-frame
   K.update = dt => {
-    const g = G(), p = g.p, st = p.st; if (!p || g.mode !== 'play') return;
+    const g = G(), p = g.p, st = p && p.st; if (!p || g.mode !== 'play' || p.ghost) return;   // ghost: fell online, waiting for a revive
     for (const id in p.cd) if (p.cd[id] > 0) p.cd[id] -= dt;
     p.noManaT = Math.max(0, (p.noManaT || 0) - dt);
     const cdt = C.frozen(p) ? 0 : dt * C.chillMult(p); p.castT = (p.castT || 0) - cdt; p.lockT = (p.lockT || 0) - cdt;   // chill slows casting; a freeze stops it

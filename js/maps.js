@@ -10,8 +10,8 @@
 // Hooks called by the engine: onSpawn(e) (combat.spawnEnemy), onLoot(e) (combat.dropLoot), onEnter(Z) (game.enterZone),
 //   update(dt) (game.updatePlay), complete(e) (game.onKill of the map boss), placeGate(Z) (camps).
 // Remix: a map's theme is registered at runtime as 'map_<uid>': terrain theme A shades void/floor/wall/low, dressing theme B shades
-//   path/pit/rock; their ramps are merged (prefixed a_/b_) and every colour (ramps, lights, weather, props, monsters) goes through the
-//   map's VEIL shader. Sprites are recoloured into variants '<id>@<veil>'; fused props are new sprites 'fuse_<seed>_<n>'.
+//   path/pit/rock; their ramps are merged (prefixed a_/b_), colours as the themes have them (no map colour shaders: removed
+//   2026-11-27). Fused props are new sprites 'fuse_<seed>_<n>'.
 (function () {
   const D = LW.MAPDATA, U = () => LW.UIC, G = () => LW.G, P = () => LW.G.p;
   const clamp = LW.clamp, lerp = LW.lerp;
@@ -34,25 +34,6 @@
     RN.draw(g, id, 1, 1, size - 1, col, { glow: size < 16 ? null : glow === undefined ? col : glow, thick: size >= 20 ? 2 : 1 }); return (iconCache[k] = c); };   // small glyphs: no glow (it smears them)
   RN.name = id => LW.t('rune.' + id + '.name');
 
-  // ================================================================ veils (colour shaders)
-  const VF = {};
-  const toHex = c => '#' + c.map(v => clamp(Math.round(v), 0, 255).toString(16).padStart(2, '0')).join('');
-  const veilFn = id => { if (VF[id]) return VF[id]; const v = D.VEILS[id] || D.VEILS.none; let f;
-    if (!v.duo && !v.gamma) f = c => c;
-    else { const d0 = v.duo && LW.hex(v.duo[0]), d1 = v.duo && LW.hex(v.duo[1]), keep = v.duo ? v.duo[2] : 0, gm = v.gamma || 1;
-      f = c => { let [r, g, b] = c; const lu = (.299 * r + .587 * g + .114 * b) / 255, t = Math.pow(lu, gm);
-        if (d0) return [0, 1, 2].map(i => lerp(d0[i] + (d1[i] - d0[i]) * t, c[i] * (lu > 0 ? t / lu : 1), keep));
-        if (gm !== 1 && lu > 0) return [r, g, b].map(x => x * t / lu);
-        return [r, g, b]; }; }
-    return (VF[id] = f); };
-  const veilHex = (id, h) => !h || id === 'none' ? h : toHex(veilFn(id)(LW.hex(h)));
-  // recoloured sprite variant '<id>@<veil>' (frames + the sprite's own light colour)
-  const SKIP = { f: 1, ff: 1, wh: 1, whf: 1, w: 1, h: 1, id: 1, _id: 1 };
-  function veilSpr(id, veil) { if (!id || veil === 'none' || !LW.SPR[id]) return id; const vid = id + '@' + veil; if (LW.SPR[vid]) return vid; const S = LW.SPR[id], f = veilFn(veil);
-    const frames = S.f.map(c => { const o = LW.mk(c.width, c.height), g = o.getContext('2d'); g.drawImage(c, 0, 0); const d = g.getImageData(0, 0, c.width, c.height), a = d.data;
-      for (let i = 0; i < a.length; i += 4) if (a[i + 3]) { const r = f([a[i], a[i + 1], a[i + 2]]); a[i] = r[0]; a[i + 1] = r[1]; a[i + 2] = r[2]; } g.putImageData(d, 0, 0); return o; });
-    const ex = {}; for (const k in S) if (!SKIP[k]) ex[k] = S[k]; if (Array.isArray(ex.light)) ex.light = [veilHex(veil, ex.light[0])].concat(ex.light.slice(1));
-    LW.Sprites.regCanvas(vid, frames, ex); return vid; }
 
   // ================================================================ fused props (two existing sprites combined)
   function fuse(baseId, accId, seed, n) { const id = 'fuse_' + seed + '_' + n; if (LW.SPR[id]) return id; const B = LW.SPR[baseId], A = LW.SPR[accId]; if (!B || !A) return null;
@@ -91,16 +72,17 @@
     if (!ids.length || r() >= D.MAPDEF_SHARE) return {}; const id = ids[(r() * ids.length) | 0]; return { mapdef: id, sizeMul: D.MAPDEF_SIZE[id] || 1 }; };
   // the remix recipe, deterministic from the seed
   M.area = it => { if (it._area) return it._area; const rng = LW.RNG(it.seed), pick = a => a[(rng() * a.length) | 0], T = D.THEMES.filter(t => LW.Themes.all[t]);
-    // a signature map (D.SIGNATURES: map-only areas like the Parking Garage) keeps its own theme + layout and gets no veil
+    // a signature map (D.SIGNATURES: map-only areas like the Parking Garage) keeps its own theme + layout
     const sigs = (D.SIGNATURES || []).filter(q => LW.Themes.all[q.theme]), sig = sigs.length && rng() < (D.SIGNATURE_SHARE || 0) ? LW.wpick(sigs.map(q => [q, q.w || 1]), rng) : null;
     let terrain = pick(T), dress = pick(T); while (dress === terrain && T.length > 1) dress = pick(T); if (sig) terrain = dress = sig.theme;
-    const veil = sig ? 'none' : LW.wpick(Object.keys(D.VEILS).map(k => [k, D.VEILS[k].w]), rng), layout = Object.assign({}, sig ? sig.layout : pick(D.LAYOUTS), { seed: (it.seed % 9973) + 7, bossR: D.BOSS_ROOM_R || 9, endgame: true }, sig ? {} : M.mapdefFor(it));
+    if (!sig) rng();   // (was the veil roll; colour shaders were removed 2026-11-27 - the draw stays so existing map items keep their areas)
+    const layout = Object.assign({}, sig ? sig.layout : pick(D.LAYOUTS), { seed: (it.seed % 9973) + 7, bossR: D.BOSS_ROOM_R || 9, endgame: true }, sig ? {} : M.mapdefFor(it));
     const boss = pick(D.BOSSES.filter(b => LW.BOSSES[b]));
     const fuses = []; for (let i = 0; i < 3; i++) { const b = pick(D.FUSE_BASE.filter(s => LW.SPR[s])), a = pick(D.FUSE_ACC.filter(s => LW.SPR[s])); if (b && a) fuses.push([b, a]); }
     const shrines = [RU[(rng() * RU.length) | 0], RU[(rng() * RU.length) | 0]];
-    Object.defineProperty(it, '_area', { value: { terrain, dress, veil, layout, boss, fuses, shrines }, enumerable: false });
+    Object.defineProperty(it, '_area', { value: { terrain, dress, layout, boss, fuses, shrines }, enumerable: false });
     return it._area; };
-  M.name = it => { const a = M.area(it); if (a.terrain === a.dress) return LW.t('maps.signature.' + a.terrain); return [a.veil === 'none' ? '' : LW.t('maps.veil.' + a.veil), LW.t('maps.terrain.' + a.terrain), LW.t('maps.dress.' + a.dress)].filter(Boolean).join(' '); };
+  M.name = it => { const a = M.area(it); if (a.terrain === a.dress) return LW.t('maps.signature.' + a.terrain); return LW.t('maps.terrain.' + a.terrain) + ' ' + LW.t('maps.dress.' + a.dress); };
   M.value = it => Math.round(20 * it.tier * [1, 2, 4][it.rar]);
   const modText = a => { const m = D.MODS[a.id]; return LW.t('maps.mod.' + a.id, { v: a.v, a: Math.abs(a.v), el: a.el ? LW.t('maps.el.' + a.el) : '' }); };
 
@@ -152,22 +134,22 @@
 
   // ================================================================ the remixed area
   const modsOf = it => { const o = {}; for (const a of it.aff) o[a.id] = a; return o; };
-  function buildTheme(it) { const a = M.area(it), id = 'map_' + it.uid, A = LW.Themes.get(a.terrain), B = LW.Themes.get(a.dress), v = a.veil, vh = h => veilHex(v, h);
+  function buildTheme(it) { const a = M.area(it), id = 'map_' + it.uid, A = LW.Themes.get(a.terrain), B = LW.Themes.get(a.dress);
     const route = { void: A, floor: A, wall: A, low: A, path: B, pit: B, rock: B }, tag = T => T === A ? 'a_' : 'b_';
-    const ramps = {}; for (const n in A.ramps) ramps['a_' + n] = A.ramps[n].map(vh); for (const n in B.ramps) ramps['b_' + n] = B.ramps[n].map(vh);
+    const ramps = {}; for (const n in A.ramps) ramps['a_' + n] = A.ramps[n]; for (const n in B.ramps) ramps['b_' + n] = B.ramps[n];
     const hgt = {}; for (const k in route) if (route[k].hgt && route[k].hgt[k]) hgt[k] = route[k].hgt[k];
     const sm = Object.assign({ rock: true }, A.smooth || {}); if (B.smooth && 'rock' in B.smooth) sm.rock = B.smooth.rock;
-    const vprop = p => { const q = Object.assign({}, p); q.spr = Array.isArray(p.spr) ? p.spr.map(s => veilSpr(s, v)) : veilSpr(p.spr, v); if (Array.isArray(p.light)) q.light = [vh(p.light[0])].concat(p.light.slice(1)); q.density = (p.density === undefined ? .05 : p.density) * .65; return q; };
-    const props = A.props.map(vprop).concat(B.props.map(vprop));
-    a.fuses.forEach((f, i) => { const fid = fuse(f[0], f[1], it.seed % 100000, i); if (fid) props.push({ spr: veilSpr(fid, v), on: 'floor', density: .012, r: .3, near: i === 0 ? 'wall' : undefined }); });
-    const lights = {}; for (const T of [A, B]) if (T.lights) for (const k in T.lights) if (route[k] === T) lights[k] = [vh(T.lights[k][0])].concat(T.lights[k].slice(1));
+    const thin = p => Object.assign({}, p, { density: (p.density === undefined ? .05 : p.density) * .65 });   // two themes' props: each at 65%
+    const props = A.props.map(thin).concat(B.props.map(thin));
+    a.fuses.forEach((f, i) => { const fid = fuse(f[0], f[1], it.seed % 100000, i); if (fid) props.push({ spr: fid, on: 'floor', density: .012, r: .3, near: i === 0 ? 'wall' : undefined }); });
+    const lights = {}; for (const T of [A, B]) if (T.lights) for (const k in T.lights) if (route[k] === T) lights[k] = T.lights[k];
     const wt = (LW.RNG(it.seed + 5)() < .6 ? B : A).weather;
     const th = { ramps, emissive: (A.emissive || []).map(n => 'a_' + n).concat((B.emissive || []).map(n => 'b_' + n)),
-      ambient: (D.VEILS[v] && D.VEILS[v].amb) || vh(A.ambient), portal: vh(LW.Themes.portalCol(A) || '#ffb060'), bg: vh(A.bg || '#05040a'), fogCol: vh(B.fogCol || A.fogCol), blend: B.blend, frontScale: A.frontScale, smooth: sm, hgt,
+      ambient: A.ambient, portal: LW.Themes.portalCol(A) || '#ffb060', bg: A.bg || '#05040a', fogCol: B.fogCol || A.fogCol, blend: B.blend, frontScale: A.frontScale, smooth: sm, hgt,
       top(kind, x, y, c, o) { const T = route[kind] || A; T.top(kind, x, y, c, o); if (o.m) o.m = tag(T) + o.m; },
       side(kind, u, z, c, o) { const T = route[kind] || A; if (!T.side) return; T.side(kind, u, z, c, o); if (o.m) o.m = tag(T) + o.m; },
-      props, lights, sparkle: B.sparkle ? Object.assign({}, B.sparkle, { ramp: 'b_' + B.sparkle.ramp, col: vh(B.sparkle.col) }) : undefined,
-      weather: wt ? Object.assign({}, wt, { cols: (wt.cols || []).map(vh) }) : undefined };
+      props, lights, sparkle: B.sparkle ? Object.assign({}, B.sparkle, { ramp: 'b_' + B.sparkle.ramp, col: B.sparkle.col }) : undefined,
+      weather: wt || undefined };
     LW.Themes.reg(id, th); return id; }
   function packTable(a) { const t = {}; for (const zid in LW.ZONES) { const z = LW.ZONES[zid]; if (!z.packs || z.map || (z.theme !== a.terrain && z.theme !== a.dress)) continue; for (const [id, w] of z.packs.table) if (LW.ENEMIES[id]) t[id] = (t[id] || 0) + w; }
     if (Object.keys(t).length < 3) { const zs = Object.values(LW.ZONES).filter(z => z.packs && !z.map), rng = LW.RNG(a.layout.seed); for (let i = 0; i < 2; i++) for (const [id, w] of zs[(rng() * zs.length) | 0].packs.table) if (LW.ENEMIES[id]) t[id] = (t[id] || 0) + w; }
@@ -188,11 +170,15 @@
     LW.ZONES[id] = def; LW.addText({ zone: { [id]: { name: M.name(it), sub: LW.t('maps.sub', { t: it.tier, runes: M.runesOf(it).map(RN.name).join(' ') }) } } });
     M.active = def; vdefs = {}; LW.Game.travel(id, 'map'); return true; };
   M.leave = () => LW.Game.travel(G().prog.mapHub || 'a8camp', 'map');
+  // online co-op (js/net.js): another player opened this map; rebuild its look here from the map item (deterministic) and register it
+  M.adopt = def => { if (!def || !def.map || !def.mapItem) return; for (const k in LW.ZONES) if (LW.ZONES[k].map && k !== def.id) delete LW.ZONES[k];
+    def.theme = buildTheme(def.mapItem); LW.ZONES[def.id] = def; LW.addText({ zone: { [def.id]: { name: M.name(def.mapItem), sub: LW.t('maps.sub', { t: def.mapItem.tier, runes: M.runesOf(def.mapItem).map(RN.name).join(' ') }) } } });
+    M.active = def; vdefs = {}; };
 
-  // ---- monsters: veiled sprite + map modifiers (called from Combat.spawnEnemy before AI init)
+  // ---- monsters: map modifiers (called from Combat.spawnEnemy before AI init)
   let vdefs = {};
   M.onSpawn = e => { const z = G().zone; if (!z || !z.map) return; if (G().mapDrop) G().mapDrop.late = (G().mapDrop.late || []).concat(e);   /* spawned after entry: weighed in onLoot once its rarity is final */ const a = M.area(z.mapItem), md = z.mods;
-    let d = vdefs[e.id]; if (!d) { d = Object.assign({}, e.def, { spr: veilSpr(e.def.spr, a.veil), intro: null, outro: null });
+    let d = vdefs[e.id]; if (!d) { d = Object.assign({}, e.def, { intro: null, outro: null });
       if (md.proj && d.atk && (d.ai === 'ranged' || d.ai === 'turret')) d.atk = Object.assign({}, d.atk, { count: (d.atk.count || 1) + 1 });
       if (md.explode && !d.onDeath) d.onDeath = { explode: { r: 1.4, mult: md.explode.v / 100 } };
       if (md.mElem) d.elem = md.mElem.el;

@@ -14,6 +14,24 @@
 
   C.reset = () => { const g = G(); g.en = []; g.pr = []; g.pt = []; g.fx = []; g.drops = []; g.txt = []; g.boss = null; };
 
+  // ---------------------------------------------------------- online co-op: who an enemy is fighting (js/net.js)
+  // On the HOST an enemy may be fighting another player (an avatar: a stand-in body kept where that player is, av.remote = true).
+  // C.withTarget(av, fn) runs fn with G().p = av and C.hitPlayer sending the damage to that player, so brains / boss moves written
+  // against "the player" fight whoever they picked. Effects added meanwhile (C.addFx) remember the target and run their updates
+  // against it too (a boss's laser keeps tracking the player it was aimed at). C.realP() / C.realHit() = the local witch, always.
+  // On a GUEST the enemies are mirrors of the host's (e.mirror): no brains, the host's snapshots move them, hits are reported.
+  C.tgt = null; let real = null;
+  C.withTarget = (av, fn) => { if (!av || !av.remote) return fn(); const g = G(), outer = !real, p0 = g.p, h0 = C.hitPlayer, t0 = C.tgt;
+    if (outer) real = { p: p0, hit: h0 }; g.p = av; C.hitPlayer = av.hurt; C.tgt = av;
+    try { return fn(); } finally { g.p = p0; C.hitPlayer = h0; C.tgt = t0; if (outer) real = null; } };
+  C.realP = () => real ? real.p : (LW.Minions && LW.Minions.realP) || G().p;
+  C.realHit = () => real ? real.hit : (LW.Minions && LW.Minions.hitPlayer0) || C.hitPlayer;
+  const NET = () => LW.Net && LW.Net.on ? LW.Net : null;
+  // C.enemyCtx > 0 while monster code runs (brains, boss moves, their effects, death blasts): effects added then are tagged f._en,
+  // so the host can record what they draw for the guests (js/net.js)
+  C.enemyCtx = 0;
+  const asEnemy = fn => { C.enemyCtx++; try { return fn(); } finally { C.enemyCtx--; } };
+
   // ---------------------------------------------------------- helpers
   C.blocked = (x, y, r) => Wd().blocked(x, y, r);
   C.moveEnt = (e, dx, dy, r) => { let mv = 0; const w = Wd(); if (!w.blocked(e.x + dx, e.y, r)) { e.x += dx; mv += Math.abs(dx); } if (!w.blocked(e.x, e.y + dy, r)) { e.y += dy; mv += Math.abs(dy); } return mv; };
@@ -40,6 +58,7 @@
       res: Object.assign({}, def.res), fl: 0, kx: 0, ky: 0, st: { burn: 0, burnDps: 0, chill: 0, freeze: 0, shock: 0 }, asleep: !o.awake, seen: !!o.awake, spawnT: o.spawnT || 0, ph: rnd(6.283), face: 1, ai: {}, mods: [], minion: !!o.minion, noLoot: !!o.noLoot, dead: false };
     if (LW.Maps) LW.Maps.onSpawn(e);                                                 // maps: veiled sprite + map modifiers
     if (rar === 1 || rar === 2) LW.AI && LW.AI.applyMods && LW.AI.applyMods(e);   // monster affixes for magic/rare
+    if (NET()) NET().scaleEnemy(e);                                                 // online: more life / damage per extra player
     G().en.push(e); if (boss && !def.mini) G().boss = e; else if (boss && !G().boss) G().boss = e;
     LW.AI && LW.AI.init && LW.AI.init(e);
     return e;
@@ -65,15 +84,19 @@
       else if (elem === 'light' && Math.random() * 100 < A.shockChance + (raw.shockChance || 0)) e.st.shock = A.shockDur * st.durMult;
     }
     if (!o.noLeech) { const le = d * ((st.leech || 0) + (elem === 'shadow' ? A.shadowLeech : 0)) / 100; if (le > 0) C.heal(Math.min(le, st.maxLife * .05), true); }
-    if (!o.quiet) C.text(e.x, e.y, d, crit ? '#ffb040' : LW.UIC.elem[elem] || '#fff0a0', crit);
+    if (!o.quiet) { C.text(e.x, e.y, d, crit ? '#ffb040' : LW.UIC.elem[elem] || '#fff0a0', crit); if (NET()) NET().num(e, d, crit, elem); }
     if (LW.TreeFx) LW.TreeFx.onHit(e, d, crit, elem, o);   // Arc Lash, Hoarlight Prism, Absolute Zero
     LW.snd('hit');
+    if (e.mirror) { NET() && NET().reportHit(e, d, elem, o); if (e.hp <= 0) e.hp = 1; return d; }   // a guest's hit: the host applies it and says when it dies
     if (e.hp <= 0) C.kill(e, elem);
     return d;
   };
   C.wake = e => { if (!e.asleep) return; e.asleep = false; e.seen = true; for (const o of G().en) if (o.asleep && Math.hypot(o.x - e.x, o.y - e.y) < 4.5) { o.asleep = false; o.seen = true; } };
   C.kill = (e, elem) => {
-    if (e.dead) return; e.dead = true; e.hp = 0; const g = G(), p = g.p, raw = p.st.raw;
+    if (e.dead) return; const N = NET();
+    if (e.mirror && !(N && N.applying)) { if (N) N.reportHit(e, e.mhp * 10, elem, {}); return; }   // a guest can't kill a mirror itself: ask the host
+    e.dead = true; e.hp = 0; const g = G(), p = g.p, raw = p.st.raw;
+    if (N && N.host) N.killed(e, elem);
     C.part(e.x, e.y, .6, e.boss ? 60 : 14, e.def.blood || COL.shadow, e.boss ? 6 : 3, e.boss ? 1.2 : .6); LW.snd('kill');
     if (!e.minion || e.def.xp) { LW.Game.gainXp(Bal.mXp(e.lvl) * Bal.RAR.xp[e.rar] * (e.def.xp === undefined ? 1 : e.def.xp) * (e.def.mini ? .35 : 1) * Bal.xpScale(p.lvl, e.lvl) * (e.minion ? .25 : 1)); }
     if (p.st.lifeOnKill) C.heal(p.st.lifeOnKill, true); if (p.st.manaOnKill) p.mp = Math.min(p.st.maxMana, p.mp + p.st.manaOnKill);
@@ -83,7 +106,7 @@
     if (LW.TreeFx) LW.TreeFx.onKill(e);   // Wildfire, Overload, Contagion, Soul Harvest
     if (LW.Skills && LW.Skills.onKill) LW.Skills.onKill(e);   // Black Contagion spreads from the corpse
     if (!e.noLoot) C.dropLoot(e);
-    LW.AI && LW.AI.onDeath && LW.AI.onDeath(e);
+    if (!e.mirror) LW.AI && LW.AI.onDeath && asEnemy(() => LW.AI.onDeath(e));   // death effects (splits, explosions) happen on the host
     LW.Game.onKill(e);
   };
   C.heal = (n, quiet) => { const p = G().p; if (p.hp <= 0) return; n *= p.st.healMult; const b = p.hp; p.hp = Math.min(p.st.maxLife, p.hp + n); if (!quiet && p.hp - b >= 1) { C.text(p.x, p.y, '+' + Math.round(p.hp - b), '#80f060'); C.part(p.x, p.y, .5, 10, COL.green, 1.5, .8, -3); } };
@@ -147,7 +170,9 @@
         if (bx || !by) q.vx = -q.vx; if (by || !bx) q.vy = -q.vy; q.x = ox; q.y = oy; q.bounce--; q.l = Math.max(q.l, .4); dead = false; C.part(q.x, q.y, q.z, 4, q.gfx.c, 2, .3); }
       if (q.gfx.trail && Math.random() < .6 && g.pt.length < 600) g.pt.push({ x: q.x, y: q.y, z: q.z + C.projBase(q), vx: rnd(.6, -.6), vy: rnd(.6, -.6), vz: rnd(.5), l: .25, c: q.gfx.c[(Math.random() * 3) | 0], g: 0 });
       if (!dead) {
-        if (q.friendly) {
+        if (q.ghost) { }   // another player's shot (online): looks only
+        else if (q.net) { if (Math.hypot(p.x - q.x, p.y - q.y) < q.r + .22 && (C.hitPlayer(q.dmg, q.elem, { src: q.src }) || p.inv <= 0)) { dead = true; NET() && NET().shotHit(q); } }   // guest: the host's enemy shot (moved by snapshots); I judge my own dodge
+        else if (q.friendly) {
           for (const e of g.en) { if (e.dead || e.hide || e.spawnT > 0 || q.hitSet.has(e) || Math.hypot(e.x - q.x, e.y - q.y) > e.r + q.r) continue;
             q.hitSet.add(e); const sp = Math.hypot(q.vx, q.vy) || 1; C.hitEnemy(e, q.hit, { kx: q.vx / sp * q.kb * 12, ky: q.vy / sp * q.kb * 12, mult: (q.mult === undefined ? 1 : q.mult) * (q.amp || 1), minion: q.minion }); if (q.onHit) q.onHit(q, e);
             if (q.chain > 0) { const n = C.nearest(e.x, e.y, 6, q.hitSet); if (n) { q.chain--; const a = Math.atan2(n.y - q.y, n.x - q.x); q.vx = Math.cos(a) * sp; q.vy = Math.sin(a) * sp; q.l = Math.max(q.l, .5); C.part(q.x, q.y, q.z, 4, q.gfx.c, 2, .3); break; } }
@@ -166,10 +191,11 @@
   // enemyAoe(x,y,r,dmg,elem,src) : hurts the player if inside -> bool
   // also hurts the witch's minions inside r. While an enemy brain is aimed at a minion (js/minions.js swaps G().p / C.hitPlayer for that
   // minion), LW.Minions.realP / hitPlayer0 still point at the witch.
-  C.enemyAoe = (x, y, r, dmg, elem, src) => { const M = LW.Minions, p = (M && M.realP) || G().p, hp = (M && M.hitPlayer0) || C.hitPlayer; if (C.allyAoe) C.allyAoe(x, y, r, dmg, elem, src);
-    if (Math.hypot(p.x - x, p.y - y) < r + .2) { hp(dmg, elem, { src }); return true; } return false; };
+  C.enemyAoe = (x, y, r, dmg, elem, src) => { const p = C.realP(), hp = C.realHit(); if (C.allyAoe) C.allyAoe(x, y, r, dmg, elem, src);
+    const net = NET() && NET().host ? NET().aoeOthers(x, y, r, dmg, elem, { src }) : false;   // online: the other players inside it too
+    if (Math.hypot(p.x - x, p.y - y) < r + .2) { hp(dmg, elem, { src }); return true; } return net; };
   // Effects are plain objects in G.fx: {t (age), upd(f,dt)->false to remove, ground(f,ctx), over(f,ctx), light(f)} ; any may be omitted.
-  C.addFx = f => { f.t = f.t || 0; G().fx.push(f); return f; };
+  C.addFx = f => { f.t = f.t || 0; if (C.tgt && f._tg === undefined) f._tg = C.tgt; if (C.enemyCtx > 0 || C.tgt) f._en = true; if (LW.Net && LW.Net.applying) f._net = true; G().fx.push(f); return f; };   // _net: made by another player's message (not re-sent)   // _tg: see C.withTarget
   const iso = (ctx, x, y, r, c, gap) => { const [sx, sy] = w2s(x, y); LW.ering(ctx, sx, sy, r * 22.6, r * 11.3, c, gap); };   // world-space circle -> iso ellipse (1 tile = 22.6px wide diag)
   C.isoRing = iso;
   // ---- keystone death blasts (the player's own explosions: big and satisfying, never a hazard-style ring)
@@ -225,7 +251,7 @@
     ground(f, ctx) { const u = f.t / f.d; iso(ctx, f.x, f.y, f.r, f.col, (Math.floor(f.t * 8) & 1) ? 0 : 3); iso(ctx, f.x, f.y, f.r * u, f.col); const [sx, sy] = w2s(f.x, f.y); ctx.globalAlpha = .12 + .2 * u; LW.ell(ctx, sx, sy, Math.round(f.r * 22.6 * u), Math.round(f.r * 11.3 * u), f.col); ctx.globalAlpha = 1; } });
   // zone({x,y,r,dur,tick=.5,col, friendly, hit|dmg, elem, onTick}) : lingering ground area that pulses damage
   C.zone = o => C.addFx(Object.assign({ tick: .5, acc: 0, col: '#ff7030' }, o, {
-    upd(f, dt) { f.acc += dt; if (f.acc >= f.tick) { f.acc -= f.tick; if (f.friendly) C.aoe(f.x, f.y, f.r, f.hit, { elem: f.elem, mult: f.tick, quietSnd: true }); else if (Math.hypot(G().p.x - f.x, G().p.y - f.y) < f.r) C.hitPlayer(f.dmg * f.tick, f.elem, { dot: true }); f.onTick && f.onTick(f); } return f.t < f.dur; },
+    upd(f, dt) { f.acc += dt; if (f.acc >= f.tick) { f.acc -= f.tick; if (f.friendly) C.aoe(f.x, f.y, f.r, f.hit, { elem: f.elem, mult: f.tick, quietSnd: true }); else { const P0 = C.realP(); if (Math.hypot(P0.x - f.x, P0.y - f.y) < f.r) C.realHit()(f.dmg * f.tick, f.elem, { dot: true }); if (NET() && NET().host) NET().aoeOthers(f.x, f.y, f.r - .2, f.dmg * f.tick, f.elem, { dot: true }); } f.onTick && f.onTick(f); } return f.t < f.dur; },
     ground(f, ctx) { const fade = Math.min(1, (f.dur - f.t) * 2, f.t * 4), [sx, sy] = w2s(f.x, f.y); ctx.globalAlpha = .22 * fade; LW.ell(ctx, sx, sy, Math.round(f.r * 22.6), Math.round(f.r * 11.3), f.col); ctx.globalAlpha = fade; iso(ctx, f.x, f.y, f.r, f.col, 2); ctx.globalAlpha = 1; if (Math.random() < .5) C.part(f.x + rnd(f.r, -f.r) * .7, f.y + rnd(f.r, -f.r) * .7, 0, 1, f.pc || COL[f.elem] || COL.fire, .5, .5, -2); },
     light(f) { LW.Light.add(f.x, f.y, .3, f.r * 28, f.col, .35); } }));
 
@@ -250,24 +276,26 @@
     const g = G(), p = g.p;
     for (let i = g.pt.length - 1; i >= 0; i--) { const q = g.pt[i]; q.l -= dt; if (q.l <= 0) { g.pt[i] = g.pt[g.pt.length - 1]; g.pt.pop(); continue; } q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.vz -= q.g * dt; if (q.z < 0) { q.z = 0; q.vz *= -.4; } }
     for (let i = g.txt.length - 1; i >= 0; i--) if ((g.txt[i].t -= dt) <= 0) g.txt.splice(i, 1);
-    for (let i = g.fx.length - 1; i >= 0; i--) { const f = g.fx[i]; f.t += dt; if (f.upd && f.upd(f, dt) === false || !f.upd && f.t > (f.dur || .5)) g.fx.splice(g.fx.indexOf(f), 1); }
+    for (let i = g.fx.length - 1; i >= 0; i--) { const f = g.fx[i]; f.t += dt; if (f.upd && (f._en ? asEnemy(() => f._tg ? C.withTarget(f._tg, () => f.upd(f, dt)) : f.upd(f, dt)) : f.upd(f, dt)) === false || !f.upd && f.t > (f.dur || .5)) g.fx.splice(g.fx.indexOf(f), 1); }
     if (g.mode !== 'play') return;
     p.dotT = (p.dotT || 0) - dt;
     updProj(dt);
-    for (let i = g.en.length - 1; i >= 0; i--) {
+    C.enemyCtx++;
+    try { for (let i = g.en.length - 1; i >= 0; i--) {
       const e = g.en[i]; if (e.dead) { g.en.splice(i, 1); if (g.boss === e) g.boss = null; continue; }
+      if (e.mirror) { NET() && NET().mirrorUpdate(e, dt); continue; }   // online guest: the host runs it
       if (e.spawnT > 0) { e.spawnT -= dt; if (e.spawnT <= 0) C.part(e.x, e.y, .5, 12, e.def.blood || COL.shadow, 2, .5); continue; }
-      const dist = Math.hypot(p.x - e.x, p.y - e.y);
+      const dist = NET() && NET().host ? NET().nearDist(e) : Math.hypot(p.x - e.x, p.y - e.y);
       if (e.asleep) { if (dist < (e.def.aggro || 8.5) && (e.boss || dist < 5 || C.los(e.x, e.y, p.x, p.y))) C.wake(e); else continue; }
       e.fl -= dt; const s = e.st;
-      if (s.burn > 0) { s.burn -= dt; e.hp -= s.burnDps * dt; e.burnAcc = (e.burnAcc || 0) + s.burnDps * dt; if ((e.burnT = (e.burnT || 0) - dt) <= 0) { e.burnT = .5; C.text(e.x, e.y, Math.round(e.burnAcc), '#ff8a40'); e.burnAcc = 0; C.part(e.x, e.y, .5, 2, COL.fire, 1, .4, -3); } if (e.hp <= 0) { C.kill(e, 'fire'); continue; } }
+      if (s.burn > 0) { s.burn -= dt; e.hp -= s.burnDps * dt; e.burnAcc = (e.burnAcc || 0) + s.burnDps * dt; if ((e.burnT = (e.burnT || 0) - dt) <= 0) { e.burnT = .5; if (e.burnAcc >= .5) C.text(e.x, e.y, Math.round(e.burnAcc), '#ff8a40'); e.burnAcc = 0; C.part(e.x, e.y, .5, 2, COL.fire, 1, .4, -3); } if (e.hp <= 0) { C.kill(e, 'fire'); continue; } }
       if (s.chill > 0) s.chill -= dt; if (s.shock > 0) s.shock -= dt;
       e.kx *= Math.pow(.002, dt); e.ky *= Math.pow(.002, dt);
       if (s.freeze > 0) { s.freeze -= dt; if (Math.abs(e.kx) + Math.abs(e.ky) > .05) C.moveEnt(e, e.kx * dt, e.ky * dt, e.r); continue; }
       e.slow = s.chill > 0 ? 1 - (e.chillAmt || .3) : 1;       // AI must multiply its movement AND attack timers by e.slow
       if ((e.boss || e.def.phases) && LW.Boss && e.def.phases) LW.Boss.update(e, dt, dist); else LW.AI.update(e, dt, dist);
       if (Math.abs(e.kx) + Math.abs(e.ky) > .05) C.moveEnt(e, e.kx * dt, e.ky * dt, e.r);
-    }
+    } } finally { C.enemyCtx--; }
     updDrops(dt);
     for (const h of C.hooks.update) h(dt);
   };
@@ -275,13 +303,13 @@
   // ---------------------------------------------------------- drawing (called by render.js in this order)
   const SH = 'rgba(4,6,14,.4)';
   C.drawGround = ctx => { const g = G();
-    for (const f of g.fx) if (f.ground) f.ground(f, ctx);
+    for (const f of g.fx) if (f.ground) { if (f._tg) C.withTarget(f._tg, () => f.ground(f, ctx)); else f.ground(f, ctx); }   // aimed at another player: drawn around them
     for (const e of g.en) { if (e.spawnT > 0) { const [sx, sy] = w2s(e.x, e.y); ctx.globalAlpha = clamp(1 - e.spawnT * 2, 0, 1) * .6; LW.ell(ctx, sx, sy, 8, 4, '#6a4aa0'); ctx.globalAlpha = 1; continue; } if (e.hide) continue; const [sx, sy] = w2s(e.x, e.y), rr = Math.round(e.r * 19 * (e.z > .5 ? Math.max(.4, 1 - e.z * .08) : 1)); if (sx < -40 || sx > LW.W + 40 || sy < -40 || sy > LW.VH + 60) continue; LW.ell(ctx, sx, sy, rr, rr >> 1, SH);
       if (e.rar === 1 || e.rar === 2) LW.ering(ctx, sx, sy, rr + 2, (rr >> 1) + 1, e.rar === 1 ? '#5a88f0' : '#f8d040'); }
     for (const o of g.drops) { const [sx, sy] = w2s(o.x, o.y); LW.ell(ctx, sx, sy, 3, 1, SH); }
     for (const h of C.hooks.ground) h(ctx); };
   function drawEnemy(e, ctx) { if (e.hide) { e.topY = undefined; e._gl = null; return; } const g = G(), [sx, sy] = w2s(e.x, e.y), S = LW.SPR[e.sprAlt || e.def.spr] || LW.SPR.missing, sc = e.rar === 2 && !e.boss ? 1 : 1; if (!S) return;
-    if (e.def.draw) { e.def.draw(e, ctx, sx, sy); return; }
+    if (e.def.draw) { if (e.mirror) { try { e.def.draw(e, ctx, sx, sy); } catch (_) { } } else e.def.draw(e, ctx, sx, sy); return; }   // a mirror lacks the brain state some custom draws read
     const fly = S.fly || e.def.fly || 0, moving = e.moving, fi = S.f.length > 1 ? (e.atkAnim > 0 && S.f.length > 2 ? 2 : (moving ? Math.floor(g.t * (e.def.animRate || 5) + e.ph) % Math.min(2, S.f.length) : 0)) : 0;
     const bob = fly ? Math.round(Math.sin(g.t * 4 + e.ph) * 2) : (S.f.length > 1 ? 0 : (moving ? Math.floor(g.t * 6 + e.ph) & 1 : 0));
     const right = e.face > 0, img = e.fl > 0 ? (right ? S.whf : S.wh)[fi] : (right ? S.ff : S.f)[fi];   // sprites are authored facing LEFT (screen)
@@ -311,14 +339,14 @@
     for (const q of g.pr) if (q.gfx.light !== null) A(q.x, q.y, q.z + C.projBase(q), 22 + q.gfx.size * 2, q.gfx.light || q.gfx.c[1], .6);
     for (const e of g.en) if (e.def.light && e.spawnT <= 0 && !e.hide) A(e.x, e.y, .8, e.def.light[1], e.def.light[0], e.def.light[2] || .45);
     for (const o of g.drops) if (o.k !== 'gold') A(o.x, o.y, .3, o.k === 'item' ? 14 + o.v.rar * 4 : 10, o.k === 'item' ? RARC[o.v.rar] : o.k === 'orb' ? '#ff5a3c' : '#7fe0d0', .35);
-    for (const f of g.fx) if (f.light) f.light(f);
+    for (const f of g.fx) if (f.light) { if (f._tg) C.withTarget(f._tg, () => f.light(f)); else f.light(f); }
     for (const h of C.hooks.lights) h(); };
   C.drawOver = ctx => { const g = G(), p = g.p;
     for (const q of g.pr) { const [sx, sy] = w2s(q.x, q.y), X = Math.round(sx), Y = Math.round(sy - (q.z + C.projBase(q)) * 16), c = q.gfx.c, s = q.gfx.size;
       if (q.draw) q.draw(q, ctx, X, Y);
       else if (q.gfx.kind === 'shard' || q.gfx.kind === 'bolt' || q.gfx.kind === 'arrow') { const sp = Math.hypot(q.vx, q.vy) || 1, ux = (q.vx - q.vy) / sp * .7, uy = (q.vx + q.vy) / sp * .35, len = s * 2; LW.pline(ctx, X - ux * len, Y - uy * len, X + ux * len, Y + uy * len, c[1]); LW.pline(ctx, X - ux * len * .5, Y - uy * len * .5, X + ux * len, Y + uy * len, c[0]); if (q.gfx.kind === 'bolt') LW.pline(ctx, X - ux * len, Y - uy * len + 1, X + ux * len, Y + uy * len + 1, c[2]); }
       else { LW.disc(ctx, X, Y, s, c[2]); LW.disc(ctx, X, Y, Math.max(1, s - 1), c[1]); LW.disc(ctx, X, Y, Math.max(0, s - 2), c[0]); } }
-    for (const f of g.fx) if (f.over) f.over(f, ctx);
+    for (const f of g.fx) if (f.over) { if (f._tg) C.withTarget(f._tg, () => f.over(f, ctx)); else f.over(f, ctx); }
     for (const q of g.pt) { const [sx, sy] = w2s(q.x, q.y), s = q.l > .2 ? 2 : 1; ctx.fillStyle = q.c; ctx.fillRect(Math.round(sx), Math.round(sy - q.z * 16), s, s); }
     for (const e of g.en) if (e._gl && e.spawnT <= 0 && !e.faded && !e.hide) { const q = e._gl; if (q[3]) { C.posed(ctx, q[3], q[4], q[5]); if (q[3].a < 1) ctx.globalAlpha = q[3].a; } ctx.drawImage(q[0], q[1], q[2]); if (q[3]) { ctx.globalAlpha = 1; ctx.restore(); } }   // eyes that shine in the dark (sprite glow chars)
     for (const h of C.hooks.over) h(ctx);

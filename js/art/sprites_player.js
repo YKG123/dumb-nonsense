@@ -95,7 +95,7 @@ function itemLook(it){const D=LW.ITEMDATA,b=D&&D.bases[it.base];if(!b)return nul
 function handImg(q,cuff,side,ring){const r=HAND.map(s=>s.split(''));if(cuff){r[1][side]='u';r[2][side]='u'}if(ring)r[2][side?1:2]='r';
  return spr(r.map(x=>x.join('')),Object.assign({k:'#1a1020',u:cuff,r:ring},q))}
 const SKIN={x:WP.s,y:WP.s,z:WP.S};
-function bake(e){
+function bake(e,other){   // other: another player's witch (online co-op): no HUD portrait
  const L={};for(const s of ['weapon','lantern','hat','robe','gloves','boots','amulet','ring'])L[s]=e[s]?itemLook(e[s]):null;
  const bp=Object.assign({},WP);
  if(L.robe){const m=ROBE_MAP[L.robe.sub]||ROBE_MAP.w;for(const ch in m)bp[ch]=L.robe.pal[m[ch]]}
@@ -116,11 +116,12 @@ function bake(e){
   g.drawImage(spr(rows,wp.pal),2,0);g.drawImage(wHand,gx+1,gy-1);held={f:c,ff:flip(c),x:-gx-2,y:19-gy,w,tx:tx+2,ty,glow:wp.pal.h}}
  else{const c=mk(4,4);c.getContext('2d').drawImage(wHand,0,0);held={f:c,ff:flip(c),x:-1,y:18,w:4,tx:1,ty:1,glow:'#ffd080'}}
  // HUD / dialogue portrait follows the look
- {const P=mk(28,28),g=P.getContext('2d');g.fillStyle='#3a3050';g.fillRect(0,0,28,28);g.fillStyle='#4a4068';g.fillRect(0,14,28,14);g.drawImage(fr[0],-2,1);
+ if(!other){const P=mk(28,28),g=P.getContext('2d');g.fillStyle='#3a3050';g.fillRect(0,0,28,28);g.fillStyle='#4a4068';g.fillRect(0,14,28,14);g.drawImage(fr[0],-2,1);
   const d=g.getImageData(0,0,28,28);for(let y=0;y<28;y++)for(let x=0;x<28;x++)if((x-13.5)**2+(y-13.5)**2>13.6*13.6)d.data[(y*28+x)*4+3]=0;g.putImageData(d,0,0);LW.Sprites.regCanvas('witch_portrait',P);}
  return {front:{f:fr,ff:fr.map(flip)},back:{f:bk,ff:bk.map(flip)},held,glow:la?la.pal.g:null};
 }
-let dKey=null,dLook=null;
+let dKey=null,dLook=null;const others=new Map();   // others: looks of the other players online (p.remote), a few cached by gear key
 LW.Doll={get(p){const e=(p&&p.equip)||{},key=['weapon','lantern','hat','robe','gloves','boots','amulet','ring'].map(s=>e[s]?(e[s].uq||e[s].base):'').join('|');
+ if(p&&p.remote){let L=others.get(key);if(!L){L=bake(e,true);others.set(key,L);if(others.size>12)others.delete(others.keys().next().value)}return L}
  if(key!==dKey||!dLook){dKey=key;dLook=bake(e)}return dLook},bake};
 })();

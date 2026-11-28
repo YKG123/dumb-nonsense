@@ -2,7 +2,7 @@
 // ============================================================ English text: interface, tutorials, monster affixes, rare monster names
 LW.addText({
   ui: {
-    title: { start: 'New Journey', cont: 'Continue', chars: 'Characters', options: 'Options', debug: 'Debug Witch', prompt: '', warnNew: 'This will overwrite your saved journey' },
+    title: { start: 'New Journey', cont: 'Continue', chars: 'Characters', options: 'Options', debug: 'Debug Witch', online: 'Play Online', prompt: '', warnNew: 'This will overwrite your saved journey' },
     chars: { title: 'Lanterns', empty: 'Slot {n}  -  unlit', new: 'New', newHc: 'New Hardcore', row: '{n}.  {name}  -  Level {lvl}', defName: '{wren}', name: 'Name your witch, then press Enter', nameHc: 'Name your HARDCORE witch, then press Enter', begin: 'Begin', hc: 'HARDCORE', fallen: 'Died in {zone}.', deaths: 'Deaths: {n}', play: 'Play', del: 'Delete', sure: 'Really delete?',
       export: 'Export Saves', import: 'Import Saves', impSure: 'Pick file...', impWarn: 'Importing replaces ALL characters and stashes here',
       impBad: 'That is not a Lantern Witch save file', impFail: 'Import failed (storage full?) - nothing changed', impOk: 'Saves imported', expFail: 'Export failed' },
@@ -33,6 +33,17 @@ LW.addText({
   // added by the hookup pass
   craft: { unique: 'Uniques cannot be reworked', needNormal: 'Needs a normal item', needMagic: 'Needs a magic item', needMagicRare: 'Needs a magic or rare item', needRare: 'Needs a rare item',
     full: 'No room for another affix', needAffix: 'Needs an item with affixes', needLower: 'Item level is already yours', done: 'The reagent takes hold', kindled: 'Item level raised, affixes upgraded', kindledLvl: 'Item level raised (affixes already at their tier)' },
+  // online co-op (js/net.js, js/ui/online.js)
+  net: {
+    hud: 'Online  {code}  ({n}/{max})', member: '{n}  Lv {l}', joined: '{n} joined the game', left: '{n} left the game', hostLeft: 'The host left. You are on your own now.',
+    revived: 'Back on your feet!', reviveHint: 'Stand here to revive', ghost: 'You fell. A friend can revive you by standing over you.', ghostAll: 'Everyone is down...',
+    wipe: 'The whole party fell', respawning: 'Respawning in {s}...', travel: '{n} is leaving for {zone}  {s}',
+    bye: { full: 'That game is full (4 witches).', version: 'That game runs a different version.', closed: 'The host closed the game.' },
+    title: 'Play Online', pick: 'Pick a witch to bring', host: 'Host', join: 'Join', code: '4-letter code, Enter', connect: 'Connect',
+    finding: 'Looking for room {code}...', findHint: 'The host opens the room from the pause menu (Esc).', back: 'Back',
+    err: { notFound: 'Could not find room {code}. Check the code, and that the host has the room open.', full: 'That game is full (4 witches).', version: 'That game runs a different version of Lanternwitch.', closed: 'The host closed the game.', noNet: 'Online play could not start in this browser.' },
+    pause: { open: 'Open online room', code: 'Room code: {code}', share: 'Friends join with this code', close: 'Close room', leave: 'Leave game', guest: 'In {code} as a guest' },
+  },
   tip: {
     autofire: 'Your primary spell fires on its own at the nearest foe. Hold the mouse button to aim it yourself.',
     hold: 'Hold a skill key to keep casting it. Right click a skill slot to make it cast itself.',
