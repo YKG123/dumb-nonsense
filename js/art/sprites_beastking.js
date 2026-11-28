@@ -150,6 +150,24 @@
   reg('prop_silo_s', [S(18, 40, g => { g.r(2, 8, 14, 32, 'hHT').rim('OhH').e(9, 8, 7, 7, 'RQ'); for (let y = 12; y < 40; y += 4) g.l(2, y, 15, y, 'H'); g.o('k'); })]);
   reg('prop_wolfsign', [S(14, 18, g => { g.l(7, 8, 7, 18, 'w').r(0, 0, 14, 9, 'uUw').rim('yuU').d(2, 3, 'R R R').d(3, 5, 'RRRRR').o('k'); })]);
   reg('prop_thistle', [S(8, 10, g => { g.l(4, 4, 4, 10, 'X').l(4, 7, 1, 5, 'x').l(4, 7, 7, 5, 'x').e(4, 3, 2, 1.6, 'pP').e(4, 4.4, 1.6, 1, 'x'); })]);
+  // long PLAID BANNERS streaming from a tall pole: a swallow-tailed pennant waving in the wind (8 frames). The tartan is laid out in
+  // cloth coordinates, so the checks ride the wave. Pole at the sprite's centre column (anchor = bottom centre), cloth flies right.
+  const TART = { r: { base: 'rRQ', band: 'sSt', cross: 'N', line: 'y' }, g: { base: 'xXv', band: 'sSt', cross: 'N', line: 'y' },
+    y: { base: 'yuU', band: 'xXv', cross: 'R', line: 'R' }, b: { base: 'sSt', band: 'xXv', cross: 'N', line: 'r' } };
+  const plaidBanner = T => F(87, 64, 8, (g, f) => {
+    const P = 43, L = 42, TW = Math.PI * 2, WL = 22;
+    g.l(P, 2, P, 64, 'l', 'L').r(P - 2, 61, 6, 3, 'hHT');   // pole + stone foot
+    for (let u = 0; u < L; u++) { const t = u / L, amp = .5 + 4.2 * t, ph = TW * (u / WL - f / 8), off = amp * Math.sin(ph), sl = amp * Math.cos(ph) * TW / WL + 4.2 / L * Math.sin(ph);
+      const w = 14 - 6 * t, cy = 10 + off + t * 3;   // droops a little toward the tail
+      for (let v = 0; v < w; v++) { const tail = t > .82 ? (t - .82) / .18 : 0; if (tail && Math.abs(v + .5 - w / 2) < tail * w * .45) continue;   // swallowtail
+        const bu = u % 7 < 2, bv = (v + 1) % 7 < 2, ln = u % 7 === 4 || (v + 1) % 7 === 4, sh = sl > .4 ? 2 : sl < -.4 ? 0 : 1;
+        g.px(P + 1 + u, Math.round(cy - w / 2 + v), bu && bv ? T.cross : bu || bv ? T.band[sh] : ln ? T.line : T.base[sh]); } }
+    g.o('k'); g.e(P + .5, 1, 1.8, 1.8, 'yuU');   // gilt finial
+  });
+  for (const k of 'rgyb') reg('prop_plaidbanner_' + k, plaidBanner(TART[k]), { fps: 8 });
+  reg('prop_cask', [S(12, 14, g => { g.e(6, 7, 5.6, 7, 'YuU'); for (const x of [3, 6, 9]) g.l(x, 1, x, 13, 'U'); g.l(1, 3, 11, 3, 'T').l(0, 10, 12, 10, 'T').e(6, 1, 4, 1.2, 'uU').o('k'); g.px(4, 6, 'y'); })], { r: .3 });
+  reg('prop_lolltree', [S(14, 22, g => { g.l(7, 10, 7, 22, 'w', 'M'); g.e(7, 7, 6.4, 6.8, 'xXv').rim('xXv'); g.px(5, 4, 'g').px(4, 6, 'x').px(9, 9, 'v').o('k'); })]);
+  reg('prop_cloud', [S(46, 16, g => { for (const [x, y, r] of [[8, 10, 6], [17, 7, 8], [28, 8, 7.5], [37, 10, 6.4], [22, 11, 6], [13, 12, 5]]) g.e(x, y, r, r * .78, 'Ode'); g.rim('Ode').o('f'); })]);
   reg('prop_standingstone', [S(12, 26, g => { g.p([[3, 25], [1, 8], [4, 1], [8, 0], [11, 6], [10, 25]], 'H').rim('hHT').l(5, 6, 6, 20, 'T').d(4, 10, 'p p').o('k'); g.px(7, 14, 'x').px(3, 19, 'x'); })], { r: .35 });
   reg('prop_packtotem', [S(12, 28, g => { g.l(6, 6, 6, 28, 'w', 'M').e(6, 5, 4, 4, 'def').p([[3, 2], [3, -2], [5, 1]], 'e').p([[8, 1], [9, -2], [9, 2]], 'e').px(4, 4, 'z').px(8, 4, 'z').d(4, 7, 'OOOOO').l(2, 14, 10, 18, 'R').l(2, 18, 10, 14, 'R').o('k'); })], { r: .3 });
   reg('prop_gaslamp', [S(10, 34, g => { g.l(5, 8, 5, 33, 'N').r(3, 31, 5, 3, 'N').l(3, 10, 7, 10, 'N').p([[2, 2], [8, 2], [7, 8], [3, 8]], 'y').l(5, 2, 5, 8, 'N').p([[1, 2], [5, -1], [9, 2]], 'N').o('k'); g.px(4, 4, 'O'); })], { glow: 'yYO' });

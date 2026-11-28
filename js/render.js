@@ -53,8 +53,9 @@
     for (const n of g.npcs) { const [sx, sy] = Wd.w2s(n.x, n.y); LW.ell(ctx, sx, sy, 6, 3, 'rgba(4,6,14,.4)'); }
     // interact ring under the target
     const dl = []; Wd.depth(dl, g.mode === 'dead' ? null : p); C.depth(dl);
-    if (g.mode !== 'dead') dl.push({ k: p.x + p.y, fn: drawPlayer, wx: p.x, wy: p.y, ghost: true });
+    if (g.mode !== 'dead') dl.push({ k: p.x + p.y, fn: drawPlayer, wx: p.x, wy: p.y, ghost: true, reflect: c => { const t = p.topY; p.back = !p.back; try { drawPlayer(c); } finally { p.back = !p.back; p.topY = t; } } });   // in a mirror: the other side of her
     for (const n of g.npcs) dl.push({ k: n.x + n.y, fn: c => drawNpc(n, c), wx: n.x, wy: n.y });
+    Wd.mirrors(dl);   // gym mirrors etc. (theme.mirror): a reflection slice per mirror cell, sorted in right after its wall
     dl.sort((a, b) => a.k - b.k);
     drawSorted(dl);
     // lighting

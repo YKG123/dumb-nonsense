@@ -52,44 +52,80 @@
   });
 
   // ======================================================================================== THE HIGHLANDS
-  // rain-soaked moor: heather (purple) and bog grass, grey granite outcrops, drystone walls, peaty lochs; rolling terraces
-  LW.Themes.reg('highland', { portal: '#90c070',
+  // A Lemmings-"Highland" daydream of Scotland, cheerful and loud: bright hills of brushy wavy grass whose flanks spill dark bush
+  // studded with orange flowers over a skirt of grey pebble scree; TARTAN block walkways (red / yellow / green / blue gingham, every
+  // block bevelled); riveted STEEL plates with a spanner bar for ledges, stair risers and loch tanks; cobalt water; tartan crates;
+  // phone boxes, whisky casks, lollipop trees, clouds drifting over the edge, and long plaid banners streaming in the wind.
+  const TARTS = ['tred', 'tyel', 'tgrn', 'tblu', 'tred', 'tgrn', 'tyel'];
+  // gingham block: a,b in 0..1 across the block face, n checks per side; two half-tone bands overlap into three tones + a bevel
+  const tart = (a, b, m, o, n = 4) => { o.m = m; o.s = .8 - (fr(a * n) < .5 ? .22 : 0) - (fr(b * n) < .5 ? .22 : 0) + (o.hp - .5) * .05;
+    if (a < .06 || b < .06) o.s = .98; else if (a > .94 || b > .94) o.s = .12; };
+  // riveted steel plate: rust-orange rim, bevelled grey frame, dark recess crossed by a pale spanner bar with orange ends
+  const steel = (a, b, o) => { const fa = fr(a), fb = fr(b); o.m = 'steel';
+    if (fa < .05 || fb < .05 || fa > .95 || fb > .95) { o.m = 'rust'; o.s = fa < .05 || fb < .05 ? .8 : .35; return; }
+    if (fa < .15 || fb < .15) { o.s = .85; return; } if (fa > .85 || fb > .85) { o.s = .4; return; }
+    o.s = .14 + (o.hp - .5) * .05; const d = fa + fb - 1, al = fa - fb;
+    if (Math.abs(d) < .09 && Math.abs(al) < .5) { o.s = d < -.03 ? .95 : .62; if (Math.abs(al) > .38) { o.m = 'rust'; o.s = .75; } } };
+  // round grey pebbles, lit from the upper left; k = stones per unit
+  const pebble = (a, b, o, k = 6) => { const X = a * k, Y = b * k + (Math.floor(a * k) & 1) * .5, fx = fr(X) - .5, fy = fr(Y) - .5, h = hash(Math.floor(X), Math.floor(Y));
+    o.m = 'pebble'; const r2 = fx * fx + fy * fy, R = .15 + .08 * h; o.s = r2 < R ? .5 + .35 * h - (fx + fy) * .9 : .06; };
+  // dark bush with orange flowers
+  const bush = (a, b, o) => { o.m = 'bush'; o.s = .2 + .6 * vn(a * 5, b * 5) + (o.hp - .5) * .2; const X = a * 7, Y = b * 7, fl = hash(Math.floor(X) + 11, Math.floor(Y) + 3);
+    if (fl > .8 && fr(X) < .55 && fr(Y) < .6) { o.m = 'flower'; o.s = .35 + (fr(X) + fr(Y) < .5 ? .5 : 0) + (fl - .8); } };
+  // brushy wavy grass: dark strokes with a light lip, like a painted hillside
+  const wavy = (x, y, o, k = 1) => { const w = vn(x * 1.3 + 3, y * 1.3) * 1.6 + vn(x * 4, y * 4) * .35, b = fr((x * .9 - y * .5) * 3.2 * k + w * 2); o.m = 'grass';
+    o.s = .56 + .18 * vn(x * .7, y * .7) + (b < .16 ? -.26 : b < .24 ? .2 : 0) + (o.hp - .5) * .1; };
+  const scree = (u, z, o, hh) => { const lip = hh - .1, mid = hh * .42 - .12 * vn(u * 2.7, 4.1);   // a face: grass lip, bush band, pebbles
+    if (z > lip) { wavy(u, z * 3, o); o.s += .15; } else if (z > mid) bush(u, z, o); else pebble(u, z, o); };
+  LW.Themes.reg('highland', { portal: '#ffb040',
     ramps: {
-      moor: ['#1c2a14', '#28391a', '#344a20', '#425c28', '#506e30', '#62823a', '#76963e'],
-      bracken: ['#3a2a14', '#4e3a1a', '#664c22', '#7e5e2a', '#967234'],
-      heather: ['#3a2a38', '#4c3448', '#5e4058', '#704c66'],
-      granite: ['#2a2c30', '#3c3e44', '#50525a', '#666870', '#7e8088', '#989aa2'],
-      loch: ['#0e161c', '#142028', '#1c2c36', '#263a46', '#344c58', '#4a6470'],
-      peat: ['#1c140e', '#2a1e14', '#3a2a1c'],
-      dark: ['#08090c', '#0e1014', '#14161a'],
+      grass: ['#163e12', '#245e1a', '#367e22', '#4c9c2c', '#68b83a', '#8cd04e', '#b4e470'],
+      bush: ['#0a1e0c', '#123014', '#1c421a', '#28561e'],
+      flower: ['#8a2c06', '#d04a0c', '#ff7a1e', '#ffb048'],
+      pebble: ['#24262e', '#4a4c56', '#7a7c86', '#aeb0b8', '#e2e4ea'],
+      steel: ['#1a1c20', '#3a3c42', '#5e6068', '#8c8e96', '#bcbec6'],
+      rust: ['#5a1c04', '#9a3a0a', '#d8601a', '#ff8a3a'],
+      tred: ['#4a0c06', '#86180c', '#c42e16', '#ee5a24', '#ff8c48'],
+      tyel: ['#5a4206', '#9a780c', '#d4ac1a', '#f2d63a', '#fff27a'],
+      tgrn: ['#0c260a', '#184212', '#285e1a', '#3c7c26', '#58a036'],
+      tblu: ['#0a1648', '#142c7e', '#2046b6', '#3666e0', '#6a94ff'],
+      water: ['#081250', '#0e1e7a', '#1630a8', '#2248d2', '#3c6af0', '#86a8ff'],
+      dark: ['#06120a', '#0c1c12', '#14281a'],
     },
-    ambient: '#a8acb8', bg: '#0e1014', fogCol: '#5a606c', blend: .7, frontScale: .55, smooth: { wall: true },
-    fog: { col: '#c0c4cc', alpha: .22, base: .05, scale: .7, drift: [8, 2] },
-    cliff: (u, z, c, o) => { Pat.rockface(u, z, o, 'granite'); if (z > o.hh - .18) { o.m = 'moor'; o.s = .45; } },
-    hgt: { wall: (x, y, c) => .9 + Pat.mound(x, y, c, 1.1, .7), void: () => 1.2, low: () => .5, pit: () => -.35, rock: (x, y, c) => Pat.dome(x, y, c, .4, 1.4) },
+    ambient: '#d0d4dc', bg: '#0c1c12', fogCol: '#1c3a24', blend: .5, frontScale: .55, smooth: {}, elevTint: .06,
+    sparkle: { ramp: 'water', col: '#c8d8ff', density: .01 },
+    cliff: (u, z, c, o, stair) => { if (stair) return steel(u * 2, z * 2, o); scree(u, z, o, o.hh); },
+    hgt: { wall: (x, y, c) => .8 + Pat.mound(x, y, c, 1.1, .38), void: () => 1.2, low: () => .5, pit: () => -.4,
+      rock: (x, y, c) => { const s = .36, u = x - c.ix - .5, v = y - c.iy - .5; return Math.abs(u) < s && Math.abs(v) < s ? (c.h > .55 ? 1.2 : .72) : 0; } },   // tartan crates
     top(kind, x, y, c, o) {
       switch (kind) {
-        case 'floor': Pat.grass(x, y, o, 'moor'); { const b = vn(x * .45 + 2, y * .45); if (b > .66) { o.m = 'bracken'; o.s = .3 + .5 * vn(x * 3, y * 3); } else if (b < .2 && o.hp > .8) { o.m = 'heather'; o.s = .5; } } puddle(x, y, o, 'loch', .78); break;   // green moor, rusty bracken patches, a speck of heather
-        case 'path': Pat.dirt(x, y, o, 'peat'); o.s += .15; puddle(x, y, o, 'loch', .7); break;
-        case 'wall': o.m = vn(x * .5, y * .5) > .62 ? 'bracken' : 'moor'; o.s = .25 + .55 * Pat.slope(x, y); if (vn(x * 1.4, y * 1.4) > .72) { o.m = 'granite'; o.s = .3 + .5 * Pat.slope(x, y); } break;
-        case 'low': Pat.cobble(x, y, o, 'granite'); break;   // drystone walls
-        case 'rock': o.m = 'granite'; o.s = .25 + .6 * Pat.slope(x, y); break;
-        case 'pit': Pat.water(x, y, o, 'loch'); break;
-        default: o.m = 'moor'; o.s = .3;
+        case 'floor': wavy(x, y, o); o.s += .06; { const p = vn(x * .7 + 9, y * .7 + 4); if (p > .82) pebble(x, y, o); else if (p > .78) bush(x, y, o); else if (hash(Math.floor(x * 5), Math.floor(y * 5)) > .985) { o.m = 'flower'; o.s = .8; } } break;
+        case 'path': { const bx = Math.floor(x), by = Math.floor(y); tart(x - bx, y - by, TARTS[(hash(bx >> 1, by >> 1) * TARTS.length) | 0], o); } break;
+        case 'wall': wavy(x, y, o, 1.3); o.s = o.s * (.6 + .4 * Pat.slope(x, y)); break;   // hill crowns (their faces: scree, below)
+        case 'low': steel(x * 2, y * 2, o); break;
+        case 'rock': { const s = .36; tart((x - c.ix - .5 + s) / (2 * s), (y - c.iy - .5 + s) / (2 * s), TARTS[(c.h2 * TARTS.length) | 0], o, 3); } break;
+        case 'pit': Pat.water(x, y, o, 'water'); break;
+        default: wavy(x, y, o); o.s *= .8;
       }
     },
     side(kind, u, z, c, o) {
-      if (kind === 'low') { Pat.cobble(u, z * 2, o, 'granite'); return; }
-      if (kind === 'pit') { o.m = 'peat'; o.s = .5; return; }
-      Pat.rockface(u, z, o, 'granite'); if (kind === 'wall' && z > o.hh - .3) { o.m = 'moor'; o.s = .4; }
+      if (kind === 'low' || kind === 'pit') return steel(u * 2, z * 2, o);   // steel ledges + the steel tanks the lochs sit in
+      if (kind === 'rock') { const s = .36, base = Math.floor(u), a = (u - base - .5 + s) / (2 * s); tart(a, 1 - z / Math.max(.1, o.hh), TARTS[(c.h2 * TARTS.length) | 0], o, 3); return; }
+      if (kind === 'path') { tart(fr(u), 1 - fr(z), 'tred', o); return; }
+      scree(u, z, o, o.hh);
     },
     props: [
-      { spr: 'prop_thistle', on: 'floor', density: .02 },
-      { spr: 'prop_standingstone', on: 'floor', near: 'wall', density: .006, r: .35 },
-      { spr: 'prop_snowrock', on: 'wall', density: .03, bake: true },
+      { spr: ['prop_plaidbanner_r', 'prop_plaidbanner_g', 'prop_plaidbanner_y', 'prop_plaidbanner_b'], on: 'floor', near: 'wall', density: .03, r: .15 },
+      { spr: ['prop_plaidbanner_r', 'prop_plaidbanner_g', 'prop_plaidbanner_y', 'prop_plaidbanner_b'], on: 'wall', front: false, density: .012, r: 0 },
+      { spr: 'prop_phonebox', on: 'floor', near: 'wall', density: .004, r: .35 },
+      { spr: 'prop_cask', on: 'floor', near: 'wall', density: .012, r: .3 },
+      { spr: 'prop_thistle', on: 'floor', density: .015 },
+      { spr: 'prop_standingstone', on: 'floor', near: 'wall', density: .004, r: .35 },
+      { spr: 'prop_lolltree', on: 'wall', density: .035, bake: true },
+      { spr: 'prop_snowrock', on: 'wall', density: .008, bake: true },
+      { spr: 'prop_cloud', on: ['wall', 'void'], front: false, density: .006, bake: true, z: 3.2 },
     ],
-    weather: RAIN,
-    mini: { floor: '#506e30', path: '#3a2a1c', wall: '#344a20', pit: '#1c2c36' },
+    mini: { floor: '#4c9c2c', path: '#c42e16', wall: '#245e1a', pit: '#1630a8' },
   });
 
   // ======================================================================================== SCARLAND
@@ -104,9 +140,9 @@
       blood: ['#3a0408', '#5a080e', '#801016'],
       dark: ['#0a0604', '#120a08', '#1a100c'],
     },
-    ambient: '#d4bca8', bg: '#120a08', fogCol: '#6a3a28', blend: .6, frontScale: .6, smooth: { wall: true },
+    ambient: '#d4bca8', bg: '#120a08', fogCol: '#6a3a28', blend: .6, frontScale: .32, smooth: {}, readable: { edge: .5, top: .72 },   // real rock faces: smooth walls smeared into ||||| streaks
     cliff: (u, z, c, o) => { Pat.rockface(u, z, o, 'rock'); if (claws(u, z, 3)) { o.m = 'gash'; o.s = .5; } },
-    hgt: { wall: (x, y, c) => 1.2 + Pat.mound(x, y, c, 1.3, .7), void: () => 1.5, low: () => .45, pit: () => -.5, rock: (x, y, c) => Pat.dome(x, y, c, .42, 1.6) },
+    hgt: { wall: (x, y) => 1.3 + .9 * vn(x * .45 + 5.5, y * .45 + 2.5) + .15 * vn(x * 1.3, y * 1.3), void: () => 1.5, low: () => .45, pit: () => -.5, rock: (x, y, c) => Pat.dome(x, y, c, .42, 1.6) },
     top(kind, x, y, c, o) {
       switch (kind) {
         case 'floor': Pat.dirt(x, y, o, 'dust'); Pat.cracks(x, y, o, .7); if (o.hp > .97) { o.m = 'bone'; o.s = .7; } if (vn(x * 2 + 9, y * 2) > .78) { o.m = 'grass'; o.s = .4 + .3 * vn(x * 6, y * 6); } break;
@@ -333,6 +369,7 @@
       dark: ['#060608', '#0c0c0e', '#121214'],
     },
     emissive: ['juice'],
+    mirror: { ramp: 'mirror', alpha: .6 },   // the gym mirrors are real: js/world.js drawMirrors
     ambient: '#c8c4c0', bg: '#060608', fogCol: '#1a2014', blend: 0, frontScale: .3, smooth: {},
     hgt: { wall: () => 2.2, void: () => 2.2, low: () => .5, pit: () => -.25, rock: (x, y, c) => { const u = x - c.ix - .5, v = y - c.iy - .5; return (Math.abs(u) > .3 && Math.abs(u) < .4 && Math.abs(v) < .3) ? 1.9 : (Math.abs(v) < .05 && Math.abs(u) < .45 ? 1.3 : 0); } },
     top(kind, x, y, c, o) {
@@ -351,7 +388,7 @@
       if (kind === 'rock') { o.m = 'steel'; o.s = .4 + .3 * -(o.x - c.ix - .5) * 2; if (Math.abs(z - 1.3) < .1) { o.m = 'dark'; o.s = .3; } return; }
       if (kind === 'pit') { o.m = 'tile'; o.s = .4; return; }
       o.m = 'wall'; o.s = .55;
-      if (z > .3 && z < o.hh - .3 && o.f === 1) { o.m = 'mirror'; o.s = .35 + .3 * (fr((u - z) * .9) < .15 ? 1 : 0) + .1 * vn(u, z); if (fr(u / 2.4) < .04) { o.m = 'steel'; o.s = .6; } }   // floor-to-ceiling gym mirrors
+      if (z > .12 && z < o.hh - .14 && o.f === 1) { o.m = 'mirror'; o.s = .35 + .3 * (fr((u - z) * .9) < .15 ? 1 : 0) + .1 * vn(u, z); if (fr(u / 2.4) < .04) { o.m = 'steel'; o.s = .6; } }   // floor-to-ceiling gym mirrors
       if (hash(Math.floor(u / 4), 5) > .6 && fr(u / 4) > .3 && fr(u / 4) < .6 && z > .9 && z < 1.7) { o.m = 'red'; o.s = .55 + (fr(z * 6) < .3 ? .3 : 0); o.raw = 0; }   // NO PAIN NO GAIN posters
     },
     props: [

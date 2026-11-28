@@ -347,14 +347,14 @@
 
   // Scarland: red badlands. A canyon floor between claw-scarred ridges, up onto a mesa, the fighting pit where the packs settle
   // things (a crater ringed with bones), down a ravine to the old road south.
-  add({ id: 'b5_scarland', sizeScale: 1.22, thick: 1.25, name: 'Scarland badlands', theme: 'scarland', type: 'open', frontScale: .6,
+  add({ id: 'b5_scarland', sizeScale: 1.22, thick: 1.25, name: 'Scarland badlands', theme: 'scarland', type: 'open', frontScale: .32,
     variants: [{ id: 'canyon', name: 'Canyon', w: 2 }, { id: 'mesa', name: 'Mesa', w: 1 }],
     scatter: { clumps: 4, rocks: .025, pits: 1, lows: 2 },
-    nodes: [n('e', .08, .1, 4.5, 'clearing', 'entry', { level: 0 }), n('a', .3, .2, [5, 6], 'spires', '', { level: 0 }), n('m', .55, .35, [6, 7], 'clearing', 'chest', { level: 1 }),
+    nodes: [n('e', .14, .15, 6, 'clearing', 'entry', { level: 0 }), n('a', .3, .2, [5, 6], 'spires', '', { level: 0 }), n('m', .55, .35, [6, 7], 'clearing', 'chest', { level: 1 }),
       n('pit', .38, .6, [7, 8], 'crater', '', { level: 0 }), n('r', .7, .66, [4.5, 5.5], 'spires', 'chest', { level: 0 }), n('b', .9, .9, 7.5, 'clearing', 'boss', { level: 1 })],
-    edges: [e('e', 'a', 'tunnel', [4, 5]), e('a', 'm', 'path', [4, 4.6], null, { ramp: 'stairs', rampLen: 2 }), e('a', 'pit', 'tunnel', [4, 5]), e('m', 'pit', 'path', 4, null, { ramp: 'ramp', rampLen: 3 }),
+    edges: [e('e', 'a', 'path', [5.5, 6.5]), e('a', 'm', 'path', [4, 4.6], null, { ramp: 'stairs', rampLen: 2 }), e('a', 'pit', 'tunnel', [4, 5]), e('m', 'pit', 'path', 4, null, { ramp: 'ramp', rampLen: 3 }),
       e('pit', 'r', 'tunnel', [4, 5]), e('m', 'r', 'path', 3.6, null, { ramp: 'ramp', rampLen: 3, v: ['mesa'] }), e('r', 'b', 'path', [4, 5], null, { ramp: 'stairs', rampLen: 2 })],
-    features: [{ t: 'height', level: 1, pts: [[.45, .2], [.75, .2], [.78, .5], [.45, .48]], noise: 1, v: ['mesa'] }, { t: 'border', side: 'nw', kind: 'mountain', depth: .15 }, { t: 'border', side: 'se', kind: 'mountain', depth: .12 }] });
+    features: [{ t: 'height', level: 1, pts: [[.45, .2], [.75, .2], [.78, .5], [.45, .48]], noise: 1, v: ['mesa'] }, { t: 'border', side: 'nw', kind: 'mountain', depth: .06 }, { t: 'border', side: 'se', kind: 'mountain', depth: .12 }] });
 
   // Rainy London: a grid of cobbled streets with flagstone pavements between terraces of townhouses (the walls ARE the houses), a
   // square with the clock tower (landmark 'clock_tower' on node 'sq'), the river with two bridges, a crescent of grand houses.

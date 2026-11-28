@@ -353,11 +353,18 @@
     for (const o of g.drops) if (o.k !== 'gold') A(o.x, o.y, .3, o.k === 'item' ? 14 + o.v.rar * 4 : 10, o.k === 'item' ? RARC[o.v.rar] : o.k === 'orb' ? '#ff5a3c' : '#7fe0d0', .35);
     for (const f of g.fx) if (f.light) { if (f._ph) C.asPhantom(f._ph, () => f.light(f)); else if (f._tg) C.withTarget(f._tg, () => f.light(f)); else f.light(f); }
     for (const h of C.hooks.lights) h(); };
-  C.drawOver = ctx => { const g = G(), p = g.p;
-    for (const q of g.pr) { const [sx, sy] = w2s(q.x, q.y), X = Math.round(sx), Y = Math.round(sy - (q.z + C.projBase(q)) * 16), c = q.gfx.c, s = q.gfx.size;
+  // one projectile (also used for its reflection in a mirror, js/world.js World.mirrors)
+  C.drawProj = (q, ctx) => { const [sx, sy] = w2s(q.x, q.y), X = Math.round(sx), Y = Math.round(sy - (q.z + C.projBase(q)) * 16), c = q.gfx.c, s = q.gfx.size;
       if (q.draw) q.draw(q, ctx, X, Y);
       else if (q.gfx.kind === 'shard' || q.gfx.kind === 'bolt' || q.gfx.kind === 'arrow') { const sp = Math.hypot(q.vx, q.vy) || 1, ux = (q.vx - q.vy) / sp * .7, uy = (q.vx + q.vy) / sp * .35, len = s * 2; LW.pline(ctx, X - ux * len, Y - uy * len, X + ux * len, Y + uy * len, c[1]); LW.pline(ctx, X - ux * len * .5, Y - uy * len * .5, X + ux * len, Y + uy * len, c[0]); if (q.gfx.kind === 'bolt') LW.pline(ctx, X - ux * len, Y - uy * len + 1, X + ux * len, Y + uy * len + 1, c[2]); }
-      else { LW.disc(ctx, X, Y, s, c[2]); LW.disc(ctx, X, Y, Math.max(1, s - 1), c[1]); LW.disc(ctx, X, Y, Math.max(0, s - 2), c[0]); } }
+      else { LW.disc(ctx, X, Y, s, c[2]); LW.disc(ctx, X, Y, Math.max(1, s - 1), c[1]); LW.disc(ctx, X, Y, Math.max(0, s - 2), c[0]); } };
+  // what a mirror should also reflect besides the depth-sorted sprites: projectiles and spell effects that sit at one spot (f.x, f.y)
+  C.mirrorItems = () => { const g = G(), out = [];
+    for (const q of g.pr) out.push({ wx: q.x, wy: q.y, fn: ctx => C.drawProj(q, ctx) });
+    for (const f of g.fx) if (f.over && !f._ph && !f._tg && !f.vision && typeof f.x === 'number' && typeof f.y === 'number') out.push({ wx: f.x, wy: f.y, fn: ctx => f.over(f, ctx) });
+    return out; };
+  C.drawOver = ctx => { const g = G(), p = g.p;
+    for (const q of g.pr) C.drawProj(q, ctx);
     for (const f of g.fx) if (f.over) { if (f._ph) C.asPhantom(f._ph, () => f.over(f, ctx)); else if (f._tg) { if (!f.vision) C.withTarget(f._tg, () => f.over(f, ctx)); } else f.over(f, ctx); }   // vision fx (Lights Out) aimed at another player: only on their screen
     for (const q of g.pt) { const [sx, sy] = w2s(q.x, q.y), s = q.l > .2 ? 2 : 1; ctx.fillStyle = q.c; ctx.fillRect(Math.round(sx), Math.round(sy - q.z * 16), s, s); }
     for (const e of g.en) if (e._gl && e.spawnT <= 0 && !e.faded && !e.hide) { const q = e._gl; if (q[3]) { C.posed(ctx, q[3], q[4], q[5]); if (q[3].a < 1) ctx.globalAlpha = q[3].a; } ctx.drawImage(q[0], q[1], q[2]); if (q[3]) { ctx.globalAlpha = 1; ctx.restore(); } }   // eyes that shine in the dark (sprite glow chars)

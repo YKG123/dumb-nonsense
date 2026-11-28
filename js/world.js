@@ -72,6 +72,8 @@
 //   sparkle: { ramp:'water', col:'#8ab8d8', density:.012 }   optional twinkling pixels on one ramp
 //   weather: { kind:'leaf'|'snow'|'ember'|'spore'|'ash'|'mote'|'rain'|'glitch', cols:['#..'], rate:6 }
 //   mini:    { floor:'#..', path:'#..', wall:'#..', pit:'#..' }  optional minimap colours (default: sampled)
+//   mirror:  { ramp:'mirror', alpha:.62, tint:'rgba(..)', range:9 }   optional LIVE MIRRORS: pixels of that ramp on faces looking +y
+//            reflect the sprites in front of them (World.mirrors; js/render.js adds them to the depth list). Gym: wolfden.
 //   ELEVATION (zones with terraces, js/elev.js). Every height a theme returns sits ON TOP of the cell's ground, and side()/top()
 //   get z / o.hh relative to it, so themes need no changes. Optional extras:
 //   cliff:   'wall' (default) | 'low' | 'rock' | fn(u, z, c, o, stair)   how terrace cliffs + stair risers are shaded (a kind to
@@ -915,7 +917,7 @@
       if (j.stage === 0) { prep(j); j.stage = 1; p = .04; }
       else if (j.stage === 1) { const y1 = Math.min(j.WH, j.row + 4); renderRows(j, j.row, y1); j.row = y1; p = .04 + .82 * j.row / j.WH; if (j.row >= j.WH) j.stage = 2; }
       else if (j.stage === 2) { finalize(j); j.stage = 3; p = .93; }
-      else if (j.stage === 3) { finish(j); j.stage = j.MK ? 4 : 8; p = .95; }
+      else if (j.stage === 3) { finish(j); if (j.th.mirror) mirrorPrep(j); j.stage = j.MK ? 4 : 8; p = .95; }
       else if (j.stage === 4) { cutPrep(j); j.stage = 5; }
       else if (j.stage === 5) { const y1 = Math.min(j.WH, j.row + 8); HGT = j.cut.hgt; renderRows(j.cut, j.row, y1); HGT = j.hgt; j.row = y1; p = .95 + .04 * j.row / j.WH; if (j.row >= j.WH) j.stage = 6; }
       else if (j.stage === 6) { finalize(j, j.MK); j.g.putImageData(j.idata, 0, 0); j.stage = 8; }
@@ -1240,6 +1242,24 @@
 
   // CUTAWAY, second pass: the pixels of front-wall occluders (j.MK) are raymarched again with those walls cut down to a stub, so
   // the base image holds what is BEHIND them; the occluder sprites (cut out in finish) keep the full walls on top.
+  // MIRRORS (theme.mirror = { ramp:'mirror', alpha, tint, range }): pixels of that ramp on faces looking +y become live mirrors.
+  // Collected per run of wall cells along one row (one mirror plane, y = iy + 1) into a mask canvas in world-image pixels;
+  // World.mirrors reflects the frame's sprites into them. Read before the cutaway pass, which reuses MT/FC for front walls.
+  function mirrorPrep(j) {
+    const { N, WW, WH, MT, FC, CI, SK, Z } = j, ri = j.RI[0][j.th.mirror.ramp || 'mirror'], n = WW * WH; if (ri === undefined) return;
+    const cellPx = new Map();   // cell -> its visible mirror pixels (baked props in front already cleared the face bits)
+    for (let i = 0; i < n; i++) { if (MT[i] !== ri || (FC[i] & 3) !== 1) continue; const ci = CI[i]; if (ci < 0 || (SK && SK[ci])) continue; let a = cellPx.get(ci); if (!a) cellPx.set(ci, a = []); a.push(i); }
+    const runs = []; for (const ci of [...cellPx.keys()].sort((a, b) => a - b)) { const ix = ci % N, iy = (ci / N) | 0, r = runs[runs.length - 1];
+      if (r && r.iy === iy && r.xb === ix) { r.xb = ix + 1; r.cells.push(ci); } else runs.push({ iy, xa: ix, xb: ix + 1, cells: [ci] }); }
+    // a pixel box + alpha mask per cell (the wall faces are per-cell occluder sprites, so each cell's slice of glass is drawn in the
+    // depth list right after its own occluder); the run keeps the union box for its reflection buffer
+    const box = px => { let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1; for (const i of px) { const x = i % WW, y = (i / WW) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 }; };
+    Z.mirrors = runs.map(r => { const cells = r.cells.map(ci => { const px = cellPx.get(ci), b = box(px), mask = LW.mk(b.w, b.h), g = mask.getContext('2d'), id = g.createImageData(b.w, b.h);
+        for (const i of px) id.data[((((i / WW) | 0) - b.y) * b.w + i % WW - b.x) * 4 + 3] = 255; g.putImageData(id, 0, 0);
+        return Object.assign(b, { k: ci % N + ((ci / N) | 0) + 1 + .001, mask }); });   // k: just after the cell's occluder (ix + iy + 1)
+      const x0 = Math.min(...cells.map(c => c.x)), y0 = Math.min(...cells.map(c => c.y)), x1 = Math.max(...cells.map(c => c.x + c.w)), y1 = Math.max(...cells.map(c => c.y + c.h));
+      return { Y: r.iy + 1, xa: r.xa, xb: r.xb, x: x0, y: y0, w: x1 - x0, h: y1 - y0, cells, buf: null, fr: -1 }; });
+  }
   function cutPrep(j) {
     const { N, K, cells, MAXH, hgt, th } = j, STUB = th.cutStub !== undefined ? th.cutStub : .2, low = new Uint8Array(N * N);
     for (let i = 0; i < N * N; i++) if (K[i] === WALL && cells[i].front) low[i] = 1;
@@ -1312,6 +1332,39 @@
     for (const p of Z.props) { if (p.hidden) continue; const x = p.px - (p.S.w >> 1) - cx, y = p.py - p.S.h + 1 - cy; if (!(x < W && y < VH && x + p.S.w > 0 && y + p.S.h > 0)) continue;
       const k = p.k;
       dl.push({ k, img: frameOf(p), x, y, prop: p, wx: p.x, wy: p.y, a: p.fade || p.S.h >= 40 ? fade(p, k, x + cx, y + cy, p.S.w, p.S.h) : undefined }); } };
+  // live mirrors (see mirrorPrep): every depth-list item standing in front of a mirror plane (d.wx/d.wy, within theme.mirror.range
+  // tiles), d tiles from it, is drawn again on the glass straight across from it: the foot of the glass at (x, Y), lifted 3 + 1.5d
+  // px. Not the true orthographic reflection (x, 2Y - y): from this camera that climbs the glass 16 px per tile of distance and does
+  // not move on screen when you walk left/right, which reads as broken. This one slides along the glass with you. Not flipped: for
+  // a sprite that only faces screen-left/right, a reflection in a +y facing wall faces the same screen way as the original.
+  // World.mirrors(dl) adds one depth item per visible mirror cell (right after that cell's occluder, so whoever stands in front of
+  // the glass still covers it); the first one drawn renders the run's reflections into its buffer, each then stamps its own slice
+  // (masked, tinted). LW.R draws straight to the screen, so it is redirected while the reflections render. An item may bring its
+  // own d.reflect(ctx) (the witch shows her back in the glass when she faces the camera, and her face when she walks toward it).
+  let mirFrame = 0, mirTmp = null;
+  function mirrorRender(Z, m, its) { const cx = LW.cam.x, cy = LW.cam.y, X = m.x - cx, Y = m.y - cy, R0 = LW.R;
+    if (!m.buf) m.buf = LW.mk(m.w, m.h); const g = m.buf.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, m.w, m.h);
+    its.sort((a, b) => b.wy - a.wy);   // farthest from the glass first
+    LW.R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
+    try { for (const d of its) { const dd = d.wy - m.Y;   // (x, y) -> (x, Y): +16d, -8d px, then the lift
+        g.save(); g.setTransform(1, 0, 0, 1, Math.round(16 * dd) - X, -Math.round(8 * dd + 3 + 1.5 * dd) - Y);
+        try { if (d.reflect) d.reflect(g); else if (d.fn) d.fn(g); else { g.globalAlpha = d.a !== undefined ? d.a : 1; g.drawImage(d.img, d.x, d.y); } } catch (e) { /* left out of the glass */ }
+        g.restore(); } }
+    finally { LW.R = R0; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; } }
+  function mirrorCell(Z, m, c, its, ctx) { const M = Z.theme.mirror, cx = LW.cam.x, cy = LW.cam.y;
+    if (m.fr !== mirFrame) { m.fr = mirFrame; mirrorRender(Z, m, its); }
+    if (!mirTmp || mirTmp.width < c.w || mirTmp.height < c.h) mirTmp = LW.mk(Math.max(c.w, mirTmp ? mirTmp.width : 0, 64), Math.max(c.h, mirTmp ? mirTmp.height : 0, 96));
+    const g = mirTmp.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, c.w, c.h);
+    g.drawImage(m.buf, c.x - m.x, c.y - m.y, c.w, c.h, 0, 0, c.w, c.h);
+    g.globalCompositeOperation = 'destination-in'; g.drawImage(c.mask, 0, 0);
+    g.globalCompositeOperation = 'source-atop'; g.fillStyle = M.tint || 'rgba(150,190,230,.22)'; g.fillRect(0, 0, c.w, c.h); g.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = M.alpha || .62; ctx.drawImage(mirTmp, 0, 0, c.w, c.h, c.x - cx, c.y - cy, c.w, c.h); ctx.globalAlpha = 1; }
+  World.mirrors = dl => { const Z = World.cur; if (!Z || !Z.mirrors || !Z.mirrors.length || LW.REC) return; mirFrame++;
+    const cx = LW.cam.x, cy = LW.cam.y, RG = Z.theme.mirror.range || 9, src = dl.filter(d => d.wx !== undefined && d.mirror !== false).concat(LW.Combat && LW.Combat.mirrorItems ? LW.Combat.mirrorItems() : []);   // + spells
+    for (const m of Z.mirrors) { const X = m.x - cx, Y = m.y - cy; if (X >= W || Y >= VH || X + m.w <= 0 || Y + m.h <= 0) continue;
+      const its = src.filter(d => { const dd = d.wy - m.Y; return dd > 0 && dd < RG && d.wx > m.xa - RG && d.wx < m.xb + RG; }); if (!its.length) continue;
+      for (const c of m.cells) { if (c.x - cx >= W || c.y - cy >= VH || c.x - cx + c.w <= 0 || c.y - cy + c.h <= 0) continue; dl.push({ k: c.k, fn: ctx => mirrorCell(Z, m, c, its, ctx) }); } } };
   World.lights = () => { const Z = World.cur, t = World.t;
     for (const l of Z.lights) LW.Light.add(l.x, l.y, l.z, l.r, l.col, l.a + (l.flick ? Math.sin(t * 7 + l.x * 3) * .04 : Math.sin(t * 1.3 + l.x) * .03));
     for (const p of Z.props) if (p.light && !p.hidden) LW.Light.add(p.x, p.y, p.z + (p.light[3] !== undefined ? p.light[3] : Math.min(1.2, p.S.h / 24)), p.light[1], p.light[0], p.light[2] + Math.sin(t * 7 + p.ph * 5) * .04); };

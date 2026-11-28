@@ -136,7 +136,8 @@
       if (pr.clearProj) { const g = G(); g.pr = g.pr.filter(q => q.friendly || Math.hypot(q.x - p.x, q.y - p.y) > R); }
       if (pr.shake) C.shake(pr.shake); flash(pr.flash); LW.snd(sk.elem === 'cold' ? 'ice' : 'nova'); };
     pulse(); for (let i = 1; i < n; i++) K.active.push({ t: i * (pr.gap || .5), fn: pulse }); };
-  KIND.blink = (sk, a) => { const p = P(), pr = sk.params, g = G(); let dx = p.mvx, dy = p.mvy;
+  // where a blink would land: { dx, dy, x0, y0, lx, ly }. Shared by the blink itself and KIND.blink.can (the dry run K.cast does first).
+  const blinkLand = (sk, a) => { const p = P(), pr = sk.params, g = G(); let dx = p.mvx, dy = p.mvy;
     // mouse play: always toward the cursor (never toward the auto-target enemy). Touch / gamepad: movement direction, else aim.
     // auto-cast: an escape, straight AWAY from the nearest enemy (the cursor usually sits on whatever you are fighting)
     const m = LW.mouse, cl = Math.hypot(g.aim.x - p.x, g.aim.y - p.y), near = K.autoNow && K.autoTarget(4);
@@ -144,7 +145,7 @@
     else if (!m.touch && LW.joy.id === null && cl > .3) { dx = (g.aim.x - p.x) / cl; dy = (g.aim.y - p.y) / cl; }
     else if (!p.moving) { const l = Math.hypot(a.x - p.x, a.y - p.y) || 1; dx = (a.x - p.x) / l; dy = (a.y - p.y) / l; }
     if (C.phantom) { const l = Math.hypot(a.x - p.x, a.y - p.y) || 1; dx = (a.x - p.x) / l; dy = (a.y - p.y) / l; }   // another player's blink (online): toward where they landed
-    const x0 = p.x, y0 = p.y, hit = sk.dmg ? K.hit(sk) : null; p.inv = Math.max(p.inv, pr.inv || .4);
+    const x0 = p.x, y0 = p.y;
     // the blink passes THROUGH decorations (props, low clutter, rocks) and over ledges (cliff feet between terraces): scan the line,
     // stopping only at real walls / void / pits, and land on the furthest spot along it where the witch can stand. If that gets
     // nowhere (a wall right ahead), fall back to the old slide along the wall.
@@ -154,9 +155,14 @@
       if (!Z.blocked(x, y, .28)) { lx = x; ly = y; } }
     const sl = { x: x0, y: y0 }; for (let k = 0; k < pr.dist / .2; k++) if (!C.moveEnt(sl, dx * .2, dy * .2, .28)) break;
     if (lx === null || Math.hypot(sl.x - x0, sl.y - y0) > Math.hypot(lx - x0, ly - y0)) { lx = sl.x; ly = sl.y; }
+    return { dx, dy, x0, y0, lx, ly }; };
+  KIND.blink = (sk, a) => { const p = P(), pr = sk.params, { x0, y0, lx, ly } = blinkLand(sk, a), hit = sk.dmg ? K.hit(sk) : null; p.inv = Math.max(p.inv, pr.inv || .4);
     const steps = Math.max(1, Math.round(Math.hypot(lx - x0, ly - y0) / .2)); for (let k = 0; k <= steps; k++) C.part(x0 + (lx - x0) * k / steps, y0 + (ly - y0) * k / steps, .7, 2, COL.cold, 1, .4);
     p.x = lx; p.y = ly;
     if (hit) { aoeS(x0, y0, area(pr.r || 1.5), sk, hit); aoeS(p.x, p.y, area(pr.r || 1.5), sk, hit); } LW.snd('blink'); };
+  // a blink that would barely move her (a wall right ahead) is not cast at all: no mana, no cooldown (K.cast asks before anything)
+  const BLINK_MIN = 1;   // tiles
+  KIND.blink.can = (sk, a) => { if (C.phantom) return true; const { x0, y0, lx, ly } = blinkLand(sk, a); return Math.hypot(lx - x0, ly - y0) >= Math.min(BLINK_MIN, sk.params.dist * .5); };
   KIND.heal = (sk) => { const p = P(), pr = sk.params; C.heal(p.st.maxLife * pr.pct); if (pr.regen) p.regenBuf = { per: p.st.maxLife * pr.regen / pr.dur, t: pr.dur };
     if (pr.cleanse) { p.chill = 0; p.burn = 0; } C.part(p.x, p.y, .6, 20, COL.gold, 1.5, .8, -3); LW.snd('heal'); };
   KIND.target = (sk, a) => { const p = P(), pr = sk.params, R = area(pr.r), n = pr.count || 1;
@@ -250,7 +256,7 @@
     C.addFx(C.ringFx(p.x, p.y, 1.4, COL[sk.elem][1], .5)); LW.snd('heal'); };
 
   // ---------------------------------------------------------- casting
-  // cast(slot, auto) -> bool (true if the skill went off). On failure K.why = 'lock' | 'cd' | 'mana' | 'life' | 'target' | 'reserve'.
+  // cast(slot, auto) -> bool (true if the skill went off). On failure K.why = 'lock' | 'cd' | 'mana' | 'life' | 'target' | 'reserve' | 'blocked'.
   // Timers: p.lockT = a mana skill's cast time (blocks everything); p.castT = the primary's shot recovery (blocks only the primary).
   // movement skills (tag 'move': blink, and any later ones) ignore the cast lock and cancel it, so they always go off at once
   K.isMove = sk => !!sk && (sk.tags || []).includes('move');
@@ -266,6 +272,7 @@
     if (auto && cost && !blood && p.mp < cost + p.st.maxMana * .3) { K.why = 'reserve'; return false; }   // auto-cast keeps 30% of the pool in reserve
     if (cost) { if (blood) { if (p.hp - cost < 1) { K.why = 'life'; if (!auto) say(LW.t('msg.noLife'), '#e05a5a'); return false; } } else if (p.mp < cost) { K.why = 'mana'; if (!auto) say(LW.t('msg.noMana'), '#7fb8f0'); return false; } }
     const a = K.aimPoint(auto); K.autoNow = !!auto; K.castSlot = slot;
+    if (KIND[sk.kind].can && !KIND[sk.kind].can(sk, a)) { K.why = 'blocked'; return false; }   // e.g. a blink into a wall: nothing spent, no cooldown
     if (mv && K.chan && K.chanRelease) K.chanRelease();   // blinking out of a channel lets it go off first
     if (KIND[sk.kind](sk, a) === false) { K.why = 'target'; return false; }
     if (cost) { if (blood) p.hp = Math.max(1, p.hp - cost); else p.mp -= cost; }
