@@ -11,6 +11,8 @@
 //     vortex stacks up to `max`; beam is single (recast replaces); permanent minions (seals, brutes) are assumed out from the start,
 //     storm skulls live `dur` s each (auto-cast keeps ~6 out); rimecaps deal nothing here (they need enemies hitting them).
 //   - channels (flameblast, snapshot) are charged to full: lock = charge time, cost = start + drain x charge time.
+//   - Dart Gatling (channel mode 'gun') is modelled as a long hold at full spin-up: one 'cast' = one dart, lock = 1 / top rate,
+//     cost = the unrounded per-dart price (the spin-up and the start cost are ignored).
 //   - shadow clones re-cast every shadow damage cast at `echo` x; curses multiply the damage their eff.taken / minionTaken says;
 //     rifts are not modelled (they depend on where you stand).
 //   - ks_echo: each source (tree Twice Told, Echo Bell) repeats non-move damage skills .35 s apart for free; the skill costs x1.5 mana.
@@ -104,7 +106,8 @@
         case 'plague': { for (let i = em.length - 1; i >= 0; i--) if (em[i].id === s.id) em.splice(i, 1);
           em.push({ k: 'single', id: s.id, t: dur, every: pr.tick, acc: 0, hit: h, mult: pr.tick, tg: nT, sk: s, src }); break; }   // it spreads: assume every target rots
         case 'boomerang': deal(hitN(h, (s.hits || 1) * nProj(1), nT, s), src); break;
-        case 'channel': em.push({ k: 'once', t: chanT(s), hit: B.skillHit(s, st, ctx(), pr.maxMul),   // full charge (the curve only punishes early releases)
+        case 'channel': if (pr.mode === 'gun') { deal(hitN(h, nProj(pr.count) / (pr.count || 1), tgt, s), src); break; }
+          em.push({ k: 'once', t: chanT(s), hit: B.skillHit(s, st, ctx(), pr.maxMul),   // full charge (the curve only punishes early releases)
            mult: 1, tg: s.params.mode === 'blast' ? nT : Math.min(nT, 3), sk: s, src }); break;
         case 'minion': { if (pr.ai === 'decoy') break; const mine = em.filter(e => e.id === s.id), max = pr.noLimit ? 6 : (pr.max || 1) + (st.raw.minionCount || 0); if (mine.length >= max) em.splice(em.indexOf(mine[0]), 1);
           em.push({ k: 'wisp', id: s.id, t: pr.dur ? dur : 1e9, every: pr.rate, acc: rng() * pr.rate, hit: h, mult: pr.ai === 'ranged' ? nProj(1) : 1, tg: pr.ai === 'slam' ? nT : 1, sk: s, src }); break; }
@@ -134,10 +137,12 @@
       if (s.kind === 'clone') return mine.length < s.params.max + (st.raw.cloneCount || 0) || mine.some(e => e.t <= lock + .1);
       if (SINGLE[s.kind]) return !mine.length || mine[0].t <= lock + .1;
       const max = s.params.max || 1; return mine.length < max || mine.some(e => e.t <= lock + .1); };
-    const tryCast = (id, starveCounts) => { const s = sk(id), c = cost(s); if ((P.cd[id] || 0) > 0) return false;
+    const gun = s => s.kind === 'channel' && s.params.mode === 'gun';
+    const tryCast = (id, starveCounts) => { const s = sk(id), c = gun(s) ? B.manaCost(B.skillLevel(st, s)) * s.params.shot * st.costMult * (st.raw.ks_echo ? 1.5 : 1) : cost(s); if ((P.cd[id] || 0) > 0) return false;
       if (!canPay(c)) { if (starveCounts) { tot.starved++; if (firstStarve < 0) firstStarve = t; } return false; }
       pay(c); tot.casts++; fire(s); if (s.cd) P.cd[id] = s.cd; if (s.cast) P.lockT = s.cast / st.castMult;
-      if (s.kind === 'channel') { const T = chanT(s); pay(B.manaCost(B.skillLevel(st, s)) * s.params.drain * st.costMult * s.params.maxT / st.castMult); P.lockT = T + s.cast / st.castMult; }
+      if (gun(s)) P.lockT = 1 / (s.params.rate0 * s.params.maxMul * st.castMult);
+      else if (s.kind === 'channel') { const T = chanT(s); pay(B.manaCost(B.skillLevel(st, s)) * s.params.drain * st.costMult * s.params.maxT / st.castMult); P.lockT = T + s.cast / st.castMult; }
       if (echoN() && !NOECHO[s.kind] && !(s.tags || []).includes('move')) for (let i = 1; i <= echoN(); i++) echoQ.push({ t: .35 * i, s });
       return true; };
     let t = 0, sec = 0;

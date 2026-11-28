@@ -128,13 +128,21 @@
     // the screen freezes as a photo until the effect ends.
     snapshot: { kind: 'channel', elem: 'light', tags: ['area'], unlock: 6, dmg: 1.0, hits: 9, cd: 0, cast: 0.3, mana: 0.5, crit: 10, icon: 'icon_skill_snapshot',
       params: { mode: 'photo', drain: 1.4, maxT: 2.0, maxMul: 9, curve: 1.6, d0: 1.4, d1: 8, distEase: 3, w0: 96, h0: 64, w1: 36, h1: 26, clearProj: true, ail: { shock: 20 } } },
+    // DART GATLING (channel, mode 'gun'): hold to hose shadow darts at the cursor. Fire rate starts at `rate0` darts/s and spins up over
+    // `maxT` s to x`maxMul` (both the rate and the spin-up scale with cast speed: channelling speed IS cast speed), so the top speed is
+    // rate0 x maxMul x cast speed. `mana` is paid once to start (it buys the first dart); every dart after that costs `shot` mana units
+    // (unrounded, x costMult). Runs dry -> stops. Priced per dart: dmg .38 / shot .13 = 2.9 std hits per mana unit (the mana-skill budget);
+    // at 0% cast speed the top rate burns ~1.8 units/s against ~.43 base regen, so it wants regen AND cast speed. hits = one dart.
+    // Twice Told / Echo Bell: each dart fires again .35 s later per source. jitter = random heading spread (rad) per dart.
+    dart_gatling: { kind: 'channel', elem: 'shadow', tags: ['proj'], unlock: 8, dmg: 0.38, hits: 1, cd: 0, cast: 0.15, mana: 0.3, icon: 'icon_skill_dart_gatling',
+      params: { mode: 'gun', drain: 0, shot: 0.13, rate0: 3.5, maxMul: 4, maxT: 2.4, speed: 19, life: 0.5, r: 0.2, count: 1, spread: 0.12, jitter: 0.07, pierce: 0, chain: 0, kb: 0.05, gfx: { kind: 'dart', size: 2, trail: false } } },
     // SHADOW CLONE: a shade of the witch stands beside her for `dur` s and re-casts every SHADOW damage skill she casts (primary too),
     // from its own spot at the same aim, at `echo` x damage, for free. Not a minion (no minion damage, doesn't count to the limit).
     // Worth it: over 12 s a shadow primary alone (~2.9 std hits/s) gives 0.4 x 2.9 x 12 ~ 14 std hits per clone = ~5.8 std per mana unit,
-    // twice what spending the same mana on a spell buys - and the clones also repeat your shadow mana skills. Two clones (cap) eat
-    // ~0.4 mana units/s, about all of the base regen. cloneCount (tree) raises the cap.
+    // twice what spending the same mana on a spell buys - and the clones also repeat your shadow mana skills. Two clones (with +1 cloneCount) eat
+    // ~0.4 mana units/s, about all of the base regen. Base cap 1 (user, 2026-11-28); cloneCount (tree) raises it.
     shadow_clone: { kind: 'clone', elem: 'shadow', tags: ['buff'], unlock: 6, dmg: 0, cd: 0, cast: 0.5, mana: 5.0, icon: 'icon_skill_shadow_clone',   // mana: priced on the FREE primary echo: dur 12 x (1 / 0.34 s) x .4 = 14 std hits per clone, ~2.8 per mana unit
-      params: { dur: 12, max: 2, echo: 0.4, side: 1.1 } },
+      params: { dur: 12, max: 1, echo: 0.4, side: 1.1 } },
     // ---- MINIONS: walking / flying allies with a body. `max` + minionCount alive (noLimit: ignores it, `cap` instead). life = std enemy
     // hits they survive (x Bal.mDmg at your level, x (1 + minionLife%)); enemies near them attack them instead of you. Permanent ones
     // (no `dur`) follow you between zones. dmg = one attack; ai: 'ranged' (keep near, shoot), 'slam' (walk up, telegraphed area slam),

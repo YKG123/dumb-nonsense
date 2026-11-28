@@ -307,6 +307,21 @@
     'e...........e',
     'e...........e',
     'eee.......eee']);
+  // three needle darts streaking up-right in a staggered stream, the lead one brightest
+  skill('dart_gatling', 'shadow', [
+    '..........w..',
+    '.........wl..',
+    '.....w..dl...',
+    '....wl.m.....',
+    '...dl.m......',
+    '..m..d...w...',
+    '.d......wl...',
+    '.......dl....',
+    '......m......',
+    '.....d.......',
+    '..w..........',
+    '.dl..........',
+    'd............']);
   skill('shadow_clone', 'shadow', [
     '.....d....m..',
     '....dd...mm..',

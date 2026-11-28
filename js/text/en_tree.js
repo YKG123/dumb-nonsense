@@ -94,7 +94,7 @@ LW.addText({
     sh_K1: { name: 'Blood-Brain Barrier', desc:'"Must this limit us still?"'},
     // lantern
     la_NA: { name: 'Kindled Company', desc:'More, bring me more!'},
-    la_NB: { name: 'Hexwright', desc:'Spite, carefully measured'},
+    la_NB: { name: 'Long Evening', desc:'Wont you stick around?'},
     la_NC: { name: 'Hive of Sparks', desc:'Oh! They keep coming!'},
     la_SE: { name: 'Twice-Told', desc:'Wanna see me do it again?'},
     la_K1: { name: 'Many Small Lights', desc:'I trust in my allies.'},

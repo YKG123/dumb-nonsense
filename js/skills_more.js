@@ -1,6 +1,6 @@
 'use strict';
 // ============================================================ LW.Skills, part 2: the skill kinds added 2026-11-27 (data + budgets: js/data/skills.js)
-//   boomerang  Spectral Throw            channel  Flameblast (mode 'blast'), Spirit Snapshot (mode 'photo')
+//   boomerang  Spectral Throw            channel  Flameblast (mode 'blast'), Spirit Snapshot (mode 'photo'), Dart Gatling (mode 'gun')
 //   clone      Shadow Clone              curse    Doom Mark, Wither Hex, Hound's Mark
 //   rift       Prism / Ember / Lens Rift plague   Black Contagion
 // plus the projectile art for Night Kunai / Grave Spear. Plugs into js/skills.js through K.KIND (cast), K.hooks (update / reset / cast /
@@ -71,7 +71,7 @@
       q.boom = { out: true, t: 0, R, sp, spin: rnd(6) }; q.upd = boomUpd; q.draw = boomDraw; }
     LW.snd(pr.snd || 'zap'); };
 
-  // ================================================================= channel (Flameblast, Spirit Snapshot)
+  // ================================================================= channel (Flameblast, Spirit Snapshot, Dart Gatling)
   // K.chan = { sk, t (charge seconds, 0..maxT), slot, auto, x/y (blast centre), ang (photo aim) }. While it runs: the witch is slowed /
   // rooted (p.chanMul), every other spell and the primary are locked out (p.lockT), mana drains per real second; charging is faster
   // with cast speed (channelling speed IS cast speed). Let go (or run dry, or an auto-cast reaching full) = release.
@@ -83,10 +83,14 @@
   KIND.channel = (sk, a) => { const p = P(), pr = sk.params; if (K.chan) return false; a = chanAim(K.autoNow);
     const c = K.chan = { sk, t: 0, slot: K.castSlot, auto: !!K.autoNow, ang: Math.atan2(a.y - p.y, a.x - p.x), tick: 0, x: p.x, y: p.y };
     if (pr.mode === 'blast') { const at = clampTo(p, a, Bal.REACH); if (!LW.World.cur.blocked(at.x, at.y, .1)) { c.x = at.x; c.y = at.y; } }
+    if (pr.mode === 'gun') c.acc = 1;   // the first dart goes at once (the start cost paid for it)
     p.chanMul = Bal.CHAN_MOVE; if (pr.mode === 'blast') LW.snd('cast'); };   // charging is silent (playtest: the ticks were grating)
   K.chanRelease = () => { const c = K.chan; if (!c) return; K.chan = null; if (!c.auto) K.chanHold = c.slot; const p = P(), sk = c.sk, pr = sk.params, u = chargeOf(c), mult = 1 + (pr.maxMul - 1) * Math.pow(u, pr.curve || 1);   // curve > 1: an early release is punished
     p.chanMul = undefined; p.lockT = Math.max(p.lockT || 0, (sk.cast || .3) / p.st.castMult); p.cast = .25;
+    if (pr.mode === 'gun') return;   // the darts were the damage (each one echoes on its own: gunDart)
     if (pr.mode === 'blast') blastFire(c, mult, u); else photoFire(c, mult, u);
+    // shadow clones release it too, from their own spot (a blast circle shifted by the clone's offset from the witch)
+    const x0 = p.x, y0 = p.y; K.cloneRepeat(sk, (s, cl) => { const c2 = Object.assign({}, c, { sk: s, x: c.x + cl.x - x0, y: c.y + cl.y - y0 }); if (pr.mode === 'blast') blastFire(c2, mult, u); else photoFire(c2, mult, u); });
     // Twice Told / Echo Bell (ks_echo): the release goes off again .35 s later per source, at the same charge - Inferno erupts again
     // on the same circle, Snapshot snaps again at the same offset from the witch (a fresh picture)
     const nE = K.cloning ? 0 : +(raw().ks_echo || 0);
@@ -101,19 +105,46 @@
     if (!dry) c.t = Math.min(pr.maxT, c.t + dt * rate);   // rate = cast speed: faster casting charges faster
     if (pr.mode === 'blast') { const u = chargeOf(c), tr = blastTier(u); if (tr > (c.tier || 1)) blastStep(c, tr, false); c.tier = tr; if (u >= 1 && !c.maxed) { c.maxed = true; blastStep(c, tr, true); } }
     p.lockT = Math.max(p.lockT || 0, .05); p.castT = Math.max(p.castT || 0, .05); p.cast = .2;
+    if (pr.mode === 'gun' && !dry) dry = gunUpdate(c, dt, rate);
     if (pr.mode === 'photo') { const a = chanAim(c.auto); c.ang = Math.atan2(a.y - p.y, a.x - p.x); LW.Game.faceTo(a.x - p.x, a.y - p.y);
       // with a mouse the frame sits on the cursor (the ground under the frame's centre, which is drawn 10 px up), only held back by
       // the reach the charge allows; gamepad / touch / auto-cast have no distance to read and use the full reach
       if (!c.auto && !LW.mouse.touch && LW.joy.id === null) { const [wx, wy] = LW.World.s2w(LW.mouse.x, LW.mouse.y + 10); c.ang = Math.atan2(wy - p.y, wx - p.x); c.want = Math.hypot(wx - p.x, wy - p.y); }
       else c.want = Infinity; }
+    else if (pr.mode === 'gun') { const a = chanAim(c.auto); c.ang = Math.atan2(a.y - p.y, a.x - p.x); LW.Game.faceTo(a.x - p.x, a.y - p.y); }
     else { if (pr.mode === 'blast' && !c.auto && !LW.mouse.touch && LW.joy.id === null) {   // the circle glides after the cursor (ground under it)
         const at = clampTo(p, G().aim, Bal.REACH); if (!LW.World.cur.blocked(at.x, at.y, .1)) { const k = Math.min(1, dt * 12); c.x += (at.x - c.x) * k; c.y += (at.y - c.y) * k; } }
       LW.Game.faceTo(c.x - p.x, c.y - p.y); }
     if (pr.mode === 'blast' && g.pt.length < 600) { const R = blastR(pr, chargeOf(c)); for (let i = 0; i < 2; i++) { const a = rnd(6.283); g.pt.push({ x: c.x + Math.cos(a) * R, y: c.y + Math.sin(a) * R, z: .1, vx: -Math.cos(a) * R * .9, vy: -Math.sin(a) * R * .9, vz: rnd(1.2, .3), l: .5, c: COL.fire[(Math.random() * 3) | 0], g: -1 }); } }
     // keep charging while the button stays down, even if the cursor passes over a loot label / UI (K.held ignores clicks on those,
     // which is right for STARTING a cast but must not cut a running one)
-    const bd = K.bind(c.slot), held = c.auto ? !full : (K.isMouse(bd) ? !!LW.mouse.down[+bd.slice(5)] && !LW.mouse.touch : K.held(bd)) || g.touchSlot === c.slot;
+    const bd = K.bind(c.slot), held = c.auto ? (pr.mode === 'gun' ? !!K.autoTarget(8) : !full) : (K.isMouse(bd) ? !!LW.mouse.down[+bd.slice(5)] && !LW.mouse.touch : K.held(bd)) || g.touchSlot === c.slot;
     if (!held || dry) K.chanRelease(); }
+
+  // ---- Dart Gatling: darts per second = rate0 x cast speed x (1 + (maxMul - 1) x spin-up), spin-up = c.t / maxT (c.t runs at cast speed).
+  // Every dart after the first costs `shot` mana units, unrounded (so the price is smooth at any level). Returns true = ran dry.
+  const gunRate = (c, rate) => c.sk.params.rate0 * rate * (1 + (c.sk.params.maxMul - 1) * chargeOf(c));
+  const gunShotCost = sk => { const st = P().st; return Bal.manaCost(Bal.skillLevel(st, sk)) * sk.params.shot * st.costMult * (raw().ks_echo ? 1.5 : 1); };
+  function gunUpdate(c, dt, rate) { const p = P(); c.acc += dt * gunRate(c, rate);
+    while (c.acc >= 1) { if (c.free === undefined) c.free = 1;
+      if (!c.free) { const need = gunShotCost(c.sk); if (raw().ks_bloodMagic) { if (p.hp - need < 1) return true; p.hp -= need; } else { if (p.mp < need) return true; p.mp -= need; } }
+      c.free = 0; c.acc -= 1; gunDart(c);
+      const aim = chanAim(c.auto); K.cloneRepeat(c.sk, (s, cl) => gunDart({ sk: s, ang: Math.atan2(aim.y - cl.y, aim.x - cl.x), echo: true }));   // shades shoot too, at the same spot
+      const nE = +(raw().ks_echo || 0), ang = c.ang; for (let k = 1; k <= nE; k++) C.addFx({ t: 0, upd(f) { if (f.t < .35 * k) return true; gunDart({ sk: c.sk, ang, echo: true }); return false; } }); }
+    return false; }
+  function gunDart(c) { const p = P(), sk = c.sk, pr = sk.params; if (!p || p.hp <= 0) return;
+    const a = c.ang + rnd(pr.jitter, -pr.jitter), hx = p.x + Math.cos(c.ang) * .35, hy = p.y + Math.sin(c.ang) * .35;
+    K.shootProj(sk, hx, hy, a, null, K.hit(sk));
+    C.part(hx, hy, .6, 2, COL.shadow, 1.2, .18); if (!c.echo) p.cast = .2;
+    const t = G().t; if (t - gunSndT >= .09) { gunSndT = t; LW.snd('kunai', { vol: 3.5 }); } }   // at most ~11 a second however fast the darts go
+  // kunai plays at -60.8 dB (inaudible under a stream of darts); x3.5 = +10.9 dB -> ~-50 dB, still under the 'quiet' cap (ice - 3 = -48.3)
+  let gunSndT = -9;
+  // the dart: a short black needle with a violet glint at the point and a faint streak behind
+  K.gfxDraw.dart = (q, ctx, X, Y) => { const [ux, uy] = sdir(q.vx, q.vy), L = 3, a = q.l / q.life;
+    ctx.globalAlpha = (a < .2 ? a / .2 : 1) * .35; LW.pline(ctx, X - ux * (L + 5), Y - uy * (L + 5), X - ux * L, Y - uy * L, '#6a3aa8');
+    ctx.globalAlpha = a < .2 ? a / .2 : 1; LW.pline(ctx, X - ux * L, Y - uy * L, X + ux * L, Y + uy * L, '#2a1448');
+    LW.pline(ctx, X, Y - 1, X + ux * L, Y + uy * L - 1, '#9a6ad8'); LW.R(Math.round(X + ux * (L + 1)), Math.round(Y + uy * (L + 1)), 1, 1, '#e0c8ff');
+    ctx.globalAlpha = 1; };
 
   // ---- Flameblast: the decorated circle (ground) and the explosion
   // the circle's radius springs out fast and slows near r1, like the Snapshot frame's reach (1 - (1-u)^growEase)
@@ -240,6 +271,9 @@
   // ================================================================= Shadow Clone
   // K.clones = [{ sk, t, max, x, y (where it was cast: clones don't move), face }]. A shadow damage cast (any, primary too) is re-cast by each
   // clone from its own spot at the same aim, x echo damage, a beat later. Lasting single-instance kinds (beam, vortex) are skipped.
+  // Channels are not re-cast at the START: they mirror each thing that deals damage (every Gatling dart, an Inferno / Snapshot release)
+  // through K.cloneRepeat. ANY new shadow kind whose damage comes later than its cast (a channel, a delayed burst...) must call
+  // K.cloneRepeat(sk, (s, cl) => ...) at that moment and add itself to CLONE_SKIP; kinds that do their damage in the cast need nothing.
   const CLONE_SKIP = { beam: 1, vortex: 1, channel: 1 };
   KIND.clone = (sk) => { const p = P(), pr = sk.params, L = K.clones || (K.clones = []), max = pr.max + (raw().cloneCount || 0);
     while (L.length >= max) L.shift();
@@ -248,14 +282,19 @@
     for (let k = 0; k < 8 && LW.World.cur.blocked(p.x + ox, p.y + oy, .3); k++) { const a = rnd(6.283); ox = Math.cos(a) * pr.side; oy = Math.sin(a) * pr.side; }
     L.push({ sk, t: dur(pr.dur), max: dur(pr.dur), x: p.x + ox, y: p.y + oy, ph: rnd(6) });   // stays put where it was cast
     C.part(p.x + ox, p.y + oy, .7, 20, COL.shadow, 2, .6, -1); LW.snd('dark'); };
-  function cloneCast(cl, sk, a) { const p = P(), x0 = p.x, y0 = p.y, ds = K.dmgScale, an = K.autoNow;
-    if (!K.clones || !K.clones.includes(cl)) return;
+  // run fn as clone cl: the witch stands on its spot, damage x echo, K.cloning set (no echoes, no re-mirroring), free
+  function asClone(cl, sk, fn) { const p = P(), x0 = p.x, y0 = p.y, ds = K.dmgScale, an = K.autoNow;
+    if (!K.clones || !K.clones.includes(cl) || !p) return;
     p.x = cl.x; p.y = cl.y; K.dmgScale = sk.cloneEcho || .4; K.cloning = true;
-    try { K.KIND[sk.kind](sk, a); } finally { p.x = x0; p.y = y0; K.dmgScale = ds; K.cloning = false; K.autoNow = an; }
+    try { fn(); } finally { p.x = x0; p.y = y0; K.dmgScale = ds; K.cloning = false; K.autoNow = an; }
     cl.cast = .2; C.part(cl.x, cl.y, .9, 3, COL.shadow, 1, .3); }
-  K.hooks.cast.push((sk, a) => { if (!K.clones || !K.clones.length || K.cloning || sk.elem !== 'shadow' || !sk.dmg || CLONE_SKIP[sk.kind] || !K.echoes(sk)) return;
-    const g = G(), aim = g.aimMouse ? { x: g.aim.x, y: g.aim.y } : { x: a.x, y: a.y }, echo = K.clones[0].sk.params.echo;
-    K.clones.forEach((cl, i) => K.active.push({ t: .07 + i * .05, fn: () => cloneCast(cl, Object.assign({}, sk, { cloneEcho: echo }), aim) })); });
+  // every live clone repeats fire(skCopy, clone) a beat later (shadow damage skills only; never from inside a clone's own repeat)
+  K.cloneRepeat = (sk, fire) => { if (!K.clones || !K.clones.length || K.cloning || sk.elem !== 'shadow' || !sk.dmg) return;
+    const s2 = Object.assign({}, sk, { cloneEcho: K.clones[0].sk.params.echo });
+    K.clones.forEach((cl, i) => K.active.push({ t: .07 + i * .05, fn: () => asClone(cl, s2, () => fire(s2, cl)) })); };
+  K.hooks.cast.push((sk, a) => { if (CLONE_SKIP[sk.kind] || !K.echoes(sk)) return;
+    const g = G(), aim = g.aimMouse ? { x: g.aim.x, y: g.aim.y } : { x: a.x, y: a.y };
+    K.cloneRepeat(sk, s => K.KIND[s.kind](s, aim)); });
   // the witch's own sprite, re-coloured as a translucent violet shade (cached per doll image)
   const shade = new WeakMap();
   // a flat SILHOUETTE of any sprite: deep violet where it has pixels (nothing outside its shape), a paler violet rim on the
@@ -410,12 +449,13 @@
         LW.ering(ctx, X, Y, 4, 2, col[2]); for (let k = 0; k < 3; k++) { const t = a + k * 2.094; LW.R(Math.round(X + Math.cos(t) * 4), Math.round(Y + Math.sin(t) * 2), 1, 1, col[0]); } }); } });
   C.hooks.lights.push(() => { const p = P(); if (!p) return; const c = K.chan;
     if (c && c.sk.params.mode === 'blast') LW.Light.add(c.x, c.y, .3, 30 + 50 * chargeOf(c), '#ff5a28', .4 + .5 * chargeOf(c));
+    if (c && c.sk.params.mode === 'gun') LW.Light.add(p.x + Math.cos(c.ang) * .5, p.y + Math.sin(c.ang) * .5, .7, 14 + 16 * chargeOf(c), '#9a6ad8', .25 + .35 * chargeOf(c));
     for (const rf of K.rifts || []) LW.Light.add(rf.x, rf.y, 1, 34, RIFT_COL[rf.sk.params.mode][1], .6);
     for (const cl of K.clones || []) LW.Light.add(cl.x, cl.y, .8, 18, '#9a6ad8', .35); });
 
   // ================================================================= auto-cast rules (true = cast now)
   const near7 = () => K.autoTarget(7);
-  K.auto.channel = (sk, near) => !!near && !K.chan;
+  K.auto.channel = (sk, near) => !!near && !K.chan && (sk.params.mode !== 'gun' || raw().ks_bloodMagic || P().mp >= P().st.maxMana * .5);   // the gatling waits for half a pool (else it stutters at empty)
   K.auto.clone = sk => !!near7() && (K.clones || []).filter(c => c.t > 1.5).length < sk.params.max + (raw().cloneCount || 0);
   K.auto.curse = (sk, near) => !!near && !(near.curses || []).some(c => c.id === sk.id && c.t > G().t + 1);
   K.auto.rift = (sk, near) => !!near && (K.rifts || []).filter(r => r.sk.id === sk.id && r.t > 1).length < 1;

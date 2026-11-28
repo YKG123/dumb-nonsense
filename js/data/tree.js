@@ -93,7 +93,7 @@
     ['la', 'lantern', 180, 'keystone', {
       t1: { incMinion: 10 }, t2: { lessCost: 5 },
       a1: { incMinion: 10 }, a2: { incMinion: 10 }, a3: { incMinion: 10 }, NA: { incMinion: 20, minionCount: 1 }, a4: { incMinion: 10 },
-      b1: { curseEffect: 10 }, b2: { duration: 8 }, b3: { curseEffect: 10 }, NB: { curseEffect: 20, duration: 10, lessCost: 6 }, b4: { curseEffect: 10 },
+      b1: { lessCost: 5 }, b2: { duration: 8 }, b3: { lessCost: 5 }, NB: { duration: 10, lessCost: 12 }, b4: { lessCost: 5 },
       m: { incMinion: 5, minionLife: 6 }, NC: { incMinion: 26, minionCount: 1 }, e1: { incMinion: 10 }, K1: { moreMinion: 25, minionCount: 1, moreSelf: -35 },
       s1: { lessCost: 6 }, s2: { lessCost: 5 }, SE: { ks_echo: 1, lessCost: -10 } }],
   ];

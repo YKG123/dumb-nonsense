@@ -37,7 +37,7 @@
     if (sk.params.leech && dealt) C.heal(Math.min(dealt * sk.params.leech / 100, p.st.maxLife * .05), true); }
   const hitE = (e, sk, hit, o = {}) => { const d = C.hitEnemy(e, hit, o); ail(e, sk, d); return d; };
   const aoeS = (x, y, r, sk, hit, o = {}) => { let n = 0; for (const e of C.enemiesIn(x, y, r)) { if (e.spawnT > 0) continue; const l = Math.hypot(e.x - x, e.y - y) || 1, kb = o.kb || 0; hitE(e, sk, hit, Object.assign({}, o, { kx: (e.x - x) / l * kb, ky: (e.y - y) / l * kb })); n++; } LW.Game.hitProp(x, y, r); return n; };
-  K.aoe = aoeS; K.ail = ail; K.hitE = hitE;
+  K.aoe = aoeS; K.ail = ail; K.hitE = hitE; K.shootProj = (...a) => shootProj(...a);
   K.gfxDraw = {};   // custom projectile art by gfx.kind (js/skills_more.js: kunai, spear)
   const flash = v => { if (v) G().flash = Math.max(G().flash || 0, v * .5); };
   const sndOf = el => el === 'cold' ? 'ice' : el === 'light' ? 'zap' : el === 'shadow' ? 'dark' : 'cast';

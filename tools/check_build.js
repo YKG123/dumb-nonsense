@@ -23,13 +23,13 @@ for (const id of LW.SKILL_ORDER) { const s = S[id];
   if (!TX.skill[id] || !TX.skill[id].name || !TX.skill[id].desc) err('skill ' + id + ' has no text'); else if (TX.skill[id].desc.length > 110) err('skill ' + id + ' desc too long (' + TX.skill[id].desc.length + ')');
   if (s.icon !== 'icon_skill_' + id || !icons.has(s.icon)) err('skill ' + id + ' icon not registered');
   if (s.params && s.params.stats) statOk(s.params.stats, 'skill ' + id);
-  // channels: hits = a full charge, priced at the start cost + drain x maxT
+  // channels: hits = a full charge, priced at the start cost + drain x maxT (Dart Gatling, mode 'gun': one dart, priced per dart at top rate)
   // clones: each one repeats every shadow primary for free (x echo for dur s); rifts: boost 60% of the primary's shots for dur s
   // (bonus per shot: split n copies half landing, explode mult x ~1.33 targets, amp mult - 1 + .15 per pierce). Priced like mana skills on that.
   const rb = s.kind === 'rift' ? ({ split: pr => pr.n * .5, explode: pr => pr.mult * 1.33, amp: pr => pr.mult - 1 + .15 * pr.pierce })[s.params.mode](s.params) : 0;
   // curses: dur x 70% of the damage on cursed foes x (you ~4 std hits/s x taken, minions ~3 x minionTaken, Wither: weak 60% + slow 30% as good)
   const ce = s.kind === 'curse' ? s.params.eff : null, cv = ce ? s.params.dur * .7 * (4 * (ce.taken || 0) + 3 * (ce.minionTaken || 0) + 4 * (.6 * (ce.weak || 0) + .3 * (ce.slow || 0))) / 100 : 0;
-  const per = s.kind === 'clone' ? s.params.dur * s.params.echo / 0.34 : s.kind === 'rift' ? s.params.dur * .6 * rb / 0.34 : ce ? cv : s.dmg * (s.hits || 1), dmgSkill = !s.primary && (s.dmg > 0 || s.kind === 'clone' || s.kind === 'rift' || !!ce), manaU = s.mana + (s.kind === 'channel' ? s.params.drain * s.params.maxT : 0), castU = s.kind === 'channel' ? s.cast + s.params.maxT : s.cast;
+  const per = s.kind === 'clone' ? s.params.dur * s.params.echo / 0.34 : s.kind === 'rift' ? s.params.dur * .6 * rb / 0.34 : ce ? cv : s.dmg * (s.hits || 1), dmgSkill = !s.primary && (s.dmg > 0 || s.kind === 'clone' || s.kind === 'rift' || !!ce), gun = s.kind === 'channel' && s.params.mode === 'gun', manaU = gun ? s.params.shot : s.mana + (s.kind === 'channel' ? s.params.drain * s.params.maxT : 0), castU = gun ? 1 / (s.params.rate0 * s.params.maxMul) : s.kind === 'channel' ? s.cast + s.params.maxT : s.cast;
   if (dmgSkill && s.cd) err('skill ' + id + ': damage skills are mana-gated (cd must be 0)');
   if (dmgSkill && !(s.cast > 0)) err('skill ' + id + ': mana skill needs a cast time');
   if (!s.primary && !s.cd && !(s.mana > 0)) err('skill ' + id + ': no cooldown and no mana cost');
