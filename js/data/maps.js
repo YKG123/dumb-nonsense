@@ -84,8 +84,27 @@
     { id: 'esports', theme: 'esports', w: 1, layout: { mapdef: 'esports_arena', type: 'rooms', size: 50 }, like: ['msword', 'mall', 'reactor'] },
     { id: 'mahjong', theme: 'mahjong', w: 1, layout: { mapdef: 'mahjong_parlor', type: 'rooms', size: 50 }, like: ['casino', 'hideout'],
       extra: [['mj_tile', 5], ['mj_dice', 2]], bosses: ['yk_daisangen', 'yk_suushii', 'yk_kokushi'] },
-    { id: 'carpets', theme: 'carpets', w: 1, layout: { mapdef: 'carpet_bazaar', type: 'rooms', size: 50 }, like: ['ziggurat', 'restaurant', 'ballroom'] } ];
-  M.SIGNATURE_SHARE = .12;
+    { id: 'carpets', theme: 'carpets', w: 1, layout: { mapdef: 'carpet_bazaar', type: 'rooms', size: 50 }, like: ['ziggurat', 'restaurant', 'ballroom'] },
+    // batch 2 (2026-11-30): themes js/art/themes_sig_{a,b,c}.js, templates js/data/mapdefs_signature.js, live fx js/zonefx.js
+    { id: 'belltower', theme: 'belltower', w: 1, layout: { mapdef: 'belltower_keep', type: 'rooms', size: 50 }, like: ['ramparts', 'monastery', 'graveyard'] },
+    { id: 'brickworks', theme: 'brickworks', w: 1, layout: { mapdef: 'brickworks_yard', type: 'rooms', size: 50 }, like: ['factory', 'reactor', 'mine'] },
+    { id: 'bubbles', theme: 'bubbles', w: 1, layout: { mapdef: 'bubble_basin', type: 'open', size: 50 }, like: ['brewery', 'reef', 'aquarium'] },
+    { id: 'burialbog', theme: 'burialbog', w: 1, layout: { mapdef: 'burial_bog', type: 'open', size: 50 }, like: ['graveyard', 'weeping', 'basin'] },
+    { id: 'sunquarry', theme: 'sunquarry', w: 1, layout: { mapdef: 'sun_quarry', type: 'rooms', size: 50 }, like: ['ziggurat', 'saltflat', 'mine'] },
+    { id: 'downpour', theme: 'downpour', w: 1, layout: { mapdef: 'downpour_temple', type: 'rooms', size: 50 }, like: ['sunken', 'oratory', 'hive'] },
+    { id: 'greenhouse', theme: 'greenhouse', w: 1, layout: { mapdef: 'permafrost_plantation', type: 'rooms', size: 50 }, like: ['grove', 'highgardens', 'frostpine'] },
+    { id: 'icecream', theme: 'icecream', w: 1, layout: { mapdef: 'ice_cream_parlour', type: 'rooms', size: 50 }, like: ['cafeteria', 'festival'],
+      extra: [['ic_scooper', 5], ['ic_cone', 5], ['ic_sundae', 3], ['ic_popsicle', 4]] },
+    { id: 'lockcity', theme: 'lockcity', w: 1, layout: { mapdef: 'city_of_locks', type: 'rooms', size: 50 }, like: ['runeprison', 'london', 'skydungeon'] },
+    { id: 'pier', theme: 'pier', w: 1, layout: { mapdef: 'harbour_pier', type: 'open', size: 50 }, like: ['shipdeck', 'reef', 'slums'] },
+    { id: 'seedbed', theme: 'seedbed', w: 1, layout: { mapdef: 'the_seedbed', type: 'open', size: 50 }, like: ['flesh', 'fungal', 'hive'] },
+    { id: 'shadowvillage', theme: 'shadowvillage', w: 1, layout: { mapdef: 'shadow_village', type: 'rooms', size: 50 }, like: ['suburbs', 'london', 'outerdark'] },
+    { id: 'shardfield', theme: 'shardfield', w: 1, layout: { mapdef: 'the_shardworks', type: 'cave', size: 50 }, like: ['crystal', 'shattered', 'glacier'] },
+    { id: 'torment', theme: 'torment', w: 1, layout: { mapdef: 'torment_pits', type: 'cave', size: 50 }, like: ['cindermaw', 'halls', 'flesh'] },
+    { id: 'fortress', theme: 'fortress', w: 1, layout: { mapdef: 'wooden_fortress', type: 'rooms', size: 50 }, like: ['ossuary', 'ramparts', 'halls'],
+      extra: [['fs_skull', 7], ['fs_skullcaller', 3], ['fs_bigskull_grin', 1], ['fs_bigskull_scream', 1], ['fs_bigskull_wink', 1], ['fs_bigskull_angry', 1], ['fs_bigskull_sad', 1]] } ];
+  // a quarter of all maps roll a signature area (raised from .12 when the second batch took the list from 5 to 20 places)
+  M.SIGNATURE_SHARE = .26;
   M.MAPDEF_SHARE = .65;    // share of maps shaped by a drawn template instead of LAYOUTS (js/maps.js mapdefFor)
   M.MAPDEF_SIZE = { ramparts_switchback: .72, graveyard_plots: .74, regret_fields: .78, jongai_ruins: .78, frozen_lake: .8, sascha_manor: .86, ship_deck: .88, sanguine_halls: .92 };   // big open templates shrunk for maps (~1.6x the old map area overall)
   M.BOSS_ROOM_R = 9;        // radius (tiles) of the room the map boss waits in

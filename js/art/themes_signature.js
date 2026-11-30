@@ -90,6 +90,7 @@
       wood: ['#1e1008', '#2e1a0e', '#422616', '#58341e', '#704628', '#8a5a34'],
       plaster: ['#4a3a28', '#6a543a', '#8a7050', '#a88c68', '#c4a882', '#dcc49e'],
       brass: ['#3a2406', '#6a4410', '#9a6a1c', '#c8942c', '#f0c860'],
+      pool: ['#04121a', '#0a2230', '#123646', '#1c4e5e', '#2a6c78', '#4a9498', '#86c4bc'],   // the courtyard fountain
       dark: DARK }),
     ambient: '#f0dcc0', bg: '#06040a', fogCol: '#2a1a10', blend: 0, frontScale: .3, smooth: {},
     hgt: { wall: () => 2.4, void: () => 2.4, low: (x, y, c) => .55 + .12 * Math.abs(Math.sin((x + y) * 9.4)), pit: () => -.3, rock: (x, y, c) => Math.hypot(x - c.ix - .5, y - c.iy - .5) < .34 ? .5 : 0 },
@@ -100,6 +101,7 @@
         case 'wall': if (c.dist <= 1) { o.m = 'wood'; o.s = .55 + (fr((x + y) * 2) < .15 ? -.15 : 0); } else { o.m = 'dark'; o.s = .4; } break;   // the rail beams
         case 'low': { const k = Math.floor((x + y) * 1.5), P = PALS[Math.floor(hash(k, c.ix) * PALS.length)]; o.m = P[Math.floor(fr((x - y) * .7) * 3)]; o.s = .4 + .35 * Math.abs(Math.sin((x + y) * 9.4)); break; }   // rolled rugs from above
         case 'rock': o.m = 'brass'; o.s = .55 + .3 * (1 - Math.hypot(x - c.ix - .5, y - c.iy - .5) / .34); break;   // round brass tea tables
+        case 'pit': { Pat.water(x, y, o, 'pool'); const r = Math.hypot(fr(x / 2) * 2 - 1, fr(y / 2) * 2 - 1); if (Math.abs(r - .5) < .05) o.s += .25; if (vn(x * 4 + 9, y * 4) > .84) { o.m = 'brass'; o.s = .4 + .4 * o.hp; } break; }   // a sunken tiled fountain: ripple rings, marigolds floating
         default: o.m = 'dark'; o.s = .3;
       }
     },
@@ -107,6 +109,7 @@
       if (kind === 'low') { const P = PALS[Math.floor(hash(Math.floor(u * 1.5), c.iy + c.ix) * PALS.length)], r = Math.hypot(fr(u * 1.5) - .5, (z % .33) / .33 - .5);
         o.m = r < .15 ? P[3] : P[r < .3 ? 1 : 0]; o.s = .45 + .25 * Math.sin(r * 18) * .5; return; }   // roll ends: spirals of wool
       if (kind === 'rock') { o.m = 'wood'; o.s = .45; if (z > o.hh - .08) { o.m = 'brass'; o.s = .7; } return; }
+      if (kind === 'pit') { if (z > -.06) { o.m = 'brass'; o.s = .7; return; } const P = PALS[Math.floor(hash(Math.floor(u * 3), 7) * PALS.length)]; o.m = P[Math.floor(fr(u * 3) * 3)]; o.s = .35 + .2 * Math.abs(Math.sin(u * 9.4)) - (z < -.18 ? .15 : 0); return; }   // a brass lip, a band of zellige tiles
       // walls + display rails: a carpet hung every 2.4 tiles from a brass rail, plaster between
       const top = o.hh - .32, PW = 2.4, k = Math.floor(u / PW), a = fr(u / PW) * PW - .2, b = top - z;
       o.m = 'plaster'; o.s = .55 + .08 * vn(u * 2, z * 3); if (z < .14) { o.m = 'wood'; o.s = .4; }
@@ -163,11 +166,12 @@
         case 'wall': if (c.dist <= 1) set(o, 'metal', .45); else { set(o, 'dark', .5); if (fr(x / 3) < .06 && fr(y / 3) < .5) set(o, 'metal', .35); } break;   // ceiling truss
         case 'low': { const team = Math.floor((c.ix + c.iy) / 5) & 1, back = Math.abs(fr((x + y) * .5) - .5) < .12; set(o, team ? 'seatB' : 'seatR', back ? .7 : .5); if (fr((x - y) * 1.4) < .1) o.s *= .6; break; }   // stadium seats
         case 'rock': { const u = x - c.ix - .5, v = y - c.iy - .5; if (v < -.22) { set(o, 'dark', .6); break; } set(o, 'metal', .5); if (Math.abs(v - .08) < .07 && Math.abs(u) < .3) set(o, fr(u * 4 + c.ix) < .5 ? 'neon' : 'ledB', .7); break; }   // desk, RGB keyboard
-        case 'pit': set(o, 'dark', .2); break;
+        case 'pit': set(o, 'floor', .15 + .25 * vn(x * 2, y * 2)); if (fr(x * 2) < .05 || fr(y * 2) < .05) set(o, (Math.floor(x * 2) + Math.floor(y * 2)) & 1 ? 'ledB' : 'neon', .45 + .15 * vn(x, y)); else if (vn(x * 3 + 5, y * 3) > .8) set(o, 'metal', .3); break;   // the sunken LED stage pit, cable runs
         default: set(o, 'dark', .3);
       }
     },
     side(kind, u, z, c, o) {
+      if (kind === 'pit') { set(o, 'metal', .3 + (fr(u * 2) < .1 ? .2 : 0) + .1 * vn(u * 3, z * 6)); if (z > -.06) set(o, 'ledB', .7); return; }   // truss walls, an LED edge strip
       if (kind === 'low') { set(o, Math.floor((c.ix + c.iy) / 5) & 1 ? 'seatB' : 'seatR', .32 + z * .4); return; }
       if (kind === 'rock') { if (z > .58 && o.f === 1) { const a = fr(u + .5), b = (z - .58) / .38; if (a > .16 && a < .84 && b > .1 && b < .9) { jumbo((a - .16) / .68, b, (hash(c.ix, c.iy) * 4) | 0, o); o.raw = 1; return; } }   // the monitor
         set(o, 'metal', .35 + (z > .48 && z < .55 ? .3 : 0)); if (z < .5 && Math.abs(z - .25) < .03) set(o, 'neon', .7); return; }
@@ -233,12 +237,14 @@
           if (m > .28) { set(o, m > .31 ? 'gold' : 'lacq', m > .31 ? .6 : .5); break; }   // the rim
           if (m > .21) { const along = Math.abs(u) > Math.abs(v) ? v : u; set(o, fr(along * 16) < .3 ? 'tback' : 'ivory', .8); break; }   // the four walls of tiles
           if (m < .06) { set(o, 'gold', .8); break; } set(o, 'felt', .72 + .06 * vn(x * 5, y * 5)); break; }   // the felt + the dice well
-        case 'pit': set(o, 'dark', .2); break;
+        case 'pit': Pat.water(x, y, o, 'tback'); o.s *= .7; { const kx = Math.floor(x * 1.3), ky = Math.floor(y * 1.3), h = hash(kx, ky), fx = fr(x * 1.3) - .5, fy = fr(y * 1.3) - .5;   // koi pond: jade water, koi gliding
+            if (h > .78 && Math.abs(fx * .6 + fy * .8) < .07 && Math.abs(fx * .8 - fy * .6) < .2) set(o, h > .9 ? 'gold' : 'red', .55 + .3 * (Math.abs(fx * .8 - fy * .6) < .08 ? 1 : 0)); } break;
         default: set(o, 'dark', .3);
       }
     },
     side(kind, u, z, c, o) {
       if (kind === 'low') { set(o, 'lacq', .45); if (z > o.hh - .07) set(o, 'gold', .7); if (Math.abs(z - .25) < .03) set(o, 'red', .6); return; }
+      if (kind === 'pit') { set(o, 'lacq', .4 + (fr(u * 2) < .08 ? -.15 : 0)); if (z > -.06) set(o, 'gold', .65); return; }   // lacquered pond rim
       if (kind === 'rock') { if (z > .54) { set(o, fr(u * 16) < .3 ? 'tback' : 'ivory', .85); return; } if (z > .3) { set(o, 'lacq', .5); if (z > .5) set(o, 'gold', .65); return; } set(o, (c.ix + c.iy) & 1 ? 'red' : 'lacq', .4); return; }
       const hh = o.hh, PW = 5.5, k = Math.floor(u / PW), pu = fr(u / PW) * PW, kind2 = (hash(k, c.iy * 5 + c.ix) * 6) | 0;
       if (z < .72) { set(o, 'lacq', .4 + .05 * vn(u * 3, z * 3)); if (fr(u / 1.1) < .05) o.s = .25; if (z > .66) set(o, 'gold', .65); return; }   // black-lacquer wainscot, gold rail

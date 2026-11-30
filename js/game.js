@@ -54,6 +54,7 @@
     if (G.zone && G.zone.map && G.zone.pstats) src.push(G.zone.pstats);
     const pen = Gm.resPenalty(); if (pen) src.push({ resAll: pen });
     p.st = Bal.derive(p.lvl, Bal.aggregate(src));
+    if (p.equip.boots && p.equip.boots.dbgSpeed) p.st.moveSpeed *= p.equip.boots.dbgSpeed;   // LW.dbg.zoomBoots: past the normal +60% cap (dev only)
     p.hp = Math.min(p.hp, p.st.maxLife); p.mp = Math.min(p.mp, p.st.maxMana); p.ward = Math.min(p.ward, p.st.maxWard);
     p.flaskMax = Bal.BASE.flaskCharges + (p.st.raw.flaskCharges || 0); p.flask.n = Math.min(p.flask.n, p.flaskMax);
     Gm.cursor();
@@ -134,7 +135,9 @@
     return false;
   };
   const BREAK = /urn|crate|barrel|cask|pot|jar|box|pod|sac|egg/;
-  Gm.hitProp = (x, y, r) => { const Z = Wd.cur; if (!Z || C.phantom) return false; let hit = false;   // (phantom: another player's spell, looks only)
+  // hit / mult (optional): the blow itself, so things that care how hard they were hit (js/zonefx.js: the great bell) can scale with it
+  Gm.hitProp = (x, y, r, hitInfo, mult) => { const Z = Wd.cur; if (!Z || C.phantom) return false; let hit = false;   // (phantom: another player's spell, looks only)
+    if (LW.ZoneFx && LW.ZoneFx.hit(x, y, r, hitInfo, mult)) hit = true;
     for (let i = Z.props.length - 1; i >= 0; i--) { const q = Z.props[i]; if (q.hidden || !q.r || q.npc || q.chest || !BREAK.test(q.spr)) continue; if (Math.hypot(q.x - x, q.y - y) > r + q.r + .1) continue;
       Wd.removeProp(q); hit = true; C.part(q.x, q.y, .4, 14, ['#c89a78', '#96705c', '#6a4a44'], 2.5, .5); LW.snd('hit');
       const L = Gm.zoneLvl(G.zone); if (Math.random() < .3) C.drop('gold', q.x, q.y, Math.max(1, Math.round(Bal.goldAmt(L) * 1.5))); if (Math.random() < .06) C.drop('orb', q.x, q.y, 0); if (Math.random() < .015) C.drop('cur', q.x, q.y, LW.Items.rollCurrency(L)); if (Math.random() < .025) C.drop('item', q.x, q.y, LW.Items.gen({ ilvl: L })); }
@@ -228,6 +231,7 @@
     if (camp) LW.Maps.placeGate(Z); else G.gate = null;
     if (camp) LW.Camp.place(Z); else { G.stashAt = null; G.loomAt = null; }
     LW.Maps.onEnter(Z);
+    if (LW.ZoneFx) LW.ZoneFx.enter(Z);   // live theme effects (js/zonefx.js): doors shut, bells still
     G.mode = 'play'; G.flash = .6;
     Gm.toast(LW.t('zone.' + id + '.name'), LW.UIC.goldHi, 3); if (LW.has('zone.' + id + '.sub')) Gm.toast(LW.t('zone.' + id + '.sub'), LW.UIC.dim, 3);
     LW.snd('portal'); Gm.save(); if (LW.Net) LW.Net.entered();
@@ -344,7 +348,7 @@
     if (!p.ghost) for (const c of G.chests) if (!c.opened && Math.hypot(p.x - c.x, p.y - c.y) < .9) openChest(c);
   }
   function updatePlay(dt) {
-    G.t += dt; updatePlayer(dt); if (LW.Run) LW.Run.update(dt); LW.Skills.update(dt); C.update(dt); LW.Maps.update(dt); Wd.updateWeather(dt);
+    G.t += dt; updatePlayer(dt); if (LW.Run) LW.Run.update(dt); LW.Skills.update(dt); C.update(dt); LW.Maps.update(dt); if (LW.ZoneFx) LW.ZoneFx.update(dt); Wd.updateWeather(dt);
     G.shake = Math.max(0, G.shake - dt * 1.5); G.flash = Math.max(0, G.flash - dt * 2); G.hurt = Math.max(0, G.hurt - dt);
   }
 
@@ -435,6 +439,8 @@
     cur(n = 5) { for (const id of D.curOrder) G.p.cur[id] = (G.p.cur[id] || 0) + n; return true; },
     gold(n = 10000) { G.p.gold += n; return G.p.gold; },
     god(on = true) { G.p.god = on; return on; },
+    // dev boots: the Scorched Heels (+35% move speed) with an extra x mult on top of the stat cap, to zoop round a map ( ?zoom=2.5 )
+    zoomBoots(mult = 2.5) { const it = LW.Items.gen({ ilvl: G.p.lvl, slot: 'boots', uq: 'scorchedheels' }); it.dbgSpeed = mult; G.p.equip.boots = it; Gm.recalc(); return G.p.st.moveSpeed; },
     kill() { for (const e of G.en.slice()) if (!e.boss) C.kill(e); return G.en.length; },
     killAll() { for (const e of G.en.slice()) C.kill(e); return G.en.length; },
     tp(x, y) { G.p.x = x; G.p.y = y; },
@@ -448,7 +454,7 @@
     LW.UI.init && LW.UI.init();
     if (Q.get('zone')) {
       Gm.noSave = Q.get('nosave') !== '0'; Gm.newGame(); const L = +Q.get('lvl') || (LW.ZONES[Q.get('zone')] || {}).lvl || 1;
-      if (L > 1) LW.dbg.level(L); if (Q.get('gear')) LW.dbg.gear(L); if (Q.get('god')) G.p.god = true; if (Q.get('tree')) LW.dbg.autoTree();
+      if (L > 1) LW.dbg.level(L); if (Q.get('gear')) LW.dbg.gear(L); if (Q.get('god')) G.p.god = true; if (Q.get('tree')) LW.dbg.autoTree(); if (Q.get('zoom')) LW.dbg.zoomBoots(+Q.get('zoom') || 2.5);
       if (Q.get('nodlg')) for (const id in LW.ZONES) { G.prog.flags['enter_' + id] = 1; const z = LW.ZONES[id]; for (const b of [z.boss, z.mini]) if (b) G.prog.flags['intro_' + b] = 1; }
       // ?zone=a8camp&mapsig=mahjong[&tier=3][&boss=yk_suushii]: open a signature map straight away (dev / screenshots; LW.Maps.devSig)
       if (Q.get('mapsig') && LW.Maps && LW.Maps.devSig(Q.get('mapsig'), +Q.get('tier') || 1, Q.get('boss'))) return requestAnimationFrame(loop);

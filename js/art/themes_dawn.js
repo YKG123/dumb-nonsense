@@ -71,10 +71,10 @@
   LW.Themes.reg('cathedral', { cliff: 'low',   // terraces: stone ledges, not window walls
     portal: '#ffe0a0',
     ramps: Object.assign({ stone: STONE, marble: MARBLE, marble2: MARBLE2, rug: RUG, gold: GOLD, lead: ['#100c14', '#201a28', '#302838', '#403848'] }, GLASS),
-    emissive: ['gR', 'gB', 'gY', 'gG', 'gV'], ambient: '#b4a8b4', bg: '#14101a', fogCol: '#fff0d0', blend: 0, frontScale: .3,
+    emissive: ['gR', 'gB', 'gY', 'gG', 'gV'], ambient: '#b4a8b4', bg: '#14101a', fogCol: '#fff0d0', blend: 0, frontScale: .3, smooth: {},   // pillars: real fluted sides
     hgt: { wall: () => 2.2, low: () => .45, pit: () => -.4, rock: (x, y, c) => P.pillar(x, y, c, .3, 2.2, .34) },
     top(kind, x, y, c, o) {
-      if (kind === 'pit') { o.m = 'marble2'; o.s = .3; return; }
+      if (kind === 'pit') { P.water(x, y, o, 'gB'); o.s = o.s * .55 + .05; return; }   // a font of glowing holy water
       if (kind === 'path') {                                             // aisle runner: crimson, gold border + sun medallions
         const fx = fr(x), fy = fr(y), e = Math.min(fx, 1 - fx, fy, 1 - fy);
         o.m = 'rug'; o.s = .58 + .08 * hash(Math.floor(x * 8), Math.floor(y * 8)) + (o.hp - .5) * .06;

@@ -31,12 +31,14 @@
         case 'wall': if (c.dist <= 1) { o.m = 'steel'; o.s = .55; } else { o.m = 'dark'; o.s = .5; } break;
         case 'low': o.m = 'carpet'; o.s = .55; break;
         case 'rock': o.m = 'steel'; o.s = .75; break;
+        case 'pit': { const t = Pat.track(x, y, c); o.m = 'steel'; o.s = fr(t.al * 3) < .12 ? .15 : .3 + .1 * vn(x * 3, y * 3); if (hash(Math.floor(x * 1.2), Math.floor(y * 1.2)) > .82 && Math.abs(fr(x * 1.2) - .5) < .3 && Math.abs(fr(y * 1.2) - .5) < .22) { o.m = 'carpet'; o.s = .45 + (Math.abs(fr(x * 1.2) - .5) > .26 ? -.2 : .15); } break; }   // baggage carousel: rubber slats, a stray suitcase
         default: o.m = 'dark'; o.s = .3;
       }
     },
     side(kind, u, z, c, o) {
       if (kind === 'low') { o.m = 'steel'; o.s = .5; return; }
-      if (kind === 'rock') { o.m = 'steel'; o.s = .45 + .3 * -(o.x - c.ix - .5) * 2; return; }
+      if (kind === 'rock') { Pat.column(u, z, c, o, 'steel', .28, { base: .25, baseM: 'terr', cap: .1 }); if (Math.abs(z - 1.3) < .2 && o.f === 1) { o.m = 'carpet'; o.s = .55 + (Math.abs(z - 1.3) > .16 ? .3 : 0); o.raw = 1; } return; }   // steel columns with a gate sign
+      if (kind === 'pit') { o.m = 'steel'; o.s = .4 + (fr(u * 2) < .1 ? .25 : 0) - (z < -.12 ? .15 : 0); return; }   // carousel skirting
       // floor-to-ceiling glass onto the apron: sky, and now and then a parked plane's tail
       if (z > .25 && z < o.hh - .2 && fr(u / 2.2) > .06) { o.m = 'glass'; o.s = .45 + .3 * (z / o.hh) + (fr((u - z) * .8) < .15 ? .2 : 0); o.raw = 1;
         const pu = fr(u / 11), tail = pu > .4 && pu < .5 && z < .3 + (pu - .4) * 14; if (tail && o.f === 1) { o.m = 'steel'; o.s = .85; o.raw = 0; } return; }
@@ -81,7 +83,7 @@
       }
     },
     side(kind, u, z, c, o) {
-      if (kind === 'rock') { o.m = 'trunk'; o.s = .45 + .3 * -(o.x - c.ix - .5) * 2 + (fr(z * 4) < .2 ? -.15 : 0); return; }
+      if (kind === 'rock') { o.m = 'trunk'; o.s = .45 + .3 * -LW.Pat.lat(c, o) * 2 + (fr(z * 4) < .2 ? -.15 : 0); return; }
       if (kind === 'pit' || kind === 'void') { o.m = 'shallow'; o.s = .4; return; }
       if (kind === 'low') { o.m = 'trunk'; o.s = .5; return; }
       o.m = 'sand'; o.s = .55 + .1 * vn(u * 3, z * 5); if (z > o.hh - .3) { o.m = 'palm'; o.s = .4; }
@@ -192,17 +194,22 @@
   // putting green: velvet-short bright grass, a faint mowing ring; the cup + flagstick on the 'post' cell
   LW.Themes.reg('golf_green', { ramps: GRASS, ambient: '#fffcf0', smooth: {},
     hgt: { rock: (x, y, c) => { const u = x - c.ix - .5, v = y - c.iy - .5; if (u * u + v * v < .006) return 2.4; if (u > 0 && u < .42 && v > -.06 && v < .06) return 0; return (u > .02 && u < .4 && Math.abs(v) < .04) ? 0 : 0; } },
-    top(kind, x, y, c, o) { if (kind === 'rock') { const u = x - c.ix - .5, v = y - c.iy - .5; if (u * u + v * v < .006) { o.m = 'pole'; o.s = .9; return; } if (u * u + v * v < .05) { o.m = 'dark'; o.s = .1; return; } }
+    top(kind, x, y, c, o) { if (kind === 'pit') { shallow(x, y, o, 'water'); return; }   // a water hazard
+      if (kind === 'rock') { const u = x - c.ix - .5, v = y - c.iy - .5; if (u * u + v * v < .006) { o.m = 'pole'; o.s = .9; return; } if (u * u + v * v < .05) { o.m = 'dark'; o.s = .1; return; } }
       o.m = 'green'; o.s = .55 + .06 * vn(x * 3, y * 3) + (fr(Math.hypot(x - c.ix, y - c.iy) * .7) < .1 ? .06 : 0) + (o.hp - .5) * .03; },
-    side(kind, u, z, c, o) { if (kind === 'rock') { if (z > 1.75) { o.m = 'flag'; o.s = .6 + (fr(z * 4) < .5 ? .15 : 0); o.raw = 1; } else { o.m = 'pole'; o.s = .8; } return; } o.m = 'green'; o.s = .45; },
+    side(kind, u, z, c, o) { if (kind === 'rock') { if (z > 1.75) { o.m = 'flag'; o.s = .6 + (fr(z * 4) < .5 ? .15 : 0); o.raw = 1; } else { o.m = 'pole'; o.s = .8; } return; } if (kind === 'pit') { o.m = 'sand'; o.s = .4 + .1 * vn(u * 4, z * 8); return; } o.m = 'green'; o.s = .45; },
   });
-  LW.Themes.reg('golf_sand', { ramps: GRASS, ambient: '#fffcf0', smooth: {},
-    top(kind, x, y, c, o) { o.m = 'sand'; o.s = .6 + .1 * vn(x * 2, y * 2) + (fr((x - y) * 3) < .25 ? -.08 : 0) + (o.hp - .5) * .06; },   // raked
-    side(kind, u, z, c, o) { o.m = 'sand'; o.s = .45; },
+  // a skin's pits = a water hazard, its posts (rock) = a ball washer on a pole
+  const hazard = (kind, x, y, o) => { if (kind !== 'pit') return false; shallow(x, y, o, 'water'); return true; };
+  const washer = (u, z, c, o) => { Pat.column(u, z, c, o, 'pole', .08, { base: .1, baseM: 'trunk', cap: 0 }); if (z > .7) { o.m = 'flag'; o.s = .5 + .3 * (.5 - Pat.lat(c, o)); } };
+  const washerH = (x, y, c) => { const u = x - c.ix - .5, v = y - c.iy - .5; return Math.abs(u) < .14 && Math.abs(v) < .1 ? .95 : u * u + v * v < .0064 ? .7 : 0; };
+  LW.Themes.reg('golf_sand', { ramps: GRASS, ambient: '#fffcf0', smooth: {}, hgt: { rock: washerH },
+    top(kind, x, y, c, o) { if (hazard(kind, x, y, o)) return; if (kind === 'rock') { o.m = 'flag'; o.s = .7; return; } o.m = 'sand'; o.s = .6 + .1 * vn(x * 2, y * 2) + (fr((x - y) * 3) < .25 ? -.08 : 0) + (o.hp - .5) * .06; },   // raked
+    side(kind, u, z, c, o) { if (kind === 'rock') return washer(u, z, c, o); o.m = 'sand'; o.s = .45 + .1 * vn(u * 4, z * 8); },
   });
-  LW.Themes.reg('golf_tee', { ramps: GRASS, ambient: '#fffcf0', smooth: {},
-    top(kind, x, y, c, o) { o.m = 'tee'; o.s = .55 + ((Math.floor(x * 1.5) + Math.floor(y * 1.5)) & 1 ? .1 : -.05); const u = fr(x * .5), v = fr(y * .5); if (Math.hypot(u - .5, v - .5) < .05) { o.m = 'white'; o.s = .9; } },   // checker-mown tee + markers
-    side(kind, u, z, c, o) { o.m = 'tee'; o.s = .4; },
+  LW.Themes.reg('golf_tee', { ramps: GRASS, ambient: '#fffcf0', smooth: {}, hgt: { rock: washerH },
+    top(kind, x, y, c, o) { if (hazard(kind, x, y, o)) return; if (kind === 'rock') { o.m = 'flag'; o.s = .7; return; } o.m = 'tee'; o.s = .55 + ((Math.floor(x * 1.5) + Math.floor(y * 1.5)) & 1 ? .1 : -.05); const u = fr(x * .5), v = fr(y * .5); if (Math.hypot(u - .5, v - .5) < .05) { o.m = 'white'; o.s = .9; } },   // checker-mown tee + markers
+    side(kind, u, z, c, o) { if (kind === 'rock') return washer(u, z, c, o); if (kind === 'pit') { o.m = 'sand'; o.s = .4 + .1 * vn(u * 4, z * 8); return; } o.m = 'tee'; o.s = .4 + .08 * vn(u * 4, z * 6); },
   });
 
   // ======================================================================================== CHRISTMAS VILLAGE
@@ -282,15 +289,15 @@
         case 'path': { const t = Pat.track(x, y, c); if (vn(x * .3, y * .3) > .5) Pat.planks(t.ac, t.al, o, 'board'); else Pat.dirt(x, y, o, 'dirt'); break; }
         case 'wall': case 'void': o.m = 'hedge'; o.s = .3 + .5 * Pat.slope(x, y) + .15 * vn(x * 2, y * 2); if (o.hp > .985) { o.m = ['lanY', 'lanP'][(o.hp * 997) & 1]; o.s = .7; } break;   // dark hedgerows with fairy lights tucked in
         case 'low': { const st = fr((x + y) * 1.4) < .5; o.m = st ? 'tent' : 'cream'; o.s = st ? .65 : .7; o.s += .2 * Pat.slope(x, y); break; }   // striped stall awnings
-        case 'rock': { o.m = 'board'; o.s = .55; break; }   // the launch pads under the balloons
+        case 'rock': { Pat.planks(x * 2, y * 2, o, 'board'); o.s += .08; if (Math.abs(Math.hypot(x - c.ix - .5, y - c.iy - .5) - .36) < .04) { o.m = 'tent'; o.s = .6; } break; }   // the launch pads under the balloons: planked, a painted ring
         case 'pit': Pat.water(x, y, o, 'lake'); if (o.hp > .99) { o.m = ['lanR', 'lanY', 'lanP', 'lanB'][(o.hp * 4000) & 3]; o.s = .7; } break;   // reflected lantern sparks
         default: o.m = 'dark'; o.s = .4;
       }
     },
     side(kind, u, z, c, o) {
       if (kind === 'low') { const st = fr(u * 1.4) < .5; o.m = st ? 'tent' : 'cream'; o.s = .45; if (z > o.hh - .12) { o.s = .7; } else if (z < o.hh - .3) { o.m = 'board'; o.s = .3 + (fr(u * 3) < .2 ? .2 : 0); } return; }   // awning, fringe, the counter under it
-      if (kind === 'rock') { o.m = 'board'; o.s = .4; return; }
-      if (kind === 'pit') { o.m = 'dirt'; o.s = .3; return; }
+      if (kind === 'rock') { Pat.planks(u * 2, z * 3, o, 'board'); o.s = o.s * .8 + .3 * (.5 - Pat.lat(c, o)) * .5; if (Math.abs(z - .3) < .04) { o.m = 'tent'; o.s = .55; } return; }   // planked drum, a bunting band
+      if (kind === 'pit') { Pat.rockface(u, z + 3, o, 'dirt'); o.s *= z < -.15 ? .6 : .85; return; }
       o.m = 'hedge'; o.s = .25 + .25 * vn(u * 3, z * 3);
     },
     props: [
@@ -319,7 +326,7 @@
       star: ['#fff8d0', '#ffffff'],
     },
     emissive: ['rR', 'rO', 'rY', 'rG', 'rB', 'rV'],
-    ambient: '#fff8ff', bg: '#88c0f2', fogCol: '#c0e0ff', blend: .4, frontScale: 1, smooth: { wall: true },
+    ambient: '#fff8ff', bg: '#88c0f2', fogCol: '#c0e0ff', blend: .4, frontScale: 1, smooth: { wall: true }, chasm: true,   // pits: open sky under the clouds
     hgt: { wall: () => -1.2, void: () => -1.2, pit: () => -1.2, low: () => .45, rock: (x, y, c) => Pat.dome(x, y, c, .42, 1) },
     top(kind, x, y, c, o) {
       switch (kind) {
@@ -329,7 +336,8 @@
         default: { o.m = 'sky'; o.s = .3 + .4 * vn(x * .25, y * .25); const cl = vn(x * .15 + 3, y * .15) + .4 * vn(x * .5, y * .5); if (cl > .75) { o.m = 'cloud'; o.s = .5 + .3 * (cl - .75); } }
       }
     },
-    side(kind, u, z, c, o) { if (z < 0) { o.m = 'cloud'; o.s = .55 + .2 * vn(u * 3, z * 4) + z * .2; return; } o.m = 'cloud'; o.s = .65 + .2 * vn(u * 3, z * 3); },
+    side(kind, u, z, c, o) { if (z < 0) { o.m = 'cloud'; o.s = .55 + .2 * vn(u * 3, z * 4) + z * .2; return; } if (kind === 'rock') { o.m = 'cloud'; o.s = .5 + .4 * (.5 - Pat.lat(c, o)) + .12 * vn(u * 5, z * 5); return; }   // a puff of cloud, rounded
+      o.m = 'cloud'; o.s = .65 + .2 * vn(u * 3, z * 3); },
     props: [
       { spr: 'prop_cloud', on: 'void', density: .012, bake: true },
       { spr: 'prop_rainbowpost', on: 'floor', near: 'wall', density: .015, glow: true, light: ['#ff90ff', 30, .35] },
@@ -363,13 +371,14 @@
         case 'wall': if (c.dist <= 1) { o.m = 'wood'; o.s = .55; } else { o.m = 'dark'; o.s = .5; } break;
         case 'low': o.m = hash(c.ix, c.iy) < .5 ? 'rose' : 'wood'; o.s = .55 + .2 * vn(x * 4, y * 4); break;
         case 'rock': o.m = 'wood'; o.s = .7; break;
-        case 'pit': o.m = 'dark'; o.s = .4; break;
+        case 'pit': Pat.planks(x * 1.4, y * 1.4, o, 'wood'); o.s *= .45; if (vn(x * 2.6, y * 2.6) > .62) { o.m = hash(Math.floor(x * 4), Math.floor(y * 4)) > .5 ? 'rose' : 'glass'; o.s = .35 + .3 * vn(x * 9, y * 9); } break;   // the cellar hatch open: shelves of jam jars down there
         default: o.m = 'dark'; o.s = .3;
       }
     },
     side(kind, u, z, c, o) {
       if (kind === 'low') { o.m = 'rose'; o.s = .45 + (fr(u * 2) < .2 ? .15 : 0); if (z < .15) { o.m = 'wood'; o.s = .4; } return; }
-      if (kind === 'rock') { o.m = 'wood'; o.s = .45 + .25 * -(o.x - c.ix - .5) * 2; if (z > 1.3 && z < 1.7) { o.m = 'glass'; o.s = .8; } return; }   // grandfather clock face
+      if (kind === 'rock') { o.m = 'wood'; o.s = .45 + .25 * -LW.Pat.lat(c, o) * 2 + (fr(z * 5) < .06 ? -.15 : 0); if (z > 1.3 && z < 1.7) { o.m = 'glass'; o.s = .8; } if (z > .2 && z < 1.1 && Math.abs(Pat.lat(c, o) + .25) < .03) { o.m = 'rose'; o.s = .6; } return; }   // grandfather clock face, brass pendulum slot
+      if (kind === 'pit') { Pat.planks(u * 2, z * 3, o, 'wood'); o.s *= .6; return; }   // grandfather clock face
       if (z < .7) { o.m = 'wood'; o.s = .45 + (fr(u * 1.5) < .06 ? -.15 : .05); if (z > .62) o.s = .75; return; }   // wainscot
       o.m = 'paper'; o.s = .6 + .05 * vn(u * 3, z * 3); const a = fr(u * 2.2), b = fr(z * 2.2 + (Math.floor(u * 2.2) & 1) * .5); if (Math.hypot(a - .5, b - .5) < .14) { o.m = 'rose'; o.s = .55; }
       if (o.f === 1 && o.hh > 1.5) { const pu = fr(u / 3.2); if (pu > .35 && pu < .65 && z > 1 && z < 1.7) { o.m = (pu < .38 || pu > .62 || z < 1.04 || z > 1.66) ? 'wood' : 'glass'; o.s = o.m === 'glass' ? .6 + .3 * (fr((u - z) * 2) < .3 ? 1 : 0) : .5; o.raw = o.m === 'glass' ? 1 : 0; }

@@ -45,14 +45,14 @@
 
   // ------------------------------------------------------------------ THE MIRROR LAKE
   LW.Themes.reg('mirrorlake', { portal: '#c8f6ff',
-    ramps: { ice: ['#0c1e3c', '#16385e', '#235a86', '#3a80aa', '#62a8cc', '#98d0e6', '#cdeef8', '#f2fcff'], snow: SNOW, water: ['#02040c', '#060c1c', '#0c1a30', '#16304c', '#2a5070'], stone: SLATE, wood: BARK },
+    ramps: { ice: ['#0c1e3c', '#16385e', '#235a86', '#3a80aa', '#62a8cc', '#98d0e6', '#cdeef8', '#f2fcff'], snow: SNOW, water: ['#03060f', '#081226', '#10223c', '#1a3656', '#2a5070', '#4c7ea0', '#90c0dc'], stone: SLATE, wood: BARK },
     ambient: '#7890b8', bg: '#040814', fogCol: '#88a8d0', blend: .7, frontScale: .35, smooth: { rock: true, wall: true, low: true },
     hgt: {
       wall: (x, y, c) => P.mound(x, y, c, 1.0 + Math.min(c.dist, 3) * .3, .6), low: (x, y, c) => P.mound(x, y, c, .4, .6),
       pit: () => -.3, rock: (x, y, c) => P.dome(x, y, c, .3, .9 + c.h * .7), void: (x, y, c) => P.mound(x, y, c, 1.9, .5)
     },
     top(kind, x, y, c, o) {
-      if (kind === 'pit') { o.m = 'water'; o.s = .2 + .3 * vn(x * 1.5, y * 3) + (Math.sin((x - y) * 9 + vn(x * 2, y * 2) * 6) > .93 ? .4 : 0); return; }
+      if (kind === 'pit') { o.m = 'water'; o.s = .25 + .3 * vn(x * 1.5, y * 3) + (Math.sin((x - y) * 9 + vn(x * 2, y * 2) * 6) > .93 ? .4 : 0); if (vn(x * 2.4 + 7, y * 2.4) > .76) { o.m = 'ice'; o.s = .45 + .3 * vn(x * 6, y * 6); } return; }   // open water under the ice: moonlit ripples, drifting floes
       if (kind === 'rock') { o.m = 'ice'; o.s = .62 * P.slope(x, y) + (o.hp > .95 ? .2 : 0); return; }
       if (kind === 'wall' || kind === 'low' || kind === 'void') { const sl = P.slope(x, y); if (sl < .78) { o.m = 'ice'; o.s = .5 * sl; } else { o.m = 'snow'; o.s = (.5 + .1 * vn(x * 2, y * 2)) * sl; } return; }
       if (kind === 'path') { o.m = 'snow'; o.s = snowS(x, y, o) - .04; if (vn(x * 2.3, y * 2.3) > .66) { o.m = 'ice'; o.s = .5; } return; }
@@ -83,7 +83,7 @@
   // ------------------------------------------------------------------ RED DAWN MONASTERY
   LW.Themes.reg('monastery', { portal: '#ff5848',
     ramps: { stone: ['#12121e', '#20223a', '#323654', '#484e70', '#626a8c', '#808aa8', '#a2acc4'], rug: CRIM, gold: GOLD, wood: BARK, blood: ['#1a0410', '#3a0818', '#6a1024', '#981a2c', '#c83038'], snow: SNOW },
-    ambient: '#6e6686', bg: '#06060e', fogCol: '#301828', blend: 0, frontScale: .3,
+    ambient: '#6e6686', bg: '#06060e', fogCol: '#301828', blend: 0, frontScale: .3, smooth: {},   // pillars: real banded sides
     hgt: { wall: (x, y, c) => 2.1, low: () => .45, pit: () => -.45, rock: (x, y, c) => P.pillar(x, y, c, .27, 2.1, .3) },
     top(kind, x, y, c, o) {
       if (kind === 'pit') { o.m = 'blood'; o.s = .3 + .3 * vn(x * 1.3, y * 2.6) + (Math.sin((x + y) * 9 + vn(x * 2, y * 2) * 7) > .9 ? .3 : 0); return; }
@@ -177,7 +177,7 @@
   // ------------------------------------------------------------------ THE SUMMIT ALTAR
   LW.Themes.reg('summit', { portal: '#f0d060',
     ramps: { rock: ['#120c1c', '#221830', '#362848', '#4e3c60', '#6a567c', '#8c789a', '#b4a4bc'], snow: ['#3a2850', '#5a4470', '#7e6a94', '#a492b4', '#c8bcd2', '#e6dfe8', '#faf4f4'], slab: ['#180e1c', '#2c1c30', '#44304a', '#604a66', '#806a84', '#a490a4'], rune: ['#6a0c1c', '#b01c28', '#f04030', '#ff8a58', '#ffd8a0'], sky: ['#0c0414', '#2a0818', '#5a1024', '#901c30', '#c83a3c'] },
-    emissive: ['rune'], ambient: '#9078a0', bg: '#12050f', fogCol: '#7a1c30', blend: .35, frontScale: .3, smooth: { rock: true },
+    emissive: ['rune'], ambient: '#9078a0', bg: '#12050f', fogCol: '#7a1c30', blend: .35, frontScale: .3, smooth: {},   // rune pillars show their carved sides
     hgt: {
       wall: (x, y, c) => 1.1 + 1.1 * vn(x * 1.9, y * 1.9) + (c.h > .6 ? .35 : 0), low: (x, y, c) => .3 + .3 * vn(x * 4, y * 4), pit: () => -1,
       rock: (x, y, c) => P.pillar(x, y, c, .24, 1.7 + c.h * .5, .22), void: (x, y, c) => .6 + 1.5 * vn(x * 1.3, y * 1.3)

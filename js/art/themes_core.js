@@ -22,7 +22,7 @@
     earth: ['#1a141e', '#2e2228', '#483430', '#664c3a', '#866848', '#a4865a', '#c0a474'],   // dirt road
     bank: ['#0e0c14', '#1a141c', '#2a1f24', '#3e2e2c', '#544034', '#6c5640'],              // earth cliff under the trees
     stone: ['#161824', '#262a36', '#3c4248', '#585e5c', '#7a8070', '#9ca088', '#bcbc9c'],   // boulders, low dry-stone walls
-    water: ['#04060c', '#070c18', '#0b1424', '#122036', '#1c3048', '#2c4a64'],              // black ponds
+    water: ['#04060c', '#070c18', '#0b1424', '#122036', '#1c3048', '#2c4a64', '#4a6c88'],   // black ponds (moonlit ripples)
     pine: ['#0a1418', '#0f2220', '#16332a', '#1f4a33', '#2e633b', '#42804a'],               // (used by the baked pine sprites)
   };
 
@@ -104,7 +104,7 @@
           if (c.h > .66) { const d = Math.hypot(x - c.ix - .5, y - c.iy - .5); o.m = 'earth'; o.s = d < .26 ? (fr(d * 16) < .35 ? .6 : .82) : Pat.slope(x, y) * .45; if (d >= .26) o.m = 'bank'; } // stump: growth rings on top, bark on the rim
           else { o.m = 'stone'; o.s = Pat.slope(x, y) * (.66 + .3 * c.h2) + (o.hp - .5) * .08; if (vn(x * 5, y * 5) > .7 && o.s > .7) { o.m = 'moss'; o.s *= .7; } } // boulder with moss on the lit side
           break;
-        case 'pit': Pat.water(x, y, o, 'water'); o.s *= .8; break;
+        case 'pit': Pat.water(x, y, o, 'water'); o.s = o.s * .85 + .06; break;
         default: // void: forest floor fading into the dark (the engine fades it further with distance)
           o.m = 'moss'; o.s = .12 + .22 * vn(x * 1.7, y * 1.7);
       }

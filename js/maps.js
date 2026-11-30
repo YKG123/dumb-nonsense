@@ -68,7 +68,7 @@
   M.rarity = it => Math.round((D.RARQ[it.rar] + it.aff.length * D.QUANT(it.tier)) * 1.5);
   // most maps borrow a drawn template (the campaign's, js/data/mapdefs*.js) for their shape; the rest keep the old plan layouts
   // (the only place the O-shaped loop still appears). Own rng so older map items keep their theme / boss / fuse rolls.
-  M.mapdefFor = it => { const r = LW.RNG((it.seed ^ 0x5bd1e995) >>> 0), ids = Object.keys(LW.MAPDEFS || {}).filter(k => !LW.MAPDEFS[k].size);   // fixed-size templates come out too small at map level
+  M.mapdefFor = it => { const r = LW.RNG((it.seed ^ 0x5bd1e995) >>> 0), ids = Object.keys(LW.MAPDEFS || {}).filter(k => !LW.MAPDEFS[k].size && !LW.MAPDEFS[k].sig);   // fixed-size templates come out too small at map level; sig = a signature map's own (its live fx need its own theme)
     if (!ids.length || r() >= D.MAPDEF_SHARE) return {}; const id = ids[(r() * ids.length) | 0]; return { mapdef: id, sizeMul: D.MAPDEF_SIZE[id] || 1 }; };
   // the remix recipe, deterministic from the seed
   M.area = it => { if (it._area) return it._area; const rng = LW.RNG(it.seed), pick = a => a[(rng() * a.length) | 0], T = D.THEMES.filter(t => LW.Themes.all[t]);
@@ -138,10 +138,17 @@
     const route = { void: A, floor: A, wall: A, low: A, path: B, pit: B, rock: B }, tag = T => T === A ? 'a_' : 'b_';
     const ramps = {}; for (const n in A.ramps) ramps['a_' + n] = A.ramps[n]; for (const n in B.ramps) ramps['b_' + n] = B.ramps[n];
     const hgt = {}; for (const k in route) if (route[k].hgt && route[k].hgt[k]) hgt[k] = route[k].hgt[k];
-    const sm = Object.assign({ rock: true }, A.smooth || {}); if (B.smooth && 'rock' in B.smooth) sm.rock = B.smooth.rock;
+    // smooth kinds follow the theme that SHADES them (engine default {rock:true} only when a theme gives no smooth at all): a dress
+    // theme with hand-shaded pillar sides (smooth: {}) used to get them forced smooth here -> flat cap colour down the whole column
+    const smA = A.smooth || { rock: true }, smB = B.smooth || { rock: true }, sm = {}; for (const k in route) sm[k] = !!(route[k] === A ? smA : smB)[k];
     const thin = p => Object.assign({}, p, { density: (p.density === undefined ? .05 : p.density) * .65 });   // two themes' props: each at 65%
     const props = A.props.map(thin).concat(B.props.map(thin));
-    a.fuses.forEach((f, i) => { const fid = fuse(f[0], f[1], it.seed % 100000, i); if (fid) props.push({ spr: fid, on: 'floor', density: .012, r: .3, near: i === 0 ? 'wall' : undefined }); });
+    const fused = []; a.fuses.forEach((f, i) => { const fid = fuse(f[0], f[1], it.seed % 100000, i); if (fid) fused.push({ spr: fid, on: 'floor', density: .012, r: .3, near: i === 0 ? 'wall' : undefined }); });
+    // a SIGNATURE map is its own theme, whole: fog, fx (js/zonefx.js), mirrors, beams, weather masks all kept (the a_/b_ remix below
+    // only carries the basics, which used to strip them), its own props at full density (no fused grave-and-candle props: they broke
+    // the look of places with a strong identity)
+    if (a.sig && A === B) { const th = Object.assign({}, A, { props: A.props.slice(), portal: A.portal || LW.Themes.portalCol(A) || '#ffb060' }); delete th._portal; LW.Themes.reg(id, th); return id; }
+    props.push(...fused);
     const lights = {}; for (const T of [A, B]) if (T.lights) for (const k in T.lights) if (route[k] === T) lights[k] = T.lights[k];
     const wt = (LW.RNG(it.seed + 5)() < .6 ? B : A).weather;
     const th = { ramps, emissive: (A.emissive || []).map(n => 'a_' + n).concat((B.emissive || []).map(n => 'b_' + n)),

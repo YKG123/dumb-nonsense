@@ -27,6 +27,11 @@
 //   readable: {edge:.58, top:.84}  wall readability: dark contour on floor where blocking cells start + dimmer blocker tops.
 //            Default ON for themes with smooth.wall (no side faces); false or {edge:1, top:1} turns it off.
 //   dry:     true             optional. No pits in this theme's zones: they are filled with 'low' rubble (layout.dry:false opts out).
+//   EVERY THEME MUST SHADE 'pit' AND 'rock' ITSELF (an explicit case, not the default branch, not one flat colour): endgame maps put
+//   any theme's pits / pillars (the DRESS theme shades path/pit/rock) into any layout. A pit is water / ink / lava / a lit drop, never
+//   a bare black hole; a pillar has its own side() (LW.Pat.column) when smooth.rock is off. Checked by tools/theme_audit.js.
+//   chasm:   true             optional. Pits are DELIBERATELY the void look (sky under islands, star-field, the harbour) - audit skips them.
+//   flatOk:  ['pit']          optional. A deliberately flat fill (MS Word's teal desktop) - audit skips it.
 //   blend:   0.8              optional. Organic jitter (tiles) of the floor<->path border. 0 = crisp (carpets).
 //   frontScale: 0.3           optional. Walls that stand in FRONT of walkable tiles (they would hide the
 //                             playfield) get their height multiplied by this. c.front tells the shader.
@@ -72,6 +77,9 @@
 //   sparkle: { ramp:'water', col:'#8ab8d8', density:.012 }   optional twinkling pixels on one ramp
 //   weather: { kind:'leaf'|'snow'|'ember'|'spore'|'ash'|'mote'|'rain'|'glitch', cols:['#..'], rate:6 }
 //   mini:    { floor:'#..', path:'#..', wall:'#..', pit:'#..' }  optional minimap colours (default: sampled)
+//   fx:      [ { kind:'liquid'|'bell'|'doors'|'eyes'|'chains'|'refract', ... } ]   live effects (animated liquids, a bell you ring,
+//            auto doors, eyes that follow you, swaying chains, refracting crystals): js/zonefx.js. weather.hide: ['floor'] keeps the
+//            weather off those kinds (+ weather.grow tiles). LW.Pat.kind(x, y) / LW.Pat.cell(x, y): other cells, for shaders.
 //   mirror:  { ramp:'mirror', alpha:.62, tint:'rgba(..)', range:9 }   optional LIVE MIRRORS: pixels of that ramp on faces looking +y
 //            reflect the sprites in front of them (World.mirrors; js/render.js adds them to the depth list). Gym: wolfden.
 //   ELEVATION (zones with terraces, js/elev.js). Every height a theme returns sits ON TOP of the cell's ground, and side()/top()
@@ -84,6 +92,7 @@
 // LW.Pat — pattern helpers for shaders. All take (x,y,o,...) and write o.s; ramp arguments are optional
 // (when given they set o.m):
 //   noise(x,y,o,m,scale,base,amp)   flag(x,y,o,m,moss)   cobble(x,y,o,m,gap)   brick(u,v,o,m)
+//   column(u,z,c,o,m,r,{flutes,base,baseM,cap,capM,s})  round pillar side()   lat(c,o) -> -.5..+.5 across a cell's silhouette (side())
 //   planks(x,y,o,m)   dirt(x,y,o,m)   grass(x,y,o,m)   tiles(x,y,o,m,m2,size)   cracks(x,y,o,amount)
 //   snow(x,y,o,m)   ice(x,y,o,m)   water(x,y,o,m)   lava(x,y,o,m)   rockface(u,z,o,m)
 //   slope(x,y) -> light factor ~0.5..1.3 from the height gradient (for smooth kinds)
@@ -153,7 +162,17 @@
 
   // ------------------------------------------------------------------------------------------------ patterns
   let HGT = () => 0; // height function of the zone being rendered / current zone
+  let BAKE = null;   // { N, K, cells } of the zone being rendered (LW.Pat.kind / LW.Pat.cell: shaders that look at other cells)
   const Pat = LW.Pat = {
+    // the zone being rendered, for shaders that look beyond their own cell (glass showing what is behind it, a wall that turns to
+    // glass only where it borders a floor): kind index (0 void .. 6 rock, -1 outside) / cell record at a world point
+    kind(x, y) { const B = BAKE; if (!B) return -1; const ix = Math.floor(x), iy = Math.floor(y); return ix < 0 || iy < 0 || ix >= B.N || iy >= B.N ? -1 : B.K[iy * B.N + ix]; },
+    cell(x, y) { const B = BAKE; if (!B) return null; const ix = Math.floor(x), iy = Math.floor(y); return ix < 0 || iy < 0 || ix >= B.N || iy >= B.N ? null : B.cells[iy * B.N + ix]; },
+    // edge(x, y, c, w) -> 0..1: how far (x, y) is from the cell's WALKABLE sides (c.nb), eased over w tiles. Multiply an organic
+    // blocker's height by (a + (1 - a) * edge) so heaps / mounds round off toward the floor instead of ending in a square cliff.
+    edge(x, y, c, w = .55) { const nb = c.nb; if (!nb) return 1; const fx = x - c.ix, fy = y - c.iy; let e = 1;
+      if (nb & 1) e = Math.min(e, fx / w); if (nb & 4) e = Math.min(e, (1 - fx) / w); if (nb & 2) e = Math.min(e, fy / w); if (nb & 8) e = Math.min(e, (1 - fy) / w);
+      e = e < 0 ? 0 : e > 1 ? 1 : e; return e * e * (3 - 2 * e); },
     track(x, y, c) { const d = c.pd | 0, R = .7071;
       return d === 0 ? { al: x, ac: y } : d === 1 ? { al: y, ac: x } : d === 2 ? { al: (x + y) * R, ac: (x - y) * R } : { al: (x - y) * R, ac: (x + y) * R }; },
     noise(x, y, o, m, sc = 1.7, base = .3, amp = .5) { if (m) o.m = m; o.s = base + amp * vn(x * sc, y * sc) + (o.hp - .5) * .05; },
@@ -189,6 +208,17 @@
     slope(x, y) { const e = .04; let gx = (HGT(x + e, y) - HGT(x - e, y)) / (2 * e), gy = (HGT(x, y + e) - HGT(x, y - e)) / (2 * e); gx = clamp(gx, -2.5, 2.5); gy = clamp(gy, -2.5, 2.5); return .5 + .8 * Math.max(0, (.6 * gx - .5 * gy + .62) / Math.sqrt(gx * gx + gy * gy + 1)); },
     dome(x, y, c, r = .34, h = 1.3) { const cx = c.ix + .5 + (c.h2 - .5) * .12, cy = c.iy + .5 + (c.h3 - .5) * .12, rr = r * (.8 + .4 * c.h), d = (x - cx) * (x - cx) + (y - cy) * (y - cy); return d < rr * rr ? Math.sqrt(rr * rr - d) * h / r * .8 + .03 : 0; },
     pillar(x, y, c, r = .28, h = 2, base = .25) { const u = x - c.ix - .5, v = y - c.iy - .5; if (u * u + v * v < r * r) return h; return Math.abs(u) < r + .12 && Math.abs(v) < r + .12 ? base : 0; },
+    // side(): position across a cell's silhouette, -.5 (screen-left edge) .. 0 (front corner) .. +.5 (screen-right edge), continuous over
+    // both faces. Shade pillars with  base - k * lat  (lit from the left). (o.x alone is constant on faces looking +x: flat half-pillars)
+    lat(c, o) { return o.f === 2 ? (.5 - (o.y - c.iy - .5)) / 2 : ((o.x - c.ix - .5) - .5) / 2; },
+    // side() of a ROUND pillar / post: lambert-shaded across the column (light from the front-left), optional flutes, base + cap bands.
+    // r = column radius (as in Pat.pillar), m = ramp, q = { flutes: 0 (per face), base: .2 (plinth height), cap: .12, capM, baseM, s: .6 }
+    column(u, z, c, o, m, r = .28, q = {}) { const fx = o.x - c.ix - .5, fy = o.y - c.iy - .5, sl = clamp(o.f === 2 ? (1 - fy / r) / 2 : (fx / r - 1) / 2, -1, 1),
+        b = .5 + .5 * Math.cos(sl * 1.5708 + .7854), base = q.base === undefined ? .2 : q.base, cap = q.cap === undefined ? .12 : q.cap;
+      o.m = m; o.s = (q.s || .6) - .3 + .5 * b + (o.hp - .5) * .05;
+      if (q.flutes && fr((sl + 1) * q.flutes) < .2) o.s -= .12;
+      if (z < base) { o.m = q.baseM || m; o.s = .45 + .25 * b + (z > base - .05 ? .15 : 0) + (o.hp - .5) * .05; }
+      else if (z > o.hh - cap) { o.m = q.capM || m; o.s = .55 + .3 * b + (z < o.hh - cap + .04 ? -.2 : 0); } },
     mound(x, y, c, h = 1, amp = .5) { return h * (1 - amp + amp * (vn(x * 1.3 + 5.5, y * 1.3 + 2.5) * .7 + vn(x * 3.1, y * 3.1) * .3) * 1.4); },
   };
 
@@ -917,7 +947,7 @@
       if (j.stage === 0) { prep(j); j.stage = 1; p = .04; }
       else if (j.stage === 1) { const y1 = Math.min(j.WH, j.row + 4); renderRows(j, j.row, y1); j.row = y1; p = .04 + .82 * j.row / j.WH; if (j.row >= j.WH) j.stage = 2; }
       else if (j.stage === 2) { finalize(j); j.stage = 3; p = .93; }
-      else if (j.stage === 3) { finish(j); if (j.th.mirror) mirrorPrep(j); j.stage = j.MK ? 4 : 8; p = .95; }
+      else if (j.stage === 3) { finish(j); if (j.th.mirror) mirrorPrep(j); if (LW.ZoneFx) LW.ZoneFx.bake(j, j.Z); j.stage = j.MK ? 4 : 8; p = .95; }   // ZoneFx (js/zonefx.js) reads the bake buffers before the cutaway pass reuses them
       else if (j.stage === 4) { cutPrep(j); j.stage = 5; }
       else if (j.stage === 5) { const y1 = Math.min(j.WH, j.row + 8); HGT = j.cut.hgt; renderRows(j.cut, j.row, y1); HGT = j.hgt; j.row = y1; p = .95 + .04 * j.row / j.WH; if (j.row >= j.WH) j.stage = 6; }
       else if (j.stage === 6) { finalize(j, j.MK); j.g.putImageData(j.idata, 0, 0); j.stage = 8; }
@@ -973,7 +1003,7 @@
     const hgt = j.hgt = BH ? (x, y) => { const ix = Math.floor(x), iy = Math.floor(y); if (ix < 0 || iy < 0 || ix >= N || iy >= N) return 0; const i = iy * N + ix, f = (SK ? HFs[SK[i]] : HF0)[K[i]], b = GBD[i] ? BH(x, y) : GB0[i]; if (!f) return b; const h = f(x, y, cells[i]) * SC[i]; return (h < -1 ? -1 : h) + b; }
       : SK ? (x, y) => { const ix = Math.floor(x), iy = Math.floor(y); if (ix < 0 || iy < 0 || ix >= N || iy >= N) return 0; const i = iy * N + ix, f = HFs[SK[i]][K[i]]; if (!f) return 0; const h = f(x, y, cells[i]) * SC[i]; return h < -1 ? -1 : h; }
       : (x, y) => { const ix = Math.floor(x), iy = Math.floor(y); if (ix < 0 || iy < 0 || ix >= N || iy >= N) return 0; const i = iy * N + ix, f = HF[K[i]]; if (!f) return 0; const h = f(x, y, cells[i]) * SC[i]; return h < -1 ? -1 : h; };
-    HGT = hgt; let top = 0;
+    HGT = hgt; BAKE = { N, K, cells }; let top = 0;
     for (let i = 0; i < N * N; i++) { if (!HFs[SK ? SK[i] : 0][K[i]] && !EV) { MAXH[i] = 0; continue; } const ix = i % N, iy = (i / N) | 0; let m = -9; for (let a = 0; a < 7; a++) for (let b = 0; b < 7; b++) { const h = hgt(ix + .001 + a * .1663, iy + .001 + b * .1663); if (h > m) m = h; } MAXH[i] = m > 0 ? m + .12 : m; if (MAXH[i] > top) top = MAXH[i]; }
     j.top = top; j.KTOP = Math.ceil(top * 16) + 1;
     // MX4: max MAXH per 4x4 block of cells, so a ray in open air skips a whole block at once (terraces make rays start high)
@@ -1389,11 +1419,16 @@
     if (th.beams && Z.beams && Z.beams.length) drawBeams(ctx, Z, th.beams);
     if (Z.falls && Z.falls.length) { const t = World.t; LW.Elev.drawMist(ctx, Z, Math.min(.1, Math.max(0, t - (Z._mt || t)))); Z._mt = t; }
     if (!wz) return; const k = wz.kind;
-    for (const p of parts) { const e = Math.min(1, p.t * 3, (p.l - p.t) * 2); let a = e; if (k === 'mote') a = e * (.35 + .65 * Math.max(0, Math.sin(p.t * 3 + p.ph))); else if (k === 'ember') a = e * (.6 + .4 * Math.sin(p.t * 14 + p.ph)); else if (k === 'spore') a = e * .7; else if (k === 'rain') a = .45; else if (k === 'glitch') a = .5;
+    // weather.hide: ['floor', ...] kinds the weather never falls over (+ wz.grow tiles around them): snow outside the greenhouse only
+    let hid = null; if (wz.hide) { if (Z._wxHide === undefined) Z._wxHide = hideMask(Z, wz); hid = Z._wxHide; }
+    for (const p of parts) { if (hid) { const [hx, hy] = World.s2w(p.x, p.y), ix = Math.floor(hx), iy = Math.floor(hy); if (ix < 0 || iy < 0 || ix >= Z.N || iy >= Z.N || hid[iy * Z.N + ix]) continue; } const e = Math.min(1, p.t * 3, (p.l - p.t) * 2); let a = e; if (k === 'mote') a = e * (.35 + .65 * Math.max(0, Math.sin(p.t * 3 + p.ph))); else if (k === 'ember') a = e * (.6 + .4 * Math.sin(p.t * 14 + p.ph)); else if (k === 'spore') a = e * .7; else if (k === 'rain') a = .45; else if (k === 'glitch') a = .5;
       ctx.globalAlpha = clamp(a, 0, 1); ctx.fillStyle = p.c; const x = Math.round(p.x), y = Math.round(p.y);
       if (k === 'rain') { ctx.fillRect(x, y, 1, 3); ctx.fillRect(x - 1, y + 3, 1, 2); } else if (k === 'glitch') ctx.fillRect(x, y, p.w, 1); else if (k === 'leaf') ctx.fillRect(x, y, Math.sin(p.t * 5 + p.ph) > 0 ? 2 : 1, 1); else if (k === 'snow') ctx.fillRect(x, y, p.ph > 4.5 ? 2 : 1, p.ph > 4.5 ? 2 : 1); else ctx.fillRect(x, y, 1, 1); }
     ctx.globalAlpha = 1; };
 
+  function hideMask(Z, wz) { const N = Z.N, K = Z.K, ks = wz.hide.map(n => KI[n]), M = new Uint8Array(N * N), g = wz.grow || 0;
+    for (let i = 0; i < N * N; i++) if (ks.includes(K[i])) { if (!g) { M[i] = 1; continue; } const x = i % N, y = (i / N) | 0; for (let dy = -g; dy <= g; dy++) for (let dx = -g; dx <= g; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < N && Y < N) M[Y * N + X] = 1; } }
+    return M; }
   // drifting fog banks (theme.fog = { col, alpha: .45 max density, base: .12 even veil, scale: 1, drift: [px/s x, y] }): a soft noise sheet,
   // baked once per theme at 1/4 screen resolution, tiled, scrolled with the camera (it lies over the ground) plus a slow drift
   let fogTex = null, fogKey = null;

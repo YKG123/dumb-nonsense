@@ -9,7 +9,9 @@
 //     per hit (x healMult) - so it scales with the number of hits (= number of pools on the ground x targets), exactly like the game.
 //   - lasting skills: ground zones (hexfire) stack without limit (every cast and every echo adds a pool for dur x durMult);
 //     vortex stacks up to `max`; beam is single (recast replaces); permanent minions (seals, brutes) are assumed out from the start,
-//     storm skulls live `dur` s each (auto-cast keeps ~6 out); rimecaps deal nothing here (they need enemies hitting them).
+//     storm skulls live `dur` s each: kept at ~6 when on the bar beside another main (what auto-cast does), or SPAMMED as the main up to
+//     params.cap (the oldest goes, like the game), each biting one target (spread over the dummies) after a ~.5 s spawn + flight delay;
+//     rimecaps deal nothing here (they need enemies hitting them).
 //   - channels (flameblast, snapshot) are charged to full: lock = charge time, cost = start + drain x charge time.
 //   - Dart Gatling (channel mode 'gun') is modelled as a long hold at full spin-up: one 'cast' = one dart, lock = 1 / top rate,
 //     cost = the unrounded per-dart price (the spin-up and the start cost are ignored).
@@ -109,8 +111,9 @@
         case 'channel': if (pr.mode === 'gun') { deal(hitN(h, nProj(pr.count) / (pr.count || 1), tgt, s), src); break; }
           em.push({ k: 'once', t: chanT(s), hit: B.skillHit(s, st, ctx(), pr.maxMul),   // full charge (the curve only punishes early releases)
            mult: 1, tg: s.params.mode === 'blast' ? nT : Math.min(nT, 3), sk: s, src }); break;
-        case 'minion': { if (pr.ai === 'decoy') break; const mine = em.filter(e => e.id === s.id), max = pr.noLimit ? 6 : (pr.max || 1) + (st.raw.minionCount || 0); if (mine.length >= max) em.splice(em.indexOf(mine[0]), 1);
-          em.push({ k: 'wisp', id: s.id, t: pr.dur ? dur : 1e9, every: pr.rate, acc: rng() * pr.rate, hit: h, mult: pr.ai === 'ranged' ? nProj(1) : 1, tg: pr.ai === 'slam' ? nT : 1, sk: s, src }); break; }
+        case 'minion': { if (pr.ai === 'decoy') break; const mine = em.filter(e => e.id === s.id), max = pr.noLimit ? pr.cap : (pr.max || 1) + (st.raw.minionCount || 0); if (mine.length >= max) em.splice(em.indexOf(mine[0]), 1);
+          const sk0 = pr.ai === 'skull';   // a skull bites after its spawn delay (.2-.6 s) + ~.3 s of flight, then every `rate`; each skull picks one dummy
+          em.push({ k: 'wisp', id: s.id, t: pr.dur ? dur : 1e9, every: pr.rate, acc: sk0 ? pr.rate - (.5 + rng() * .4) : rng() * pr.rate, from: sk0 ? (tot.skulls = (tot.skulls || 0) + 1) % nT : 0, hit: h, mult: pr.ai === 'ranged' ? nProj(1) : 1, tg: pr.ai === 'slam' ? nT : 1, sk: s, src }); break; }
         case 'clone': { const mine = em.filter(e => e.id === s.id); if (mine.length >= pr.max + (st.raw.cloneCount || 0)) em.splice(em.indexOf(mine[0]), 1);
           em.push({ k: 'clone', id: s.id, t: dur, every: 1e9, acc: 0, echo: pr.echo }); break; }
         case 'curse': { for (let i = em.length - 1; i >= 0; i--) if (em[i].id === s.id) em.splice(i, 1); em.push({ k: 'curse', id: s.id, t: dur, every: 1e9, acc: 0, eff: pr.eff }); break; }
@@ -158,7 +161,7 @@
         let cast = false;
         for (const id of util) { const s = S[id]; if ((P.cd[id] || 0) > 0) continue; if (s.kind === 'heal' && P.hp > st.maxLife * .7) continue; if (tryCast(id, false)) { cast = true; break; } }
         if (!cast) for (const id of maintain) if (wantLasting(id) && tryCast(id, true)) { cast = true; break; }
-        if (!cast && main && (!LASTING[S[main].kind] || S[main].kind === 'zone' || wantLasting(main))) cast = tryCast(main, true);
+        if (!cast && main && (!LASTING[S[main].kind] || S[main].kind === 'zone' || S[main].params.noLimit || wantLasting(main))) cast = tryCast(main, true);   // noLimit minions (skulls) as the main: spammed
         if (!cast && prim && P.castT <= 0) { fire(sk(prim)); P.castT = (S[prim].cast || B.PRIMARY_CAST) / st.castMult; }
       }
       // echoes
@@ -168,7 +171,7 @@
       for (let i = em.length - 1; i >= 0; i--) { const e = em[i];
         if (e.k === 'once') { if ((e.t -= dt) <= 0) { deal(hitN(e.hit, e.mult, e.tg, e.sk), e.src); em.splice(i, 1); } continue; }
         if (e.k === 'pool' || e.k === 'stack' || e.k === 'turret') pools++;
-        e.acc += dt; while (e.acc >= e.every) { e.acc -= e.every; deal(hitN(e.hit, e.mult, e.tg, e.sk), e.src); }
+        e.acc += dt; while (e.acc >= e.every) { e.acc -= e.every; deal(hitN(e.hit, e.mult, e.tg, e.sk, e.from || 0), e.src); }
         if ((e.t -= dt) <= 0) em.splice(i, 1); }
       maxPools = Math.max(maxPools, pools); if (t > T / 2) { poolAcc += pools; poolN++; }
       // ailments
@@ -184,7 +187,7 @@
   // -> { st, ehp, rows:[{main, max, sustained, sustainable, net, burstT, burstDmg, maxPools, avgPools, curve, resCurve, poolsCurve}], best, primary }
   DL.analyze = (b, o = {}) => {
     const S = SK(), bar = (o.bar || b.bar || []).filter(id => id && S[id] && S[id].unlock <= b.lvl), rows = [];
-    const mains = [null].concat(bar.filter(id => !S[id].primary && DL.isDamage(id) && S[id].kind !== 'minion' && !SINGLE[S[id].kind]));
+    const mains = [null].concat(bar.filter(id => !S[id].primary && DL.isDamage(id) && (S[id].kind !== 'minion' || S[id].params.noLimit) && !SINGLE[S[id].kind]));   // storm skulls can be the spammed main
     const T = o.T || 120;
     for (const main of mains) rows.push(DL.row(b, main, Object.assign({}, o, { bar, T })));
     const st = DL.sheet(b, o.extra);

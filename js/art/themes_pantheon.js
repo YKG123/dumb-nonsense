@@ -25,7 +25,7 @@
       dark: ['#0c0a06', '#14120c', '#1c1810'],
     },
     emissive: [],
-    ambient: '#fff4e0', bg: '#16302a', fogCol: '#a0c0a8', blend: .35, frontScale: .4, smooth: {},
+    ambient: '#fff4e0', bg: '#16302a', fogCol: '#a0c0a8', blend: .35, frontScale: .4, smooth: {}, chasm: true,   // pits: the jade river (as the void)
     fog: { col: '#f0f4e0', alpha: .1, base: .05, scale: 1, drift: [3, 1] },
     hgt: { wall: (x, y) => 1.8 + hash(Math.floor(x / 2.4), Math.floor(y / 2.4)) * .9, void: () => -.35, low: () => .45, pit: () => -.35, rock: (x, y, c) => Pat.pillar(x, y, c, .12, 1.6, 0) },
     top(kind, x, y, c, o) {
@@ -96,7 +96,9 @@
         default: o.m = 'dark'; o.s = .4;
       }
     },
-    side(kind, u, z, c, o) { if (kind === 'pit') { o.m = 'dirt'; o.s = .4; return; } o.m = 'field'; o.s = .3 + .2 * vn(u * 4, z * 4); if (z < o.hh - .25) { o.m = 'dirt'; o.s = .35 + .15 * vn(u * 3, z * 5); } else if (hash(Math.floor(u * 6), Math.floor(z * 6)) > .86) { o.m = 'poppy'; o.s = .6; } },
+    side(kind, u, z, c, o) { if (kind === 'pit') { o.m = 'dirt'; o.s = .35 + .15 * vn(u * 4, z * 8); return; }
+      if (kind === 'rock') { o.m = 'field'; o.s = .3 + .35 * (.5 - LW.Pat.lat(c, o)) + .1 * vn(u * 5, z * 5); if (hash(Math.floor(u * 7), Math.floor(z * 7)) > .7) { o.m = 'poppy'; o.s = .45 + .3 * (.5 - LW.Pat.lat(c, o)); } if (z < .08) { o.m = 'dirt'; o.s = .35; } return; }   // a hillock thick with poppies
+      o.m = 'field'; o.s = .3 + .2 * vn(u * 4, z * 4); if (z < o.hh - .25) { o.m = 'dirt'; o.s = .35 + .15 * vn(u * 3, z * 5); } else if (hash(Math.floor(u * 6), Math.floor(z * 6)) > .86) { o.m = 'poppy'; o.s = .6; } },
     props: [
       { spr: 'prop_bigpoppy', on: 'floor', density: .045, r: .15 },
       { spr: 'prop_bigpoppy', on: 'wall', density: .03, bake: true, minDist: 2, maxDist: 6 },
@@ -187,7 +189,7 @@
     },
     side(kind, u, z, c, o) {
       if (kind === 'low') { o.m = 'vine'; o.s = .35 + .35 * vn(u * 5, z * 5); if (hash(Math.floor(u * 4), Math.floor(z * 6)) > .78) { o.m = 'grape'; o.s = .55; } if (z < .12) { o.m = 'soil'; o.s = .4; } return; }
-      if (kind === 'rock') { o.m = 'cypress'; o.s = .3 + .25 * vn(u * 6, z * 6) + .15 * -(o.x - c.ix - .5) * 2; return; }
+      if (kind === 'rock') { o.m = 'cypress'; o.s = .3 + .25 * vn(u * 6, z * 6) + .15 * -LW.Pat.lat(c, o) * 2; return; }
       if (kind === 'pit') { o.m = 'stone'; o.s = .45; return; }
       // a villa wall: ochre stucco, green-shuttered windows, a terracotta cornice
       o.m = 'ochre'; o.s = .55 + .06 * vn(u * 2, z * 2); if (vn(u * .8 + 5, z * .8) > .62) o.s -= .12;   // weathered patches
@@ -232,7 +234,7 @@
     },
     side(kind, u, z, c, o) {
       if (kind === 'low') { o.m = 'vine'; o.s = .4; if (hash(Math.floor(u * 4), Math.floor(z * 6)) > .7) { o.m = 'rose'; o.s = .6; } return; }
-      if (kind === 'rock') { o.m = 'marble'; o.s = .5 + .35 * -(o.x - c.ix - .5) * 2; return; }
+      if (kind === 'rock') { o.m = 'marble'; o.s = .5 + .35 * -LW.Pat.lat(c, o) * 2; return; }
       if (kind === 'void') { o.m = 'marble'; o.s = .4; hanging(u, z + 1.5, o, 1.5, 'vine', 'wist'); return; }
       if (kind === 'pit') { o.m = 'marble'; o.s = .5; return; }
       o.m = 'marble'; o.s = .6 + .06 * vn(u * 2, z * 2); if (fr(u / 2) < .05) o.s = .75;
@@ -261,7 +263,7 @@
       coral: ['#7a2a3a', '#a83a4e', '#d05a6a'],
       dark: ['#04080c', '#081016', '#0c1820'],
     },
-    ambient: '#a8c0c8', bg: '#04080c', fogCol: '#203c48', blend: .5, frontScale: .55, smooth: {},
+    ambient: '#a8c0c8', bg: '#04080c', fogCol: '#203c48', blend: .5, frontScale: .55, smooth: {}, chasm: true,   // pits: the drowned sea (as the void)
     fog: { col: '#a0b8c0', alpha: .2, base: .06, scale: .8, drift: [7, 3] },
     hgt: { wall: (x, y, c) => 1.8 + 1.4 * hash(Math.floor(x / 2), Math.floor(y / 2)), void: () => -.5, low: () => .5, pit: () => -.5, rock: (x, y, c) => Pat.pillar(x, y, c, .3, 1 + 2.2 * c.h, .2) },
     top(kind, x, y, c, o) {
@@ -299,6 +301,7 @@
       carve: ['#3a2a18', '#4e3a22', '#644c2e'],
       gold: ['#6a4a08', '#a07010', '#d0a020', '#f8d050', '#fff0a0'],
       teal: ['#0a3a3a', '#145050', '#1e6a68'],
+      cenote: ['#04161a', '#082a2e', '#0e4044', '#16585a', '#227270', '#38908a', '#66b4a8'],   // the sacred well
       fire: ['#801808', '#d04010', '#ff8a30', '#ffd080'],
       sky: ['#1a2030', '#283044', '#384258', '#4a566e'],
       dark: ['#0c0a06', '#16120c', '#201a12'],
@@ -315,14 +318,15 @@
         case 'wall': o.m = 'sand'; o.s = .45 + .25 * Pat.slope(x, y); break;
         case 'low': o.m = 'carve'; o.s = .5; { const u = x - c.ix - .5, v = y - c.iy - .5; if (u * u + v * v < .08) { o.m = 'fire'; o.s = .7; } } break;   // braziers
         case 'rock': o.m = 'gold'; o.s = .5 + .4 * Pat.slope(x, y); break;
-        case 'pit': o.m = 'dark'; o.s = .3; break;
+        case 'pit': Pat.water(x, y, o, 'cenote'); if (o.hp > .99) { o.m = 'gold'; o.s = .85; } break;   // a cenote: turquoise depths, gold offerings
         default: o.m = 'sky'; o.s = .3 + .4 * vn(x * .2, y * .2);
       }
     },
     side(kind, u, z, c, o) {
-      if (kind === 'rock') { o.m = 'sand'; o.s = .45 + .3 * -(o.x - c.ix - .5) * 2; if (fr(z * 2) < .12) { o.m = 'carve'; o.s = .4; } return; }
+      if (kind === 'rock') { o.m = 'sand'; o.s = .45 + .3 * -LW.Pat.lat(c, o) * 2; if (fr(z * 2) < .12) { o.m = 'carve'; o.s = .4; } return; }
       if (kind === 'low') { o.m = 'carve'; o.s = .45; return; }
-      if (kind === 'void' || kind === 'pit') { o.m = 'sand'; o.s = .35; return; }
+      if (kind === 'pit') { const r = Math.floor(z * 4); o.m = 'sand'; o.s = .4 + .15 * hash(Math.floor(u * 2 + (r & 1) * .5), r) + (fr(z * 4) < .12 ? -.2 : 0) + z * .5; if (vn(u * 2, z * 3) > .7) { o.m = 'teal'; o.s = .4; } return; }   // the cenote's stepped walls, moss
+      if (kind === 'void') { o.m = 'sand'; o.s = .35; return; }
       const r = Math.floor(z * 2), off = (r & 1) * .5; o.m = 'sand'; o.s = .5 + .18 * hash(Math.floor(u + off), r) + (fr(z * 2) < .1 ? -.2 : 0);
       if (Math.abs(z - 1.3) < .3) { o.m = 'carve'; o.s = .35 + (hash(Math.floor(u * 3), 2) > .5 ? .2 : 0); }
     },
@@ -346,7 +350,7 @@
       dark: ['#04050a', '#080a12', '#0c0e1a'],
     },
     emissive: ['rune', 'bolt'],
-    ambient: '#7c88a8', bg: '#04050a', fogCol: '#1a2030', blend: .4, frontScale: 1, smooth: { wall: true },
+    ambient: '#7c88a8', bg: '#04050a', fogCol: '#1a2030', blend: .4, frontScale: 1, smooth: { wall: true }, chasm: true,   // pits: the storm-cloud sea
     fog: { col: '#8090b0', alpha: .3, base: .06, scale: 1.2, drift: [40, 6] },
     hgt: { wall: (x, y, c) => -1 + 3.5 * vn(x * .25 + 1, y * .25), void: () => -1.5, low: () => .5, pit: () => -1.5, rock: (x, y, c) => Pat.pillar(x, y, c, .22, 2.4, .2) },
     top(kind, x, y, c, o) {

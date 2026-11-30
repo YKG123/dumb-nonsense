@@ -36,7 +36,7 @@
       if (a.freezeCh && Math.random() * 100 < a.freezeCh * pow) { if (e.boss) { e.st.chill = Bal.AIL.chillDur; e.chillAmt = Math.max(e.chillAmt || 0, .15); } else e.st.freeze = Math.max(e.st.freeze || 0, (a.freezeDur || .8) * p.st.durMult); } }
     if (sk.params.leech && dealt) C.heal(Math.min(dealt * sk.params.leech / 100, p.st.maxLife * .05), true); }
   const hitE = (e, sk, hit, o = {}) => { const d = C.hitEnemy(e, hit, o); ail(e, sk, d); return d; };
-  const aoeS = (x, y, r, sk, hit, o = {}) => { let n = 0; for (const e of C.enemiesIn(x, y, r)) { if (e.spawnT > 0) continue; const l = Math.hypot(e.x - x, e.y - y) || 1, kb = o.kb || 0; hitE(e, sk, hit, Object.assign({}, o, { kx: (e.x - x) / l * kb, ky: (e.y - y) / l * kb })); n++; } LW.Game.hitProp(x, y, r); return n; };
+  const aoeS = (x, y, r, sk, hit, o = {}) => { let n = 0; for (const e of C.enemiesIn(x, y, r)) { if (e.spawnT > 0) continue; const l = Math.hypot(e.x - x, e.y - y) || 1, kb = o.kb || 0; hitE(e, sk, hit, Object.assign({}, o, { kx: (e.x - x) / l * kb, ky: (e.y - y) / l * kb })); n++; } LW.Game.hitProp(x, y, r, hit, o.mult); return n; };
   K.aoe = aoeS; K.ail = ail; K.hitE = hitE; K.shootProj = (...a) => shootProj(...a);
   K.gfxDraw = {};   // custom projectile art by gfx.kind (js/skills_more.js: kunai, spear)
   const flash = v => { if (v) G().flash = Math.max(G().flash || 0, v * .5); };
@@ -271,7 +271,7 @@
     const free = LW.TreeFx && LW.TreeFx.isFree(sk), cost = free ? 0 : K.cost(sk), blood = raw().ks_bloodMagic;   // Candlemass: every 4th mana skill is free
     if (auto && cost && !blood && p.mp < cost + p.st.maxMana * .3) { K.why = 'reserve'; return false; }   // auto-cast keeps 30% of the pool in reserve
     if (cost) { if (blood) { if (p.hp - cost < 1) { K.why = 'life'; if (!auto) say(LW.t('msg.noLife'), '#e05a5a'); return false; } } else if (p.mp < cost) { K.why = 'mana'; if (!auto) say(LW.t('msg.noMana'), '#7fb8f0'); return false; } }
-    const a = K.aimPoint(auto); K.autoNow = !!auto; K.castSlot = slot;
+    const a = auto && KIND[sk.kind].autoAim ? KIND[sk.kind].autoAim(sk) : K.aimPoint(auto); K.autoNow = !!auto; K.castSlot = slot;   // autoAim: a kind that picks its own auto-cast spot (rifts)
     if (KIND[sk.kind].can && !KIND[sk.kind].can(sk, a)) { K.why = 'blocked'; return false; }   // e.g. a blink into a wall: nothing spent, no cooldown
     if (mv && K.chan && K.chanRelease) K.chanRelease();   // blinking out of a channel lets it go off first
     if (KIND[sk.kind](sk, a) === false) { K.why = 'target'; return false; }
@@ -282,6 +282,7 @@
     if (LW.TreeFx) LW.TreeFx.onCast(sk);   // spends Static / the Blood Oath store, counts Candlemass casts
     for (const h of K.hooks.cast) h(sk, a, slot);   // shadow clones re-cast it
     p.cast = .2; const dx = a.x - p.x, dy = a.y - p.y; LW.Game.faceTo(dx, dy);
+    if (sk.primary) { const l = Math.hypot(dx, dy); if (l > .01) K.lastShot = { x: dx / l, y: dy / l, tx: a.x, ty: a.y, t: g.t }; }   // what you are shooting at (auto rifts open between you and it)
     return true;
   };
   // throttled floating text over the witch explaining why a manual cast failed

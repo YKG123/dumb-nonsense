@@ -111,7 +111,7 @@
       slate: ['#0a0818', '#16122c', '#241e44', '#362e60', '#4c447c', '#68609a'],
       mag: ['#3a0c4c', '#6a1a7a', '#a02ea6', '#d048c0', '#f07ce0', '#ffc0f8', '#fff0ff'],
       cyan: ['#0a2a4c', '#145080', '#2080b0', '#48b8dc', '#88e0f4', '#d0faff'],
-      deep: ['#04030c', '#0a0818', '#1a1038']
+      deep: ['#04030c', '#0a0818', '#1a1038', '#2a1a58', '#3e2a7a', '#5a44a0']
     },
     emissive: ['mag', 'cyan'], ambient: '#4c4478', bg: '#05040e', fogCol: '#6a1a7a', blend: .5, frontScale: .3, smooth: { rock: false },
     hgt: {
@@ -119,7 +119,7 @@
       rock: (x, y, c) => { const d = Math.max(Math.abs(fr(x) - .5), Math.abs(fr(y) - .5)) + Math.abs(fr(x) - fr(y)) * .25; return d < .3 ? (1.5 + c.h * .7) * (1 - d / .3) : 0; }   // sharp crystal spire
     },
     top(kind, x, y, c, o) {
-      if (kind === 'pit') { o.m = 'deep'; o.s = .2 + .5 * vn(x * 1.5, y * 1.5); if (ridge(x, y, 2.2, .02)) { o.m = 'mag'; o.s = .2; } return; }
+      if (kind === 'pit') { o.m = 'deep'; o.s = .25 + .5 * vn(x * 1.5, y * 1.5); if (ridge(x, y, 2.2, .03)) { o.m = 'mag'; o.s = .35; } else if (ridge(x + 7, y + 3, 1.3, .015)) { o.m = 'cyan'; o.s = .3; } return; }   // a geode well: violet depths, glowing veins of crystal
       if (kind === 'rock') { o.m = c.h > .5 ? 'mag' : 'cyan'; o.s = .45 + .5 * fr(x) - .25 * fr(y) + (o.hp > .93 ? .3 : 0); return; }
       if (kind === 'wall' || kind === 'low') {
         const f = facet(x, y, kind === 'wall' ? 2.4 : 3), f2 = facet(x + 31, y, 1.1);
@@ -166,7 +166,7 @@
     },
     top(kind, x, y, c, o) {
       if (kind === 'pit') {                                                                    // the black lake: still, with slow drip-rings
-        o.m = 'water'; o.s = .12 + .2 * vn(x * .7, y * 1.4);
+        o.m = 'water'; o.s = .22 + .25 * vn(x * .7, y * 1.4);
         const cx = Math.floor(x / 2.5) * 2.5 + 1.25 + (hash(Math.floor(x / 2.5), Math.floor(y / 2.5)) - .5), cy = Math.floor(y / 2.5) * 2.5 + 1.25, d = Math.hypot(x - cx, y - cy);
         if (fr(d * 2.2) < .1 && d < 1.1) o.s += .3 * (1 - d / 1.1);
         if (c.dist < 1.15) o.s += .12; return;

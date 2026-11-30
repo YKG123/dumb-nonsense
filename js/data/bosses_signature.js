@@ -17,6 +17,21 @@
   E.mj_dice = { act: 8, spr: 'mj_dice', ai: 'exploder', hp: .6, dmg: 1, sp: 3, r: .26, elem: 'fire', atk: { fuse: .6, r: 1.8, mult: 2 }, xp: .6, loot: .5, aggro: 10, blood: RED };
   E.mj_stick = { act: 8, spr: 'mj_stick', ai: 'ranged', hp: .8, dmg: .95, sp: 2.1, r: .28, elem: 'light', fly: 7, atk: { range: 7, keep: 4.5, cd: 2.2, speed: 7, count: 1, spread: 0, mult: .9, gfx: GFX(RED, 2, 'bolt') }, xp: .9, loot: .8, aggro: 9.5, light: ['#ff4040', 20, .35], blood: IVORY };
 
+  // ---------------------------------------------------------------- Palace Dulait (the ice cream parlour): everyone holds ice cream, everything is cold
+  const CREAM = ['#fffcf0', '#ffc0c4', '#7a4a22'], ICE = ['#e8fcff', '#8fd8f8', '#4a90c8'];
+  E.ic_scooper = { act: 8, spr: 'ic_scooper', ai: 'caster', hp: .95, dmg: 1, sp: 1.8, r: .3, elem: 'cold', atk: { range: 8, cd: 3, delay: .9, r: 1.4, mult: 1.4, count: 1 }, xp: 1, loot: 1, aggro: 9, light: ['#8fd8f8', 22, .3], blood: CREAM };
+  E.ic_cone = { act: 8, spr: 'ic_cone', ai: 'swarm', hp: .4, dmg: 1.05, sp: 3.4, r: .24, elem: 'cold', atk: { range: .55, cd: .7 }, xp: .45, loot: .4, aggro: 10, blood: CREAM };
+  E.ic_sundae = { act: 8, spr: 'ic_sundae', ai: 'lobber', hp: 1.1, dmg: .9, sp: 1.5, r: .34, elem: 'cold', atk: { range: 7, cd: 3, r: 1.3, mult: .8, pool: 3, poolMult: .5 }, xp: 1, loot: 1, aggro: 9, blood: CREAM };
+  E.ic_popsicle = { act: 8, spr: 'ic_popsicle', ai: 'ranged', hp: .8, dmg: 1, sp: 2.2, r: .26, elem: 'cold', atk: { range: 7, keep: 4, cd: 2.2, speed: 6, count: 3, spread: .3, mult: .6, gfx: GFX(ICE, 2, 'bolt') }, xp: .9, loot: .8, aggro: 9.5, light: ['#8fd8f8', 18, .3], blood: ICE };
+
+  // ---------------------------------------------------------------- the Wooden Fortress: skulls. Swarms of winged ones, the priests who call
+  // them, and big tanky skulls that each pull a face of their own (one enemy per face, so the map's table rolls a mix)
+  const BONE = ['#f0f0f4', '#c8c8d0', '#6a6a76'];
+  E.fs_skull = { act: 8, spr: 'fs_skull', ai: 'swarm', hp: .35, dmg: .9, sp: 3.6, r: .24, elem: 'shadow', fly: 9, atk: { range: .55, cd: .65 }, xp: .35, loot: .3, aggro: 11, blood: BONE };
+  E.fs_skullcaller = { act: 8, spr: 'fs_skullcaller', ai: 'summoner', hp: .9, dmg: .8, sp: 1.6, r: .3, elem: 'shadow', atk: { cd: 5, summon: 'fs_skull', n: 3, max: 9 }, xp: 1.2, loot: 1.1, aggro: 9, light: ['#ff9040', 22, .35], blood: BONE };
+  for (const face of ['grin', 'scream', 'wink', 'angry', 'sad'])
+    E['fs_bigskull_' + face] = { act: 8, spr: 'fs_bigskull_' + face, ai: 'melee', hp: 2.4, dmg: 1.1, sp: 1.1, r: .55, heavy: true, elem: 'phys', atk: { range: .9, cd: 1.3, windup: .4 }, xp: 1.8, loot: 1.5, aggro: 8.5, blood: BONE };
+
   // ---------------------------------------------------------------- YAKUMAN
   B.yk_daisangen = { act: 8, boss: true, idle: 'float', spr: 'boss_daisangen', hp: 1, dmg: 1, sp: 2, r: .7, elem: 'fire', res: { fire: 20, cold: 20, light: 20 },
     phases: [

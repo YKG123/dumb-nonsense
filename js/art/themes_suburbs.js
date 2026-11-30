@@ -15,6 +15,7 @@
       roof: ['#100c10', '#1c1418', '#2a1e22', '#3a2a2c', '#4c3836'],
       board: ['#1c120a', '#2e1e10', '#443018', '#5c4220'],
       glow: ['#402008', '#804010', '#d08030', '#ffd080'],
+      pool: ['#04141c', '#082430', '#0e3646', '#16505e', '#227078', '#3a9894', '#7ad0c4'],   // a backyard pool, its underwater light still on
       dark: ['#060608', '#0a0a0e', '#101016'],
     },
     emissive: ['glow'],
@@ -27,14 +28,15 @@
           if ((fx < .16 && !(s & 1)) || (fy < .16 && !(s & 2)) || (fx > .84 && !(s & 4)) || (fy > .84 && !(s & 8))) { o.m = 'curb'; o.s = .65; } break; }
         case 'wall': o.m = 'roof'; o.s = .45 + ((fr(x * 3) < .15) !== (fr(y * 3) < .15) ? -.12 : 0) + (o.hp - .5) * .1; break;   // shingles
         case 'low': Pat.planks(x, y, o, 'board'); o.s += .15; break;   // fences / barricades
-        case 'rock': o.m = hash(c.ix, c.iy) > .5 ? 'siding' : 'roof'; o.s = .55; break;   // parked cars
-        case 'pit': o.m = 'dark'; o.s = .5; break;
+        case 'rock': { o.m = hash(c.ix, c.iy) > .5 ? 'siding' : 'roof'; const fx = Math.abs(x - c.ix - .5); o.s = .55 + (o.hp - .5) * .06; if (fx > .16 && fx < .22) { o.m = 'dark'; o.s = .5 + (fr((x + y) * 3) < .2 ? .3 : 0); } break; }   // parked cars: roof, windscreen glare
+        case 'pit': { Pat.water(x, y, o, 'pool'); const r = Math.hypot(fr(x / 3) * 3 - 1.5, fr(y / 3) * 3 - 1.5); o.s = o.s * .8 + (r < .5 ? .3 * (1 - r / .5) : 0); if (vn(x * 4, y * 4) > .82) { o.m = 'lawn'; o.s = .4; } break; }   // pool: lit from below, leaves floating
         default: o.m = 'roof'; o.s = .25 + .2 * vn(x, y);
       }
     },
     side(kind, u, z, c, o) {
       if (kind === 'low') { Pat.planks(u * 2, z * 3, o, 'board'); return; }
-      if (kind === 'rock') { o.m = hash(c.ix, c.iy) > .5 ? 'siding' : 'curb'; o.s = .45; if (z > .4 && z < .6) { o.m = 'dark'; o.s = .6; } return; }
+      if (kind === 'rock') { o.m = hash(c.ix, c.iy) > .5 ? 'siding' : 'curb'; o.s = .42 + .12 * vn(u * 3, z * 4) + (fr(u * 2.2) < .06 ? -.15 : 0); if (z > .4 && z < .6) { o.m = 'dark'; o.s = .4 + (fr((u + z) * 3) < .15 ? .4 : 0); } else if (z < .13) { o.m = 'dark'; o.s = fr(u * 1.2) < .4 ? .7 : .25; } return; }   // car body, glinting windows, tyres
+      if (kind === 'pit') { o.m = 'curb'; o.s = .55 + .1 * hash(Math.floor(u * 4), Math.floor(z * 8)) - (fr(u * 4) < .1 ? .2 : 0) - (z < -.2 ? .15 : 0); if (z > -.05) o.s = .8; return; }   // tiled pool wall, coping
       // clapboard siding, windows: boarded (planks) or, rarely, lit from inside
       o.m = 'siding'; o.s = .45 + (fr(z * 6) < .2 ? -.12 : 0) + .05 * vn(u, z);
       const du = fr(u / 2.5) * 2.5 - 1.25, dz = z - .95, win = Math.abs(du) < .42 && Math.abs(dz) < .32;
@@ -74,13 +76,14 @@
         case 'wall': if (c.dist <= 1) { o.m = 'wood'; o.s = .5; } else { o.m = 'dark'; o.s = .6 - .15 * c.dist; } break;
         case 'low': Pat.planks(x, y, o, 'wood'); o.s += .15; break;
         case 'rock': o.m = 'gilt'; o.s = .65; break;
-        case 'pit': o.m = 'rug'; o.s = .2; break;
+        case 'pit': Pat.planks(x, y, o, 'wood'); o.s *= .55; if (vn(x * 2.3, y * 2.3) > .45) { o.m = 'dark'; o.s = .15 + .3 * vn(x * 5, y * 5); } break;   // floor fallen through to the cellar: broken boards over the dark
         default: o.m = 'dark'; o.s = .2;
       }
     },
     side(kind, u, z, c, o) {
       if (kind === 'low') { Pat.planks(u, z * 2.5, o, 'wood'); if (z > o.hh - .08) { o.m = 'gilt'; o.s = .6; } return; }
-      if (kind === 'rock') { o.m = 'wood'; o.s = .4 + .3 * -(o.x - c.ix - .5) * 2; if (fr(z * 2) < .1) { o.m = 'gilt'; o.s = .7; } o.raw = 1; return; }
+      if (kind === 'rock') { Pat.column(u, z, c, o, 'wood', .28, { flutes: 5, base: .24, baseM: 'gilt', cap: .14, capM: 'gilt' }); if (fr(z * 2) < .05) { o.m = 'gilt'; o.s = .7; } return; }   // carved newel posts
+      if (kind === 'pit') { o.m = 'wood'; o.s = .3 + (fr(u * 2) < .2 ? .2 : 0) - (z < -.15 ? .15 : 0); return; }   // joists
       if (z < .55) { o.m = 'wood'; o.s = .45 + (fr(u * 1.5) < .08 ? -.15 : 0); if (z > .5) { o.m = 'gilt'; o.s = .6; } return; }   // wainscot + rail
       o.m = 'paper'; o.s = .45 + (Math.abs(fr(u * 2) - .5) + Math.abs(fr(z * 3) - .5) < .22 ? .12 : 0);   // damask diamonds
       if (o.f === 1 && o.hh > 1.4) { const du = fr(u / 3) * 3 - 1.5; if (Math.abs(du) < .5 && Math.abs(z - 1.2) < .35) { o.m = Math.abs(du) > .42 || Math.abs(z - 1.2) > .28 ? 'gilt' : 'dark'; o.s = o.m === 'gilt' ? .7 : .35 + .2 * vn(u * 4, z * 4); } }   // portraits
@@ -159,12 +162,12 @@
         case 'low': { o.m = 'gold'; o.s = .55; const fx = x - c.ix, fy = y - c.iy;                 // sarcophagus lids: striped like a nemes headdress
           if (fx > .12 && fx < .88 && fy > .12 && fy < .88) { o.m = fr((x + y) * 4) < .5 ? 'lapis' : 'gold'; o.s = .5; } break; }
         case 'rock': o.m = o.z > 1 ? 'gold' : 'sand'; o.s = o.z > 1 ? .7 : .6; break;
-        case 'pit': o.m = 'dark'; o.s = .4; break;
+        case 'pit': Pat.water(x, y, o, 'lapis'); o.s *= .7; if (o.hp > .99) { o.m = 'gold'; o.s = .8; } break;   // sacred well: black water over lapis tiles, offerings glinting
         default: o.m = 'dark'; o.s = .3;
       }
     },
     side(kind, u, z, c, o) {
-      if (kind === 'pit') { Pat.brick(u, z + 2, o, 'stone'); o.s *= .6; return; }
+      if (kind === 'pit') { Pat.brick(u, z + 2, o, 'stone'); o.s *= .6; if (z > -.08) { o.m = 'gold'; o.s = .55; } return; }
       if (kind === 'low') { o.m = 'sand'; o.s = .6; const pz = Math.floor(z * 16 + .001); if (pz === 4 || pz === 5) { o.m = 'gold'; o.s = .6; }
         else if (pz >= 1 && pz <= 2 && (Math.floor(u * 16) & 3) === 0) { o.m = 'lapis'; o.s = .55; } return; }
       if (kind === 'rock' || lone(c)) { colSide(z, c, o); return; }
@@ -221,7 +224,7 @@
       case 'path': if (conveyor) { o.m = 'belt'; o.s = fr(LW.Pat.track(x, y, c).al * 2) < .2 ? .2 : .6; } else { o.m = 'safety'; o.s = .55 + (fr((x - y) * 1.5) < .5 ? .15 : -.15); } break;
       case 'wall': if (c.dist <= 1) { o.m = 'steel'; o.s = .45; } else { o.m = 'dark'; o.s = .6 - .15 * c.dist; } break;
       case 'low': o.m = 'steel'; o.s = .55 + (fr(x * 2) < .1 ? -.2 : 0); break;
-      case 'rock': o.m = 'paint'; o.s = .2 + .8 * hash(c.ix, c.iy); break;   // a giant letter block
+      case 'rock': o.m = 'paint'; o.s = .2 + .8 * hash(c.ix, c.iy); if (Math.max(Math.abs(x - c.ix - .5), Math.abs(y - c.iy - .5)) > .36) { o.m = 'steel'; o.s = .65; } break;   // a giant letter block in its steel frame
       case 'pit': o.m = 'paint'; o.s = .2 + .6 * vn(x * 2, y * 2); break;   // paint vats
       default: o.m = 'dark'; o.s = .2;
     }
@@ -229,7 +232,10 @@
   const factSide = (kind, u, z, c, o) => {
     if (kind === 'pit') { o.m = 'steel'; o.s = .4; return; }
     if (kind === 'low') { o.m = 'steel'; o.s = .45 + (fr(u * 2) < .1 ? .2 : 0); if (z > .12 && z < .3) { o.m = 'safety'; o.s = fr((u + z) * 3) < .5 ? .65 : .25; } return; }
-    if (kind === 'rock') { o.m = 'paint'; o.s = .2 + .8 * hash(c.ix, c.iy) - .1; return; }
+    if (kind === 'rock') { const a = fr(u), b = z / Math.max(.1, o.hh), g = Math.floor(hash(c.ix + 3, c.iy) * 4);   // a giant letter block: steel frame, a white letter on each face
+      if (a < .08 || a > .92 || b < .08 || b > .92) { o.m = 'steel'; o.s = .55 + (b > .92 ? .15 : 0); return; }
+      const A = a - .5, B = b - .5, ink = g === 0 ? Math.abs(Math.hypot(A, B) - .24) < .08 : g === 1 ? Math.abs(A) < .08 || Math.abs(B + .26) < .07 && Math.abs(A) < .26 : g === 2 ? Math.abs(A + .2) < .08 || Math.abs(B + .26) < .07 && A > -.26 && A < .22 : Math.abs(Math.abs(A) - .2) < .08 || Math.abs(B) < .07 && Math.abs(A) < .2;   // O, T, L, H
+      if (ink) { o.m = 'concrete'; o.s = .95; return; } o.m = 'paint'; o.s = .2 + .8 * hash(c.ix, c.iy) - .05; return; }
     // corrugated walls, a band of high windows, hazard skirting
     o.m = 'steel'; o.s = .42 + (fr(u * 3) < .5 ? .06 : -.06);
     if (z < .2) { o.m = 'safety'; o.s = fr((u + z) * 2) < .5 ? .6 : .2; }
@@ -288,7 +294,7 @@
     side(kind, u, z, c, o) {
       if (kind === 'pit') { o.m = 'scorch'; o.s = .5; if (z < -.15) { o.m = 'fire'; o.s = .6; } return; }
       if (kind === 'low') { o.m = 'server'; o.s = .5 + (fr(z * 8) < .2 ? -.2 : 0); if (fr(u * 4) < .15 && fr(z * 8) > .5) { o.m = 'led'; o.s = .4 + .6 * hash(Math.floor(u * 4), Math.floor(z * 8)); o.raw = 1; } return; }   // blinking racks
-      if (kind === 'rock') { o.m = 'wall'; o.s = .45 + .3 * -(o.x - c.ix - .5) * 2; o.raw = 1; return; }
+      if (kind === 'rock') { o.m = 'wall'; o.s = .45 + .3 * -LW.Pat.lat(c, o) * 2; o.raw = 1; return; }
       o.m = 'wall'; o.s = .5 + .05 * vn(u * 2, z * 2);
       if (o.hh > 1.4 && z > .45 && z < 1.7) { o.m = 'glass'; o.s = .35 + .25 * fr(u * .7 + z * .3); if (fr(u / 2) < .05) { o.m = 'wall'; o.s = .6; } }   // glass partitions
       if (vn(u * 1.2, z * .8) > .7) { o.m = 'scorch'; o.s = .6; }

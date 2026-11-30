@@ -67,7 +67,7 @@
       dark: ['#050308', '#0a060e', '#100a16', '#18101e']
     },
     emissive: ['abyss'],
-    ambient: '#8c6478', bg: '#070208', fogCol: '#30080e', blend: 0, frontScale: .3,
+    ambient: '#8c6478', bg: '#070208', fogCol: '#30080e', blend: 0, frontScale: .3, smooth: {},   // stub towers show their brick sides
     hgt: {
       // battlements: merlons along the inner edge of the curtain wall
       wall: (x, y, c) => 1.5 + (c.dist <= 1 && ((Math.floor(x * 2) + Math.floor(y * 2)) & 1) ? .32 : 0),

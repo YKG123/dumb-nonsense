@@ -256,7 +256,7 @@
     ramps: {
       rock: ['#06060c', '#0e0e18', '#181826', '#242436', '#323248', '#44445e', '#5a5a78'],
       glass: ['#08080e', '#12121e', '#1e1e30', '#2e2e48', '#464668'],
-      abyss: ['#000000', '#020204', '#040408', '#08080e'],
+      abyss: ['#000000', '#020204', '#040408', '#08080e', '#100e1c', '#1c1830', '#2c2648', '#4a4070'],
       bone: ['#2a2830', '#4a4650', '#706a74', '#9a94a0'],
     },
     ambient: '#22222e', bg: '#000000', fogCol: '#000000', blend: .7, frontScale: .35,
@@ -268,7 +268,7 @@
         case 'wall': o.m = 'rock'; o.s = Pat.slope(x, y) * .4; break;
         case 'low': o.m = 'bone'; o.s = .4 + .2 * o.hp; break;
         case 'rock': o.m = 'glass'; o.s = Pat.slope(x, y) * .8; break;
-        case 'pit': o.m = 'abyss'; o.s = .3; break;
+        case 'pit': { const v = vn(x * .6 + Math.sin(y * .4) * 1.5, y * .6), w = vn(x * 2.2, y * 2.2); o.m = 'abyss'; o.s = .2 + .6 * v * v + .15 * w * v + (o.hp > .995 ? .6 : 0); break; }   // the drop: slow violet murk coiling far below, a few cold glints
         default: o.m = 'abyss'; o.s = .5;
       }
     },

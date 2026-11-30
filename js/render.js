@@ -47,6 +47,7 @@
     const g = G(), p = g.p, sh = g.shake > 0 ? g.shake * 6 : 0;
     Wd.focus(p.x, p.y, Math.round(LW.rnd(sh, -sh)), Math.round(LW.rnd(sh, -sh)));
     Wd.draw(ctx);
+    if (LW.ZoneFx) LW.ZoneFx.ground(ctx);   // animated liquids (js/zonefx.js)
     C.drawGround(ctx);
     // shadows for player + npcs
     { const [sx, sy] = Wd.w2s(p.x, p.y); LW.ell(ctx, sx, sy, 6, 3, 'rgba(4,6,14,.45)'); }
@@ -55,17 +56,19 @@
     const dl = []; Wd.depth(dl, g.mode === 'dead' ? null : p); C.depth(dl);
     if (g.mode !== 'dead') dl.push({ k: p.x + p.y, fn: drawPlayer, wx: p.x, wy: p.y, ghost: true, reflect: c => { const t = p.topY; p.back = !p.back; try { drawPlayer(c); } finally { p.back = !p.back; p.topY = t; } } });   // in a mirror: the other side of her
     for (const n of g.npcs) dl.push({ k: n.x + n.y, fn: c => drawNpc(n, c), wx: n.x, wy: n.y });
+    if (LW.ZoneFx) LW.ZoneFx.depth(dl);   // bells, doors, eyes, chains, crystal lenses
     Wd.mirrors(dl);   // gym mirrors etc. (theme.mirror): a reflection slice per mirror cell, sorted in right after its wall
     dl.sort((a, b) => a.k - b.k);
     drawSorted(dl);
     // lighting
-    LW.Light.begin(Wd.cur.theme.ambient); Wd.lights(); C.lights();
+    LW.Light.begin(Wd.cur.theme.ambient); Wd.lights(); if (LW.ZoneFx) LW.ZoneFx.lights(); C.lights();
     LW.Light.add(p.x, p.y, 1.2, 96, '#ffbe6e', .95); LW.Light.add(p.x, p.y, 1.2, 40, '#fff0d0', .5);
     { const D = LW.Doll && LW.Doll.get(p); if (D && D.glow) LW.Light.add(p.x, p.y, .6, 34, D.glow, .45); }
     for (const n of g.npcs) LW.Light.add(n.x, n.y, 1, 30, '#ffbe6e', .35);
     if (g.flash > 0) LW.Light.addS(W / 2, VH / 2, 400, '#ffffff', g.flash * .6);
     LW.Light.apply(ctx);
     Wd.drawEmissive(ctx);
+    if (LW.ZoneFx) LW.ZoneFx.over(ctx);
     C.drawOver(ctx);
     Wd.drawWeather(ctx);
     ctx.drawImage(vignette(), 0, 0);

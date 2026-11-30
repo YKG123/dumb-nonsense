@@ -19,6 +19,7 @@
       wood: ['#2a1c10', '#3e2a18', '#563a22', '#6e4c2e'],
       white: ['#8a8680', '#aca8a0', '#cac6be', '#e4e0d8', '#f6f4ee'],
       grass: ['#1c2a14', '#283a1c', '#344c24', '#42602e', '#52743a'],
+      pond: ['#101810', '#18261a', '#223624', '#2e4a2e', '#42603c', '#5e7a52', '#8a9e74'],   // duck pond / trough water
       dark: ['#0c0a08', '#141210', '#1c1814'],
     },
     ambient: '#c8c8c4', bg: '#0c0a08', fogCol: '#4a4a48', blend: .5, frontScale: .4, smooth: {},
@@ -30,12 +31,14 @@
         case 'wall': if (c.dist <= 1) { o.m = 'barn'; o.s = .4; } else { o.m = 'wood'; o.s = .35 + .2 * vn(x * 2, y * 2); } break;
         case 'low': Pat.planks(x * 2, y, o, 'hay'); break;
         case 'rock': o.m = 'hay'; o.s = .4 + .5 * Pat.slope(x, y); break;
+        case 'pit': Pat.water(x, y, o, 'pond'); if (vn(x * 3 + 7, y * 3) > .8) { o.m = 'grass'; o.s = .55 + .3 * vn(x * 9, y * 9); } break;   // green duck pond, duckweed rafts
         default: Pat.grass(x, y, o, 'grass');
       }
     },
     side(kind, u, z, c, o) {
       if (kind === 'low') { o.m = 'hay'; o.s = .5 + .2 * vn(u * 6, z * 8); return; }
       if (kind === 'rock') { o.m = 'hay'; o.s = .45 + .3 * vn(u * 5, z * 5); return; }
+      if (kind === 'pit') { Pat.rockface(u, z + 3, o, 'dirt'); o.s *= z < -.2 ? .6 : .85; return; }   // muddy pond bank
       o.m = 'barn'; o.s = .5 + (fr(u * 2.5) < .12 ? -.2 : 0) + .05 * vn(u * 3, z * 3);   // barn boards
       if (fr(u / 3.6) > .35 && fr(u / 3.6) < .65 && z < 1.6 && o.hh > 2) { o.m = 'white'; const a = fr(u / 3.6) - .5, b = z - .8; o.s = (Math.abs(a) > .13 || Math.abs(Math.abs(a) - Math.abs(b) * .2) < .03) ? .8 : .25; }   // white X barn doors
       if (z > o.hh - .15) { o.m = 'white'; o.s = .8; }
@@ -137,7 +140,7 @@
       bone: ['#8a8070', '#aaa08e', '#c8bea8', '#e4dcc4'],
       grass: ['#4a3a1c', '#5e4a24', '#74602e'],
       gash: ['#100604', '#1c0a06', '#2a100a'],
-      blood: ['#3a0408', '#5a080e', '#801016'],
+      blood: ['#2a0206', '#3a0408', '#5a080e', '#801016', '#a82028', '#d04848'],
       dark: ['#0a0604', '#120a08', '#1a100c'],
     },
     ambient: '#d4bca8', bg: '#120a08', fogCol: '#6a3a28', blend: .6, frontScale: .32, smooth: {}, readable: { edge: .5, top: .72 },   // real rock faces: smooth walls smeared into ||||| streaks
@@ -150,7 +153,7 @@
         case 'wall': o.m = 'rock'; o.s = .25 + .6 * Pat.slope(x, y); { const d = fr((x - y) * .7 + vn(x, y) * .3); if (d < .05 && vn(x * .4, y * .4) > .5) { o.m = 'gash'; o.s = .4; } } break;   // claw furrows on the ridges
         case 'low': o.m = 'bone'; o.s = .5 + .3 * vn(x * 5, y * 5); break;
         case 'rock': o.m = 'rock'; o.s = .3 + .6 * Pat.slope(x, y); break;
-        case 'pit': o.m = 'gash'; o.s = .4; break;
+        case 'pit': Pat.water(x * .8, y * .8, o, 'blood'); o.s *= .85; if (vn(x * 2.2 + 3, y * 2.2) > .74) { o.m = 'bone'; o.s = .35 + .4 * vn(x * 7, y * 7); } break;   // blood pooled in the gouges, bones awash
         default: o.m = 'dark'; o.s = .4;
       }
     },
@@ -203,14 +206,15 @@
           o.m = 'slate'; o.s = .35 + .2 * (fr((x + y) * 1.5) < .5 ? 1 : 0) + .1 * vn(x * 2, y * 2); const cx = fr(x / 2.6), cy = fr(y / 2.6);
           if (cx > .4 && cx < .6 && cy > .3 && cy < .7) { o.m = 'pot'; o.s = .55 + (cy < .4 ? .2 : 0); } break; }
         case 'low': o.m = 'iron'; o.s = .5; break;   // railings / bollards
-        case 'rock': o.m = 'iron'; o.s = .6; break;
+        case 'rock': o.m = 'lit'; o.s = .75; break;   // the lantern's top
         case 'pit': Pat.water(x, y, o, 'wet'); break;
         default: o.m = 'dark'; o.s = .3;
       }
     },
     side(kind, u, z, c, o) {
       if (kind === 'low') { o.m = 'iron'; o.s = fr(u * 5) < .3 ? .9 : .15; if (z > o.hh - .08) o.s = .7; if (fr(u * 5) < .3 && z > o.hh - .14) { o.m = 'stone'; o.s = .7; } return; }   // spear railings
-      if (kind === 'rock') { o.m = 'iron'; o.s = .55; return; }
+      if (kind === 'rock') { Pat.column(u, z, c, o, 'iron', .1, { base: .3, cap: 0, s: .75 }); if (z < .3) { o.m = 'iron'; o.s = .35 + (fr(z * 10) < .3 ? .4 : 0); }   // gas lamp: fluted iron post on a stepped foot
+        else if (z > o.hh - .42) { o.m = (fr(u * 9) < .25 || z > o.hh - .08) ? 'iron' : 'lit'; o.s = o.m === 'lit' ? .6 + .3 * (z - o.hh + .42) * 2.4 : .7; } return; }   // the glass lantern
       // which house: fronts ~3.2 wide, each its own brick and colour
       const hu = Math.floor(u / 3.2), lu = fr(u / 3.2) * 3.2, hh = hash(hu, c.iy * 3 + c.ix), mat = FRONTS[(hh * 3) | 0];
       const gf = 1.05;   // ground floor: rusticated stucco, a door with a fanlight, area railings
@@ -336,6 +340,7 @@
     },
     side(kind, u, z, c, o) {
       if (kind === 'low') { o.m = 'rail'; o.s = fr(z * 6) < .4 ? .7 : .2; return; }
+      if (kind === 'rock') { Pat.column(u, z, c, o, 'conc', .34, { base: .5, baseM: 'moss', cap: .25 }); if (z < .5) o.s = .35 + .2 * vn(u * 6, z * 9); if (fr(z / 1.1) < .03) o.s -= .15; if (vn(u * 2 + 9, z * .8) > .74) { o.m = 'stain'; o.s = .5; } return; }   // support columns: algae tide line, shutter seams, damp streaks
       if (kind === 'pit') { o.m = 'conc'; o.s = .3 + .1 * vn(u * 2, z * 2) + (z < -1.6 ? -.1 : 0); if (z < -2) { o.m = 'moss'; o.s = .5; } if (fr(z * 1.2) < .06) o.s = .15; return; }   // the deep channel walls
       o.m = 'conc'; o.s = .45 + .08 * vn(u * 2, z * 2) + (fr(z / 1.1) < .05 ? -.15 : 0);
       const cu = fr(u / 5) - .5; if (Math.hypot(cu * 5, z - .9) < .85 && o.hh > 2.4) { o.m = 'dark'; o.s = .4 + (Math.hypot(cu * 5, z - .9) > .7 ? .3 : 0); }   // round culvert mouths
@@ -385,7 +390,7 @@
     },
     side(kind, u, z, c, o) {
       if (kind === 'low') { o.m = 'steel'; o.s = .45; if (z > o.hh - .15) { o.m = 'red'; o.s = .6; } return; }
-      if (kind === 'rock') { o.m = 'steel'; o.s = .4 + .3 * -(o.x - c.ix - .5) * 2; if (Math.abs(z - 1.3) < .1) { o.m = 'dark'; o.s = .3; } return; }
+      if (kind === 'rock') { o.m = 'steel'; o.s = .4 + .3 * -LW.Pat.lat(c, o) * 2; if (Math.abs(z - 1.3) < .1) { o.m = 'dark'; o.s = .3; } return; }
       if (kind === 'pit') { o.m = 'tile'; o.s = .4; return; }
       o.m = 'wall'; o.s = .55;
       if (z > .12 && z < o.hh - .14 && o.f === 1) { o.m = 'mirror'; o.s = .35 + .3 * (fr((u - z) * .9) < .15 ? 1 : 0) + .1 * vn(u, z); if (fr(u / 2.4) < .04) { o.m = 'steel'; o.s = .6; } }   // floor-to-ceiling gym mirrors
@@ -433,13 +438,14 @@
           o.m = 'seat'; o.s = fx < .25 || fy < .25 ? .25 : .55 + (o.hp - .5) * .1;
           if (h > .35) { const d = Math.hypot(fx - .55, fy - .55); if (d < .36) { o.m = 'crowd'; o.s = .3 + .5 * hash(sx + 5, sy) + (fx + fy < .9 ? .15 : 0); if (d < .1 && h > .9) { o.m = 'board'; o.s = .95; } } } break; }   // a wolf in (almost) every seat
         case 'rock': o.m = 'red'; o.s = .75; break;
-        case 'pit': o.m = 'ice'; o.s = .4; break;
+        case 'pit': Pat.ice(x, y, o, 'ice'); o.s = o.s * .55 - .05; if (vn(x * 1.4, y * 1.4) > .62) { o.m = 'blue'; o.s = .2 + .25 * vn(x * 4, y * 4); } break;   // the rink cracked through: dark water under thin ice
         default: o.m = 'dark'; o.s = .3;
       }
     },
     side(kind, u, z, c, o) {
+      if (kind === 'pit') { o.m = 'ice'; o.s = .35 + .3 * vn(u * 3, z * 6) + (z < -.12 ? -.2 : 0); return; }   // broken ice edge
       if (kind === 'low') { o.m = 'seat'; o.s = .4 + (fr(u * 3) < .15 ? -.2 : 0); if (z > o.hh - .08) { o.m = 'red'; o.s = .6; } return; }   // seat fronts
-      if (kind === 'rock') { o.m = 'red'; o.s = .7; if (z < .15) { o.m = 'board'; o.s = .8; } return; }
+      if (kind === 'rock') { o.m = 'red'; o.s = .7 - (o.f === 2 ? .1 : 0); if (z < .15) { o.m = 'board'; o.s = .8; } else if (fr(u * 2.4) > .12 && z < o.hh - .1) { o.m = 'board'; o.s = (fr(u * 12) < .2 || fr(z * 12) < .2) ? .75 : .2; } return; }   // goal: red pipe frame, white netting
       if (z < .45) { o.m = 'board'; o.s = .78 - (z < .08 ? .2 : 0); if (Math.abs(z - .4) < .04) { o.m = 'blue'; o.s = .6; } if (hash(Math.floor(u / 2), 3) > .7 && z > .1 && z < .35) { o.m = ['red', 'blue'][Math.floor(u / 2) & 1]; o.s = .6; } return; }   // dasher boards with sponsor panels
       if (z < 1.05) { o.m = 'glass'; o.s = .45 + (fr((u - z) * 1.2) < .15 ? .3 : 0); if (fr(u / 2) < .03) { o.m = 'steel'; o.s = .6; } return; }   // plexiglass
       stands(u, z, c, o);

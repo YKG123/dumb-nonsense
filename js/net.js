@@ -283,7 +283,7 @@
   const KIND = K.KIND, NOPH = { clone: 1, minion: 1, channel: 1, vortex: 1, beam: 1, buff: 1, heal: 1 };   // lasting: sent as state, not re-run
   for (const k in KIND) { const f = KIND[k]; KIND[k] = (sk, a) => { const p = G().p, x = p.x, y = p.y, mx = p.mvx || 0, my = p.mvy || 0, r = f(sk, a);
     if (r !== false && N.on && !N.applying && !C.phantom && a) { const to = k === 'blink' ? G().p : a;   // a blink: where it landed (its direction came from my mouse)
-      fxQ.push([NOPH[k] ? 'c' : 'C', sk.id, r2(x), r2(y), r2(to.x), r2(to.y), r2(mx), r2(my)]); } return r; }; if (f.can) KIND[k].can = f.can; }   // keep a kind's dry-run check (blink)
+      fxQ.push([NOPH[k] ? 'c' : 'C', sk.id, r2(x), r2(y), r2(to.x), r2(to.y), r2(mx), r2(my)]); } return r; }; if (f.can) KIND[k].can = f.can; if (f.autoAim) KIND[k].autoAim = f.autoAim; }   // keep a kind's dry-run check (blink) + auto-cast spot (rifts)
   // letting a channel go (Inferno erupts, Snapshot snaps): the same eruptions / snap there
   const rel0 = K.chanRelease; K.chanRelease = () => { const c = K.chan; if (c && N.on && !N.applying && !C.phantom) fxQ.push(['R', c.sk.id, r2(c.x), r2(c.y), r2(c.ang), c.want === undefined || c.want === Infinity ? -1 : r2(c.want), r2(c.t)]); return rel0(); };
   // my minions' attack looks (slams, bites, spore bursts)

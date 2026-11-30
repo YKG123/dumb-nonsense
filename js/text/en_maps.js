@@ -66,12 +66,18 @@ LW.addText({
 LW.addText({
   maps: { terrain: { basement: "Basement", hideout: "Back Alleys", restaurant: "Golden Lotus", brewery: "Brewhouse", laundromat: "Laundromat", washroom: "Washroom", cafeteria: "Cafeteria", hospital: "Hospital", airport: "Terminal", aquarium: "Aquarium", golf: "Fairway", xmas: "Christmas Village", festival: "Fairground", grandma: "Grandma's House", granary: "Farmyard", highland: "Highlands", scarland: "Scarland", london: "Old London", slums: "Slums", wolfden: "Gym", hockey: "Ice Rink", floatmarket: "Floating Market", poppies: "Poppy Field", grove: "Sacred Grove", vineyard: "Vineyard", ziggurat: "Ziggurat", penitentiary: "Penitentiary", runeprison: "Rune Prison", ossuary: "Ossuary", trench: "Trench", pavilion: "Pavilion", monument: "Monument", wintersiege: "Siegeworks", library: "Library", ballroom: "Ballroom", oratory: "Oratory", parkinggarage: "Parking Garage", gallery: "Gallery", esports: "Esports Arena", mahjong: "Mahjong Parlour", carpets: "Carpet Emporium" },
     dress: { basement: "of the Thralls", hideout: "of the Black Market", restaurant: "of Dumplings", brewery: "of Delirium", laundromat: "of Lost Socks", washroom: "of Wet Floors", cafeteria: "of Mystery Meat", hospital: "of Transfusions", airport: "of Departures", aquarium: "of Glass", golf: "of Bunkers", xmas: "of Twinkle Lights", festival: "of Paper Lanterns", grandma: "of Cookies", granary: "of Hay", highland: "of Heather", scarland: "of Claw Marks", london: "of Rain", slums: "of Sheet Metal", wolfden: "of Gains", hockey: "of the Penalty Box", floatmarket: "of Boats", poppies: "of Sleep", grove: "of Gold Leaves", vineyard: "of Wine", ziggurat: "of the Sun", penitentiary: "of Lifers", runeprison: "of Ancient Locks", ossuary: "of Skulls", trench: "of Mud", pavilion: "of Mosaics", monument: "of Vanity", wintersiege: "of Palisades", library: "of Unread Books", ballroom: "of Dances", oratory: "of Vows", parkinggarage: "of Lost Cars", gallery: "of Modern Art", esports: "of the Grand Finals", mahjong: "of Yakuman", carpets: "of Fine Rugs" },
-    signature: { parkinggarage: 'The Parking Garage', gallery: 'The Gallery', esports: 'The Esports Arena', mahjong: 'The Mahjong Parlour', carpets: 'The Carpet Emporium' } },
+    signature: { parkinggarage: 'The Parking Garage', gallery: 'The Gallery', esports: 'The Esports Arena', mahjong: 'The Mahjong Parlour', carpets: 'The Carpet Emporium',
+      belltower: 'The Belltower', brickworks: 'The Brickworks', bubbles: 'The Bubble Basin', burialbog: 'The Burial Bog', sunquarry: 'The Sun Quarry',
+      downpour: 'The Downpour Temple', greenhouse: 'Permafrost Plantation', icecream: 'Palace Dulait', lockcity: 'The City of Locks', pier: 'The Pier',
+      seedbed: 'The Seedbed', shadowvillage: 'The Shadow Village', shardfield: 'The Shardworks', torment: 'The Torment Pits', fortress: 'The Wooden Fortress' } },
 });
 
 // map-only signature areas: their monsters and the Mahjong Parlour's yakuman (js/data/bosses_signature.js)
 LW.addText({
-  enemy: { mj_tile: { name: 'Living Tile' }, mj_dice: { name: 'Loaded Die' }, mj_stick: { name: 'Riichi Stick' } },
+  enemy: { mj_tile: { name: 'Living Tile' }, mj_dice: { name: 'Loaded Die' }, mj_stick: { name: 'Riichi Stick' },
+    ic_scooper: { name: 'Soda Jerk' }, ic_cone: { name: 'Runaway Cone' }, ic_sundae: { name: 'Sundae Lobber' }, ic_popsicle: { name: 'Sour Popsicle' },
+    fs_skull: { name: 'Winged Skull' }, fs_skullcaller: { name: 'Skull Caller' }, fs_bigskull_grin: { name: 'Grinning Skull' }, fs_bigskull_scream: { name: 'Screaming Skull' },
+    fs_bigskull_wink: { name: 'Winking Skull' }, fs_bigskull_angry: { name: 'Furious Skull' }, fs_bigskull_sad: { name: 'Weeping Skull' } },
   boss: {
     yk_daisangen: { name: 'Daisangen', title: 'Yakuman of the Three Dragons', p2: 'HATSU. THE GREEN DRAGON WAKES.', p3: 'HAKU. NOW ALL THREE.' },
     yk_suushii: { name: 'Suushii', title: 'Yakuman of the Four Winds', p2: 'EAST. SOUTH. WEST. NORTH. ALL AT ONCE.', p3: 'THE EYE OF THE STORM IS WHERE YOU DIE.' },

@@ -189,7 +189,7 @@
             q.hitSet.add(e); const sp = Math.hypot(q.vx, q.vy) || 1; C.hitEnemy(e, q.hit, { kx: q.vx / sp * q.kb * 12, ky: q.vy / sp * q.kb * 12, mult: (q.mult === undefined ? 1 : q.mult) * (q.amp || 1), minion: q.minion }); if (q.onHit) q.onHit(q, e);
             if (q.chain > 0) { const n = C.nearest(e.x, e.y, 6, q.hitSet); if (n) { q.chain--; const a = Math.atan2(n.y - q.y, n.x - q.x); q.vx = Math.cos(a) * sp; q.vy = Math.sin(a) * sp; q.l = Math.max(q.l, .5); C.part(q.x, q.y, q.z, 4, q.gfx.c, 2, .3); break; } }
             if (q.pierce > 0) { q.pierce--; continue; } dead = true; break; }
-          if (!dead && LW.Game.hitProp) { if (LW.Game.hitProp(q.x, q.y, q.r)) dead = q.pierce-- <= 0; }
+          if (!dead && LW.Game.hitProp) { if (LW.Game.hitProp(q.x, q.y, q.r, q.hit, (q.mult === undefined ? 1 : q.mult) * (q.amp || 1))) dead = q.pierce-- <= 0; }
         } else if (C.allyShot && C.allyShot(q)) dead = true;   // the witch's minions have bodies (js/minions.js)
         else if (Math.hypot(p.x - q.x, p.y - q.y) < q.r + .22) { if (C.hitPlayer(q.dmg, q.elem, { src: q.src }) || p.inv <= 0) { dead = true; if (q.onHit) q.onHit(q, p); } }
       }
@@ -199,7 +199,7 @@
 
   // ---------------------------------------------------------- areas & effects
   // aoe(x,y,r,hit,opts{elem,mult,kb,noAil,...}) : friendly area damage -> number of enemies hit
-  C.aoe = (x, y, r, hit, o = {}) => { let n = 0; for (const e of G().en.slice()) { if (e.dead || e.hide || e.spawnT > 0) continue; const dd = Math.hypot(e.x - x, e.y - y); if (dd < r + e.r) { const l = dd || 1, kb = o.kb || 0; C.hitEnemy(e, hit, Object.assign({}, o, { kx: (e.x - x) / l * kb, ky: (e.y - y) / l * kb })); n++; } } if (LW.Game.hitProp) LW.Game.hitProp(x, y, r); return n; };
+  C.aoe = (x, y, r, hit, o = {}) => { let n = 0; for (const e of G().en.slice()) { if (e.dead || e.hide || e.spawnT > 0) continue; const dd = Math.hypot(e.x - x, e.y - y); if (dd < r + e.r) { const l = dd || 1, kb = o.kb || 0; C.hitEnemy(e, hit, Object.assign({}, o, { kx: (e.x - x) / l * kb, ky: (e.y - y) / l * kb })); n++; } } if (LW.Game.hitProp) LW.Game.hitProp(x, y, r, hit, o.mult); return n; };
   // enemyAoe(x,y,r,dmg,elem,src) : hurts the player if inside -> bool
   // also hurts the witch's minions inside r. While an enemy brain is aimed at a minion (js/minions.js swaps G().p / C.hitPlayer for that
   // minion), LW.Minions.realP / hitPlayer0 still point at the witch.

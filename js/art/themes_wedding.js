@@ -31,11 +31,13 @@
         case 'wall': if (c.dist <= 1) { o.m = 'white'; o.s = .8; } else { o.m = 'cobalt'; o.s = .35; } break;
         case 'low': o.m = 'white'; o.s = .75; break;
         case 'rock': o.m = 'white'; o.s = .9; break;
+        case 'pit': Pat.water(x, y, o, 'cobalt'); o.s = o.s * .9 + .1; if (o.hp > .99) { o.m = 'gold'; o.s = .9; } break;   // cobalt-tiled reflecting pool, coins tossed in
         default: o.m = 'dark'; o.s = .3;
       }
     },
     side(kind, u, z, c, o) {
-      if (kind === 'rock') { o.m = 'white'; o.s = .55 + .35 * -(o.x - c.ix - .5) * 2 + (fr(z * 1.2) < .06 ? -.15 : 0); return; }
+      if (kind === 'rock') { Pat.column(u, z, c, o, 'white', .26, { flutes: 4, base: .25, baseM: 'gold', cap: .16, capM: 'gold', s: .7 }); return; }   // fluted white columns, gilt base + capital
+      if (kind === 'pit') { o.m = 'white'; o.s = .6 + .1 * hash(Math.floor(u * 4), Math.floor(z * 8)) - (fr(u * 4) < .08 ? .2 : 0); if (z < -.12) { o.m = 'cobalt'; o.s = .45; } return; }
       if (kind === 'low') { o.m = 'cobalt'; o.s = .5; return; }
       o.m = 'white'; o.s = .7; const wu = fr(u / 2.2) - .5; if (Math.abs(wu) < .3 && z > .5 && z < o.hh - .3 && o.f === 1) { o.m = 'sky'; o.s = .45 + .4 * (z / o.hh) + (fr((u - z) * 1.2) < .2 ? .15 : 0); o.raw = 1; if (Math.abs(wu) > .26 || (z > 1.6 && Math.abs(Math.hypot(wu, z - 1.6) - .3) < .04)) { o.m = 'gold'; o.s = .7; o.raw = 0; } }   // tall arched sunny windows
       if (z < .3) { o.m = 'cobalt'; o.s = .5; } if (z > o.hh - .12) { o.m = 'gold'; o.s = .7; }
@@ -76,7 +78,7 @@
       }
     },
     side(kind, u, z, c, o) {
-      if (kind === 'rock') { o.m = 'granite'; o.s = .55 + .35 * -(o.x - c.ix - .5) * 2 + (fr(u * 6) < .2 ? .05 : 0); if (z > o.hh - .3) { o.m = 'gold'; o.s = .7; } return; }
+      if (kind === 'rock') { Pat.column(u, z, c, o, 'granite', .28, { flutes: 5, base: .3, cap: .3, capM: 'gold', s: .7 }); return; }
       if (kind === 'low') { o.m = 'hedge'; o.s = .45; return; }
       o.m = 'granite'; o.s = .6 + .05 * vn(u * 2, z * 2); if (fr(u / 1.5) < .1) o.s = .8;   // pilasters
       if (fr(u / 3) > .4 && fr(u / 3) < .6 && z > .8 && z < 2.4) { o.m = 'carpet'; o.s = .5 + (fr(z * 3) < .1 ? .3 : 0); if (Math.abs(fr(u / 3) - .5) < .03 && Math.abs(z - 1.8) < .2) { o.m = 'gold'; o.s = .8; } }   // banners
@@ -121,8 +123,8 @@
     },
     side(kind, u, z, c, o) {
       if (kind === 'low') { o.m = 'timber'; o.s = .45 + (fr(u * 4) < .2 ? -.15 : 0); if (z > o.hh - .08) { o.m = 'snow'; o.s = .9; } return; }
-      if (kind === 'rock') { o.m = 'timber'; o.s = .45; return; }
-      if (kind === 'pit') { o.m = 'stone'; o.s = .4; return; }
+      if (kind === 'rock') { Pat.column(u, z, c, o, 'timber', .18, { base: .1, baseM: 'stone', cap: .1, capM: 'snow' }); if (z > .1 && z < o.hh - .1 && vn(u * 9, z * 1.5) > .66) o.s -= .15; return; }   // timber posts: bark streaks, snow on top
+      if (kind === 'pit') { Pat.brick(u, z + 2, o, 'stone'); o.s *= .8; if (z > -.06) { o.m = 'snow'; o.s = .8; } return; }   // stone well-lip under snow
       // stone curtain wall below, sharpened timber palisade above
       if (z < 1.4) { const r = Math.floor(z * 2.4), id = Math.floor(u * 1.2 + (r & 1) * .5); o.m = 'stone'; o.s = .4 + .3 * hash(id, r) - (fr(z * 2.4) < .12 ? .2 : 0); if (vn(u * 2, z * 2) > .7) { o.m = 'snow'; o.s = .8; } return; }
       const st = fr(u * 2.5); o.m = 'timber'; o.s = .4 + .3 * (1 - Math.abs(st - .5) * 2) + (st < .08 ? -.2 : 0); if (z > o.hh - .3 * (1 - Math.abs(st - .5) * 2)) { o.m = 'dark'; o.s = .2; }
@@ -151,7 +153,7 @@
       cloud: ['#a8b4c8', '#c8d0e0', '#e4e8f2', '#ffffff'],
       dark: ['#06080c', '#0c0e14'],
     },
-    ambient: '#f4f0ec', bg: '#76a2d8', fogCol: '#b4d2f0', blend: .3, frontScale: .7, smooth: {},
+    ambient: '#f4f0ec', bg: '#76a2d8', fogCol: '#b4d2f0', blend: .3, frontScale: .7, smooth: {}, chasm: true,   // pits: open sky between the sky-ships
     hgt: { wall: () => .9, void: () => -2.5, low: () => .55, pit: () => -2.5, rock: (x, y, c) => Pat.pillar(x, y, c, .16, 3.4, .25) },
     top(kind, x, y, c, o) {
       switch (kind) {
@@ -166,7 +168,7 @@
     side(kind, u, z, c, o) {
       if (kind === 'void' || kind === 'pit') { o.m = 'hull'; o.s = .35 + .2 * (fr(z * 2) < .5 ? 1 : 0) + .1 * vn(u * 2, z); if (z < -1.8) { o.m = 'crimson'; o.s = .4; } if (Math.abs(z + .7) < .2 && fr(u * 1.2) < .3) { o.m = 'dark'; o.s = .3; } return; }   // hull planking + gunports below the deck line
       if (kind === 'low') { o.m = 'deck'; o.s = .4 + (fr(u * 2) < .1 ? -.2 : 0); return; }
-      if (kind === 'rock') { o.m = 'deck'; o.s = .45 + .3 * -(o.x - c.ix - .5) * 2; if (z > 2.4 && z < 3) { o.m = 'cloud'; o.s = .8; } return; }   // mast + furled sail
+      if (kind === 'rock') { Pat.column(u, z, c, o, 'deck', .16, { base: .25, baseM: 'hull', cap: 0 }); if (fr(z * 1.6) < .05) { o.m = 'brass'; o.s = .7; } if (z > 2.4 && z < 3) { o.m = 'cloud'; o.s = .8 - .2 * (z - 2.4); } return; }   // mast: brass hoops, furled sail   // mast + furled sail
       o.m = 'crimson'; o.s = .5; if (z > o.hh - .12) { o.m = 'brass'; o.s = .7; }
     },
     props: [
@@ -197,7 +199,7 @@
       sky: ['#a0b8d8', '#c0d4ec'],
     },
     emissive: ['win', 'lights'],
-    ambient: '#e8e4ec', bg: '#1a1c22', fogCol: '#8a90a8', blend: .2, frontScale: .7, smooth: {}, falls: false,   // the drop is air, not water
+    ambient: '#e8e4ec', bg: '#1a1c22', fogCol: '#8a90a8', blend: .2, frontScale: .7, smooth: {}, falls: false, chasm: true,   // the drop is air, not water (pits: the city far below)
     fog: { col: '#c8d0e0', alpha: .12, base: .04, scale: 1, drift: [12, 2] },
     hgt: { wall: () => 4, void: () => -4, low: () => .55, pit: () => -4, rock: (x, y, c) => Pat.pillar(x, y, c, .22, 1.2, .2) },
     top(kind, x, y, c, o) {
@@ -215,7 +217,7 @@
     side(kind, u, z, c, o) {
       if (kind === 'void' || kind === 'pit') { o.m = 'stone'; o.s = .45 + (fr(z * 1.5) < .08 ? -.15 : 0); if (z < -.6 && fr(u / 1.4) > .3 && fr(u / 1.4) < .7 && fr(z * .8) > .3) { o.m = 'win'; o.s = .4 + .3 * hash(Math.floor(u / 1.4), Math.floor(z * .8)); o.raw = 1; } return; }   // the tower face below the balconies
       if (kind === 'low') { o.m = 'stone'; o.s = fr(u * 3) < .5 ? .75 : .45; if (z > o.hh - .1) o.s = .9; return; }   // balusters
-      if (kind === 'rock') { o.m = 'stone'; o.s = .55 + .3 * -(o.x - c.ix - .5) * 2; return; }
+      if (kind === 'rock') { Pat.column(u, z, c, o, 'stone', .22, { base: .2, cap: .14, s: .7 }); return; }   // balustrade urns / stub columns
       o.m = 'tower'; o.s = .45 + .06 * vn(u * 2, z * 2); const wu = fr(u / 1.8) - .5; if (Math.abs(wu) < .2 && fr(z / 1.6) > .2 && fr(z / 1.6) < .85) { o.m = 'win'; o.s = .45 + .35 * hash(Math.floor(u / 1.8), Math.floor(z / 1.6)); o.raw = 1; if (Math.abs(wu) < .02) { o.m = 'iron'; o.s = .3; o.raw = 0; } }
     },
     props: [
@@ -238,6 +240,7 @@
       brass: ['#6a4a08', '#a07010', '#d0a020', '#f8d050'],
       lamp: ['#0c3a1c', '#1a6a30', '#40b060', '#a0ffb0'],
       bR: ['#4a0c0c', '#7a1818', '#a82a2a'], bG: ['#0c3a1a', '#185a28', '#2a7a3a'], bB: ['#0c1a4a', '#18286a', '#2a3e8a'], bY: ['#5a4a10', '#8a7418', '#b89a28'], bP: ['#3a1048', '#5a1a6a', '#7a2a8a'],
+      ink: ['#030308', '#060814', '#0c1020', '#141a30', '#1e2a46', '#30405e', '#4e6480'],   // a spilled-ink pool, loose pages afloat
       dark: ['#060402', '#0c0806', '#140e0a'],
     },
     emissive: ['lamp'],
@@ -251,11 +254,13 @@
         case 'wall': if (c.dist <= 1) { o.m = 'oak'; o.s = .6; } else { o.m = 'dark'; o.s = .5; } break;
         case 'low': o.m = 'oak'; o.s = .5; break;
         case 'rock': o.m = 'oak'; o.s = .7; break;
+        case 'pit': Pat.water(x, y, o, 'ink'); if (vn(x * 3.3 + 1, y * 3.3) > .8) { o.m = 'brass'; o.s = .25 + .2 * hash(Math.floor(x * 3), Math.floor(y * 3)); } break;   // the sunken stacks drowned in ink, pages floating
         default: o.m = 'dark'; o.s = .3;
       }
     },
     side(kind, u, z, c, o) {
-      if (kind === 'rock') { o.m = 'oak'; o.s = .45 + .3 * -(o.x - c.ix - .5) * 2; return; }
+      if (kind === 'rock') { Pat.column(u, z, c, o, 'oak', .26, { flutes: 4, base: .25, baseM: 'brass', cap: .22, capM: 'brass', s: .85 }); return; }
+      if (kind === 'pit') { if (fr(z * 3.3) < .14) { o.m = 'oak'; o.s = .55; return; } const k = Math.floor(u * 9); o.m = ['bR', 'bG', 'bB', 'bY', 'bP'][(hash(k, Math.floor(z * 3.3)) * 5) | 0]; o.s = .3 + .4 * hash(k + 7, 3) + (z < -.2 ? -.2 : 0); return; }   // shelves of book spines going down
       // shelves: rows of book spines between oak shelf boards
       const sh = fr(z / .45); if (sh < .14 || fr(u / 2.2) < .05 || z > o.hh - .1) { o.m = 'oak'; o.s = .55; return; }
       const bi = Math.floor(u * 7), bh = hash(bi, Math.floor(z / .45)); o.m = BOOK[(bh * 5) | 0]; o.s = .3 + .5 * hash(bi + 3, Math.floor(z / .45)) - (sh > .85 + .1 * bh ? .3 : 0);
@@ -294,12 +299,14 @@
         case 'wall': if (c.dist <= 1) { o.m = 'gold'; o.s = .55; } else { o.m = 'dark'; o.s = .5; } break;
         case 'low': o.m = 'rose'; o.s = .55; break;
         case 'rock': o.m = 'white'; o.s = .9; break;
+        case 'pit': Pat.water(x, y, o, 'mirror'); if (vn(x * 4 + 3, y * 4) > .8) { o.m = 'rose'; o.s = .4 + .5 * o.hp; } break;   // a sunken fountain, rose petals afloat
         default: o.m = 'dark'; o.s = .3;
       }
     },
     side(kind, u, z, c, o) {
+      if (kind === 'pit') { o.m = z > -.07 ? 'gold' : 'white'; o.s = z > -.07 ? .7 : .55 + .1 * vn(u * 3, z * 6); return; }
       if (kind === 'low') { o.m = 'gold'; o.s = .5 + (fr(u * 3) < .3 ? .2 : 0); return; }
-      if (kind === 'rock') { o.m = 'white'; o.s = .55 + .35 * -(o.x - c.ix - .5) * 2; if (z < .25 || z > o.hh - .25) { o.m = 'gold'; o.s = .7; } return; }
+      if (kind === 'rock') { Pat.column(u, z, c, o, 'white', .26, { flutes: 5, base: .25, baseM: 'gold', cap: .25, capM: 'gold', s: .72 }); return; }
       o.m = 'white'; o.s = .72; const pu = fr(u / 2.4);
       if (pu > .2 && pu < .8 && z > .4 && z < o.hh - .5 && o.f === 1) { o.m = 'mirror'; o.s = .4 + .3 * (fr((u - z) * 1.3) < .2 ? 1 : 0) + .1 * vn(u, z); if (pu < .23 || pu > .77 || z < .45 || z > o.hh - .55) { o.m = 'gold'; o.s = .75; } }   // gilt-framed mirrors
       else if (fr(z * 1.5) < .05 || pu < .04) { o.m = 'gold'; o.s = .65; }
@@ -338,12 +345,14 @@
         case 'wall': if (c.dist <= 1) { o.m = 'stone'; o.s = .6; } else { o.m = 'dark'; o.s = .6; } break;
         case 'low': o.m = 'stone'; o.s = .6; break;   // pews
         case 'rock': o.m = 'stone'; o.s = .7; break;
+        case 'pit': Pat.water(x, y, o, 'glassV'); o.s *= .55; if (vn(x * 4 + 3, y * 4) > .78) { o.m = 'petal'; o.s = .3 + .6 * o.hp; } else if (o.hp > .993) { o.m = 'candle'; o.s = .9; } break;   // the font: violet water under the windows, petals, candle glints
         default: o.m = 'dark'; o.s = .3;
       }
     },
     side(kind, u, z, c, o) {
       if (kind === 'low') { o.m = 'stone'; o.s = .45; if (z > o.hh - .12) { o.m = 'white'; o.s = .7; } return; }
-      if (kind === 'rock') { o.m = 'stone'; o.s = .45 + .3 * -(o.x - c.ix - .5) * 2 + (fr(u * 6) < .25 ? .08 : 0); return; }
+      if (kind === 'rock') { Pat.column(u, z, c, o, 'stone', .3, { flutes: 6, base: .3, cap: .2, capM: 'white' }); return; }   // clustered gothic piers
+      if (kind === 'pit') { Pat.brick(u, z + 2, o, 'stone'); if (z > -.06) { o.m = 'white'; o.s = .6; } return; }
       o.m = 'stone'; o.s = .45 + .06 * vn(u * 2, z * 2); const lu = fr(u / 2) - .5;
       if (Math.abs(lu) < .2 && z > .8 && (z < 2.6 || Math.hypot(lu / .2, (z - 2.6) / .5) < 1) && o.f === 1) { const g = Math.floor(u * 6) + Math.floor(z * 5); o.m = g & 1 ? 'glassR' : 'glassV'; o.s = .45 + .4 * hash(Math.floor(u * 6), Math.floor(z * 5)); o.raw = 1;
         if (fr(z * 5) < .1 || fr(u * 6) < .1) { o.m = 'dark'; o.s = .5; o.raw = 0; } }   // stained-glass lancets
@@ -379,12 +388,14 @@
         case 'wall': if (c.dist <= 1) { o.m = 'conc'; o.s = .6; } else { o.m = 'dark'; o.s = .5; } break;
         case 'low': { const ci = (hash(c.ix, c.iy) * 2) | 0; o.m = 'car'; o.s = ci ? .55 : .2; const fx = x - c.ix, fy = y - c.iy; if (fx > .3 && fx < .7) { o.m = 'sky'; o.s = .6; } break; }   // parked cars from above
         case 'rock': o.m = 'conc'; o.s = .7; break;
+        case 'pit': { o.m = 'asph'; o.s = .2 + .25 * vn(x * 2, y * 2) + (o.hp - .5) * .06; if (fr((x + y) * .7) < .14) { o.m = 'paint'; o.s = .4; } if (vn(x * 1.5 + 6, y * 1.5) > .74) { o.m = 'car'; o.s = .1 + .3 * vn(x * 5, y * 5); } break; }   // the ramp down a level: chevrons, oil stains
         default: o.m = 'dark'; o.s = .3;
       }
     },
     side(kind, u, z, c, o) {
       if (kind === 'low') { o.m = 'car'; o.s = hash(c.ix, c.iy) > .5 ? .45 : .15; if (z > .4) { o.m = 'sky'; o.s = .55; } if (z < .15) { o.m = 'dark'; o.s = .3; } return; }
-      if (kind === 'rock') { o.m = 'conc'; o.s = .45 + .3 * -(o.x - c.ix - .5) * 2; if (Math.abs(z - .8) < .12) { o.m = 'paint'; o.s = .6; } return; }   // pillars with a yellow band
+      if (kind === 'rock') { o.m = 'conc'; o.s = .5 + .3 * -LW.Pat.lat(c, o) * 2 + .06 * vn(u * 4, z * 4); if (z < .3) { o.m = fr((u + z) * 3) < .5 ? 'paint' : 'asph'; o.s = .55; } if (Math.abs(z - .8) < .12) { o.m = 'paint'; o.s = .6; } return; }   // pillars: hazard-striped foot, yellow band
+      if (kind === 'pit') { o.m = 'conc'; o.s = .4 + .1 * vn(u * 3, z * 3); if (z > -.1) { o.m = fr((u - z) * 3) < .5 ? 'paint' : 'asph'; o.s = .5; } return; }
       o.m = 'conc'; o.s = .5 + .06 * vn(u * 2, z * 2); if (z > .55 && z < o.hh - .35) { o.m = 'sky'; o.s = .45 + .2 * (z / o.hh); o.raw = 1; if (fr(u / 3) < .08) { o.m = 'conc'; o.s = .55; o.raw = 0; } }   // open sides between columns
       if (z > o.hh - .35) { o.m = 'conc'; o.s = .62; }
     },
@@ -416,12 +427,13 @@
         case 'wall': if (c.dist <= 1) { o.m = 'white'; o.s = .85; } else { o.m = 'sky'; o.s = .5 + (fr(x / 3) < .1 || fr(y / 3) < .1 ? -.3 : 0); } break;   // skylights
         case 'low': o.m = 'oak'; o.s = .4; break;
         case 'rock': o.m = 'white'; o.s = .9; break;
+        case 'pit': Pat.water(x, y, o, 'sky'); o.s *= .75; if (fr(x * .5) < .04 || fr(y * .5) < .04) { o.m = 'white'; o.s = .6; } break;   // an infinity-pool installation under a gridded glass floor
         default: o.m = 'dark'; o.s = .3;
       }
     },
     side(kind, u, z, c, o) {
       if (kind === 'low') { o.m = 'oak'; o.s = .35; return; }
-      if (kind === 'rock') { o.m = 'white'; o.s = .6 + .3 * -(o.x - c.ix - .5) * 2; if (z > 1.05) { o.m = ['a1', 'a2', 'a3'][(hash(c.ix, c.iy) * 3) | 0]; o.s = .5 + .4 * vn(z * 4, c.ix); o.raw = 1; } return; }
+      if (kind === 'rock') { o.m = 'white'; o.s = .6 + .3 * -LW.Pat.lat(c, o) * 2; if (z > 1.05) { o.m = ['a1', 'a2', 'a3'][(hash(c.ix, c.iy) * 3) | 0]; o.s = .5 + .4 * vn(z * 4, c.ix); o.raw = 1; } return; }
       o.m = 'white'; o.s = .78; if (z < .12) { o.m = 'oak'; o.s = .4; }
       // a painting every ~3 tiles: frame + an abstract (stripes / circles / blocks, depending on the slot)
       const pi = Math.floor(u / 3), pu = fr(u / 3), ph = hash(pi, c.iy + c.ix * 3); if (pu > .2 && pu < .8 && z > .7 && z < 1.8 && o.f === 1) {

@@ -472,7 +472,22 @@
   K.auto.channel = (sk, near) => !!near && !K.chan && (sk.params.mode !== 'gun' || raw().ks_bloodMagic || P().mp >= P().st.maxMana * .5);   // the gatling waits for half a pool (else it stutters at empty)
   K.auto.clone = sk => !!near7() && (K.clones || []).filter(c => c.t > 1.5).length < sk.params.max + (raw().cloneCount || 0);
   K.auto.curse = (sk, near) => !!near && !(near.curses || []).some(c => c.id === sk.id && c.t > G().t + 1);
-  K.auto.rift = (sk, near) => !!near && (K.rifts || []).filter(r => r.sk.id === sk.id && r.t > 1).length < 1;
+  // rifts: auto-cast opens one BETWEEN you and what you are shooting at (the last primary shot's aim point, else the nearest enemy),
+  // whenever an enemy is on screen and none of your rifts of that kind still lies across that line of fire
+  const RIFT_GAP = 2;   // at least this many s between two auto-cast rifts of a kind
+  const enemyOnScreen = () => G().en.some(e => { if (e.dead || e.hide || e.asleep || e.spawnT > 0 || e.faded) return false; const [sx, sy] = w2s(e.x, e.y); return sx > -8 && sx < LW.W + 8 && sy > -8 && sy < LW.VH + 8; });
+  const shotTarget = () => { const s = K.lastShot; if (s && G().t - s.t < .6) return { x: s.tx, y: s.ty }; const t = K.autoTarget(12); return t ? { x: t.x, y: t.y } : null; };
+  KIND.rift.autoAim = () => { const p = P(), t = shotTarget() || K.aimPoint(true); let dx = t.x - p.x, dy = t.y - p.y; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+    for (let d = Math.max(1.2, Math.min(4, l * .5)); d > .9; d -= .4) if (!wallAt(p.x + dx * d, p.y + dy * d)) return { x: p.x + dx * d, y: p.y + dy * d };   // halfway there (1.2..4 tiles out), pulled in off walls
+    return { x: p.x + dx, y: p.y + dy }; };
+  // does one of these rifts lie across the line from the witch to t?
+  const crossesLine = (L, p, t) => { const l = Math.hypot(t.x - p.x, t.y - p.y), n = Math.ceil(l / .25);
+    for (let i = 1; i <= n; i++) { const x = p.x + (t.x - p.x) * i / n, y = p.y + (t.y - p.y) * i / n; if (L.some(r => inRift(r, x, y, .1))) return true; } return false; };
+  K.auto.rift = sk => { const p = P(), owner = C.phantom ? C.phantom.owner : null, mine = (K.rifts || []).filter(r => r.sk.id === sk.id && r.owner === owner);
+    if (!enemyOnScreen()) return false;
+    const t = shotTarget(); if (!t) return false;
+    if (mine.some(r => r.max - r.t < RIFT_GAP)) return false;   // the newest one only just opened
+    return !crossesLine(mine.filter(r => r.t > .3), p, t); };
   K.auto.plague = (sk, near) => !!near && !near.plague;
 
   // ================================================================= other players' clones / channels, online (js/net.js)

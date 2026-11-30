@@ -21,7 +21,7 @@
       void: ['#0a0612', '#140c22', '#1e1232', '#2a1844'],
       star: ['#8060c0', '#c0a0ff', '#ffffff'],
     },
-    ambient: '#b0aab8', bg: '#0a0612', fogCol: '#1e1232', blend: 0, frontScale: .35, smooth: {},
+    ambient: '#b0aab8', bg: '#0a0612', fogCol: '#1e1232', blend: 0, frontScale: .35, smooth: {}, chasm: true,   // pits: the starry void the prison floats in
     hgt: { wall: () => 2.4, void: () => -1, low: () => .5, pit: () => -.3, rock: (x, y, c) => Pat.pillar(x, y, c, .3, 2.4, .2) },
     top(kind, x, y, c, o) {
       switch (kind) {
@@ -35,6 +35,7 @@
     },
     side(kind, u, z, c, o) {
       if (kind === 'void' || kind === 'pit') { o.m = 'void'; o.s = .3; return; }
+      if (kind === 'rock') { if (z < .2 || z > o.hh - .14) { Pat.column(u, z, c, o, 'conc', .3, { base: 0, cap: 0 }); return; } Pat.column(u, z, c, o, 'bars', .3, { base: 0, cap: 0 }); if (fr((LW.Pat.lat(c, o) + 1) * 7) < .5) { o.m = 'void'; o.s = .25 + .1 * vn(u * 3, z * 2); } return; }   // a round cage: concrete collar + cap, bars with the void showing through
       if (kind === 'low') { o.m = 'orange'; o.s = .45; return; }
       o.m = 'paint'; o.s = .5; if (z > 1) { o.m = 'conc'; o.s = .55; } if (fr(u * 3) < .14 && z > .2 && z < 2.1 && o.f === 1 && hash(Math.floor(u / 3), 2) > .4) { o.m = 'bars'; o.s = .7; }   // cell bars
       if (Math.abs(z - 1) < .04) { o.m = 'orange'; o.s = .7; }
@@ -79,7 +80,7 @@
     side(kind, u, z, c, o) {
       if (kind === 'low') { o.m = 'bronze'; o.s = fr(u * 4) < .3 ? .7 : .25; return; }   // bronze grilles
       if (kind === 'pit') { o.m = 'jade'; o.s = .3; if (z < -.3) { o.m = 'glow'; o.s = .5; } return; }
-      const h = hexc(u + c.ix * .37, z, .55); o.m = 'jade'; o.s = .4 + .22 * h.id + (h.e < .08 ? -.28 : 0) + (kind === 'rock' ? .1 * -(o.x - c.ix - .5) * 2 : 0);
+      const h = hexc(u + c.ix * .37, z, .55); o.m = 'jade'; o.s = .4 + .22 * h.id + (h.e < .08 ? -.28 : 0) + (kind === 'rock' ? .1 * -LW.Pat.lat(c, o) * 2 : 0);
       if (h.e > .12 && runeAt(u * 1.6, z * 1.6, h.id)) { o.m = 'rune'; o.s = .65 + .2 * (h.e > .3 ? 1 : 0); o.raw = 1; }
     },
     lights: { pit: ['#30b06a', 28, .3, .06], wall: ['#e09a20', 18, .12, .03] },
@@ -240,7 +241,7 @@
       star: ['#8090d0', '#c0ccf0', '#ffffff', '#fff4c0'],
     },
     emissive: ['star', 'neb', 'space'],
-    ambient: '#b0b8d8', bg: '#010108', fogCol: '#04061e', blend: 0, frontScale: .4, smooth: {},
+    ambient: '#b0b8d8', bg: '#010108', fogCol: '#04061e', blend: 0, frontScale: .4, smooth: {}, chasm: true,   // pits: the dome sky
     hgt: { wall: () => 1.4, void: () => -2, low: () => .5, pit: () => -2, rock: (x, y, c) => Pat.pillar(x, y, c, .3, 1.2, .2) },
     top(kind, x, y, c, o) {
       switch (kind) {
@@ -264,7 +265,7 @@
     side(kind, u, z, c, o) {
       if (kind === 'void' || kind === 'pit') { o.m = 'space'; o.s = .3 + .2 * vn(u * .5, z); if (hash(Math.floor(u * 7), Math.floor(z * 7)) > .985) { o.m = 'star'; o.s = .6; } return; }
       if (kind === 'low') { o.m = 'brass'; o.s = .45; return; }
-      if (kind === 'rock') { o.m = 'brass'; o.s = .45 + .35 * -(o.x - c.ix - .5) * 2; return; }
+      if (kind === 'rock') { o.m = 'brass'; o.s = .45 + .35 * -LW.Pat.lat(c, o) * 2; return; }
       o.m = 'glass'; o.s = .3 + .2 * (z / o.hh); if (fr(u / 1.5) < .06 || z > o.hh - .1) { o.m = 'brass'; o.s = .55; } if (hash(Math.floor(u * 5), Math.floor(z * 5)) > .97) { o.m = 'star'; o.s = .7; }
     },
     props: [
@@ -289,7 +290,7 @@
       desk: ['#004040', '#006060', '#008080', '#20a0a0'],
       red: ['#800000', '#ff0000', '#ff8080'], link: ['#000080', '#0000ff', '#8080ff'],
     },
-    ambient: '#ffffff', bg: '#008080', fogCol: '#008080', blend: 0, frontScale: .3, smooth: {},
+    ambient: '#ffffff', bg: '#008080', fogCol: '#008080', blend: 0, frontScale: .3, smooth: {}, flatOk: ['pit'],   // pits: the flat teal desktop showing through (icons dotted on it)
     hgt: { wall: () => 1.4, void: () => -.6, low: () => .4, pit: () => -.4, rock: (x, y, c) => { const u = Math.abs(x - c.ix - .5), v = Math.abs(y - c.iy - .5); return u < .42 && v < .42 ? .9 : 0; } },
     top(kind, x, y, c, o) {
       switch (kind) {
@@ -299,7 +300,7 @@
         case 'wall': if (c.dist <= 1) { o.m = 'chrome'; o.s = .75; } else { o.m = 'chrome'; o.s = .55; if (fr(x * 1.2) < .1 || fr(y * 1.2) < .1) o.s = .35; } break;
         case 'low': o.m = 'chrome'; o.s = .7; break;
         case 'rock': o.m = 'chrome'; o.s = .85; break;
-        case 'pit': o.m = 'desk'; o.s = .5; break;
+        case 'pit': { o.m = 'desk'; o.s = .5; const fx = fr(x / 1.5), fy = fr(y / 1.5), k = hash(Math.floor(x / 1.5), Math.floor(y / 1.5)); if (k > .6 && fx > .3 && fx < .7 && fy > .25 && fy < .6) { o.m = k > .8 ? 'link' : 'chrome'; o.s = fx < .36 || fy < .31 ? .9 : .55; } else if (k > .6 && fx > .25 && fx < .75 && fy > .66 && fy < .74) { o.m = 'page'; o.s = .9; } break; }   // the desktop showing through, icons + labels
         default: o.m = 'desk'; o.s = .55 + .03 * vn(x, y);
       }
     },
@@ -347,7 +348,7 @@
     },
     side(kind, u, z, c, o) {
       if (kind === 'void' || kind === 'pit') { o.m = 'ink'; o.s = .4; return; }
-      o.m = 'crystal'; o.s = .4 + .2 * (kind === 'rock' ? -(o.x - c.ix - .5) * 2 : vn(u * 2, z)); if (fr(u * 1.3 + z * .2) < .05 || z > o.hh - .08) { o.m = 'rim'; o.s = .55; o.raw = 1; }   // hard white-violet edges
+      o.m = 'crystal'; o.s = .4 + .2 * (kind === 'rock' ? -LW.Pat.lat(c, o) * 2 : vn(u * 2, z)); if (fr(u * 1.3 + z * .2) < .05 || z > o.hh - .08) { o.m = 'rim'; o.s = .55; o.raw = 1; }   // hard white-violet edges
     },
     props: [
       { spr: 'prop_shadowspike', on: 'floor', near: 'wall', density: .015, r: .3 },

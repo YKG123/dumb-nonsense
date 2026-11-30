@@ -53,7 +53,7 @@
 //   A tile fits next to another when the touching borders are identical, so any hand-drawn set pieces itself together.
 // Cell legend (structures + tiles):
 //   '#' wall   '%' broken wall (stub: blocks walking, shots fly over)   '+' wall that never decays
-//   '.' floor   'd' door (always open)   '_' path / rug   ',' floor drawn by
+//   '.' floor   'd' door (always open)   'D' auto door (shut until a player is near: themes with fx kind 'doors')   '_' path / rug   ',' floor drawn by
 //   the zone theme (yards)   '=' low (rubble / tomb / bench)   'o' post / pillar   '~' water / pit   ' ' leave as is
 // ============================================================================================================
 (function () {
@@ -254,7 +254,7 @@
     for (let k = 0; k < ((rot % 4) + 4) % 4; k++) { const h = g.length, w = g[0].length, n = []; for (let x = 0; x < w; x++) { const row = []; for (let y = h - 1; y >= 0; y--) row.push(g[y][x]); n.push(row); } g = n; }
     return g.map(r => r.join('')); };
   T.orient = orient;
-  const OPEN = c => c === '.' || c === 'd' || c === '_' || c === ',';
+  const OPEN = c => c === '.' || c === 'd' || c === 'D' || c === '_' || c === ',';
   // edge socket strings, read in increasing x (N,S) / increasing y (E,W): a tile fits east of another when A.E === B.W
   const sockets = rows => { const C = rows.length, W = rows[0].length, col = x => rows.map(r => OPEN(r[x]) ? 1 : 0).join(''), row = y => rows[y].split('').map(c => OPEN(c) ? 1 : 0).join('');
     return { N: row(0), E: col(W - 1), S: row(C - 1), W: col(0) }; };
@@ -539,6 +539,7 @@
         case '#': case '+': case 'A': K[i] = WALL; if (o.tall) o.NF[i] = 1; if (o.struct && o.ruin > 0) o.HS[i] = .8 + .2 * hash(gx * 5 + 1, gy * 3 + 7); break;
         case '%': K[i] = WALL; o.LC[i] = 1; if (o.HS) o.HS[i] = .22 + .3 * hash(gx * 7 + 3, gy * 11 + 1); break;
         case '=': K[i] = LOW; break; case 'o': K[i] = ROCK; break; case '~': K[i] = PIT; break; case '_': K[i] = PATH; break;
+        case 'D': K[i] = FLOOR; (G.doors = G.doors || []).push(i); break;   // an AUTO DOOR (js/zonefx.js 'doors'): floor in the layout, shut until you come near
         default: K[i] = FLOOR; if (firstOpen < 0) firstOpen = i; if (Math.abs(x - w / 2) < 1.5 && Math.abs(y - h / 2) < 1.5) cOpen = i; }
     }
     const tgt = cOpen >= 0 ? cOpen : firstOpen; if (tgt >= 0 && o.targets) o.targets.push(tgt); return tgt; }
