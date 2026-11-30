@@ -1,6 +1,6 @@
 'use strict';
 // ============================================================ LW.Skills — implements every skill `kind` from the header of js/data/skills.js
-// with the Combat kernel primitives. Bar: p.bar[0] = primary (auto-fire / hold LMB), p.bar[1..5] = Space Shift E R Q (hold to repeat),
+// with the Combat kernel primitives. Bar: p.bar[0] = primary (auto-fire / hold LMB), p.bar[1..5] = RMB Space MMB E Q by default (K.DEFBINDS, rebindable; hold to repeat),
 // per-skill auto-cast toggle LW.opts.autoCast[id]. Beams / vortex are per zone. The newer kinds (boomerang, channel, clone, curse, rift, plague)
 // live in js/skills_more.js and the walking minions in js/minions.js; they plug in through K.KIND / K.hooks / K.auto.
 (function () {

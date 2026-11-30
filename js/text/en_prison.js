@@ -2,103 +2,282 @@
 (function () {
   const LW = window.LW;
   LW.addText({
-    cast: { shiv: 'Shiv', mott: 'Old Mott' },
+    cast: { shiv: "Shiv", mott: "Old Man" },
     zone: {
-      b7camp: { name: 'The Penitentiary Dimension', sub: 'Lights out at never' },
-      b7z1: { name: 'The Ancient Rune Prison', sub: 'Built before time' },
-      b7z2: { name: 'The Salt Flat', sub: 'Nothing for miles' },
-      b7z3: { name: 'The Ossuary', sub: 'Everyone who tried before you' },
-      b7z4: { name: 'The Trench', sub: 'A war nobody remembers' },
-      b7z5: { name: 'The Planetarium', sub: 'Every world, on display' },
-      b7z6: { name: 'Microsoft Word', sub: 'Document1 - Microsoft Word 1997' },
-      b7boss: { name: 'The Shadow Realm', sub: 'Darker than dark' }
+      b7camp: {
+        name: "The Penitentiary",
+        sub: "Dimensional Jail",
+      },
+      b7z1: { name: "The Ancient Rune Prison", sub: "Your promised reward" },
+      b7z2: { name: "The Salt Flat", sub: "A vast expanse" },
+      b7z3: { name: "The Ossuary", sub: "Bone zone" },
+      b7z4: { name: "The Trench", sub: "Relic of the Dimensional War" },
+      b7z5: { name: "The Planetarium", sub: "Those who study the stars" },
+      b7z6: { name: "Microsoft Word 1997", sub: "Document1" },
+      b7boss: { name: "The Shadow Realm", sub: "Unwanted entities" },
     },
     enemy: {
-      runewarden: { name: 'Rune Warden' }, chaingolem: { name: 'Chain Golem' }, sigileye: { name: 'Sigil Eye' }, shackled: { name: 'Shackled One' }, runeimp: { name: 'Rune Imp' },
-      saltelemental: { name: 'Salt Elemental' }, brineshrimp: { name: 'Brine Shrimp' }, mirage: { name: 'Mirage' }, saltstrider: { name: 'Salt Strider' }, sunbleached: { name: 'Sun-Bleached Archer' },
-      bonegolem: { name: 'Bone Golem' }, skullswarm: { name: 'Skull Swarm' }, bonepriest: { name: 'Bone Priest' }, ribcrawler: { name: 'Rib Crawler' }, ossuarist: { name: 'Ossuarist' },
-      rifleghost: { name: 'Rifle Ghost' }, grenadier: { name: 'Grenadier' }, gascloud: { name: 'Gas Cloud' }, wirecrawler: { name: 'Wire Crawler' }, trenchbrute: { name: 'Trench Brute' },
-      starsprite: { name: 'Star Sprite' }, orbitdrone: { name: 'Orbit Drone' }, astronomer: { name: 'Astronomer' }, constellation: { name: 'Constellation' }, meteorite: { name: 'Meteorite' },
-      squiggle: { name: 'Spellcheck Squiggle' }, clipart: { name: 'Clip Art' }, autocorrect: { name: 'Autocorrect' }, fontgolem: { name: 'Font Golem' }, wordart: { name: 'Word Art' },
-      shade: { name: 'Shade' }, voidblink: { name: 'Void Blink' }, gloomhound: { name: 'Gloom Hound' }, shadowcaster: { name: 'Shadow Caster' }
+      runewarden: { name: "Rune Warden" },
+      chaingolem: { name: "Chain Golem" },
+      sigileye: { name: "Sigil Eye" },
+      shackled: { name: "Shackled One" },
+      runeimp: { name: "Rune Imp" },
+      saltelemental: { name: "Salt Elemental" },
+      brineshrimp: { name: "Brine Shrimp" },
+      mirage: { name: "Mirage" },
+      saltstrider: { name: "Salt Strider" },
+      sunbleached: { name: "Sun-Bleached Archer" },
+      bonegolem: { name: "Bone Golem" },
+      skullswarm: { name: "Skull Swarm" },
+      bonepriest: { name: "Bone Priest" },
+      ribcrawler: { name: "Rib Crawler" },
+      ossuarist: { name: "Ossuarist" },
+      rifleghost: { name: "Rifle Ghost" },
+      grenadier: { name: "Grenadier" },
+      gascloud: { name: "Gas Cloud" },
+      wirecrawler: { name: "Wire Crawler" },
+      trenchbrute: { name: "Trench Brute" },
+      starsprite: { name: "Star Sprite" },
+      orbitdrone: { name: "Orbit Drone" },
+      astronomer: { name: "Astronomer" },
+      constellation: { name: "Constellation" },
+      meteorite: { name: "Meteorite" },
+      squiggle: { name: "Spellcheck Squiggle" },
+      clipart: { name: "Clip Art" },
+      autocorrect: { name: "Autocorrect" },
+      fontgolem: { name: "Font Golem" },
+      wordart: { name: "Word Art" },
+      shade: { name: "Shade" },
+      voidblink: { name: "Void Blink" },
+      gloomhound: { name: "Gloom Hound" },
+      shadowcaster: { name: "Shadow Caster" },
     },
     boss: {
-      runekeeper: { name: 'The Rune Warden', title: 'Keeper of the Ancient Locks', p2: 'NO ONE ESCAPES' },
-      cursor: { name: 'The Living Cursor', title: '|', p2: 'Are you sure you want to delete this witch? [YES] [YES]' },
-      jailer: { name: 'The Jailer of Shadows', title: 'Bound by {vamplord}', p2: 'Can you see me? I can see you.', p3: 'THE DARK IS MY CELL AND YOU ARE IN IT' }
+      runekeeper: {
+        name: "The Rune Warden",
+        title: "Keeper of the Ancient Locks",
+        p2: "IM RUNEING OUT DUDE",
+      },
+      cursor: {
+        name: "The Living Cursor",
+        title: "|",
+        p2: "Close without saving?",
+      },
+      jailer: {
+        name: "The Jailer of Shadows",
+        title: "Bound by {vamplord}",
+        p2: "Im jailing out dude.",
+        p3: "bottom text",
+      },
     },
-    npc: { shiv: { name: '{shiv}' }, mott: { name: '{mott}' } },
+    npc: { shiv: { name: "{shiv}" }, mott: { name: "{mott}" } },
     dlg: {
       // ---------------- the penitentiary dimension (camp)
       b7camp_enter: [
-        { who: 'wren', text:'Ow. Where are we.'},
-        { who: 'bat', text:'Squeak. A prison. In another dimension. He really did it.'},
-        { who: 'mott', text:'New fish! Welcome to the Penitentiary Dimension. Everybody here crossed a vampire.'},
-        { who: 'wren', text:'How do we get out?'},
-        { who: 'mott', text:'Nobody gets out. ...Well. Nobody TRIED, really. We have a nice routine here.'},
-        { who: 'shiv', text:'Commissary is open. I take gold, teeth, and favors.'}
+        {
+          who: "wren",
+          text: "wtf im in gigajail now",
+          ironic:
+            "wtf i got betrayed even though i was only working with the vampire lord ironically",
+        },
+        {
+          who: "bat",
+          text: "yeah what did i do i was just a bat i dont belong in prison",
+        },
+        {
+          who: "mott",
+          text: "habeus corpus.. that means wrongful imprisonment",
+        },
+        {
+          who: "wren",
+          text: "thats exactly my sitatuion right now i was nothing but blindly loyal",
+          ironic: "heh, serves me right i guess *pretends to smoke*",
+        },
+        {
+          who: "mott",
+          text: "we are in dimensional prison and are only like level 5-6, only u can break out",
+        },
+        {
+          who: "shiv",
+          text: "dude im level 4 i cant even use any of the items i sell",
+        },
       ],
-      shiv_b7: [{ who: 'shiv', text:'Everything in here fell through a crack in reality. Prices are cracked too.'}],
-      shiv_b7_b: [{ who: 'shiv', text:'I used to be a thrall too. Different vampire. Same basement energy.'}],
+      shiv_b7: [
+        {
+          who: "shiv",
+          text: "buy em or sell em heheheh thats prison for ya",
+        },
+      ],
+      shiv_b7_b: [
+        {
+          who: "shiv",
+          text: "im a little shy please dont talk to me often",
+        },
+      ],
       mott_b7: [
-        { who: 'mott', text:'The rune prison goes way back. Past the salt, past the bones, past the old war.'},
-        { who: 'mott', text:'Theres supposed to be a planetarium at the end. With a map home. Never seen it.'}
+        {
+          who: "mott",
+          text: "mott_b7 dialogue",
+        },
+        {
+          who: "mott",
+          text: "thats me im the old man",
+        },
       ],
-      mott_b7_b: [{ who: 'mott', text:'Ive been here four hundred years. The food is bad but consistent.'}],
+      mott_b7_b: [
+        {
+          who: "mott",
+          text: "im sentenced to dimensional jail for 2324e10 years",
+        },
+      ],
       // ---------------- the rune prison
       b7z1_enter: [
-        { who: 'bat', text:'The walls are glowing. With runes. Ancient ones.'},
-        { who: 'wren', text:'I bet I can read them.'},
-        { who: 'bat', text:'Can you?'},
-        { who: 'wren', text:'No.'}
+        {
+          who: "bat",
+          text: "we have to break out the rune prison and stop the vampire lord",
+        },
+        {
+          who: "wren",
+          text: "he betrayed both of us",
+          ironic:
+            "he betrayed you, me i get it i was just being ironic & messing around",
+        },
+        { who: "bat", text: "we have to stop the vampire lord" },
+        { who: "wren", text: "yes lets break out of this prison" },
       ],
-      rk_intro: [{ who: 'runekeeper', text:'PRISONER. RETURN TO YOUR CELL.'}, { who: 'wren', text:'I dont have a cell. I have a whole dimension.'}],
-      rk_outro: [{ who: 'bat', text:'It dropped its keys. Theyre runes. Of course they are.'}],
-      b7z1_clear: [{ who: 'bat', text:'Theres a door made of salt. Outside is... white. Just white.'}],
+      rk_intro: [
+        { who: "runekeeper", text: "im runing out dude!!1" },
+        { who: "wren", text: "seems familiar" },
+      ],
+      rk_outro: [
+        {
+          who: "bat",
+          text: "we can escape",
+        },
+      ],
+      b7z1_clear: [
+        {
+          who: "bat",
+          text: "lets explore next",
+        },
+      ],
       // ---------------- the salt flat
-      b7z2_enter: [{ who: 'wren', text:'Theres nothing out here.'}, { who: 'bat', text:'Theres a lot of salt. Thats something.'}],
-      b7z2_clear: [{ who: 'bat', text:'Bones on the horizon. A lot of bones.'}],
+      b7z2_enter: [
+        { who: "wren", text: "mmm salt flats" },
+        { who: "bat", text: "mmmmm" },
+      ],
+      b7z2_clear: [{ who: "bat", text: "go next" }],
       // ---------------- the ossuary
-      b7z3_enter: [{ who: 'wren', text:'These are everyone who tried to escape before.'}, { who: 'bat', text:'Lets not be bones.'}],
-      b7z3_clear: [{ who: 'bat', text:'I hear guns. Old ones. And mud. You can hear mud?'}],
+      b7z3_enter: [
+        { who: "wren", text: "holy frick bones" },
+        { who: "bat", text: "lots" },
+      ],
+      b7z3_clear: [
+        {
+          who: "bat",
+          text: "many bones here",
+        },
+      ],
       // ---------------- the trench
-      b7z4_enter: [{ who: 'wren', text:'A war. Down here.'}, { who: 'bat', text:'Keep your head down. They shoot at anything that sticks up. Like your hat.'}],
-      b7z4_clear: [{ who: 'bat', text:'The trenches end at a big dome. With stars inside it.'}],
+      b7z4_enter: [
+        { who: "wren", text: "this trench was dug in the dimensional wars" },
+        {
+          who: "bat",
+          text: "keep going we gotta get to the planetarium",
+        },
+      ],
+      b7z4_clear: [
+        {
+          who: "bat",
+          text: "ok we are here",
+        },
+      ],
       // ---------------- the planetarium
-      b7z5_enter: [{ who: 'wren', text:'Whoa. Planets.'}, { who: 'bat', text:'Real ones? Like, inside?'}, { who: 'wren', text:'I think every world is in here.'}],
+      b7z5_enter: [
+        { who: "wren", text: "this planetarium will help us get back" },
+        { who: "bat", text: "yes" },
+        { who: "wren", text: "lets look for the instructions" },
+      ],
       b7z5_clear: [
-        { who: 'bat', text:'It says in the planetarium lore we have to get the coordinates back to the real world.'},
-        { who: 'bat', text:'But theyre saved as an old .doc file and the computer only has Microsoft Word 1997.'},
-        { who: 'wren', text:'Im going in.'}
+        {
+          who: "bat",
+          text: "the instructions to get back home are on this computer",
+        },
+        {
+          who: "bat",
+          text: "but its a .doc file in microsoft word 1997",
+        },
+        { who: "wren", text: "ill have to log in" },
       ],
       // ---------------- microsoft word
       b7z6_enter: [
-        { who: 'bat', text:'We are INSIDE the document.'},
-        { who: 'wren', text:'Why is everything underlined in red.'},
-        { who: 'bat', text:'Spelling. Its always spelling.'}
+        { who: "bat", text: "the instructions should be in this file" },
+        { who: "wren", text: "ill have to read thru it" },
+        { who: "bat", text: "be brave" },
       ],
-      cursor_intro: [{ who: 'cursor', text:'It looks like you are trying to escape. Would you like help with that?'}, { who: 'wren', text:'No.'}],
-      cursor_outro: [{ who: 'cursor', text:'Document1 has stopped responding.'}],
+      cursor_intro: [
+        {
+          who: "cursor",
+          text: "Your activation key has expired",
+        },
+        { who: "wren", text: "Aw man" },
+      ],
+      cursor_outro: [
+        {
+          who: "cursor",
+          text: "Are you sure you want to die without saving changes to Document1?",
+        },
+        { who: "wren", text: "yes" },
+      ],
       b7z6_clear: [
-        { who: 'wren', text:'Found the coordinates. Saving as... home.doc.'},
-        { who: 'bat', text:'Theres one more thing. Something big. In the dark between the pages.'}
+        {
+          who: "wren",
+          text: "i read the doc, to get back we have to go through the shadow realm",
+        },
+        {
+          who: "bat",
+          text: "scary place",
+        },
       ],
       // ---------------- the shadow realm
       b7boss_enter: [
-        { who: 'bat', text:'Its so dark. Not normal dark. Dark dark.'},
-        { who: 'wren', text:'Like the old night. Before he lifted it.'}
+        { who: "bat", text: "jeepers" },
+        { who: "wren", text: "wild area" },
       ],
       jailer_intro: [
-        { who: 'jailer', text:'He bound me here to keep you. I am the dark he took from the world.'},
-        { who: 'wren', text:'So when he lifted the night...'},
-        { who: 'jailer', text:'He did not lift it. He KEPT it. In here. For later.'}
+        {
+          who: "jailer",
+          text: "im jailing out dude!!",
+        },
+        { who: "wren", text: "we already beat the rune prison guy tho" },
+        {
+          who: "jailer",
+          text: "im the dimensional jailer baybee im jailing out dude",
+        },
       ],
-      jailer_outro: [{ who: 'jailer', text:'Go then... he is getting married... the dark... will be his wedding gift...'}],
+      jailer_outro: [
+        {
+          who: "jailer",
+          text: "aieee dies",
+        },
+      ],
       b7boss_clear: [
-        { who: 'bat', text:'The coordinates! The door is open! HOME!'},
-        { who: 'wren', text:'Did that thing say married?'},
-        { who: 'bat', text:'Married. To who?? Squeak!!'}
-      ]
-    }
+        {
+          who: "bat",
+          text: "we gotta hurry to stop the vampire lords wedding",
+        },
+        { who: "wren", text: "the vampire lords wedding?" },
+        {
+          who: "bat",
+          text: "YES, that scumbag betrayed us and btw i know his plans, his evil plan is he wants to be happy we cant let that happen",
+        },
+        {
+          who: "wren",
+          text: "i couldn't agree more. lets get his ass",
+          ironic:
+            "Pssh, yeah, whatever, im only getting revenge ironically as i was wholly unbothered during this entire experience",
+        },
+      ],
+    },
   });
 })();

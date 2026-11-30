@@ -2,62 +2,112 @@
 
 Isometric pixel-art ARPG, 480x270 canvas, runs from `file://` (classic `<script>` tags, **no ES modules, no build step, no dependencies**).
 Everything hangs off the global `LW`. Every file is an IIFE: `(function(){ ... })();`.
-`legacy/lanternwitch_v1.html` is the original one-file arena game (reference for look, feel and the heightfield renderer).
 
-## Status / who does what
-- **Done (Fable):** `js/core.js` (utils, font, sprites, input, audio), `js/data/balance.js` (all curves/formulas), `js/combat.js` (combat kernel), `js/text/en.js` (stat strings), `tools/shot.js` (headless test driver).
-- **Being produced now (Fable agents): ASSETS + DESIGN DATA** — sprites, themes, icons, skills, tree, items, enemies, bosses, zones, all text.
-- **To hook up later (Opus):** see `HANDOFF.md` (game loop, render, world engine integration, AI brains, boss move library, skill implementations, UI screens).
+## Status
+The game is playable end to end: 8-act campaign (route a) plus the B-side (acts 3b-8b), endgame maps, online co-op.
+This file is the reference. (The old engine-wiring to-do list, HANDOFF.md, was finished and removed; it is in git history.)
 
 ## Files
+Load order = the `<script>` order in `index.html` (core, text, data, art, world/terrain, combat, items, skills, AI/bosses, UI, maps,
+render, game, run, net). New files need a script tag there.
 ```
 index.html                 loads everything in order
-js/core.js                 LW.* utils, LW.spr/LW.Sprites, LW.tx font, LW.panel, input, LW.sfx, LW.Store, LW.opts
-js/data/balance.js         LW.Bal: curves + stat aggregation + damage formulas (pure, node-loadable)
-js/combat.js               LW.Combat kernel
-js/text/en*.js             ALL writing (LW.addText({...})). No player-visible string literal anywhere else.
-js/data/skills.js          LW.SKILLS            js/text/en_skills.js
-js/data/tree.js            LW.TREE              js/text/en_tree.js
-js/data/items.js           LW.ITEMDATA          js/text/en_items.js
-js/data/act_<name>.js      LW.ENEMIES / LW.BOSSES / LW.ZONES entries for that act     js/text/en_<name>.js
-                           the 8-act order: act_basin (1), act_kingdom (2), act_ship (3), act_suburbs (4), act_sky (5), act_frostfang (6), act_underdeep (7), act_pandemonium (8);
-                           zone ids are a<act>camp / a<act>z<n> / a<act>boss for the numbered acts. Endgame town = act 9 (Dawnmere).
-js/art/{sprites,themes}_<name>.js   per-act art (same names as the data/text files)
-js/art/paint.js            LW.Paint {S, F, bob}: the shared char-grid sprite painter used by the new act sprite files
-js/art/sprites_<name>.js   enemy/boss/prop/NPC sprites for that act (LW.Sprites.reg)
-js/art/sprites_common.js   item icons, currency icons, skill icons, shared props, UI glyphs
-js/art/themes_act{1..4}.js zone themes (LW.Themes.reg)
-js/world.js                LW.World + LW.Themes + LW.Pat: zone layout generation + heightfield renderer
+legacy/lanternwitch_v1.html the original one-file arena game (reference for look, feel and the heightfield renderer)
+
+-- engine
+js/core.js                 LW.* utils, LW.spr/LW.Sprites, LW.tx font, LW.panel, input, LW.sfx/LW.snd, LW.Store, LW.opts, LW.REC (draw recorder for co-op)
+js/cast.js                 LW.cast: character-name tokens ({vamplord}, {Bram}, {HERO}, {hero}) expanded in all text; names in js/text/en_cast.js
+js/game.js                 LW.Game / LW.G: state machine (title|loading|play|dead|ending), main loop, zone travel, player, saving, debug (?zone= ...)
+js/render.js               LW.Render: one frame (world, ground fx, depth-sorted sprites, lighting, overlays, HUD, UI)
+js/world.js                LW.World + LW.Themes + LW.Pat: zone layout generation + heightfield renderer (theme contract in its header)
+js/terrain.js              LW.Terrain: MAPDEF interpreter (hand-drawn templates -> layouts; format + legend in its header)
 js/elev.js                 LW.Elev: terrain ELEVATION (terraces, ramps / stairs, cliffs, waterfalls, ledge occlusion). Layout side: Elev.solve(G)
                            (called by LW.Layouts.build when a generator painted G.EL / G.RAMP); runtime: masks / falls used by world.js + render.js.
                            Mapdefs opt in with {t:'height'} terraces, node.level, edge.ramp, {t:'ramp'} (terrain editor: H / U tools, room
                            level, corridor "level change"). Demo: MAPDEF=terrace_test. ELEV=1 tools/layout_lab.js prints levels.
 js/setpiece.js             LW.Setpiece: campaign-only SET PIECES at zone exits (the next area's facade/gate/stairs), heightfield sculptures with
-                           their own shader, placed around each instance's exit (door = exit). Art: js/art/setpieces_{basin,kingdom,late,more}.js. Not on maps.
-js/maps.js                 LW.Runes + LW.Maps: the endgame (rune-inscribed map items, remixed areas, the Rune Gate UI)
-js/data/maps.js            LW.MAPDATA (tiers, map mods bound to runes, veils, remix pools)     js/text/en_maps.js
-js/data/runes_glyphs.js    GENERATED by tools/runes_trace.py from the player's hand-drawn runes in "ancient runes/"
-js/net.js                  LW.Net: online co-op (P2P, up to 4). Host runs the world; guests mirror its monsters and report hits; local loot,
-                           shared XP / boss credit, party travel, ghost + revive. Hooks: Combat (withTarget, mirrors, enemyAoe/shots on avatars),
-                           Game.travel (seeded instances), AI/Boss.update (nearest player). Screens: js/ui/online.js. Transport: js/lib/trystero_nostr.js
-                           (vendored Trystero, rebuilt by tools/net/build_trystero.sh). Test with ?net=local (two tabs over http, BroadcastChannel).
-                           Player spells travel as cast events re-run as PHANTOMS (Combat.asPhantom: looks only) + lasting-spell state;
-                           only the host's monster effects are sent as recorded draw commands (LW.REC).
-tools/shot.js              headless chromium driver (screenshots, eval, input)
-js/ui/camp.js              camp services: LW.Stash (shared stash, Maps tab) + the Grafting Loom (LW.Items.graft, late-game item breeding)
-tools/chip_sfx.py          sound-chip (NES 2A03-style) sound effects -> tools/chip/<name>.wav; pick "chip" in tools/sfx_picks.json, then tools/pack_sfx.py
-tools/layout_lab.js        ASCII layouts in node; SHAPE=loop / PLAN='[...]' force a layout shape or an explicit segment plan (see world.js "plan layouts")
-tools/check_maps.js        validates runes / map mods / veils / remix pools          tools/runes_trace.py  rune PNGs -> js/data/runes_glyphs.js
-js/dpslab.js               LW.DpsLab: simulated cast loop -> max / sustained dps, burst from a full pool, pools, net mana|life per s, effective hp; replay(run)
-js/skills_more.js          skill kinds added 2026-11-27 (boomerang, channel, clone, curse, rift, plague) + kunai / spear projectile art; plugs into
+                           their own shader, placed around each instance's exit (door = exit). Art: js/art/setpieces_*.js. Not on maps.
+js/combat.js               LW.Combat kernel: enemies, projectiles, AoE, telegraphs, ailments, loot drops, their drawing
+js/items.js                LW.Items: item generation, naming, tooltips, crafting, vendor stock (rules in the header of js/data/items.js)
+js/lootfilter.js           LW.Loot: the "advanced" loot filter (potential / strict upgrades judged through LW.DpsLab)
+js/skills.js               LW.Skills: every skill `kind` from the header of js/data/skills.js, bar + binds (K.DEFBINDS), auto-cast
+js/skills_more.js          newer skill kinds (boomerang, channel, clone, curse, rift, plague) + kunai / spear projectile art; plugs into
                            js/skills.js via K.KIND / K.hooks {update, reset, cast, draw} / K.auto (auto-cast rules)
 js/minions.js              LW.Minions: minions with bodies (kind 'minion': seals, brutes, skulls, rimecaps). Wraps LW.AI.update so enemies can target
                            them (G().p proxy + C.hitPlayer swap); C.allyShot / C.allyAoe let enemy shots and blasts hit them. Art: js/art/sprites_minions.js
 js/treefx.js               LW.TreeFx: behaviours of the passive-tree mechanic nodes (ks_wildfire, ks_phoenix, ks_mothSwarm ...), via hooks in combat/skills/game
+js/ai.js                   LW.AI: enemy brains for the archetype table below, monster affixes (LW.MODS), onDeath effects
+js/bosses.js               LW.Boss: phase machine + the generic move library (table below)
+js/boss_moves.js           LW.Boss extras: idle/pose body animation, hidden/airborne states, signature moves (Bo.MOVES); taunts in js/text/en_bosses.js
+js/bside.js                LW.BSide: B-side runtime (boss move 'party' = linked allies, the bat familiar)
+js/maps.js                 LW.Runes + LW.Maps: the endgame (rune-inscribed map items, remixed areas, the Rune Gate UI)
+js/net.js                  LW.Net: online co-op (P2P, up to 4). Host runs the world; guests mirror its monsters and report hits; local loot,
+                           shared XP / boss credit, party travel, ghost + revive, party scaling (Bal.PARTY). Hooks: Combat (withTarget, mirrors,
+                           enemyAoe/shots on avatars), Game.travel (seeded instances), AI/Boss.update (nearest player). Screens: js/ui/online.js.
+                           Transport: js/lib/trystero_nostr.js (vendored Trystero, rebuilt by tools/net/build_trystero.sh). Test with ?net=local
+                           (two tabs over http, BroadcastChannel). Player spells travel as cast events re-run as PHANTOMS (Combat.asPhantom: looks
+                           only) + lasting-spell state; only the host's monster effects are sent as recorded draw commands (LW.REC).
+js/dpslab.js               LW.DpsLab: simulated cast loop -> max / sustained dps, burst from a full pool, pools, net mana|life per s, effective hp; replay(run)
 js/run.js                  LW.Run: run recorder (areas, builds, items, tree order, bosses, damage samples) per slot in localStorage; Pause -> Run log -> Dump
+
+-- UI (LW.UI screens)
+js/ui/ui.js                screen registry, shared widgets, HUD, dialog (+ choices), title / pause / options / death / ending
+js/ui/inv.js               Satchel (inventory, paper doll, character sheet, reagent belt) + vendor
+js/ui/screens.js           Grimoire (skill bar, binds, auto-cast), Constellations (passive tree), waypoint map / travel
+js/ui/camp.js              camp services: LW.Stash (shared stash, Maps tab) + the Grafting Loom (LW.Items.graft, late-game item breeding)
+js/ui/online.js            Play Online / connecting screens; pause-menu room controls (LW.UI.netPause)
 js/ui/lab.js               screens 'dpslab' (Inventory -> DPS lab, or from the Run log) and 'runlog'
-tools/run_report.html      open a dumped run: charts + tables, replay it under a JS patch          tools/run_replay.js  same replay in node (--patch --layouts --strict)
+
+-- data (ids + numbers only)
+js/data/balance.js         LW.Bal: curves + stat aggregation + damage formulas (pure, node-loadable)
+js/data/skills.js          LW.SKILLS            js/text/en_skills.js
+js/data/tree.js            LW.TREE              js/text/en_tree.js
+js/data/items.js           LW.ITEMDATA          js/text/en_items.js
+js/data/mods.js            LW.MODS: monster affixes for magic / rare enemies
+js/data/act_<name>.js      LW.ENEMIES / LW.BOSSES / LW.ZONES entries for that act     js/text/en_<name>.js
+                           route a: act_basin (1), act_kingdom (2), act_ship (3), act_suburbs (4), act_sky (5), act_frostfang (6),
+                           act_underdeep (7), act_pandemonium (8); route b: act_bloodrun (3b), act_timeoff (4b), act_beastking (5b),
+                           act_pantheon (6b), act_prison (7b), act_wedding (8b).
+                           Zone ids are a<act>camp / a<act>z<n> / a<act>boss (route b: b<act>...). Endgame town = act 9 (Dawnmere, themes_dawn.js).
+js/data/mapdefs.js         LW.MAPDEFS / LW.STRUCTS / LW.TILESETS (export from tools/terrain_editor.html)
+js/data/mapdefs_campaign.js  one template per campaign zone        js/data/mapdefs_bside.js  the B-side templates
+js/data/maps.js            LW.MAPDATA (tiers, map mods bound to runes, remix pools, SIGNATURES)     js/text/en_maps.js
+js/data/runes_glyphs.js    GENERATED by tools/runes_trace.py from the player's hand-drawn runes in "ancient runes/"
+js/data/dev_zones.js       DEV showcase zones (LW.DEV_ZONES, off for players)             js/text/en_dev.js
+
+-- text (ALL writing: LW.addText({...}); no player-visible string literal anywhere else)
+js/text/en.js              stat strings + core messages        js/text/en_ui.js  UI strings        js/text/en_cast.js  every character name
+js/text/en_bosses.js       boss signature-move taunts / hints   js/text/en_<act>.js, en_items/skills/tree/maps/dev.js as above
+
+-- art
+js/art/paint.js            LW.Paint {S, F, bob}: the shared char-grid sprite painter used by the act sprite files
+js/art/sprites_<act>.js    enemy/boss/prop/NPC sprites for that act (LW.Sprites.reg)
+js/art/themes_<act>.js     zone themes for that act (LW.Themes.reg); themes_core.js = reference themes 'gloamwood' + 'halls' (copy one)
+js/art/sprites_player.js   the witch          js/art/sprites_items.js  item / currency icons, gold, flask
+js/art/sprites_skills.js   skill icons + spell art           js/art/sprites_minions.js  minion bodies
+js/art/sprites_world.js    shared world props (portals, gates ...)
+js/art/setpieces_{basin,kingdom,late,more,bside}.js   set-piece sculptures (+ B-side LANDMARKS)
+js/art/sfx_data.js         GENERATED by tools/pack_sfx.py (base64 OGG sounds + picks). Do not edit by hand.
+js/lib/trystero_nostr.js   vendored Trystero (Nostr transport) for js/net.js
+
+-- tools
+tools/shot.js              headless chromium driver (screenshots, eval, input)
 tools/gallery.html         sprite/icon gallery for eyeballing art (?f=js/art/sprites_kingdom.js&scale=3)
+tools/theme_preview.html   render a theme + layout (?theme=gloamwood&layout=path&size=40&seed=3)
+tools/terrain_editor.html  draw map templates (mapdefs) and preview them with js/terrain.js; Export -> js/data/mapdefs*.js
+tools/layout_lab.js        ASCII layouts in node; SHAPE=loop / PLAN='[...]' force a layout shape or an explicit segment plan; --fun prints sizes
+tools/tree_preview.html    throwaway LW.TREE preview          tools/item_lab.html  every affix / base / unique / currency with odds + ranges
+tools/check_content.js     cross-checks act content (enemies / bosses / zones / dialogue / sprites / themes)
+tools/check_build.js       validates skills / tree / text / icons, sample-build numbers (+ the no-life-on-the-tree rule)
+tools/check_items.js       validates items + gear balance table
+tools/check_maps.js        validates runes / map mods / remix pools
+tools/balance_sim.js       campaign balance walk basin -> a8boss2
+tools/run_report.html      open a dumped run: charts + tables, replay it under a JS patch          tools/run_replay.js  same replay in node (--patch --layouts --strict)
+tools/runes_trace.py       rune PNGs -> js/data/runes_glyphs.js
+tools/chip_sfx.py          sound-chip (NES 2A03-style) sound effects -> tools/chip/<name>.wav; pick "chip" in tools/sfx_picks.json, then tools/pack_sfx.py
+tools/pack_sfx.py          packs sounds into js/art/sfx_data.js (locked sounds in tools/sfx_locked.json copied byte for byte)
+tools/sfx_level.py / check_sfx.py   loudness levelling + the loudness gate     tools/sfx_audition.html  listen to the synth sounds
+tools/net/                 build_trystero.sh + entry for the vendored Trystero bundle
 ```
 
 ## Core helpers (read js/core.js; the important ones)
@@ -99,10 +149,10 @@ LW.Sprites.reg('ghoul', {
 - One strong accent per creature (glowing eyes, ember core, a red sash) — the accent colour tells the player the damage type:
   fire `#ff8a40`, cold `#8fd8f8`, lightning `#f8ec70`, shadow `#b88ae8`, physical bone/steel.
 - Palettes: 6–10 colours per sprite. Reuse a per-act master palette so an act reads as one world.
-  - Act 1 Dark Kingdom: plum/indigo night, moss green, candle amber, blood red accents.
-  - Act 2 Frostfang: slate blue, bone white, pale cyan ice, cult crimson + tarnished gold.
-  - Act 3 Underdeep: warm umber rock, teal/violet fungus glow, magenta/cyan crystal, lava orange.
-  - Act 4 Pandemonium: raw-meat pinks & bruise purples (flesh) · gunmetal + toxic green/cyan LEDs (cyber) · acid rainbow petals (garden) · void black + eclipse red (finale).
+  - Dark Kingdom (act 2): plum/indigo night, moss green, candle amber, blood red accents.
+  - Frostfang (act 6): slate blue, bone white, pale cyan ice, cult crimson + tarnished gold.
+  - Underdeep (act 7): warm umber rock, teal/violet fungus glow, magenta/cyan crystal, lava orange.
+  - Pandemonium (act 8): raw-meat pinks & bruise purples (flesh) · gunmetal + toxic green/cyan LEDs (cyber) · acid rainbow petals (garden) · void black + eclipse red (finale).
 - Look at your own art. Render it (`tools/gallery.html` via `tools/shot.js`), open the PNG, and fix what looks like a blob.
 
 ## Enemy data (`LW.ENEMIES[id]`)
@@ -115,7 +165,7 @@ LW.ENEMIES.ghoul = { act:1, spr:'ghoul', ai:'melee',
   xp:1, loot:1, heavy:false, aggro:8.5, light:['#7fe0d0',26,.5], blood:['#b89ae0','#6a4aa0','#3a2a5a'] };
 ```
 Budget: keep `hp*dmg` between 0.5 and 1.6 for normal enemies; swarmers hp .35–.5; brutes hp 1.8–2.5 with sp ≤1.3.
-AI archetypes (basic brains, implemented later in `js/ai.js`) and their `atk` params:
+AI archetypes (basic brains in `js/ai.js`) and their `atk` params:
 | ai | behaviour | atk |
 |---|---|---|
 | `melee` | walk at player, hit in range | `{range:.65, cd:.9, windup:.25}` |
@@ -141,7 +191,7 @@ LW.BOSSES.morcant_shade = { act:1, boss:true, mini:false, spr:'boss_morcant', hp
 ```
 `hp` multiplies `Bal.bossLife(L)` (act boss 1.0, miniboss 0.25–0.4). Move `mult` multiplies the boss standard hit
 (`mDmg(L)*dmg`): chip .5–.8, normal 1–1.5, big telegraphed 2–3 (never above 3.5). `w` = pick weight, `cd` = seconds until the boss acts again.
-Move library (implemented later in `js/bosses.js`; use these names and params):
+Move library (`js/bosses.js`; signature moves per boss live in `js/boss_moves.js` `Bo.MOVES`, B-side `party` in `js/bside.js`):
 | use | effect | params |
 |---|---|---|
 | `volley` | aimed fan of projectiles | `n, spread (rad), speed, mult, elem, bursts=1, gap=.25` |
@@ -249,7 +299,23 @@ required). Shift held over an item shows the +/- comparison (requested by the pl
 defensive/self buffs) keeps a short cooldown. A spell's cast time locks everything (p.lockT); the primary's shot recovery (p.castT) only delays the primary. A press during a lock is buffered .6 s; any other failed press shows why.
 Auto-cast keeps 30% of the mana pool in reserve. The legacy `cdr` stat now reduces mana cost.
 
-## Endgame: maps (Deeper Night was removed)
+## Controls
+WASD/arrows move · mouse aims · spell slots default to LMB (primary; auto-fire handles it otherwise) · RMB · Space · MMB · E · Q
+(`K.DEFBINDS`, rebindable, hold to repeat) · V flask · F interact / pick up · I satchel · K grimoire · P passive tree · M waypoint map ·
+Tab map overlay · Esc close / pause. Touch: virtual stick bottom-left (`LW.touchJoy` in game.js), tap HUD skill icons.
+
+## Testing recipe
+`node tools/shot.js "index.html?zone=a2z1&lvl=3&god=1" "until:LW.G&&LW.G.mode==='play',60000" wait:2000 shot:out.png eval:"LW.G.en.length"` then look at the PNG.
+`tools/shot.js` prints `[exception]` lines and exits 1 on any uncaught error; steps: `wait: eval: shot: key: down: up: click: move: until:`.
+Checks to run after content / balance changes: `node tools/check_content.js`, `check_build.js`, `check_items.js`, `check_maps.js`, `balance_sim.js`.
+
+### World engine notes (the doc comment at the top of `js/world.js` is authoritative)
+- `World.beginLoad(def, id)` / `stepLoad(ms)` -> 0..1, or `World.load(def)` sync. `cur` has `entry exit entryGate bossSpot fire packSpots npcSpots
+  chestSpots tentSpots`, `solid(x,y)` = projectile test, `blocked(x,y,r)` = walking test. `World.addProp({spr,x,y,r,light,...})` / `removeProp(p)`.
+- `depth(dl)` pushes `{k,img,x,y}` in screen coords. `LW.Light.add(x,y,z,r,col,a)` world-space, `Light.addS` screen-space.
+- `sprites_world.js` must load before any zone renders. `js/data/items.js` must load after balance.js.
+
+## Endgame: maps
 - The finale's ending screen sends the player to **Dawnmere** (`endcamp`, the Endgame tab on the waypoints). Old saves with `prog.cycle` are cleaned on load.
 - **Rune Gates** wake in every camp once the campaign is done (`prog.flags.campaignDone`, set by the final boss).
   The gate is a fused sprite (ruin arch + altar + a carved rune) with the nine runes orbiting it. First wake hands over 3 T1 maps.
@@ -257,11 +323,20 @@ Auto-cast keeps 30% of the mana pool in reserve. The legacy `cdr` stat now reduc
   them to `LW.Maps`. Every mod is bound to one of the nine **runes** (the player's own glyphs, drawn as strokes by `LW.Runes.draw`).
   Normal reagents craft them (the Kindling Shard was removed 2026-11-19, so no +1 tier reagent). Area level = 81 + 2 x tier (cap 100). Alt shows mod ranges + the remix recipe.
 - **Remix**: each map's seed picks terrain theme A (void/floor/wall/low) x dressing theme B (path/pit/rock + props + weather + lights),
-  a **veil** shader that recolours every ramp, light, prop and monster (`'<sprite>@<veil>'` variants), a layout, both themes' enemy tables,
-  a ruler drafted from all bosses, 3 **fused props** (a base prop with small props growing from its silhouette) and 2 rune shrines.
+  a layout, both themes' enemy tables, a ruler drafted from all bosses, 3 **fused props** (a base prop with small props growing from its silhouette) and 2 rune shrines.
   The theme is registered at runtime as `map_<uid>`; never saved (saving inside a map stores the hub camp).
 - In a map: rune shrines (touch: 30 s boon), a rune seal under the ruler, optional erupting ground. Killing the ruler completes the map:
   atlas progress (`prog.atlas`), +1 attunement for each rune on it (+1% quantity per level on maps bearing it, cap 10), map + loot drops.
+- **Signature maps** (`D.SIGNATURES`, 12% of maps): map-only places with their own theme + template, no remix. Parking Garage, Gallery,
+  Esports Arena, Mahjong Parlour, Carpet Emporium (themes `js/art/themes_signature.js`, templates at the end of `mapdefs_bside.js`).
+  Each entry needs `layout.size` (the instance roll; without it the side came out NaN -> 24 tiles), `like` (campaign themes that lend
+  enemy tables), optional `extra` (own monsters) and `bosses` (own rulers: the Mahjong Parlour's yakuman, `js/data/bosses_signature.js`).
+  Dev: `index.html?zone=a8camp&mapsig=mahjong&boss=yk_suushii&god=1&nodlg=1` opens one straight away (`LW.Maps.devSig`).
+- **Landmarks follow the template**, not the zone (js/setpiece.js): any map drawn from a campaign template gets that template's landmarks
+  (planets, the vampire statue...); map-only landmarks name `mapdef:` instead of `zone:`. `offR`/`off` anchor one against a room wall.
+- Furnished room shapes for bespoke interiors (js/terrain.js): `tables` (grid of 1-cell tables, `gap`), `booths` (private rooms along
+  both walls, `bw`/`bd`), `bleachers` (seating banks, `rows`, `ends`, `runway`), `aisles` (weaving display walls, `gap`); `node.axis`
+  ('x'|'y', drawing coords) fixes which way any furnished room runs.
 - New runes: drop more PNGs into `ancient runes/`, add ids to `RUNE_IDS` in tools/runes_trace.py, rerun it, then give them text, a colour,
   a shrine boon and mods in js/data/maps.js. `node tools/check_maps.js` validates all of this.
 
@@ -280,7 +355,7 @@ Auto-cast keeps 30% of the mana pool in reserve. The legacy `cdr` stat now reduc
 - **Act 5 – The Sky Realm** (41-49). The Alphabet Ruins (floating-island town of stone letters) -> Sky Realm (isles + `skybridge`s) -> Weeping Forest
   -> Ghast Hive (boss: the Ghast Mother) -> Great Dungeon in the Sky (mini: the Windwarden) -> Castle Flutia (boss **Baron Flutia**, spared:
   he gives up the lord's hiding place: north, Frostfang).
-- Acts 6-8 are the old acts 2-4 below (Frostfang, Underdeep, Pandemonium), levels +40.
+- **Acts 6-8** – Frostfang, the Underdeep, Pandemonium (levels 51-82; the final boss is `morcant_ascendant`): see js/data/act_<name>.js + js/text/en_<name>.js.
 ### B-side (route b: the witch sides with the vampire lord) — acts 3b-8b, all in DAYLIGHT (the curse is lifted)
 - The act 2 boss outro ends in a dialogue CHOICE (js/ui/ui.js dialog `choice:[{text,set,then}]` -> LW.Game.choose): vow to destroy him
   (route a, acts 3-8), side with him (route b), side with him ironically (route b + `prog.flags.ironic`: dialogue lines may carry
@@ -298,24 +373,6 @@ Auto-cast keeps 30% of the mana pool in reserve. The legacy `cdr` stat now reduc
   (free-standing set pieces on named template nodes: Christmas tree, clock tower, Eldest Tree, planets, his statue) js/art/setpieces_bside.js;
   runtime js/bside.js. Engine adds: node.paint:'path', node.skin + node.post (golf greens), theme.fog (drifting fog banks).
 - Map-only signature areas (js/data/maps.js SIGNATURES): the Parking Garage (tower layout) and the Gallery; B themes + bosses joined the remix pools.
-
-### Original 4-act bible (kept for reference)
-- **Wren Ashvale**, last lanternwitch of the Ashvale coven. Dry, stubborn, tired, kind underneath. Carries the Ember Lantern.
-- **Cinder**, the small sarcastic flame-spirit living in the lantern. Comic relief and guide. Calls Wren "boss" or "wick".
-- **Lord Morcant, the Crimson Sovereign** — vampire lord who drowned the kingdom of Ashvale in endless dusk. Courtly, amused, patient.
-- **Old Bram** (travelling merchant, follows the camp, cheerful coward) and **Sister Odile** (blind archivist nun, knows the lore).
-- **Act 1 – The Dark Kingdom.** Gloamwood → Hollow Graveyard → the Ramparts → the Sanguine Halls → the Crimson Throne.
-  Wren kills Morcant on his throne — the body bursts into bats and laughter: a blood-shade, an illusion. He rode north days ago.
-- **Act 2 – Frostfang.** Frostpine Pass → the Mirror Lake (frozen) → Red Dawn Monastery → the Glacier Vaults → the Summit Altar.
-  The Cult of the Red Dawn (crimson-robed zealots, led by **Hierophant Yselde**) is cracking the mountain open so Morcant can descend.
-  Yselde dies believing; the pit is already open.
-- **Act 3 – The Underdeep.** Abandoned Kettle Mine → Fungal Grotto → Crystal Hollows → the Drowned Halls (sunken dwarf-ruins & black lake) → the Cinder Maw (lava) → the Hellgate.
-  **Ignarok, the Molten Warden** guards the Hellgate. Morcant walked through it unburnt: he was invited.
-- **Act 4 – Pandemonium, the Demon King's realm.** The Flesh Pits → the Iron Choir (cybernetic demon-foundry) → the Garden of Gazes
-  (psychedelic flowers, floating eye-gazers) → the Shattered Dream (void islands) → throne of **Azgoroth, the Dreaming King**.
-  When Azgoroth falls, Morcant steps from the shadows, drinks the Demon King's heart and rises as **Morcant Ascendant** under a
-  Blood Eclipse — final boss, wielding powers from every act (bats & blood, cult frost, magma, flesh, lasers, gazing eyes).
-- Tone: gothic adventure with gallows humour. Short lines. No modern slang, no fourth-wall jokes.
 
 ## Run recording + the DPS lab (automated balance checks)
 - **LW.DpsLab** (js/dpslab.js, pure) simulates the real cast loop against immortal dummies instead of a formula: cast locks / cast speed, mana

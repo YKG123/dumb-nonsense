@@ -404,6 +404,9 @@
   // ======================================================================================== FANG ARENA (hockey)
   // the rink: white ice with the red centre line, blue lines and face-off circles (floor), rubber walkways (path), the boards and
   // plexiglass, then the stands packed with a wolf crowd (wall faces), benches (low), goal frames (rock)
+  // raked stands: rows of seats (every .3 up from z 1.05) with a crowd of wolves (fur, the odd pair of pale eyes)
+  const stands = (u, z, c, o) => { const row = Math.floor((z - 1.05) / .3), seat = Math.floor(u * 2.5), h = hash(seat, row + c.ix * 3);
+    o.m = 'seat'; o.s = .35 + (fr((z - 1.05) / .3) < .2 ? -.15 : 0); if (h > .3) { o.m = 'crowd'; o.s = .25 + .6 * hash(seat + 7, row); if (fr(u * 2.5) > .3 && fr(u * 2.5) < .7 && fr((z - 1.05) / .3) > .55 && fr((z - 1.05) / .3) < .75) { o.m = 'board'; o.s = .9; } } };
   LW.Themes.reg('hockey', { portal: '#80d0ff',
     ramps: {
       ice: ['#8aa0b8', '#a4b8cc', '#bccede', '#d2e0ec', '#e6f0f8', '#f6fbff', '#ffffff'],
@@ -415,7 +418,10 @@
       dark: ['#06070a', '#0c0e12', '#14161a'],
     },
     ambient: '#e8eef4', bg: '#06070a', fogCol: '#2a3440', blend: 0, frontScale: .45, smooth: {},
-    hgt: { wall: () => 3, void: () => 3, low: () => .5, pit: () => -.2, rock: (x, y, c) => { const u = x - c.ix - .5, v = y - c.iy - .5; return (Math.abs(u) < .42 && Math.abs(v) < .3) && (Math.abs(u) > .34 || v < -.22) ? 1 : 0; } },
+    // Fang Arena is a bowl (mapdef b5_hockey): LOW cells are the SEATS (rows of red seats, packed with wolves), terrace cliffs between
+    // the seat tiers are raked stands, the 1-tile wall rim against every walkway is dasher boards + glass (low), deeper walls tall
+    cliff: (u, z, c, o, stair) => { if (stair) { o.m = 'rubber'; o.s = .55 - fr(z * 6) * .25; if (fr(z * 6) > .82) { o.m = 'board'; o.s = .85; } return; } stands(u, z + 1.05, c, o); },
+    hgt: { wall: (x, y, c) => c.dist <= 1 ? 1.1 : 3, void: () => 3, low: () => .35, pit: () => -.2, rock: (x, y, c) => { const u = x - c.ix - .5, v = y - c.iy - .5; return (Math.abs(u) < .42 && Math.abs(v) < .3) && (Math.abs(u) > .34 || v < -.22) ? 1 : 0; } },
     top(kind, x, y, c, o) {
       switch (kind) {
         case 'path': { o.m = 'ice'; o.s = .72 + .06 * vn(x * 3, y * 3) + (o.hp > .97 ? .15 : 0); if (fr((x - y) * 2 + vn(x, y)) < .03) o.s -= .12;   // skate scratches
@@ -423,20 +429,20 @@
           if (Math.abs(fr((x + y) / 14) * 14 - 7) < .16) { o.m = 'red'; o.s = .65; } else if (Math.abs(fr((x + y) / 14 + .25) * 14 - 7) < .14 || Math.abs(fr((x + y) / 14 - .25) * 14 - 7) < .14) { o.m = 'blue'; o.s = .6; } break; }
         case 'floor': o.m = 'rubber'; o.s = .5 + (fr(x * 2) < .1 ? -.2 : 0); break;
         case 'wall': if (c.dist <= 1) { o.m = 'board'; o.s = .8; } else { o.m = 'seat'; o.s = .3 + (fr(x + y) < .5 ? .2 : 0); if (o.hp > .5) { o.m = 'crowd'; o.s = o.hp; } } break;
-        case 'low': o.m = 'rubber'; o.s = .6; break;
+        case 'low': { const sx = Math.floor(x * 3), sy = Math.floor(y * 3), fx = fr(x * 3), fy = fr(y * 3), h = hash(sx, sy);   // a block of seats, 3x3 a tile
+          o.m = 'seat'; o.s = fx < .25 || fy < .25 ? .25 : .55 + (o.hp - .5) * .1;
+          if (h > .35) { const d = Math.hypot(fx - .55, fy - .55); if (d < .36) { o.m = 'crowd'; o.s = .3 + .5 * hash(sx + 5, sy) + (fx + fy < .9 ? .15 : 0); if (d < .1 && h > .9) { o.m = 'board'; o.s = .95; } } } break; }   // a wolf in (almost) every seat
         case 'rock': o.m = 'red'; o.s = .75; break;
         case 'pit': o.m = 'ice'; o.s = .4; break;
         default: o.m = 'dark'; o.s = .3;
       }
     },
     side(kind, u, z, c, o) {
-      if (kind === 'low') { o.m = 'rubber'; o.s = .45; return; }
+      if (kind === 'low') { o.m = 'seat'; o.s = .4 + (fr(u * 3) < .15 ? -.2 : 0); if (z > o.hh - .08) { o.m = 'red'; o.s = .6; } return; }   // seat fronts
       if (kind === 'rock') { o.m = 'red'; o.s = .7; if (z < .15) { o.m = 'board'; o.s = .8; } return; }
       if (z < .45) { o.m = 'board'; o.s = .78 - (z < .08 ? .2 : 0); if (Math.abs(z - .4) < .04) { o.m = 'blue'; o.s = .6; } if (hash(Math.floor(u / 2), 3) > .7 && z > .1 && z < .35) { o.m = ['red', 'blue'][Math.floor(u / 2) & 1]; o.s = .6; } return; }   // dasher boards with sponsor panels
       if (z < 1.05) { o.m = 'glass'; o.s = .45 + (fr((u - z) * 1.2) < .15 ? .3 : 0); if (fr(u / 2) < .03) { o.m = 'steel'; o.s = .6; } return; }   // plexiglass
-      // the stands: raked rows of seats with a crowd of wolves (fur, eyes)
-      const row = Math.floor((z - 1.05) / .3), seat = Math.floor(u * 2.5), h = hash(seat, row + c.ix * 3);
-      o.m = 'seat'; o.s = .35 + (fr((z - 1.05) / .3) < .2 ? -.15 : 0); if (h > .3) { o.m = 'crowd'; o.s = .25 + .6 * hash(seat + 7, row); if (fr(u * 2.5) > .3 && fr(u * 2.5) < .7 && fr((z - 1.05) / .3) > .55 && fr((z - 1.05) / .3) < .75) { o.m = 'board'; o.s = .9; } }
+      stands(u, z, c, o);
     },
     props: [
       { spr: 'prop_hockeynet', on: 'path', near: 'wall', density: .004, r: .45 },

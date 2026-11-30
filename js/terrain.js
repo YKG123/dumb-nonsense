@@ -19,13 +19,19 @@
 //   scatter: { rocks, pits, lows, clumps }   counts per 48x48 tiles (scaled with the area), rocks = density
 //   variants: [{ id, name, w }]   one is picked per visit (layout.variant forces one)
 //   nodes:  [{ id, x, y (0..1), r: tiles | [lo,hi], shape: ROOM id | [ids...] | 'none', role:'entry'|'boss'|'exit'|'chest'|'', paint:'path' (floor -> PATH),
-//            skin: theme id (shade this room's ground with another theme), post: true (a 1-cell rock at the centre: a flagstick) }]
+//            skin: theme id (shade this room's ground with another theme), post: true (a 1-cell rock at the centre: a flagstick),
+//            axis: 'x'|'y' (the way a furnished room runs, in drawing coords; default = toward its first edge),
+//            gap / aisle / bw / bd / rows / ends / mid / runway / runFrom / runTo: options of the furnished shapes tables / booths / bleachers / aisles }]
+//   furnished shapes: racks pews cells pool crater tombs garden machines stalls ruin spires island shrine pens (2026-11-19),
+//            tables booths bleachers aisles (2026-11-28: card / cafe tables, private rooms, arena seating, display walls)
 //   edges:  [{ a, b (node ids; a===b + pts = a loop), pts:[[x,y]..] control points, kind: 'path'|'road'|'tunnel'|'hall'|'corridor'|
 //              'field'|'skybridge'|'lane', w: width tiles | [lo,hi], n: parallel copies, sep: wall between copies, bend,
 //              cross: crossovers between 2 copies, debris: rubble chokes one copy between crossovers (the assembly line),
 //              beads:{ every: tiles, shape, r } rooms strung along the edge }]
 //   features: [
 //     { t:'area', pts:[[x,y]..] | c:[x,y], rx, ry,  fill:'floor'|'wall'|'pit'|'low'|'rocks'|'path', noise }
+//          blocker fills only: on:'wall' (only cells still solid: carved rooms / corridors survive), rim: n (keep an n-tile wall rim
+//          next to walkable ground: the arena's boards between the seats and the ice)
 //     { t:'lake', pts | c,rx,ry, island: 0..1 (fraction of the lake that is an island), shore: tiles of floor around it }
 //     { t:'river', pts, w, bridges: n (extra bridges where both banks are walkable), bw: bridge width }
 //          rivers cut everything; every corridor that crosses one gets a bridge automatically
@@ -145,7 +151,7 @@
     plank: { w: 3, noise: 0, plank: 1, bend: .06 },   // a wooden bridge: PATH laid over whatever is there (sky, water, chasm), floor left alone
   };
   const ROOM_DEF = { path: ['clearing', 'grove', 'pond', 'blobs'], cave: ['cavern', 'blobs', 'pond'], rooms: ['hall', 'court', 'cross', 'octo', 'cover', 'vault'], open: ['clearing', 'grove', 'pond'] };
-  T.roomShapes = () => ['none', 'rect', 'circle'].concat(Object.keys(X().ROOM));
+  T.roomShapes = () => [...new Set(['none', 'rect', 'circle'].concat(Object.keys(XROOM), Object.keys(X().ROOM)))];
   // extra room shapes on top of world.js ROOM
   const XROOM = {
     none: { f(G, x, y, r) { G.disc(x, y, Math.max(1.6, r), FLOOR, 0); } },
@@ -204,6 +210,34 @@
     // pens: a farmyard - fenced pens (low) with gaps, in two rows
     pens: { f(G, x, y, r, rng, ob, dir) { const B = box(G, x, y, r, dir, 1.3, 1); for (let u0 = -B.L + 2; u0 + 4 <= B.L - 1; u0 += 6) for (const sd of [-1, 1]) { const v0 = sd < 0 ? -B.D + 2 : 2, c = [];
       for (let u = u0; u <= u0 + 4; u++) for (const v of [v0, v0 + 3]) if (u !== u0 + 2) c.push(B.at(u, v)); for (let v = v0; v <= v0 + 3; v++) c.push(B.at(u0, v), B.at(u0 + 4, v)); if (v0 + 3 <= B.D - 1) ob.push({ cells: [...new Set(c)], kind: LOW }); } } },
+    // ---- interiors for the map-only signature templates (2026-11-28); reusable anywhere. Node options read from the mapdef node.
+    // tables: a grid of single-cell tables (ROCK: the theme draws a table) every node.gap tiles (default 3), cross aisles kept clear
+    // through the middle. A card room, a cafe, a mahjong parlour, a canteen.
+    tables: { f(G, x, y, r, rng, ob, dir, n) { const B = box(G, x, y, r, dir, 1.2, .95), s = (n && n.gap) || 3, aisle = (n && n.aisle) !== undefined ? n.aisle : 1;
+      for (let v = -B.D + 2; v <= B.D - 2; v += s) for (let u = -B.L + 2; u <= B.L - 2; u += s) { if (aisle && (Math.abs(u) < 1.5 || Math.abs(v) < 1.5)) continue; ob.push({ cells: [B.at(u, v)], kind: ROCK }); } } },
+    // booths: small private rooms built along both long walls (partition walls, a front wall with one door each, a table in each),
+    // a corridor down the middle. node.bw = booth width inside (default 3), node.bd = depth (default 3). Karaoke rooms, VIP rooms.
+    booths: { f(G, x, y, r, rng, ob, dir, n) { const B = box(G, x, y, r, dir, 1.35, 1.1), L = B.L, D = B.D, bw = (n && n.bw) || 3, bd = Math.min((n && n.bd) || 3, D - 3);
+      if (bd < 2) return; const step = bw + 1, used = Math.floor((2 * L - 1) / step) * step, u0 = -Math.floor(used / 2);
+      for (const sd of [-1, 1]) { const front = sd * (D - bd);
+        for (let u = u0; u <= u0 + used; u++) G.K[B.at(u, front)] = WALL;                                                   // the front wall
+        for (let u = u0; u <= u0 + used; u += step) for (let v = D - bd; v <= D; v++) G.K[B.at(u, sd * v)] = WALL;          // partitions
+        for (let u = u0; u + step <= u0 + used; u += step) { const mid = u + Math.ceil(bw / 2); G.K[B.at(mid, front)] = FLOOR;   // the door
+          ob.push({ cells: [B.at(mid, sd * (D - bd + Math.ceil(bd / 2) + (bd > 2 ? 0 : 0)))], kind: ROCK }); } } } },
+    // bleachers: an arena floor with banks of seating rows (LOW) along both long sides, stair aisles cut through every ~7 seats;
+    // the middle stays one big open floor. node.rows = rows per bank (default 3), node.ends: true = banks on the short sides too.
+    bleachers: { f(G, x, y, r, rng, ob, dir, n, rd) { const B = box(G, x, y, r, dir, 1.3, 1), L = B.L, D = B.D, rows = Math.min((n && n.rows) || 3, Math.floor((D - 4) / 2));
+      for (const sd of [-1, 1]) for (let k = 0; k < rows; k++) { const v = sd * (D - 1 - k * 2); let seg = [];
+        for (let u = -L + 2; u <= L - 2; u++) { if ((u + L) % 8 === 0) { if (seg.length) ob.push({ cells: seg, kind: LOW }); seg = []; continue; } seg.push(B.at(u, v)); } if (seg.length) ob.push({ cells: seg, kind: LOW }); }
+      // node.runway = width: a PATH strip down the middle of the long axis from the node.runFrom end (-1 = start of u, default) to
+      // node.runTo (fraction of the half-length past the centre, default .25): a catwalk / stage runway / processional carpet
+      if (n && n.runway) { const rw = n.runway, sg = n.runFrom || -1, to = Math.round(L * (n.runTo !== undefined ? n.runTo : .25)), cells = [];   // painted after the corridors (rd): a hall crossing the floor cannot cut it
+        for (let u = -L; u <= to; u++) for (let v = -Math.floor(rw / 2); v < Math.ceil(rw / 2); v++) cells.push(B.at(sg < 0 ? u : -u, v)); rd.push(() => { for (const i of cells) if (walk(G.K[i])) G.K[i] = PATH; }); }
+      if (n && n.ends) for (const sd of [-1, 1]) for (let k = 0; k < rows; k++) { const u = sd * (L - 1 - k * 2), c = []; for (let v = -D + 2 + rows * 2; v <= D - 2 - rows * 2; v++) if (Math.abs(v) > 1) c.push(B.at(u, v)); if (c.length) ob.push({ cells: c, kind: LOW }); } } },
+    // aisles: a showroom of free-standing display walls (WALL, one cell thick: hanging carpets, shelving, partition screens) in parallel
+    // rows across the way through, each broken by a gap that alternates sides so the aisles weave; node.gap = rows apart (default 3)
+    aisles: { f(G, x, y, r, rng, ob, dir, n) { const B = box(G, x, y, r, dir, 1.2, 1.05), L = B.L, D = B.D, s = (n && n.gap) || 3; let k = 0;
+      for (let u = -L + 2; u <= L - 2; u += s, k++) { const gapAt = (k & 1 ? 1 : -1) * Math.max(0, D - 3), c = []; for (let v = -D + 2; v <= D - 2; v++) if (Math.abs(v - gapAt) > 1 && Math.abs(v) > (n && n.mid ? 1 : -1)) c.push(B.at(u, v)); if (c.length) ob.push({ cells: c, kind: WALL }); } } },
   };
   const cellAt = (G, x, y) => Math.floor(y) * G.N + Math.floor(x);
   // an axis-aligned room, long side along the way through (dir); at(u, v) = cell u across x, v across y from the centre
@@ -336,6 +370,8 @@
     for (const id in NODE) { const n = NODE[id]; let shape = roll(n.shape || ROOM_DEF[type] || ROOM_DEF.path, rng); if (!ROOM[shape]) shape = 'clearing';
       if (n === bossN && L.bossR) { n.R = Math.max(n.R, L.bossR); if (shape === 'none') shape = 'clearing'; }
       if (shape === 'none') n.R = Math.max(1.6, (n.maxW || 3) / 2 + .6);
+      // node.axis 'x' | 'y': the way a furnished room runs, in DRAWING coordinates (follows the template's rotation / mirror)
+      if (n.axis && !n.bead && !n.dir) { const p0 = xf.fw(n.x, n.y), p1 = xf.fw(n.x + (n.axis === 'x' ? .01 : 0), n.y + (n.axis === 'y' ? .01 : 0)), dx = p1[0] - p0[0], dy = p1[1] - p0[1], d = Math.hypot(dx, dy) || 1; n.dir = { x: dx / d, y: dy / d }; }
       let dir = n.dir; if (!dir) { const e = n.inc[0]; if (e) { const o = NODE[e.a] === n ? NODE[e.b] : NODE[e.a], dx = o.X - n.X, dy = o.Y - n.Y, d = Math.hypot(dx, dy) || 1; dir = { x: dx / d, y: dy / d }; } else dir = { x: 1, y: 0 }; }
       n.dir = dir; n.shapeUsed = shape;
       // painted rooms own every floor cell of their shape, even where a corridor already carved it: blank the walkable ground
@@ -360,7 +396,8 @@
     for (const F of md.features) {
       if (F.t === 'area' && F.fill && F.fill !== 'floor' && F.fill !== 'path') { const kk = { wall: WALL, pit: PIT, low: LOW, void: WALL }[F.fill];
         if (F.fill === 'rocks') cellsOf(F, (i, d, x, y) => { if (K[i] === FLOOR && hash(x * 3 + 1, y * 7 + 2) < (F.density || .12)) K[i] = ROCK; });
-        else if (kk !== undefined) cellsOf(F, i => { K[i] = kk; }); }
+        else if (kk !== undefined) { const keep = F.rim ? K.slice() : null, nearWalk = i => { const x = i % N, y = (i / N) | 0; for (let dy = -F.rim; dy <= F.rim; dy++) for (let dx = -F.rim; dx <= F.rim; dx++) { const j = (y + dy) * N + x + dx; if (j >= 0 && j < N * N && walk(keep[j])) return true; } return false; };
+          cellsOf(F, i => { if (F.on === 'wall' && K[i] !== WALL) return; if (keep && nearWalk(i)) return; K[i] = kk; if (F.on) KP[i] = 1; }); } }   // on:'wall' fills are scenery (seats): never faded to void
       if (F.t === 'lake') { const isl = F.island || 0, sh = F.shore || 0;
         cellsOf(Object.assign({}, F, { noise: F.noise === undefined ? 1.6 : F.noise }), (i, d) => { const depth = d / Math.max(1, (F.rx || F.r || .1) * xf.scale); K[i] = isl && depth > 1 - isl ? FLOOR : PIT; if (K[i] === PIT) KP[i] = 1; });   // keep: the middle of a big lake doesn't fade to black
         if (sh > 0) { const big = Object.assign({}, F, { noise: 1 }); if (F.c) { big.rx = (F.rx || F.r || .1) + sh / xf.scale; big.ry = (F.ry || F.r || F.rx || .1) + sh / xf.scale; } cellsOf(big, i => { if (K[i] === WALL) K[i] = FLOOR; }); } }
@@ -421,7 +458,7 @@
     for (const f of late) f();
     repair(G, targets);
     // ---- obstacles (only where the map stays connected), roads, scatter
-    for (const o of ob) if (o.cells.length) XL.tryPlace(G, o.cells, o.kind);
+    for (const o of ob) if (o.cells.length) XL.tryPlace(G, o.cells, o.kind, o.onPath);
     for (const f of rd) f();
     const sc = Object.assign({}, { path: { rocks: .03, pits: 1, lows: 2 }, cave: { rocks: .03, pits: 2, lows: 0 }, rooms: { rocks: 0, pits: 0, lows: 1 }, open: { clumps: 3, rocks: .03, pits: 2, lows: 3 } }[type] || { rocks: .02 }, md.scatter || {});
     const k = (N / 48) * (N / 48), s2 = {}, Ls = Object.assign({}, L); for (const key of ['clumps', 'pits', 'lows']) { s2[key] = Math.round((sc[key] || 0) * k); delete Ls[key]; } s2.rocks = sc.rocks || 0; delete Ls.rocks;

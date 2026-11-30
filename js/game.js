@@ -450,6 +450,8 @@
       Gm.noSave = Q.get('nosave') !== '0'; Gm.newGame(); const L = +Q.get('lvl') || (LW.ZONES[Q.get('zone')] || {}).lvl || 1;
       if (L > 1) LW.dbg.level(L); if (Q.get('gear')) LW.dbg.gear(L); if (Q.get('god')) G.p.god = true; if (Q.get('tree')) LW.dbg.autoTree();
       if (Q.get('nodlg')) for (const id in LW.ZONES) { G.prog.flags['enter_' + id] = 1; const z = LW.ZONES[id]; for (const b of [z.boss, z.mini]) if (b) G.prog.flags['intro_' + b] = 1; }
+      // ?zone=a8camp&mapsig=mahjong[&tier=3][&boss=yk_suushii]: open a signature map straight away (dev / screenshots; LW.Maps.devSig)
+      if (Q.get('mapsig') && LW.Maps && LW.Maps.devSig(Q.get('mapsig'), +Q.get('tier') || 1, Q.get('boss'))) return requestAnimationFrame(loop);
       Gm.travel(Q.get('zone'), 'map');
     } else { G.mode = 'title'; LW.UI.open('title'); }
     requestAnimationFrame(loop);

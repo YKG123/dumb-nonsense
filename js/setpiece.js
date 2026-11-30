@@ -129,18 +129,26 @@
   // ---------------------------------------------------------------------------------------------- LANDMARKS
   // A landmark is a set piece that is NOT an exit: a free-standing sculpture centred on a mapdef node (the Christmas tree in the
   // town square, a planet in the planetarium, the vampire statue). LW.Setpiece.reg(id, { landmark: true, zone, node: '<mapdef node id>',
-  // w, d, h, shade, ramps, emissive, deco, lights }) - u/v are local as usual, the footprint is centred on the node. Cells under the
+  // w, d, h, shade, ramps, emissive, deco, lights, offR:[x,y] / off:[x,y] }) - u/v are local as usual, the footprint is centred on the node
+  // (moved by offR x the node's room radius + off tiles: offR [0,-1.3] = against the top wall of a 'y'-axis box room). Cells under the
   // sculpture (h > .15) block; the ground around it stays walkable (shaded by the piece's shade at z = 0 inside its footprint).
-  // Campaign only (not on maps); several per zone allowed (each names its node). Connectivity is checked; a bad spot is skipped.
+  // Landmarks belong to the TEMPLATE, not just the zone: they stand wherever their mapdef is drawn, so an endgame map that borrows the
+  // planetarium template gets its planets, and map-only signature templates name theirs with `mapdef: '<template id>'` instead of a
+  // zone. Several per zone allowed (each names its node). Connectivity is checked; a bad spot is skipped.
+  const tmplOf = d => d.mapdef || (d.zone && LW.ZONES && LW.ZONES[d.zone] && LW.ZONES[d.zone].layout && LW.ZONES[d.zone].layout.mapdef) || null;
   SPM.landmarks = (G, def, L, flood) => {
-    if (!def || def.map || L.endgame || !G.nodes) return false; const list = (def.landmarks || []).map(id => DEFS[id]).concat(Object.values(DEFS).filter(d => d.landmark && def.id && d.zone === def.id)).filter((d, i, a) => d && a.indexOf(d) === i); if (!list.length) return false;
+    if (!def || !G.nodes || L.landmarks === false) return false;
+    const list = (def.landmarks || []).map(id => DEFS[id]).concat(Object.values(DEFS).filter(d => d.landmark && ((def.id && d.zone === def.id) || (G.mapdef && tmplOf(d) === G.mapdef))))
+      .filter((d, i, a) => d && a.indexOf(d) === i); if (!list.length) return false;
     const N = G.N, K = G.K; let any = false;
     for (const sp0 of list) { const nd = G.nodes.find(q => q.id === sp0.node); if (!nd) continue;
       // axis: which way the walkable ground runs through the node ('u' = along x, 'v' = along y). A landmark you walk THROUGH (the
       // giant washers) reads this.axis in h()/shade() to cut its tunnel the right way.
       let ax = 0, ay = 0; for (let t = -7; t <= 7; t++) { const X = Math.floor(nd.x) + t, Y = Math.floor(nd.y) + t; if (X >= 0 && X < N && walk(K[Math.floor(nd.y) * N + X])) ax++; if (Y >= 0 && Y < N && walk(K[Y * N + Math.floor(nd.x)])) ay++; }
       const sp = Object.assign({}, sp0, { axis: ax >= ay ? 'u' : 'v' });
-      const door = sp.w / 2, best = []; for (const [ox, oy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [2, 1], [-2, -1]]) best.push([Math.floor(nd.x) + ox, Math.floor(nd.y + sp.d / 2) + oy]);
+      // anchor: the node centre, moved by offR (x the node's room radius) + off (tiles): a stage set against the top wall of its hall
+      const bx = nd.x + (sp.offR ? sp.offR[0] * (nd.R || 0) : 0) + (sp.off ? sp.off[0] : 0), by = nd.y + (sp.offR ? sp.offR[1] * (nd.R || 0) : 0) + (sp.off ? sp.off[1] : 0);
+      const door = sp.w / 2, best = []; for (const [ox, oy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [2, 1], [-2, -1]]) best.push([Math.floor(bx) + ox, Math.floor(by + sp.d / 2) + oy]);
       const K0 = K.slice();
       for (const [cx, cy] of best) { const F = { toW: (u, v) => [cx + .5 + (u - door), cy - v], toL: (x, y) => [door + (x - cx - .5), cy - y] }, fp = [];
         let ok = true; for (let iv = 0; iv < Math.ceil(sp.d) && ok; iv++) for (let iu = 0; iu < sp.w; iu++) { const [x, y] = F.toW(iu + .5, iv + .5), X = Math.floor(x), Y = Math.floor(y);

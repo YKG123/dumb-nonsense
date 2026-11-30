@@ -72,12 +72,12 @@
       skydungeon_clear: [{ who: 'cinder', text:'good'}],
       flutia_enter: [
         { who: 'wren', text:'The rich man lives here'},
-        { who: 'cinder', text:''}
+        { who: 'cinder', text:'k'}
       ],
       flutia_intro: [
-        { who: 'baron_flutia', text:''},
-        { who: 'wren', text:''},
-        { who: 'baron_flutia', text:''}
+        { who: 'baron_flutia', text:'does the gold in your inventory spill over into scientific notation?'},
+        { who: 'wren', text:'no?'},
+        { who: 'baron_flutia', text:'holy crap you are poor, please just die instantly'}
       ],
       flutia_outro: [
         { who: 'flutia', text:'Wait, spare me and ill drop fat loot!'},

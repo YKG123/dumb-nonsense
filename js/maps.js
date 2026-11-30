@@ -55,7 +55,7 @@
   M.isMap = it => !!(it && it.map);
   // a boss ruling a map goes by a generic name (maps.boss.<id>) and is titled as an echo of the campaign zone it came from
   M.bossName = id => LW.has('maps.boss.' + id) ? LW.t('maps.boss.' + id) : LW.t('boss.' + id + '.name');
-  M.bossTitle = id => { for (const k in LW.ZONES) { const z = LW.ZONES[k]; if (!z.map && (z.boss === id || z.mini === id)) return LW.t('maps.bossTitle', { zone: LW.t('zone.' + k + '.name') }); } return ''; };
+  M.bossTitle = id => { for (const k in LW.ZONES) { const z = LW.ZONES[k]; if (!z.map && (z.boss === id || z.mini === id)) return LW.t('maps.bossTitle', { zone: LW.t('zone.' + k + '.name') }); } return LW.has('boss.' + id + '.title') ? LW.t('boss.' + id + '.title') : ''; };   // map-only rulers keep their own title
   function rollMod(id, tier, rng) { const m = D.MODS[id], u = (tier - 1) / 9; let v = m.lo === m.hi ? m.lo : Math.round(lerp(m.lo, m.hi, u) * (.9 + rng() * .2)); if (v === 0) v = Math.sign(m.hi) || 1;
     const a = { id, rune: m.rune, v }; if (m.el) a.el = D.ELEMS[(rng() * 4) | 0]; return a; }
   function addMods(it, n, rng) { const ids = Object.keys(D.MODS); for (let i = 0; i < n; i++) { const free = ids.filter(id => !it.aff.some(a => a.id === id)); if (!free.length) return; it.aff.push(rollMod(free[(rng() * free.length) | 0], it.tier, rng)); } }
@@ -77,10 +77,10 @@
     let terrain = pick(T), dress = pick(T); while (dress === terrain && T.length > 1) dress = pick(T); if (sig) terrain = dress = sig.theme;
     if (!sig) rng();   // (was the veil roll; colour shaders were removed 2026-11-27 - the draw stays so existing map items keep their areas)
     const layout = Object.assign({}, sig ? sig.layout : pick(D.LAYOUTS), { seed: (it.seed % 9973) + 7, bossR: D.BOSS_ROOM_R || 9, endgame: true }, sig ? {} : M.mapdefFor(it));
-    const boss = pick(D.BOSSES.filter(b => LW.BOSSES[b]));
+    const sb = sig && sig.bosses && sig.bosses.filter(b => LW.BOSSES[b]), boss = pick(sb && sb.length ? sb : D.BOSSES.filter(b => LW.BOSSES[b]));   // one draw either way: later rolls unchanged
     const fuses = []; for (let i = 0; i < 3; i++) { const b = pick(D.FUSE_BASE.filter(s => LW.SPR[s])), a = pick(D.FUSE_ACC.filter(s => LW.SPR[s])); if (b && a) fuses.push([b, a]); }
     const shrines = [RU[(rng() * RU.length) | 0], RU[(rng() * RU.length) | 0]];
-    Object.defineProperty(it, '_area', { value: { terrain, dress, layout, boss, fuses, shrines }, enumerable: false });
+    Object.defineProperty(it, '_area', { value: { terrain, dress, layout, boss, fuses, shrines, sig: sig ? sig.id : null }, enumerable: false });
     return it._area; };
   M.name = it => { const a = M.area(it); if (a.terrain === a.dress) return LW.t('maps.signature.' + a.terrain); return LW.t('maps.terrain.' + a.terrain) + ' ' + LW.t('maps.dress.' + a.dress); };
   M.value = it => Math.round(20 * it.tier * [1, 2, 4][it.rar]);
@@ -151,7 +151,10 @@
       props, lights, sparkle: B.sparkle ? Object.assign({}, B.sparkle, { ramp: 'b_' + B.sparkle.ramp, col: B.sparkle.col }) : undefined,
       weather: wt || undefined };
     LW.Themes.reg(id, th); return id; }
-  function packTable(a) { const t = {}; for (const zid in LW.ZONES) { const z = LW.ZONES[zid]; if (!z.packs || z.map || (z.theme !== a.terrain && z.theme !== a.dress)) continue; for (const [id, w] of z.packs.table) if (LW.ENEMIES[id]) t[id] = (t[id] || 0) + w; }
+  // enemies: the zones of both remix themes lend their tables; a signature map borrows from the campaign themes it is `like` and adds its own `extra`
+  function packTable(a) { const t = {}, sg = a.sig && (D.SIGNATURES || []).find(q => q.id === a.sig), like = sg && sg.like || [];
+    for (const [id, w] of (sg && sg.extra) || []) if (LW.ENEMIES[id]) t[id] = (t[id] || 0) + w;
+    for (const zid in LW.ZONES) { const z = LW.ZONES[zid]; if (!z.packs || z.map || (z.theme !== a.terrain && z.theme !== a.dress && !like.includes(z.theme))) continue; for (const [id, w] of z.packs.table) if (LW.ENEMIES[id]) t[id] = (t[id] || 0) + w; }
     if (Object.keys(t).length < 3) { const zs = Object.values(LW.ZONES).filter(z => z.packs && !z.map), rng = LW.RNG(a.layout.seed); for (let i = 0; i < 2; i++) for (const [id, w] of zs[(rng() * zs.length) | 0].packs.table) if (LW.ENEMIES[id]) t[id] = (t[id] || 0) + w; }
     return Object.entries(t); }
 
@@ -169,6 +172,10 @@
       prev: g.prog.mapHub = (g.zone && !g.zone.map ? g.zid : g.prog.mapHub || 'a8camp'), next: null, story: null, music: 'eclipse' };
     LW.ZONES[id] = def; LW.addText({ zone: { [id]: { name: M.name(it), sub: LW.t('maps.sub', { t: it.tier, runes: M.runesOf(it).map(RN.name).join(' ') }) } } });
     M.active = def; vdefs = {}; LW.Game.travel(id, 'map'); return true; };
+  // dev: a fresh map that rolls the signature `sig` (re-seeded until it does), optionally with a forced ruler, opened at once
+  M.devSig = (sig, tier = 1, boss) => { for (let k = 0; k < 20000; k++) { const it = M.gen({ tier, rar: 0 }), a = M.area(it); if (a.sig !== sig) continue;
+      if (boss && LW.BOSSES[boss]) a.boss = boss; const b = LW.Game.bagFree(); if (b < 0) return false; P().bag[b] = it; return M.open(it); }
+    console.warn('devSig: no seed rolled', sig); return false; };
   M.leave = () => LW.Game.travel(G().prog.mapHub || 'a8camp', 'map');
   // online co-op (js/net.js): another player opened this map; rebuild its look here from the map item (deterministic) and register it
   M.adopt = def => { if (!def || !def.map || !def.mapItem) return; for (const k in LW.ZONES) if (LW.ZONES[k].map && k !== def.id) delete LW.ZONES[k];

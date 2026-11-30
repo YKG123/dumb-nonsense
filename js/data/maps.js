@@ -58,7 +58,7 @@
     'basin', 'jongai', 'lodge', 'regret', 'reactor', 'outerdark', 'mall', 'highway', 'reef', 'boiler', 'cabins', 'casino',
     'suburbs', 'manor', 'crypt', 'factory', 'netsu', 'weeping', 'hive', 'skydungeon', 'castle',
     // the B-side acts (solid-ground themes only; the sky / sea / void ones are left out like skyisles)
-    'basement', 'hideout', 'restaurant', 'brewery', 'laundromat', 'washroom', 'cafeteria', 'hospital', 'airport', 'aquarium', 'golf', 'xmas', 'festival', 'grandma', 'granary', 'highland', 'scarland', 'london', 'slums', 'wolfden', 'hockey', 'floatmarket', 'poppies', 'grove', 'vineyard', 'ziggurat', 'penitentiary', 'runeprison', 'ossuary', 'trench', 'pavilion', 'monument', 'wintersiege', 'library', 'ballroom', 'oratory', 'parkinggarage', 'gallery'];
+    'basement', 'hideout', 'restaurant', 'brewery', 'laundromat', 'washroom', 'cafeteria', 'hospital', 'airport', 'aquarium', 'golf', 'xmas', 'festival', 'grandma', 'granary', 'highland', 'scarland', 'london', 'slums', 'wolfden', 'hockey', 'floatmarket', 'poppies', 'grove', 'vineyard', 'ziggurat', 'penitentiary', 'runeprison', 'ossuary', 'trench', 'pavilion', 'monument', 'wintersiege', 'library', 'ballroom', 'oratory', 'parkinggarage', 'gallery', 'esports', 'mahjong', 'carpets'];
   // every map ends in a boss room of radius >= bossR (world.js bossRoom)
   M.LAYOUTS = [
     { type: 'path', size: 50, width: 4, rooms: 8, spurs: 2, rocks: .03, pits: 3, lows: 4, chests: 2 },
@@ -73,9 +73,18 @@
     'liondance', 'pinkelephant_big', 'chiefsurgeon', 'mallsanta', 'balloondog', 'intervention', 'mudlord', 'alphatrainer', 'beastking', 'somna', 'vintus', 'mareth', 'stormgod',
     'runekeeper', 'cursor', 'jailer', 'bestman'];
   // SIGNATURE maps: map-only areas with their own fixed look (no remix): a share of maps rolls one of these instead
+  //   layout.size is required: Bal.zoneLayout rolls the instance side from it (without it the side came out NaN -> the 24-tile minimum)
+  //   like:   campaign themes whose zones lend their enemy tables (no campaign zone uses a signature theme)
+  //   extra:  [[enemy id, weight]] added to that table (the signature's own monsters)
+  //   bosses: the rulers this map draws from instead of the whole-game pool (e.g. the Mahjong Parlour's yakuman)
+  //   Landmarks come with the template (js/setpiece.js: a landmark's `mapdef`), so there is nothing to list for them here.
   M.SIGNATURES = [
-    { id: 'parkinggarage', theme: 'parkinggarage', w: 1, layout: { type: 'tower', floors: 3, floor: 30 } },   // the highway look, stacked like Netsu
-    { id: 'gallery', theme: 'gallery', w: 1, layout: { mapdef: 'gallery_halls', type: 'rooms' } } ];
+    { id: 'parkinggarage', theme: 'parkinggarage', w: 1, layout: { type: 'tower', floors: 3, floor: 30, size: 50 }, like: ['highway', 'mall'] },   // the highway look, stacked like Netsu
+    { id: 'gallery', theme: 'gallery', w: 1, layout: { mapdef: 'gallery_halls', type: 'rooms', size: 50 }, like: ['monument', 'library'] },
+    { id: 'esports', theme: 'esports', w: 1, layout: { mapdef: 'esports_arena', type: 'rooms', size: 50 }, like: ['msword', 'mall', 'reactor'] },
+    { id: 'mahjong', theme: 'mahjong', w: 1, layout: { mapdef: 'mahjong_parlor', type: 'rooms', size: 50 }, like: ['casino', 'hideout'],
+      extra: [['mj_tile', 5], ['mj_dice', 2]], bosses: ['yk_daisangen', 'yk_suushii', 'yk_kokushi'] },
+    { id: 'carpets', theme: 'carpets', w: 1, layout: { mapdef: 'carpet_bazaar', type: 'rooms', size: 50 }, like: ['ziggurat', 'restaurant', 'ballroom'] } ];
   M.SIGNATURE_SHARE = .12;
   M.MAPDEF_SHARE = .65;    // share of maps shaped by a drawn template instead of LAYOUTS (js/maps.js mapdefFor)
   M.MAPDEF_SIZE = { ramparts_switchback: .72, graveyard_plots: .74, regret_fields: .78, jongai_ruins: .78, frozen_lake: .8, sascha_manor: .86, ship_deck: .88, sanguine_halls: .92 };   // big open templates shrunk for maps (~1.6x the old map area overall)

@@ -412,13 +412,30 @@
       e('lab1', 'lab2', 'hall', 3.2), e('lab1', 'lair', 'corridor', 3.2), e('lab2', 'b', 'hall', 3.6), e('lair', 'b', 'corridor', 3.2, null, { opt: .6 })].map(x => Object.assign({ road: 0 }, x)),
     features: [{ t: 'structure', id: 'weight_rack', x: .5, y: .2, count: 2, spread: .07 }, { t: 'structure', id: 'lockers', x: .22, y: .44, spread: .03 }] });
 
-  // Fang Arena: in through the concourse (concession stands), down the players' tunnel past the locker rooms, out onto the ICE:
-  // a huge rink in the bowl of the stands where the Beast King and his team wait.
-  add({ id: 'b5_hockey', sizeScale: 1.2, thick: 1.1, name: 'Fang Arena', theme: 'hockey', type: 'rooms', frontScale: .45,
-    scatter: { rocks: 0, pits: 0, lows: 1 },
-    nodes: [n('e', .08, .1, 3, 'hall', 'entry'), n('con', .3, .14, [5, 6], 'stalls', ''), n('lk1', .62, .1, [3.5, 4], 'cells', 'chest'),
-      n('tun', .3, .44, [3, 3.5], 'hall', ''), n('lk2', .1, .56, [3.5, 4], 'cells', 'chest'), n('b', .66, .66, 11, 'rect', 'boss', { paint: 'path' })],
-    edges: [e('e', 'con', 'hall', 3.6), e('con', 'lk1', 'hall', 3), e('con', 'tun', 'hall', 3.4), e('tun', 'lk2', 'corridor', 3), e('tun', 'b', 'hall', 3.6), e('lk1', 'b', 'corridor', 3, null, { opt: .5 })].map(x => Object.assign({ road: 0 }, x)) });
+  // Fang Arena: a bowl. You come in high up on the CONCOURSE, a ring corridor running all the way round the top of the stands, and
+  // look down over tiers of seats (LOW: no walking, and far too wide to blink across) at the ICE in the middle where the Beast King
+  // and his team wait. The only way down is the players' stair on the far side: round the ring either way, then a steep flight
+  // (3 levels in 2 tiles) dropping through the seats to the rink. Concession stand, locker rooms and the press box hang off the ring.
+  // Levels: concourse 3, seat tiers 2 / 1, ice 0 (lh 1.2). The seats are an area fill on whatever is still solid between the ice and
+  // the ring, keeping a 1-tile wall rim against every walkway (the dasher boards + glass round the ice, the concourse rail).
+  {
+    const RC = .37, ring = [], ang = k => (k / 8) * Math.PI * 2 + Math.PI / 4;   // k 0 = toward +x+y (screen bottom), k 4 = top
+    for (let k = 0; k < 8; k++) ring.push(n('r' + k, .5 + Math.cos(ang(k)) * RC, .5 + Math.sin(ang(k)) * RC, 2.6, 'none', '', { level: 3 }));
+    add({ id: 'b5_hockey', sizeScale: .92, thick: 1, name: 'Fang Arena', theme: 'hockey', type: 'rooms', frontScale: .45, lh: 1.2, level: 3,
+      transform: { rot: 'none', mirror: true, squash: [1, 1], jitter: 0 },
+      scatter: { rocks: 0, pits: 0, lows: 0 },
+      nodes: ring.concat([
+        n('e', .93, .93, 3.2, 'hall', 'entry', { level: 3 }),                       // the gate, behind the ring at the bottom of the screen
+        n('con', .93, .07, [3.5, 4], 'stalls', 'chest', { level: 3 }),              // concession stand
+        n('lk', .07, .93, [3.5, 4], 'cells', 'chest', { level: 3 }),                // locker rooms
+        n('b', .5, .5, 8.5, 'rect', 'boss', { paint: 'path', level: 0 })]),        // the ice
+      edges: ring.map((r, k) => e(r.id, ring[(k + 1) % 8].id, 'hall', 3.6)).concat([
+        e('e', 'r0', 'hall', 3.4), e('con', 'r6', 'hall', 3), e('lk', 'r2', 'hall', 3),
+        e('r4', 'b', 'hall', 3.4, null, { ramp: 'stairs', rampLen: .67, rampAt: .62 })]).map(x => Object.assign({ road: 0 }, x)),   // the players' stair, opposite the gate: it drops TOWARD the camera, so the risers show
+      features: [
+        { t: 'height', c: [.5, .5], r: .3, level: 2, noise: 0 }, { t: 'height', c: [.5, .5], r: .22, level: 1, noise: 0 },   // the seat tiers
+        { t: 'area', c: [.5, .5], r: .42, fill: 'low', on: 'wall', rim: 1, noise: 0 }] });   // the seats (out to the ring's corners)
+  }
 
   // ============================================================================================ ACT 6B — THE PANTHEON
   S.vine_rows = { name: 'Vine rows', tall: false, rows: [
@@ -719,4 +736,45 @@
       n('ct', .52, .5, [6.5, 7], 'shrine'), n('r4', .8, .36, [5, 5.5], 'rect'), n('r5', .36, .78, [5, 5.5], 'rect', 'chest'), n('b', .82, .82, 9, 'rect', 'boss')],
     edges: [e('e', 'r1', 'hall', 3.4), e('r1', 'r2', 'hall', 3.4), e('r1', 'r3', 'hall', 3.4), e('r2', 'ct', 'hall', 3.6), e('r3', 'ct', 'hall', 3.6), e('r2', 'r4', 'hall', 3.4),
       e('ct', 'r5', 'hall', 3.4), e('r4', 'b', 'hall', 3.6), e('r5', 'b', 'hall', 3.6)].map(x => Object.assign({ road: 0 }, x)) });
+
+  // ============================================================================================ MAP-ONLY: THE ESPORTS ARENA
+  // a tournament venue on finals night. Ticket plaza -> the merch concourse -> the food court; the team practice booths (rows of PCs)
+  // and the green room down the west side; the casters' booth and the players' tunnel down the east. Both ways open into THE BOWL:
+  // the stage (landmark 'esports_stage', anchored against the top wall of node 'b': two opposing team desks, the giant screen wall,
+  // the trophy), a lit RUNWAY (bleachers runway) down the middle from the stage to the centre of the floor, banks of seating both sides. Fixed orientation (rot none)
+  // so the stage always faces the camera and the runway always runs down-screen.
+  add({ id: 'esports_arena', sizeScale: 1.24, thick: 1.15, name: 'The Esports Arena', theme: 'esports', type: 'rooms', frontScale: .3,
+    transform: { rot: 'none', mirror: false, squash: [.96, 1.04], jitter: .5 },
+    scatter: { rocks: 0, pits: 0, lows: 0 },
+    nodes: [n('e', .1, .1, 3.5, 'rect', 'entry'), n('con', .34, .12, [5, 5.5], 'stalls'), n('food', .64, .1, [4.5, 5], 'tables', 'chest', { gap: 3 }),
+      n('pr', .14, .38, [5.5, 6], 'booths', '', { axis: 'y', bw: 3, bd: 3 }), n('cb', .88, .3, [4, 4.5], 'rect', 'chest'), n('tun', .88, .56, 2.4, 'none'),
+      n('gr', .14, .7, [4, 4.5], 'rect', 'chest'),
+      n('b', .54, .68, [11, 11.5], 'bleachers', 'boss', { axis: 'y', rows: 3, runway: 2, runTo: .2 })],
+    edges: [e('e', 'con', 'hall', 4), e('con', 'food', 'hall', 3.6), e('con', 'pr', 'hall', 3.4), e('food', 'cb', 'hall', 3.4), e('cb', 'tun', 'corridor', 3),
+      e('tun', 'b', 'hall', 3.6), e('pr', 'gr', 'corridor', 3), e('gr', 'b', 'hall', 4)].map(x => Object.assign({ road: 0 }, x)),
+    });
+
+  // ============================================================================================ MAP-ONLY: THE MAHJONG PARLOUR
+  // an all-night automatic-table mahjong cafe. The reception off the street, the main floor packed with autotables, the free-play
+  // room, the VIP wing of small private playing rooms, the grand hall around the golden championship table (landmark
+  // 'mj_grandtable' on node 'grand'), the snack bar + tile shop, the high-rollers' rooms, and the back room where a YAKUMAN waits.
+  add({ id: 'mahjong_parlor', sizeScale: 1.22, thick: 1.1, name: 'The Mahjong Parlour', theme: 'mahjong', type: 'rooms', frontScale: .3,
+    scatter: { rocks: 0, pits: 0, lows: 0 },
+    nodes: [n('e', .08, .1, 3.5, 'rect', 'entry'), n('h1', .3, .2, [6.5, 7], 'tables', '', { gap: 3 }), n('h2', .68, .14, [5.5, 6], 'tables', 'chest', { gap: 3 }),
+      n('vip', .2, .54, [7, 7.5], 'booths', '', { bw: 3, bd: 3 }), n('grand', .54, .46, [7, 7.5], 'tables', '', { gap: 4 }),
+      n('bar', .86, .42, [4, 4.5], 'stalls', 'chest'), n('hr', .46, .82, [5, 5.5], 'booths', 'chest', { bw: 4, bd: 3 }), n('b', .84, .84, 9, 'rect', 'boss')],
+    edges: [e('e', 'h1', 'hall', 3.6), e('h1', 'h2', 'hall', 3.4), e('h1', 'vip', 'hall', 3.4), e('h1', 'grand', 'hall', 3.6), e('h2', 'bar', 'hall', 3),
+      e('grand', 'bar', 'hall', 3, null, { opt: .6 }), e('grand', 'hr', 'hall', 3.4), e('vip', 'hr', 'corridor', 3), e('hr', 'b', 'hall', 3.6), e('bar', 'b', 'hall', 3.4, null, { opt: .5 })] });
+
+  // ============================================================================================ MAP-ONLY: THE CARPET EMPORIUM
+  // an oriental rug house. Every floor is laid with carpets (no two alike: medallions, guls, kilims, prayer rugs, florals) and every
+  // wall and display rail is hung with them. The showroom, the hanging-rug aisles, the weaving hall around the great loom (landmark
+  // 'carpet_loom' on node 'loom'), the stockroom of rolled piles, the antique aisles, the tea room, the grand salon at the back.
+  add({ id: 'carpet_bazaar', sizeScale: 1.22, thick: 1.1, name: 'The Carpet Emporium', theme: 'carpets', type: 'rooms', frontScale: .3,
+    scatter: { rocks: 0, pits: 0, lows: 0 },
+    nodes: [n('e', .08, .1, 3.5, 'rect', 'entry', { paint: 'path' }), n('s1', .32, .16, [6.5, 7], 'rect', '', { paint: 'path' }), n('a1', .64, .16, [6, 6.5], 'aisles', '', { gap: 3 }),
+      n('loom', .5, .46, [6, 6.5], 'rect', '', { paint: 'path' }), n('st', .16, .5, [5, 5.5], 'racks', 'chest'), n('a2', .26, .82, [5.5, 6], 'aisles', '', { gap: 3 }),
+      n('tea', .86, .44, [4, 4.5], 'stalls', 'chest', { paint: 'path' }), n('b', .84, .84, 9, 'rect', 'boss', { paint: 'path' })],
+    edges: [e('e', 's1', 'hall', 3.6), e('s1', 'a1', 'hall', 3.4), e('s1', 'st', 'hall', 3.4), e('s1', 'loom', 'hall', 3.6), e('a1', 'tea', 'hall', 3),
+      e('loom', 'tea', 'hall', 3, null, { opt: .6 }), e('st', 'a2', 'hall', 3.2), e('loom', 'a2', 'hall', 3.4), e('a2', 'b', 'hall', 3.6), e('loom', 'b', 'hall', 3.6, null, { opt: .5 })].map(x => Object.assign({ road: 1.2 }, x)) });
 })();

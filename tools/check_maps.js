@@ -6,7 +6,7 @@ const path = require('path'), fs = require('fs'), root = path.resolve(__dirname,
 global.window = global;
 const merge = (dst, src) => { for (const k in src) { if (src[k] && typeof src[k] === 'object' && !Array.isArray(src[k])) merge(dst[k] = dst[k] || {}, src[k]); else dst[k] = src[k]; } return dst; };
 global.LW = { TEXT: {}, addText(src) { merge(LW.TEXT, src); }, ENEMIES: {}, BOSSES: {}, ZONES: {}, SPR: {}, Sprites: { reg() {} } };
-for (const f of ['js/data/balance.js', 'js/text/en.js', 'js/data/act_basin.js', 'js/data/act_kingdom.js', 'js/data/act_ship.js', 'js/data/act_suburbs.js', 'js/data/act_sky.js', 'js/data/act_frostfang.js', 'js/data/act_underdeep.js', 'js/data/act_pandemonium.js', 'js/data/act_wedding.js', 'js/data/act_prison.js', 'js/data/act_pantheon.js', 'js/data/act_beastking.js', 'js/data/act_timeoff.js', 'js/data/act_bloodrun.js', 'js/data/runes_glyphs.js', 'js/data/maps.js', 'js/text/en_maps.js'])
+for (const f of ['js/data/balance.js', 'js/text/en.js', 'js/data/act_basin.js', 'js/data/act_kingdom.js', 'js/data/act_ship.js', 'js/data/act_suburbs.js', 'js/data/act_sky.js', 'js/data/act_frostfang.js', 'js/data/act_underdeep.js', 'js/data/act_pandemonium.js', 'js/data/act_wedding.js', 'js/data/act_prison.js', 'js/data/act_pantheon.js', 'js/data/act_beastking.js', 'js/data/act_timeoff.js', 'js/data/act_bloodrun.js', 'js/data/bosses_signature.js', 'js/data/runes_glyphs.js', 'js/data/maps.js', 'js/text/en_maps.js'])
   require(path.join(root, f));
 const D = LW.MAPDATA, T = LW.TEXT, stat = T.stat || {};
 let errs = 0; const err = s => { errs++; console.log('ERROR ' + s); };
@@ -28,6 +28,12 @@ for (const r of D.RUNES) if (!perRune[r]) err('rune ' + r + ' carries no map mod
 for (const th of D.THEMES) { if (!T.maps.terrain[th]) err('theme ' + th + ' has no terrain name'); if (!T.maps.dress[th]) err('theme ' + th + ' has no dressing name');
   if (!Object.values(LW.ZONES).some(z => z.theme === th)) console.log('note: theme ' + th + ' is used by no campaign zone (its enemies come from a random zone)'); }
 for (const b of D.BOSSES) if (!LW.BOSSES[b]) err('map boss ' + b + ' is not in LW.BOSSES');
+for (const sg of D.SIGNATURES || []) { const w = 'signature ' + sg.id;
+  if (!sg.layout || !sg.layout.size) err(w + ': layout.size missing (the instance side rolls from it)');
+  if (!T.maps.signature[sg.theme]) err(w + ': no maps.signature text');
+  for (const b of sg.bosses || []) if (!LW.BOSSES[b]) err(w + ': ruler ' + b + ' is not in LW.BOSSES');
+  for (const [id] of sg.extra || []) if (!LW.ENEMIES[id]) err(w + ': extra enemy ' + id + ' is not in LW.ENEMIES');
+  for (const th of sg.like || []) if (!Object.values(LW.ZONES).some(z => z.theme === th && z.packs)) err(w + ': like ' + th + ' lends no enemies (no campaign zone with packs uses it)'); }
 for (const e of D.ELEMS) if (!T.maps.el[e]) err('element ' + e + ' has no text');
 // art ids exist somewhere in js/art
 const art = fs.readdirSync(path.join(root, 'js/art')).map(f => fs.readFileSync(path.join(root, 'js/art', f), 'utf8')).join('\n');

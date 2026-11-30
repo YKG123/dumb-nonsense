@@ -286,20 +286,20 @@
       if (this.tab === 'gen') {
         row(0, LW.t('ui.opt.skipDlg'), on(o.skipDlg), () => o.skipDlg = !o.skipDlg);   // auto-fire is toggled by right-clicking the primary slot
         row(1, LW.t('ui.opt.autoLoot'), on(o.autoLoot), () => o.autoLoot = !o.autoLoot);
-        row(2, LW.t('ui.opt.lootMin', { rar: LOOTR()[o.lootMin || 0] }), LOOTR()[o.lootMin || 0], () => o.lootMin = ((o.lootMin || 0) + 1) % 4);
-        row(3, LW.t('ui.opt.autoFlask'), on(o.autoFlask), () => o.autoFlask = !o.autoFlask);
-        row(4, LW.t('ui.opt.shake'), on(o.shake), () => o.shake = !o.shake);
-        row(5, LW.t('ui.opt.sound'), on(o.sound), () => { o.sound = !o.sound; LW.audioOn = o.sound; });
-        row(6, LW.t('ui.opt.pixelFont'), LW.t(o.pixelFont ? 'ui.opt.fontPixel' : 'ui.opt.fontClear'), () => o.pixelFont = !o.pixelFont);
+        row(2, LW.t('ui.opt.autoFlask'), on(o.autoFlask), () => o.autoFlask = !o.autoFlask);
+        row(3, LW.t('ui.opt.shake'), on(o.shake), () => o.shake = !o.shake);
+        row(4, LW.t('ui.opt.sound'), on(o.sound), () => { o.sound = !o.sound; LW.audioOn = o.sound; });
+        row(5, LW.t('ui.opt.pixelFont'), LW.t(o.pixelFont ? 'ui.opt.fontPixel' : 'ui.opt.fontClear'), () => o.pixelFont = !o.pixelFont);
         LW.wrap(LW.t('ui.opt.comfort'), 50).forEach((s, i) => LW.tx(ctx, s, x + 12, y + 172 + i * 8, U.dim));
       } else {
         const md = o.upFilter || 0, LT = LW.Loot;
-        row(0, LW.t('ui.opt.up.mode'), LW.t('ui.opt.up.m' + md), () => o.upFilter = (md + 1) % 3, 90);
+        row(0, LW.t('ui.opt.lootMin', { rar: LOOTR()[o.lootMin || 0] }), LOOTR()[o.lootMin || 0], () => o.lootMin = ((o.lootMin || 0) + 1) % 4, 90);
+        row(1, LW.t('ui.opt.up.mode'), LW.t('ui.opt.up.m' + md), () => o.upFilter = (md + 1) % 3, 90);
         // the skill whose sustained DPS is compared: cycles through the damage skills on the bar (needs a character)
         const ch = G().p && LT ? LT.choices() : [], cur = G().p && LT ? LT.skill() : null;
-        if (ch.length) row(1, LW.t('ui.opt.up.skill'), LW.t('skill.' + cur + '.name'), () => { o.upSkill = ch[(ch.indexOf(cur) + 1) % ch.length]; }, 90);
-        else LW.tx(ctx, LW.t('ui.opt.up.noChar'), x + 12, y + 55, U.dim);
-        let ty = y + 78; for (const k of ['m' + md + 'Tip', 'how', 'rar']) { LW.wrap(LW.t('ui.opt.up.' + k), 50).forEach(s => { LW.tx(ctx, s, x + 12, ty, k === 'm' + md + 'Tip' ? U.text : U.dim); ty += 8; }); ty += 5; }
+        if (ch.length) row(2, LW.t('ui.opt.up.skill'), LW.t('skill.' + cur + '.name'), () => { o.upSkill = ch[(ch.indexOf(cur) + 1) % ch.length]; }, 90);
+        else LW.tx(ctx, LW.t('ui.opt.up.noChar'), x + 12, y + 75, U.dim);
+        let ty = y + 98; for (const k of ['m' + md + 'Tip', 'how', 'rar']) { LW.wrap(LW.t('ui.opt.up.' + k), 50).forEach(s => { LW.tx(ctx, s, x + 12, ty, k === 'm' + md + 'Tip' ? U.text : U.dim); ty += 8; }); ty += 5; }
       }
       if (UI.btn(ctx, x + 60, y + 200, 100, 16, LW.t('ui.back')) || LW.pressed.Escape) { if (this.back) UI.open(this.back); else UI.close(); } }
   });

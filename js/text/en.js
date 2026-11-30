@@ -50,16 +50,16 @@ LW.addText({
     ks_absoluteZero: 'Boss freezes last 0.4 s, then the boss is immune for 3 s',
     ks_phoenix: 'The blast deals 3 standard Fire hits around you, and you are untouchable for 2 s',
     minionLife: 'Rimecaps burst for more the more Life they have', castSpeed: 'Also how fast channelled spells (Flameblast, Spirit Snapshot) charge',
-    curseLimit: 'A new Curse replaces the oldest one once an enemy carries its limit',
+    curseLimit: 'A new Curse replaces the oldest one once an enemy is at your curse limit',
     ks_painBank: 'The blast deals 3x the stored Damage (up to half your Life stored)',
     ks_overload: 'Up to 3 arcing bolts leap to enemies nearby, each dealing Lightning damage equal to 10% of their Life (4% for rares)' },
   altDetails: 'Alt: details',
   statFlip: { increased: 'reduced', reduced: 'increased', more: 'less', less: 'more' },   // antonyms LW.statLine swaps for negative values
   elem: { fire: 'Fire', cold: 'Cold', light: 'Lightning', shadow: 'Shadow', phys: 'Physical' },
   msg: {
- frozen: 'Frozen!', freezeAvoid: 'Shrugged off the freeze',    immune: 'Immune', dlgSkipped: 'Text skipped', absorbed: 'Absorbed', levelup: 'Level {n}', bagFull: 'Bag is full', noMana: 'Not enough mana', notReady: 'Not ready ({t} s)', noTarget: 'No target in range', noLife: 'Not enough life', emptySlot: 'No spell in that slot', saved: 'Game saved',
+ frozen: 'Frozen!', freezeAvoid: 'Freeze avoided',    immune: 'Immune', dlgSkipped: 'Text skipped', absorbed: 'Absorbed', levelup: 'Level {n}', bagFull: 'Bag is full', noMana: 'Not enough mana', notReady: 'Not ready ({t} s)', noTarget: 'No target in range', noLife: 'Not enough life', emptySlot: 'No spell in that slot', saved: 'Game saved',
     mapLost: 'Map lost', newSkill: 'New skill: {name}', stairsUp: 'Climb to floor {n}', stairsDown: 'Go down to floor {n}', floor: 'Floor {n}', treePoint: 'Passive point gained', treeReset: 'The constellation has shifted: {n} passive points refunded', resPenalty: 'The world grows harsher: all resistances {n}%', zoneCleared: 'The exit is open', flaskEmpty: 'Flask is empty', portalLocked: 'Defeat the boss', winPortal: 'The night breaks. A portal of dawn has opened', winPortalUse: 'Step into the dawn',
-    died: 'You died', respawn: 'Press Enter to rekindle', loading: 'Conjuring {zone}',
+    died: 'You died', respawn: 'Press Enter to respawn', loading: 'Conjuring {zone}',
     interact: 'F: {what}', enter: 'Enter {zone}', talk: 'Talk to {who}', open: 'Open',
   },
 });

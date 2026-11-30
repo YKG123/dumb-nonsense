@@ -15,7 +15,7 @@
 // Arrow keys / WASD pan. window.READY = true once the first frame is drawn; window.INFO has load time etc.
 (async function () {
   const q = LW.Q, load = f => new Promise(r => { const s = document.createElement('script'); s.src = '../' + f; s.onload = () => r(true); s.onerror = () => r(false); document.body.appendChild(s); });
-  const files = ['js/art/sprites_world.js', 'js/art/sprites_common.js', 'js/art/themes_core.js', 'js/art/themes_kingdom.js', 'js/art/themes_frostfang.js', 'js/art/themes_underdeep.js', 'js/art/themes_pandemonium.js', 'js/art/themes_wedding.js', 'js/art/themes_prison.js', 'js/art/themes_pantheon.js', 'js/art/themes_beastking.js', 'js/art/themes_timeoff.js', 'js/art/themes_bloodrun.js'].concat((q.get('data') || '').split(',').filter(Boolean), (q.get('f') || '').split(',').filter(Boolean));
+  const files = ['js/art/sprites_world.js', 'js/art/sprites_items.js', 'js/art/themes_core.js', 'js/art/themes_basin.js', 'js/art/themes_kingdom.js', 'js/art/themes_ship.js', 'js/art/themes_suburbs.js', 'js/art/themes_sky.js', 'js/art/themes_frostfang.js', 'js/art/themes_underdeep.js', 'js/art/themes_pandemonium.js', 'js/art/themes_wedding.js', 'js/art/themes_signature.js', 'js/art/themes_prison.js', 'js/art/themes_pantheon.js', 'js/art/themes_beastking.js', 'js/art/themes_timeoff.js', 'js/art/themes_bloodrun.js', 'js/art/themes_dawn.js'].concat((q.get('data') || '').split(',').filter(Boolean), (q.get('f') || '').split(',').filter(Boolean));
   for (const f of files) await load(f);
   const g = LW.ctx, W = LW.W, VH = LW.VH, Wd = LW.World;
   let def;
