@@ -290,15 +290,15 @@
       b3boss_enter: [
         {
           who: "cinder",
-          text: "",
+          text: "We're robbing a hospital? {hero}, please stop.",
           ironic: "We're robbing a hospital as a joke? {hero} please stop",
         },
         {
           who: "wren",
-          text: "",
+          text: "I serve the vampire lord now",
           ironic: "Im getting sick of your dialogue please just shut up",
         },
-        { who: "cinder", text: "" },
+        { who: "cinder", text: "*winces in pain*" },
       ],
       chief_intro: [
         {
