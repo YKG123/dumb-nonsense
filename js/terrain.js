@@ -412,6 +412,7 @@
         const nb = F.bridges || 0; if (nb > 0) { const len = S[S.length - 1].s; for (let b = 0; b < nb; b++) { const lo = len * b / nb, hi = len * (b + 1) / nb; let best = null, bd = 1e9;
           for (const q of S) { if (q.s < lo || q.s > hi) continue; const o = w / 2 + 2, l = at(q.x - q.ty * o, q.y + q.tx * o), r = at(q.x + q.ty * o, q.y - q.tx * o); if (!walk(before[l]) || !walk(before[r])) continue; const d = Math.abs(q.s - (lo + hi) / 2); if (d < bd) { bd = d; best = q; } }
           if (best && !crossings.some(q => Math.hypot(q.x - best.x, q.y - best.y) < 6)) crossings.push({ x: best.x, y: best.y, tx: -best.ty, ty: best.tx, rw: w, bw: F.bw || 3 }); } } }
+      if (F.t === 'rail') rail(G, F, tw);
       if (F.t === 'border') border(G, F, xf, { HS, KP });
       if (F.t === 'wall') { const P = (F.pts || []).map(tw); if (P.length < 2) continue; const S = samples(P, false, false), w = F.w || 1.5, len = S[S.length - 1].s, gaps = F.gaps || 0;
         for (const q of S) { let gap = false; for (let g = 0; g < gaps; g++) if (Math.abs(q.s - len * (g + .5) / gaps) < 1.8) gap = true; if (!gap) G.disc(q.x, q.y, w / 2, WALL, 0); } }
@@ -463,6 +464,7 @@
     const sc = Object.assign({}, { path: { rocks: .03, pits: 1, lows: 2 }, cave: { rocks: .03, pits: 2, lows: 0 }, rooms: { rocks: 0, pits: 0, lows: 1 }, open: { clumps: 3, rocks: .03, pits: 2, lows: 3 } }[type] || { rocks: .02 }, md.scatter || {});
     const k = (N / 48) * (N / 48), s2 = {}, Ls = Object.assign({}, L); for (const key of ['clumps', 'pits', 'lows']) { s2[key] = Math.round((sc[key] || 0) * k); delete Ls[key]; } s2.rocks = sc.rocks || 0; delete Ls.rocks;
     XL.scatter(G, Ls, s2);
+    if (G.RL) for (let i = 0; i < N * N; i++) if (G.RL[i] === 1 && K[i] !== PATH && K[i] !== FLOOR) K[i] = PATH;   // scatter / structures never block a track
     G.nodes = Object.values(NODE).map(n => ({ id: n.id, x: n.X, y: n.Y, piece: n.shapeUsed, R: n.R, role: n.role }));
     G.shape = 'mapdef:' + G.mapdef + (PR.variant ? '/' + PR.variant : '');
   };
@@ -508,6 +510,7 @@
       flights.push([fx, fy, ax, sg, m, Math.max(1, Math.ceil(half - 1)), e.ramp, la, lb]); }
     for (const id in NODE) { const n = NODE[id]; if (n.level === undefined) continue; disc(n.X, n.Y, n.R + 1.5, n.level); for (const i of n.cells || []) { EL[i] = n.level; PN[i] = 1; }
       for (const i of n.cells || []) { const x = i % N, y = (i / N) | 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (inb(x + dx, y + dy)) { const j = (y + dy) * N + x + dx; if (K[j] !== FLOOR && K[j] !== PATH) EL[j] = n.level; } } }   // + its walls
+    if (G.RL) for (const R of G.rails || []) if (R.carve) for (let i = 0; i < N * N; i++) if (G.RL[i]) { const x = i % N, y = (i / N) | 0, o = R.ax ? x + .5 : y + .5; if (Math.abs(o - R.c) <= R.w / 2 + .01) { EL[i] = R.level; PN[i] = 1; } }   // tracks lie in their trench (after corridors + rooms painted over them, before stairs)
     for (const f of flights) flight(...f);
     for (const F of md.features) if (F.t === 'ramp') { const P = (F.pts || []).map(tw); if (P.length < 2) continue; const p0 = P[0], p1 = P[P.length - 1], dx = p1[0] - p0[0], dy = p1[1] - p0[1], ax = Math.abs(dx) >= Math.abs(dy) ? 0 : 1;
       flight(Math.floor(p0[0]), Math.floor(p0[1]), ax, (ax ? dy : dx) >= 0 ? 1 : -1, Math.max(1, Math.round(Math.abs(ax ? dy : dx))), Math.max(0, Math.round(((F.w || 3) - 1) / 2)), F.style, F.from, F.to); }
@@ -516,6 +519,18 @@
     if (!terr) { const q = []; for (let i = 0; i < N * N; i++) if (PN[i]) q.push(i); for (let h = 0; h < q.length; h++) { const i = q[h], x = i % N, y = (i / N) | 0;
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (!inb(x + dx, y + dy)) continue; const j = (y + dy) * N + x + dx; if (PN[j]) continue; PN[j] = 1; EL[j] = EL[i]; q.push(j); } } }
   }
+
+  // ---------------------------------------------------------------------------------------------- rails
+  // { t:'rail', pts:[[x,y],[x,y]], w: 2.4, level: 0, carve: true, id }   a straight TRACK (trains: js/zonefx2.js kind 'trains'). It snaps to
+  // the nearer axis after the drawing is turned (rot '90' + mirror keep it axis-aligned), carves PATH w tiles wide from end to end (through
+  // walls: the ends are tunnel mouths) and is kept clear of scatter. carve:false only records the line (a train flying over the void
+  // between two portals). Recorded in G.rails = [{ ax (0 runs along x, 1 along y), c (centre line), a0, a1 (along range), w, level, carve, id }].
+  function rail(G, F, tw) { const N = G.N, K = G.K, P = (F.pts || []).map(tw); if (P.length < 2) return; const p0 = P[0], p1 = P[P.length - 1];
+    const ax = Math.abs(p1[0] - p0[0]) >= Math.abs(p1[1] - p0[1]) ? 0 : 1, c = Math.floor((ax ? p0[0] + p1[0] : p0[1] + p1[1]) / 2) + .5, w = F.w || 2.4;
+    const a0 = clamp(Math.min(ax ? p0[1] : p0[0], ax ? p1[1] : p1[0]), 3, N - 3), a1 = clamp(Math.max(ax ? p0[1] : p0[0], ax ? p1[1] : p1[0]), 3, N - 3);
+    const R = { ax, c, a0, a1, w, level: F.level || 0, carve: F.carve !== false, id: F.id || null }; (G.rails = G.rails || []).push(R);
+    if (!R.carve) return; G.RL = G.RL || new Uint8Array(N * N);
+    for (let a = Math.floor(a0); a < a1; a++) for (let o = Math.floor(c - w / 2); o < c + w / 2; o++) { const x = ax ? o : a, y = ax ? a : o; if (x < 2 || y < 2 || x >= N - 2 || y >= N - 2) continue; const i = y * N + x; K[i] = PATH; G.RL[i] = 1; } }
 
   // ---------------------------------------------------------------------------------------------- borders
   // a band along one SCREEN side of the map. Sides: n s e w are the diamond's corners (n = top of the screen), ne se sw nw its edges.

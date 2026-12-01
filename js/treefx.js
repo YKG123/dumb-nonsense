@@ -96,6 +96,19 @@
     // hexed enemies smoke a little
     for (const e of g.en) if (e.hexT > g.t && !e.dead && Math.random() < dt * 4) C.part(e.x, e.y, .8, 1, COL.shadow, .6, .6, -2); });
 
+  // ---------------------------------------------------------- Static Step: you turn electric — tiny arcs crackle on your body,
+  // more often the more Static you hold (about 1/s at 1, 14/s at 20). Each spark lives ~0.1s and is drawn just in front of her.
+  const sparks = [];
+  C.hooks.update.push(dt => { const p = P(); for (let i = sparks.length - 1; i >= 0; i--) if ((sparks[i].l -= dt) <= 0) sparks.splice(i, 1);
+    if (!p || !p.st || p.hp <= 0 || !p.st.raw.ks_staticCharge) return; const st = S().stat; if (st < 1) return;
+    if (Math.random() < dt * (.5 + st * .68)) { const a = rnd(6.283), r = rnd(.22);
+      sparks.push({ dx: Math.cos(a) * r, dy: Math.sin(a) * r, z: rnd(1.25, .15), ang: rnd(6.283), len: rnd(7, 3), l: rnd(.13, .06) }); } });
+  C.hooks.depth.push(dl => { const g = G(); if (!g || g.mode === 'dead' || !sparks.length) return; const p = P();
+    dl.push({ k: p.x + p.y + .01, wx: p.x, wy: p.y, fn: ctx => { for (const k of sparks) {
+      let [x, y] = LW.World.w2s(p.x + k.dx, p.y + k.dy, k.z); const cx = Math.cos(k.ang), cy = Math.sin(k.ang);
+      for (let j = 1; j <= 3; j++) { const d = k.len * j / 3, nx = x + cx * k.len / 3 + (j < 3 ? rnd(2, -2) : 0) * -cy, ny = y + cy * k.len / 3 + (j < 3 ? rnd(2, -2) : 0) * cx;
+        LW.pline(ctx, x, y, nx, ny, j & 1 ? COL.light[0] : COL.light[1]); x = nx; y = ny; } } } }); });
+
   // ---------------------------------------------------------- HUD: live counters next to the buff icons (Souls, Static, stored pain)
   TF.hud = () => { const p = P(); if (!p || !p.st) return []; const r = p.st.raw, s = S(), out = [];
     if (r.ks_soulHarvest && s.souls > 0) out.push({ t: LW.t('ui.hud.souls', { n: s.souls }), c: '#b88ae8' });

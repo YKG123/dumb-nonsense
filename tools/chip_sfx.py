@@ -251,6 +251,21 @@ def S_spore():  # a Rimecap spawning / bursting: a soft low puff
 def S_seal():  # an Infernal Seal spitting fire: a small low 'pff' (no more barking)
     return [Nz(0, .12, slide(8, 12, .12), exd(8, 26)), T(0, .06, slide(180, 110, .06), const(15))]
 
+# batch 4 signature areas (2026-12-01)
+def S_key():  # a giant mechanical key going down (the RGB keyboard): a dull plastic tick and a low thock, very short
+    return [Nz(0, .02, const(7), exd(9, 160), short=True), Nz(.006, .05, const(11), exd(8, 75)), T(0, .045, slide(230, 120, .045), const(15))]
+def S_horn():  # a train's two-tone warning horn (the concourse / the ghost train), low and blunt, a short and a long blast
+    v = []
+    for at, d in [(0, .22), (.3, .5)]:
+        env = lambda t, d=d: 10 * min(1, t / .03) * max(0, 1 - max(0, t - d + .1) / .1)
+        v += [P(at, d, vib(const(hz('A3')), .15, 5), env, const(25)), P(at, d, vib(const(hz('C#4')), .15, 5.5), lambda t, e=env: e(t) * .8, const(25)), T(at, d, const(hz('A2')), const(15))]
+    return v
+def S_train():  # a train rushing past: a swelling then dying rumble, the wheels clacking over the joints
+    v = [Nz(0, 1.2, slide(12, 10, 1.2), lambda t: 11 * min(1, t / .3) * max(0, 1 - max(0, t - .45) / .75)), T(0, 1.1, slide(70, 52, 1.1), lambda t: 15 if t < 1.0 else 0)]
+    for k in range(9):
+        at = .05 + k * .12; v.append(Nz(at, .04, const(9), exd(9 * min(1, .4 + k * .2) * (1 - k / 12), 60)))
+    return v
+
 SOUNDS = {k[2:]: v for k, v in globals().items() if k.startswith('S_')}
 
 if __name__ == '__main__':

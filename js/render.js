@@ -79,11 +79,18 @@
     const name = LW.t('zone.' + l.id + '.name'); LW.txs(LW.t('msg.loading', { zone: name }), W / 2, VH / 2 - 16, LW.UIC.goldHi, 1, 1);
     LW.R(W / 2 - 80, VH / 2, 160, 6, '#1a1420'); LW.frame(ctx, W / 2 - 81, VH / 2 - 1, 162, 8, LW.UIC.goldLo); LW.R(W / 2 - 80, VH / 2, Math.round(160 * (l.p || 0)), 6, '#f0a030');
     if (LW.has('zone.' + l.id + '.sub')) LW.txs(LW.t('zone.' + l.id + '.sub'), W / 2, VH / 2 + 16, LW.UIC.dim, 1, 1); };
+  // ?fps=1: a frame counter in the bottom-right corner: frames per second (over the last second), the average and worst frame time,
+  // and how long drawing the frame took (DRAW, ms of work, not of waiting for the screen)
+  const FPS = LW.Q && LW.Q.get('fps') ? { last: 0, n: 0, acc: 0, worst: 0, show: '' } : null;
+  R.fpsTick = (now, work) => { const f = FPS; if (!f) return; if (f.last) { const dt = now - f.last; f.n++; f.acc += dt; f.worst = Math.max(f.worst, dt); f.work = (f.work || 0) + work;
+      if (f.acc >= 1000) { f.show = Math.round(f.n * 1000 / f.acc) + ' FPS  ' + (f.acc / f.n).toFixed(1) + 'MS  MAX ' + f.worst.toFixed(0) + '  DRAW ' + (f.work / f.n).toFixed(1); f.n = 0; f.acc = 0; f.worst = 0; f.work = 0; } }
+    f.last = now; if (f.show) { ctx.globalAlpha = 1; const w = LW.textW(f.show) + 4; LW.R(W - w - 2, VH - 10, w, 9, 'rgba(0,0,0,.6)'); LW.tx(ctx, f.show, W - 4, VH - 8, '#9cff9c', 1, 2); } };
   R.frame = () => {
-    const g = G(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.imageSmoothingEnabled = false;
+    const g = G(), t0 = FPS ? performance.now() : 0; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.imageSmoothingEnabled = false;
     if (g.mode === 'loading') R.loading();
     else if ((g.mode === 'play' || g.mode === 'dead' || g.mode === 'ending') && Wd.cur && g.p) { R.world(); if (g.mode !== 'ending') { LW.UI.drawHud(ctx); if (LW.Net) LW.Net.drawHud(ctx); } }
     else { ctx.fillStyle = '#05040a'; ctx.fillRect(0, 0, W, VH); }
     LW.UI.draw(ctx);
+    if (FPS) R.fpsTick(performance.now(), performance.now() - t0);
   };
 })();

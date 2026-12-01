@@ -58,6 +58,8 @@
   C.spawnEnemy = (id, x, y, lvl, rar = 0, o = {}) => {
     const def = LW.ENEMIES[id] || LW.BOSSES[id]; if (!def) { console.error('unknown enemy ' + id); return null; }
     const boss = !!def.boss || rar === 3; if (boss) rar = 3;
+    // failsafe: never spawn on ground the body can't stand on (a pit, a wall, a fountain basin) -- phasers walk through walls, leave them
+    { const Z = Wd(), rr = Math.min(.45, (def.r || .32) * Bal.RAR.size[rar]); if (Z && Z.nearestOpen && def.ai !== 'phaser' && Z.blocked(x, y, rr)) { const q = Z.nearestOpen(x, y, rr); if (q) { x = q.x; y = q.y; } } }
     const cyc = 1;
     const mhp = Math.round((boss ? Bal.bossLife(lvl) : Bal.mLife(lvl) * Bal.RAR.life[rar]) * (def.hp || 1) * (o.hpMult || 1) * cyc);
     const e = { uid: uid++, id, def, x, y, lvl, rar, boss, hp: mhp, mhp, dmg: Bal.mDmg(lvl) * (def.dmg || 1) * Bal.RAR.dmg[rar] * (1 + 0.1 * (cyc - 1) / 0.25), sp: def.sp || 1.6, r: (def.r || .32) * Bal.RAR.size[rar],
@@ -305,6 +307,8 @@
       e.kx *= Math.pow(.002, dt); e.ky *= Math.pow(.002, dt);
       if (s.freeze > 0) { s.freeze -= dt; if (Math.abs(e.kx) + Math.abs(e.ky) > .05) C.moveEnt(e, e.kx * dt, e.ky * dt, e.r); continue; }
       e.slow = s.chill > 0 ? 1 - (e.chillAmt || .3) : 1;       // AI must multiply its movement AND attack timers by e.slow
+      // failsafe: an enemy left standing inside a pit / wall (knocked, leapt, carved under) for a while is lifted to the nearest open ground
+      if (!e.phase && !(e.ai && e.ai.air > 0) && !(e.held > 0)) { const W = Wd(), rr = Math.min(.45, e.r); if (W.blocked(e.x, e.y, rr)) { if ((e.stuckT = (e.stuckT || 0) + dt) > 1.2 && W.nearestOpen) { const q = W.nearestOpen(e.x, e.y, rr); if (q) { e.x = q.x; e.y = q.y; } e.stuckT = 0; } } else e.stuckT = 0; }
       if ((e.boss || e.def.phases) && LW.Boss && e.def.phases) LW.Boss.update(e, dt, dist); else LW.AI.update(e, dt, dist);
       if (Math.abs(e.kx) + Math.abs(e.ky) > .05) C.moveEnt(e, e.kx * dt, e.ky * dt, e.r);
     } } finally { C.enemyCtx--; }

@@ -288,7 +288,7 @@
     },
     side(kind, u, z, c, o) {
       const hh = o.hh;
-      if (kind === 'pit') { vor(u * 1.3, z * 1.8 + 3, .9); plate(o, .3 - V.dx * .3, V.id, V.e); if (z > -.08) set(o, 'water', .65); return; }
+      if (kind === 'pit') { vor(u * 1.3, z * 1.8 + 3, .9); plate(o, .3 - V.dx * .3, V.id, V.e); return; }
       if (kind === 'low') { set(o, 'jade', fret(u * 1.6, z * 1.6 + .1) ? .6 : .25); if (z > hh - .07) set(o, 'jade', .8); return; }   // a jade fret screen
       // crag faces: the same angular plates, standing; lit from the left, shadowed at the foot. (Terrace cliffs use this too.)
       vor(u * 1.25, z * 1.7 + c.iy * .3, .95); plate(o, .38 + .3 * V.id - V.dx * .5 + (V.dy > 0 ? .12 : -.04) + .2 * (.5 - Pat.lat(c, o)) * (kind === 'rock' ? 1 : 0), V.id, V.e);

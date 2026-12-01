@@ -29,10 +29,10 @@ SND = set(re.findall(r"(\w+): \[", re.search(r'const SND = \{(.*?)\};', core).gr
 
 # NEW sounds are held to the ice / boom limits. Add every new sound here.
 CLASS = {
-    'quiet': 'whoosh kunai bite spore seal',
-    'spell': 'spear curse rift plague slam',
+    'quiet': 'whoosh kunai bite spore seal key',
+    'spell': 'spear curse rift plague slam horn',
     'signature': 'shutter',
-    'big': '',
+    'big': 'train',
 }
 CLASS = {n: c for c, names in CLASS.items() for n in names.split()}
 # the older sounds, as levelled on 2026-11-27 (dB as played): they may only get quieter

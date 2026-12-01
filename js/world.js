@@ -80,7 +80,8 @@
 //   fx:      [ { kind:'liquid'|'bell'|'doors'|'eyes'|'chains'|'refract', ... } ]   live effects (animated liquids, a bell you ring,
 //            auto doors, eyes that follow you, swaying chains, refracting crystals): js/zonefx.js. weather.hide: ['floor'] keeps the
 //            weather off those kinds (+ weather.grow tiles). LW.Pat.kind(x, y) / LW.Pat.cell(x, y): other cells, for shaders.
-//   mirror:  { ramp:'mirror', alpha:.62, tint:'rgba(..)', range:9 }   optional LIVE MIRRORS: pixels of that ramp on faces looking +y
+//   mirror:  { ramp:'mirror', alpha:.62, tint:'rgba(..)', range:9, crack:'mirrorc', xFaces:true }   optional LIVE MIRRORS: pixels of that ramp on faces looking +y / +x
+//            (crack: a second ramp whose glass reflects in offset shards with bright crack lines)
 //            reflect the sprites in front of them (World.mirrors; js/render.js adds them to the depth list). Gym: wolfden.
 //   ELEVATION (zones with terraces, js/elev.js). Every height a theme returns sits ON TOP of the cell's ground, and side()/top()
 //   get z / o.hh relative to it, so themes need no changes. Optional extras:
@@ -173,6 +174,9 @@
     edge(x, y, c, w = .55) { const nb = c.nb; if (!nb) return 1; const fx = x - c.ix, fy = y - c.iy; let e = 1;
       if (nb & 1) e = Math.min(e, fx / w); if (nb & 4) e = Math.min(e, (1 - fx) / w); if (nb & 2) e = Math.min(e, fy / w); if (nb & 8) e = Math.min(e, (1 - fy) / w);
       e = e < 0 ? 0 : e > 1 ? 1 : e; return e * e * (3 - 2 * e); },
+    // rail(x, y) -> { al, ac, w, ax } when (x, y) lies on a carved TRACK (mapdef feature { t:'rail' }): along / across it (ac 0 = the
+    // centre line), else null. For shaders: ballast, sleepers and rails only on the real tracks, not on every path.
+    rail(x, y) { const B = BAKE; if (!B || !B.rails) return null; for (const r of B.rails) { if (!r.carve) continue; const ac = (r.ax ? x : y) - r.c, al = r.ax ? y : x; if (Math.abs(ac) <= r.w / 2 && al >= r.a0 - .5 && al <= r.a1 + .5) return { al, ac, w: r.w, ax: r.ax }; } return null; },
     track(x, y, c) { const d = c.pd | 0, R = .7071;
       return d === 0 ? { al: x, ac: y } : d === 1 ? { al: y, ac: x } : d === 2 ? { al: (x + y) * R, ac: (x - y) * R } : { al: (x - y) * R, ac: (x + y) * R }; },
     noise(x, y, o, m, sc = 1.7, base = .3, amp = .5) { if (m) o.m = m; o.s = base + amp * vn(x * sc, y * sc) + (o.hp - .5) * .05; },
@@ -908,6 +912,8 @@
     // LANDMARKS (js/setpiece.js): free-standing sculptures on named template nodes (a town-square tree, planets, a statue)
     if (LW.Setpiece && LW.Setpiece.landmarks(G, def, L, flood)) { f = flood(G, G.entry.x, G.entry.y); for (let i = 0; i < N * N; i++) if (walk(K[i]) && !f.seen[i] && !(G.spMask && G.spMask[i])) K[i] = WALL;
       DW = distMap(G, walk); DB = distMap(G, k => !walk(k)); G.DW = DW; G.DB = DB; G.fE = f; }
+    // set pieces / landmarks can carve pits & walls under spots snapped above (a palace fountain under the boss): snap them again
+    G.boss = snap(G.boss); G.npc = G.npc.map(snap); G.chest = G.chest.map(snap);
     if (G.EL && LW.Elev) LW.Elev.solve(G);   // terraces / ramps / stairs (js/elev.js): solve ramps, keep every level reachable
     // extra chest spots: roomy tiles with the biggest detour from the entry->exit route
     const fX = flood(G, G.exit.x, G.exit.y), short = f.dist[Math.floor(G.exit.y) * N + Math.floor(G.exit.x)], wantC = L.chests !== undefined ? L.chests : (L.type === 'camp' ? 1 : L.type === 'arena' ? 0 : 3);
@@ -1003,7 +1009,7 @@
     const hgt = j.hgt = BH ? (x, y) => { const ix = Math.floor(x), iy = Math.floor(y); if (ix < 0 || iy < 0 || ix >= N || iy >= N) return 0; const i = iy * N + ix, f = (SK ? HFs[SK[i]] : HF0)[K[i]], b = GBD[i] ? BH(x, y) : GB0[i]; if (!f) return b; const h = f(x, y, cells[i]) * SC[i]; return (h < -1 ? -1 : h) + b; }
       : SK ? (x, y) => { const ix = Math.floor(x), iy = Math.floor(y); if (ix < 0 || iy < 0 || ix >= N || iy >= N) return 0; const i = iy * N + ix, f = HFs[SK[i]][K[i]]; if (!f) return 0; const h = f(x, y, cells[i]) * SC[i]; return h < -1 ? -1 : h; }
       : (x, y) => { const ix = Math.floor(x), iy = Math.floor(y); if (ix < 0 || iy < 0 || ix >= N || iy >= N) return 0; const i = iy * N + ix, f = HF[K[i]]; if (!f) return 0; const h = f(x, y, cells[i]) * SC[i]; return h < -1 ? -1 : h; };
-    HGT = hgt; BAKE = { N, K, cells }; let top = 0;
+    HGT = hgt; BAKE = { N, K, cells, rails: (j.G && j.G.rails) || null }; let top = 0;
     for (let i = 0; i < N * N; i++) { if (!HFs[SK ? SK[i] : 0][K[i]] && !EV) { MAXH[i] = 0; continue; } const ix = i % N, iy = (i / N) | 0; let m = -9; for (let a = 0; a < 7; a++) for (let b = 0; b < 7; b++) { const h = hgt(ix + .001 + a * .1663, iy + .001 + b * .1663); if (h > m) m = h; } MAXH[i] = m > 0 ? m + .12 : m; if (MAXH[i] > top) top = MAXH[i]; }
     j.top = top; j.KTOP = Math.ceil(top * 16) + 1;
     // MX4: max MAXH per 4x4 block of cells, so a ray in open air skips a whole block at once (terraces make rays start high)
@@ -1125,7 +1131,7 @@
     const { N, K, cells, hgt, th, WW, WH, OX, OY, DEP, FC, CI, FADE, OCC, G } = j, n = WW * WH, IMG = j.idata.data, bg = LW.hex(th.bg || '#000000');
     let MK = null; if (th.cutaway !== false && G.cutaway !== false) { MK = new Uint8Array(n); let any = 0; for (let i = 0; i < n; i++) if (FC[i] & 4 && cells[CI[i]].front) { MK[i] = 1; any = 1; } if (!any) MK = null; }
     j.MK = MK;
-    const Z = j.Z = { id: j.id, def: j.def, theme: th, N, W: WW, H: WH, OX, OY, img: j.img, entry: G.entry, exit: G.exit, bossSpot: G.boss, fire: G.fire || null, packSpots: G.packs, npcSpots: G.npc, chestSpots: G.chest, tentSpots: G.tents, links: G.links || null, props: [], lights: [], occ: [], spark: j.spark, K, cells, layout: G.L, shape: G.shape || null, walkN: G.walkN || null, mapdef: G.mapdef || null, variant: G.variant || null, SK: j.SK || null };
+    const Z = j.Z = { id: j.id, def: j.def, theme: th, N, W: WW, H: WH, OX, OY, img: j.img, entry: G.entry, exit: G.exit, bossSpot: G.boss, fire: G.fire || null, packSpots: G.packs, npcSpots: G.npc, chestSpots: G.chest, tentSpots: G.tents, links: G.links || null, props: [], lights: [], occ: [], spark: j.spark, K, cells, layout: G.L, shape: G.shape || null, walkN: G.walkN || null, mapdef: G.mapdef || null, variant: G.variant || null, SK: j.SK || null, reach: G.fE ? G.fE.seen : null };
     const kOn = p => (Array.isArray(p.on) ? p.on : [p.on || 'floor']).map(s => KI[s]);
     const keyPts = [G.entry, G.exit, G.boss, G.fire].concat(G.npc, G.chest, G.tents).filter(Boolean);
     // --- collision grid (4 per tile): 0 free, 1 blocks walking (pit / low), 2 solid (wall / rock / void)
@@ -1267,6 +1273,12 @@
     Z.col = (x, y) => { const gx = Math.floor(x * 4), gy = Math.floor(y * 4); return gx < 0 || gy < 0 || gx >= CGs || gy >= CGs ? 2 : COL[gy * CGs + gx]; };
     Z.solid = (x, y) => Z.col(x, y) === 2;
     Z.blocked = (x, y, r = 0) => { if (Z.col(x, y)) return true; if (r <= 0) return false; const d = r * .7071; return !!(Z.col(x - r, y) || Z.col(x + r, y) || Z.col(x, y - r) || Z.col(x, y + r) || Z.col(x - d, y - d) || Z.col(x + d, y - d) || Z.col(x - d, y + d) || Z.col(x + d, y + d)); };
+    // nearestOpen(x, y, r): the closest point (this one if it is fine) where a body of radius r can stand on reachable ground. The
+    // global failsafe against things spawning in a pit / wall / fountain basin (combat.spawnEnemy, and the stuck check in the enemy loop)
+    const RCH = Z.reach || null, NO = []; for (let dy = -24; dy <= 24; dy++) for (let dx = -24; dx <= 24; dx++) if (dx * dx + dy * dy <= 576) NO.push([dx * .5, dy * .5, dx * dx + dy * dy]); NO.sort((a, b) => a[2] - b[2]);
+    Z.nearestOpen = (x, y, r = .3) => { for (const [ox, oy] of NO) { const px = x + ox, py = y + oy, ix = Math.floor(px), iy = Math.floor(py); if (ix < 0 || iy < 0 || ix >= N || iy >= N) continue; const i = iy * N + ix;
+        if (!walk(K[i]) || (RCH && !RCH[i]) || Z.blocked(px, py, r)) continue; return { x: px, y: py }; }
+      const f = Z.randomFloor(); return f; };
     Z.randomFloor = (rng = Math.random) => { for (let t = 0; t < 60; t++) { const i = free[(rng() * free.length) | 0], x = (i % N) + .5, y = ((i / N) | 0) + .5; if (!Z.blocked(x, y, .3)) return { x, y }; } return { x: Z.entry.x, y: Z.entry.y }; };
   }
 
@@ -1276,20 +1288,48 @@
   // Collected per run of wall cells along one row (one mirror plane, y = iy + 1) into a mask canvas in world-image pixels;
   // World.mirrors reflects the frame's sprites into them. Read before the cutaway pass, which reuses MT/FC for front walls.
   function mirrorPrep(j) {
-    const { N, WW, WH, MT, FC, CI, SK, Z } = j, ri = j.RI[0][j.th.mirror.ramp || 'mirror'], n = WW * WH; if (ri === undefined) return;
-    const cellPx = new Map();   // cell -> its visible mirror pixels (baked props in front already cleared the face bits)
-    for (let i = 0; i < n; i++) { if (MT[i] !== ri || (FC[i] & 3) !== 1) continue; const ci = CI[i]; if (ci < 0 || (SK && SK[ci])) continue; let a = cellPx.get(ci); if (!a) cellPx.set(ci, a = []); a.push(i); }
-    const runs = []; for (const ci of [...cellPx.keys()].sort((a, b) => a - b)) { const ix = ci % N, iy = (ci / N) | 0, r = runs[runs.length - 1];
-      if (r && r.iy === iy && r.xb === ix) { r.xb = ix + 1; r.cells.push(ci); } else runs.push({ iy, xa: ix, xb: ix + 1, cells: [ci] }); }
-    // a pixel box + alpha mask per cell (the wall faces are per-cell occluder sprites, so each cell's slice of glass is drawn in the
-    // depth list right after its own occluder); the run keeps the union box for its reflection buffer
+    const { N, WW, WH, MT, FC, CI, SK, Z } = j, M = j.th.mirror, ri = j.RI[0][M.ramp || 'mirror'], rc = M.crack ? j.RI[0][M.crack] : undefined, n = WW * WH; if (ri === undefined) return;
+    // pixels per (cell, cracked?) for each face: [0] +y faces (rows of cells), [1] +x faces (columns; theme.mirror.xFaces !== false)
+    const cellPx = [new Map(), new Map()];
+    for (let i = 0; i < n; i++) { const m = MT[i]; if (m !== ri && (rc === undefined || m !== rc)) continue; const f = FC[i] & 3; if (f !== 1 && (f !== 2 || M.xFaces === false)) continue;
+      const ci = CI[i]; if (ci < 0 || (SK && SK[ci])) continue; const key = ci * 2 + (m === rc ? 1 : 0), mp = cellPx[f - 1]; let a = mp.get(key); if (!a) mp.set(key, a = []); a.push(i); }
     const box = px => { let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1; for (const i of px) { const x = i % WW, y = (i / WW) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 }; };
-    Z.mirrors = runs.map(r => { const cells = r.cells.map(ci => { const px = cellPx.get(ci), b = box(px), mask = LW.mk(b.w, b.h), g = mask.getContext('2d'), id = g.createImageData(b.w, b.h);
-        for (const i of px) id.data[((((i / WW) | 0) - b.y) * b.w + i % WW - b.x) * 4 + 3] = 255; g.putImageData(id, 0, 0);
-        return Object.assign(b, { k: ci % N + ((ci / N) | 0) + 1 + .001, mask }); });   // k: just after the cell's occluder (ix + iy + 1)
-      const x0 = Math.min(...cells.map(c => c.x)), y0 = Math.min(...cells.map(c => c.y)), x1 = Math.max(...cells.map(c => c.x + c.w)), y1 = Math.max(...cells.map(c => c.y + c.h));
-      return { Y: r.iy + 1, xa: r.xa, xb: r.xb, x: x0, y: y0, w: x1 - x0, h: y1 - y0, cells, buf: null, fr: -1 }; });
+    const out = [];
+    for (const f of [1, 2]) { const mp = cellPx[f - 1], runs = [];
+      // a run: consecutive cells along the plane (x for +y faces, y for +x faces), same crackedness
+      const keys = [...mp.keys()].sort((a, b) => { const ca = a >> 1, cb = b >> 1; return f === 1 ? ca - cb : ((ca % N) - (cb % N)) || (ca - cb); });
+      for (const key of keys) { const ci = key >> 1, cr = key & 1, ix = ci % N, iy = (ci / N) | 0, r = runs[runs.length - 1], pl = f === 1 ? iy : ix, al = f === 1 ? ix : iy;
+        if (r && r.pl === pl && r.b === al && r.cr === cr) { r.b = al + 1; r.cells.push(key); } else runs.push({ pl, a: al, b: al + 1, cr, cells: [key] }); }
+      for (const r of runs) { const cells = r.cells.map(key => { const ci = key >> 1, px = mp.get(key), b = box(px), mask = LW.mk(b.w, b.h), g = mask.getContext('2d'), id = g.createImageData(b.w, b.h);
+          for (const i of px) id.data[((((i / WW) | 0) - b.y) * b.w + i % WW - b.x) * 4 + 3] = 255; g.putImageData(id, 0, 0);
+          const c = Object.assign(b, { k: ci % N + ((ci / N) | 0) + 1 + .001, mask });
+          if (r.cr) crackCell(c, px, WW, ci); return c; });
+        const x0 = Math.min(...cells.map(c => c.x)), y0 = Math.min(...cells.map(c => c.y)), x1 = Math.max(...cells.map(c => c.x + c.w)), y1 = Math.max(...cells.map(c => c.y + c.h));
+        out.push({ f, P: r.pl + 1, Y: r.pl + 1, xa: r.a, xb: r.b, x: x0, y: y0, w: x1 - x0, h: y1 - y0, cells, buf: null, fr: -1, cr: r.cr }); } }
+    Z.mirrors = out;
   }
+  // a CRACKED mirror cell (theme.mirror.crack ramp): struck once. A spider-web fracture round an impact point: 7-10 jittered radial
+  // cracks crossed by 2 wobbly ring cracks. Each shard (sector x ring) shows the reflection pushed a little OUTWARD from the impact
+  // (more the farther out), the crushed middle is dim and milky; the crack lines are drawn bright on top, with a star of tiny
+  // chips at the impact.
+  function crackCell(c, px, WW, ci) { const H = k => hash(ci * 7 + k, ci % 97 + k * 3);
+    const Ix = c.x + c.w * (.3 + .4 * H(1)), Iy = c.y + c.h * (.25 + .4 * H(2)), ns = 7 + ((H(3) * 4) | 0), A = [];
+    for (let k = 0; k < ns; k++) A.push((k + .5 * (H(10 + k) - .5)) / ns * 6.283); A.sort((a, b) => a - b);
+    const R1 = 2.5 + 2 * H(4), R2 = 7 + 5 * H(5), wob = (a, k) => 1 + .22 * Math.sin(a * 3 + H(20 + k) * 6) + .1 * Math.sin(a * 7 + H(30 + k) * 6);
+    const ownerOf = (x, y) => { const dx = x - Ix, dy = (y - Iy) * 1.3, d = Math.hypot(dx, dy); let a = Math.atan2(dy, dx); if (a < 0) a += 6.283;
+      let sec = ns - 1; for (let k = 0; k < ns; k++) if (a < A[k]) { sec = (k + ns - 1) % ns; break; } const ring = d < R1 * wob(a, 0) ? 0 : d < R2 * wob(a, 1) ? 1 : 2; return sec * 3 + ring; };
+    const owner = new Map(); for (const i of px) owner.set(i, ownerOf(i % WW, (i / WW) | 0));
+    const S = []; for (let sec = 0; sec < ns; sec++) for (let ring = 0; ring < 3; ring++) { const am = (A[sec] + (A[(sec + 1) % ns] + (sec === ns - 1 ? 6.283 : 0))) / 2, push = ring === 0 ? 0 : ring === 1 ? 1 + H(40 + sec) : 2 + 2 * H(50 + sec);
+      S.push({ dx: Math.round(Math.cos(am) * push + (H(60 + sec * 3 + ring) - .5) * 1.5), dy: Math.round(Math.sin(am) * push * .7), a: ring === 0 ? .25 : .6 + .35 * H(70 + sec + ring) }); }
+    const masks = S.map(() => { const m = LW.mk(c.w, c.h); return { m, g: m.getContext('2d'), id: null, used: false }; }); masks.forEach(q => q.id = q.g.createImageData(c.w, c.h));
+    const lines = LW.mk(c.w, c.h), lg = lines.getContext('2d'), lid = lg.createImageData(c.w, c.h);
+    const dot = (x, y, a) => { if (x < 0 || y < 0 || x >= c.w || y >= c.h) return; const o = (y * c.w + x) * 4; lid.data[o] = 240; lid.data[o + 1] = 248; lid.data[o + 2] = 255; lid.data[o + 3] = Math.max(lid.data[o + 3], a); };
+    for (const [i, k] of owner) { const x = i % WW - c.x, y = ((i / WW) | 0) - c.y; masks[k].id.data[(y * c.w + x) * 4 + 3] = 255; masks[k].used = true;
+      const r = owner.get(i + 1), d = owner.get(i + WW); if ((r !== undefined && r !== k) || (d !== undefined && d !== k)) dot(x, y, 225); }
+    for (let k = 0; k < 14; k++) { const a = H(80 + k) * 6.283, L = 1 + H(90 + k) * 3; for (let t = 0; t <= L; t++) dot(Math.round(Ix - c.x + Math.cos(a) * t), Math.round(Iy - c.y + Math.sin(a) * t * .8), 255); }   // the impact star
+    dot(Math.round(Ix - c.x), Math.round(Iy - c.y), 255);
+    masks.forEach(q => q.g.putImageData(q.id, 0, 0)); lg.putImageData(lid, 0, 0);
+    c.shards = masks.map((q, k) => q.used ? { mask: q.m, dx: S[k].dx, dy: S[k].dy, a: S[k].a } : null).filter(Boolean); c.lines = lines; }
   function cutPrep(j) {
     const { N, K, cells, MAXH, hgt, th } = j, STUB = th.cutStub !== undefined ? th.cutStub : .2, low = new Uint8Array(N * N);
     for (let i = 0; i < N * N; i++) if (K[i] === WALL && cells[i].front) low[i] = 1;
@@ -1375,10 +1415,10 @@
   function mirrorRender(Z, m, its) { const cx = LW.cam.x, cy = LW.cam.y, X = m.x - cx, Y = m.y - cy, R0 = LW.R;
     if (!m.buf) m.buf = LW.mk(m.w, m.h); const g = m.buf.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, m.w, m.h);
-    its.sort((a, b) => b.wy - a.wy);   // farthest from the glass first
+    its.sort((a, b) => m.f === 2 ? b.wx - a.wx : b.wy - a.wy);   // farthest from the glass first
     LW.R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
-    try { for (const d of its) { const dd = d.wy - m.Y;   // (x, y) -> (x, Y): +16d, -8d px, then the lift
-        g.save(); g.setTransform(1, 0, 0, 1, Math.round(16 * dd) - X, -Math.round(8 * dd + 3 + 1.5 * dd) - Y);
+    try { for (const d of its) { const dd = m.f === 2 ? d.wx - m.P : d.wy - m.P;   // +y glass: (x, y) -> (x, Y): +16d, -8d px; +x glass: (x, y) -> (X, y): -16d, -8d; then the lift
+        g.save(); g.setTransform(1, 0, 0, 1, Math.round((m.f === 2 ? -16 : 16) * dd) - X, -Math.round(8 * dd + 3 + 1.5 * dd) - Y);
         try { if (d.reflect) d.reflect(g); else if (d.fn) d.fn(g); else { g.globalAlpha = d.a !== undefined ? d.a : 1; g.drawImage(d.img, d.x, d.y); } } catch (e) { /* left out of the glass */ }
         g.restore(); } }
     finally { LW.R = R0; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; } }
@@ -1386,6 +1426,11 @@
     if (m.fr !== mirFrame) { m.fr = mirFrame; mirrorRender(Z, m, its); }
     if (!mirTmp || mirTmp.width < c.w || mirTmp.height < c.h) mirTmp = LW.mk(Math.max(c.w, mirTmp ? mirTmp.width : 0, 64), Math.max(c.h, mirTmp ? mirTmp.height : 0, 96));
     const g = mirTmp.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, c.w, c.h);
+    if (c.shards) { for (const s of c.shards) { g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, c.w, c.h);   // cracked: each shard shows it a little off
+        g.drawImage(m.buf, c.x - m.x - s.dx, c.y - m.y - s.dy, c.w, c.h, 0, 0, c.w, c.h); g.globalCompositeOperation = 'destination-in'; g.drawImage(s.mask, 0, 0);
+        g.globalCompositeOperation = 'source-atop'; g.fillStyle = M.crackTint || M.tint || 'rgba(150,190,230,.22)'; g.fillRect(0, 0, c.w, c.h); g.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = (M.alpha || .62) * s.a; ctx.drawImage(mirTmp, 0, 0, c.w, c.h, c.x - cx, c.y - cy, c.w, c.h); }
+      ctx.globalAlpha = .75; ctx.drawImage(c.lines, c.x - cx, c.y - cy); ctx.globalAlpha = 1; return; }
     g.drawImage(m.buf, c.x - m.x, c.y - m.y, c.w, c.h, 0, 0, c.w, c.h);
     g.globalCompositeOperation = 'destination-in'; g.drawImage(c.mask, 0, 0);
     g.globalCompositeOperation = 'source-atop'; g.fillStyle = M.tint || 'rgba(150,190,230,.22)'; g.fillRect(0, 0, c.w, c.h); g.globalCompositeOperation = 'source-over';
@@ -1393,7 +1438,7 @@
   World.mirrors = dl => { const Z = World.cur; if (!Z || !Z.mirrors || !Z.mirrors.length || LW.REC) return; mirFrame++;
     const cx = LW.cam.x, cy = LW.cam.y, RG = Z.theme.mirror.range || 9, src = dl.filter(d => d.wx !== undefined && d.mirror !== false).concat(LW.Combat && LW.Combat.mirrorItems ? LW.Combat.mirrorItems() : []);   // + spells
     for (const m of Z.mirrors) { const X = m.x - cx, Y = m.y - cy; if (X >= W || Y >= VH || X + m.w <= 0 || Y + m.h <= 0) continue;
-      const its = src.filter(d => { const dd = d.wy - m.Y; return dd > 0 && dd < RG && d.wx > m.xa - RG && d.wx < m.xb + RG; }); if (!its.length) continue;
+      const its = src.filter(d => { const dd = m.f === 2 ? d.wx - m.P : d.wy - m.P, al = m.f === 2 ? d.wy : d.wx; return dd > 0 && dd < RG && al > m.xa - RG && al < m.xb + RG; }); if (!its.length) continue;
       for (const c of m.cells) { if (c.x - cx >= W || c.y - cy >= VH || c.x - cx + c.w <= 0 || c.y - cy + c.h <= 0) continue; dl.push({ k: c.k, fn: ctx => mirrorCell(Z, m, c, its, ctx) }); } } };
   World.lights = () => { const Z = World.cur, t = World.t;
     for (const l of Z.lights) LW.Light.add(l.x, l.y, l.z, l.r, l.col, l.a + (l.flick ? Math.sin(t * 7 + l.x * 3) * .04 : Math.sin(t * 1.3 + l.x) * .03));
