@@ -21,7 +21,7 @@ LW.addText({
     grave_spear: { name: 'Grave Spear', desc: 'A lance of black bone: {dmg} shadow damage to every enemy in a long line.' },
     flameblast: { name: 'Inferno', desc: 'Hold to grow a fire circle at the cursor. Let go: 1-3 eruptions, {dmg} fire damage, up to 5x.' },
     dart_gatling: { name: 'Dart Gatling', desc: 'Hold to hose shadow darts at the cursor, spinning up to 4x faster. {dmg} per dart; each dart costs mana.' },
-    snapshot: { name: 'Spirit Snapshot', desc: 'Hold to frame a shot; the frame shrinks and drifts away. Let go: {dmg} damage, up to 9x held.' },
+    snapshot: { name: 'Spirit Snapshot', desc: 'Hold to frame a shot; the frame shrinks and drifts away. Let go: {dmg} damage, up to 26x held.' },
     shadow_clone: { name: 'Shadow Clone', desc: 'A shade of you for 12 s. It repeats every shadow skill you cast at 40% damage. One at a time.' },
     infernal_seals: { name: 'Infernal Seals', desc: 'Summon a hellfire seal that waddles after you and spits {dmg} fire damage. Three at most.' },
     rime_brutes: { name: 'Rime Brutes', desc: 'Summon a hulk of ice that wades in and slams for {dmg} cold damage around it. Two at most.' },

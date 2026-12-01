@@ -125,8 +125,8 @@
     layout: { mapdef: 'monastery', type: 'rooms', size: 48, seed: 237, width: 3, rooms: 9 },
     packs: { n: 13, size: [3, 6], table: [['acolyte', 5], ['chanter', 3], ['pyrecaller', 3], ['crossbowman', 3], ['zealot', 2], ['bannerman', 1]], magic: .16, rare: .05 },
     mini: 'inquisitor', boss: null, story: { enter: 'a6z3_enter', clear: 'a6z3_clear' }, music: 'chant' };
-  Z.a6z4 = { act: 6, lvl: 58, theme: 'glacier', next: 'a6boss', prev: 'a6z3',
-    layout: { mapdef: 'cold_storage', type: 'cave', size: 52, seed: 241, width: 4, rooms: 8 },
+  Z.a6z4 = { act: 6, lvl: 58, theme: 'freezer', next: 'a6boss', prev: 'a6z3',
+    layout: { mapdef: 'cold_storage', type: 'rooms', size: 52, seed: 241, width: 4, rooms: 8 },
     packs: { n: 12, size: [3, 6], table: [['icewraith', 4], ['yeti', 2], ['rimecore', 2], ['frozendead', 3], ['frostsprite', 3], ['chanter', 2]], magic: .16, rare: .05 },
     mini: 'icewyrm', boss: null, story: { enter: 'a6z4_enter', clear: 'a6z4_clear' }, music: 'glacier' };
   Z.a6boss = { act: 6, lvl: 60, theme: 'summit', next: 'a7camp', prev: 'a6z4',

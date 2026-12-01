@@ -90,7 +90,7 @@
       params: { pct: 0.26, regen: 0.06, dur: 3, cleanse: true } },
     comet: { kind: 'target', elem: 'fire', tags: ['area'], unlock: 6, dmg: 7.5, cd: 0, cast: 1, mana: 2.4, icon: 'icon_skill_comet',
       params: { r: 2.3, delay: 0.7, count: 1, scatter: 0, gap: 0, kb: 6, shake: 0.3, ail: { burn: 30 } } },
-    hexfire: { kind: 'zone', elem: 'shadow', tags: ['area', 'dot'], unlock: 3, dmg: 1.5, hits: 6, cd: 0, cast: 0.6, mana: 3.0, icon: 'icon_skill_hexfire',
+    hexfire: { kind: 'zone', elem: 'shadow', tags: ['area', 'dot'], unlock: 3, dmg: 0.75, hits: 6, cd: 0, cast: 0.6, mana: 3.0, icon: 'icon_skill_hexfire',
       params: { r: 2.4, dur: 6, tick: 0.5, slow: 0.2, leech: 1 } },
     chain_lightning: { kind: 'arc', elem: 'light', tags: [], unlock: 3, dmg: 4.2, cd: 0, cast: 0.55, mana: 1.5, crit: 5, icon: 'icon_skill_chain_lightning',
       params: { range: 9, jump: 4.5, chain: 5, falloff: 0.85, ail: { shock: 20 } } },
@@ -124,10 +124,12 @@
       params: { mode: 'blast', drain: 1.2, maxT: 2.5, maxMul: 5, r0: 1.1, r1: 3.4, growEase: 3, kb: 3, shake: 0.5, ail: { burn: 25 } } },
     // the spirit camera: a viewfinder (rectangle with a +) slides away from the witch and shrinks while you hold; release = SNAP:
     // everything inside the frame is hit and enemy shots in it are developed out of existence. Half speed while aiming.
-    // Low base (1.0), high cap (x9 full): damage x(1 + 8 x charge^1.6), so a snap at half charge is only ~3.6x. The framed bit of
+    // Low base (1.0), high cap (x26 full): damage x(1 + 25 x charge^2), so a snap at half charge is only ~7x (below Chain Lightning's
+    // single-target dps), a full one ~1.5x it - the boss killer for holding still and aiming. The framed bit of
     // the screen freezes as a photo until the effect ends.
-    snapshot: { kind: 'channel', elem: 'light', tags: ['area'], unlock: 6, dmg: 1.0, hits: 9, cd: 0, cast: 0.3, mana: 0.5, crit: 10, icon: 'icon_skill_snapshot',
-      params: { mode: 'photo', drain: 1.4, maxT: 2.0, maxMul: 9, curve: 1.6, d0: 1.4, d1: 8, distEase: 3, w0: 96, h0: 64, w1: 36, h1: 26, clearProj: true, ail: { shock: 20 } } },
+    snapshot: { kind: 'channel', elem: 'light', tags: ['area'], unlock: 6, dmg: 1.0, hits: 26, cd: 0, cast: 0.3, mana: 0.5, crit: 10, icon: 'icon_skill_snapshot',
+      params: { mode: 'photo', drain: 1.4, maxT: 2.0, maxMul: 26, curve: 2,   // full charge ~1.5x Chain Lightning's single-target dps (was 9 / 1.6: half of it); early releases stay below it
+      d0: 1.4, d1: 8, distEase: 3, w0: 96, h0: 64, w1: 36, h1: 26, clearProj: true, ail: { shock: 20 } } },
     // DART GATLING (channel, mode 'gun'): hold to hose shadow darts at the cursor. Fire rate starts at `rate0` darts/s and spins up over
     // `maxT` s to x`maxMul` (both the rate and the spin-up scale with cast speed: channelling speed IS cast speed), so the top speed is
     // rate0 x maxMul x cast speed. `mana` is paid once to start (it buys the first dart); every dart after that costs `shot` mana units

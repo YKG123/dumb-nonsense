@@ -52,7 +52,7 @@
   // (veils - colour shaders over a whole map - were removed 2026-11-27, playtest: "they all suck"; their code is gone too)
 
   // ---- remix sources. Terrain gives floor/wall/low/void (+ hgt), dressing gives path/pit/rock + props + weather + lights.
-  M.THEMES = ['gloamwood', 'graveyard', 'ramparts', 'halls', 'throne', 'frostpine', 'mirrorlake', 'monastery', 'glacier', 'summit',
+  M.THEMES = ['gloamwood', 'graveyard', 'ramparts', 'halls', 'throne', 'frostpine', 'mirrorlake', 'monastery', 'freezer', 'summit',
     'mine', 'fungal', 'crystal', 'drowned', 'cindermaw', 'hellgate', 'flesh', 'ironchoir', 'garden', 'shattered', 'dreamthrone', 'eclipse',
     // acts 1, 3, 4, 5 (the open-sky themes skyisles / alphabet are left out: their walls are drops, which reads wrong as remix terrain)
     'basin', 'jongai', 'lodge', 'regret', 'reactor', 'outerdark', 'mall', 'highway', 'reef', 'boiler', 'cabins', 'casino',
@@ -99,12 +99,28 @@
     { id: 'pier', theme: 'pier', w: 1, layout: { mapdef: 'harbour_pier', type: 'open', size: 50 }, like: ['shipdeck', 'reef', 'slums'] },
     { id: 'seedbed', theme: 'seedbed', w: 1, layout: { mapdef: 'the_seedbed', type: 'open', size: 50 }, like: ['flesh', 'fungal', 'hive'] },
     { id: 'shadowvillage', theme: 'shadowvillage', w: 1, layout: { mapdef: 'shadow_village', type: 'rooms', size: 50 }, like: ['suburbs', 'london', 'outerdark'] },
-    { id: 'shardfield', theme: 'shardfield', w: 1, layout: { mapdef: 'the_shardworks', type: 'cave', size: 50 }, like: ['crystal', 'shattered', 'glacier'] },
+    { id: 'shardfield', theme: 'shardfield', w: 1, layout: { mapdef: 'the_shardworks', type: 'cave', size: 50 }, like: ['crystal', 'shattered', 'freezer'] },
     { id: 'torment', theme: 'torment', w: 1, layout: { mapdef: 'torment_pits', type: 'cave', size: 50 }, like: ['cindermaw', 'halls', 'flesh'] },
     { id: 'fortress', theme: 'fortress', w: 1, layout: { mapdef: 'wooden_fortress', type: 'rooms', size: 50 }, like: ['ossuary', 'ramparts', 'halls'],
-      extra: [['fs_skull', 7], ['fs_skullcaller', 3], ['fs_bigskull_grin', 1], ['fs_bigskull_scream', 1], ['fs_bigskull_wink', 1], ['fs_bigskull_angry', 1], ['fs_bigskull_sad', 1]] } ];
-  // a quarter of all maps roll a signature area (raised from .12 when the second batch took the list from 5 to 20 places)
-  M.SIGNATURE_SHARE = .26;
+      extra: [['fs_skull', 7], ['fs_skullcaller', 3], ['fs_bigskull_grin', 1], ['fs_bigskull_scream', 1], ['fs_bigskull_wink', 1], ['fs_bigskull_angry', 1], ['fs_bigskull_sad', 1]] },
+    // batch 3 (2026-11-30): themes js/art/themes_sig_{d,e,f}.js, templates js/data/mapdefs_signature3.js, jade shrines js/art/setpieces_signature3.js
+    { id: 'amberfall', theme: 'amberfall', w: 1, layout: { mapdef: 'amberfall_bluffs', type: 'open', size: 50 }, like: ['highland', 'grove', 'saltflat'] },
+    { id: 'brassworks', theme: 'brassworks', w: 1, layout: { mapdef: 'brass_engine', type: 'rooms', size: 50 }, like: ['boiler', 'reactor', 'shipdeck'] },
+    { id: 'confectionery', theme: 'confectionery', w: 1, layout: { mapdef: 'confectionery_halls', type: 'rooms', size: 50 }, like: ['grandma', 'cafeteria', 'festival'] },
+    { id: 'celestial', theme: 'celestial', w: 1, layout: { mapdef: 'celestial_nave', type: 'rooms', size: 50 }, like: ['planetarium', 'oratory', 'skydungeon'] },
+    { id: 'circuit', theme: 'circuit', w: 1, layout: { mapdef: 'circuit_board', type: 'rooms', size: 50 }, like: ['reactor', 'msword', 'factory'] },
+    { id: 'glacier', theme: 'glacier', w: 1, layout: { mapdef: 'glacier_vaults', type: 'cave', size: 50 }, like: ['freezer', 'frostpine', 'mirrorlake'] },   // swapped with Conestoga's Deep Freezer 2026-12-01
+    { id: 'undergrowth', theme: 'undergrowth', w: 1, layout: { mapdef: 'grim_undergrowth', type: 'open', size: 50 }, like: ['gloamwood', 'graveyard', 'weeping'] },
+    { id: 'grotto', theme: 'grotto', w: 1, layout: { mapdef: 'runic_grotto', type: 'cave', size: 50 }, like: ['fungal', 'runeprison', 'crystal'] },
+    { id: 'hoard', theme: 'hoard', w: 1, layout: { mapdef: 'dragons_hoard', type: 'cave', size: 50 }, like: ['cindermaw', 'mine', 'casino'] },
+    { id: 'jade', theme: 'jade', w: 1, layout: { mapdef: 'jade_cliffs', type: 'open', size: 50 }, like: ['jongai', 'restaurant', 'monastery'] },
+    { id: 'bloomvine', theme: 'bloomvine', w: 1, layout: { mapdef: 'bloomvine_tangle', type: 'open', size: 50 }, like: ['garden', 'highgardens', 'reef'] },
+    { id: 'mosaic', theme: 'mosaic', w: 1, layout: { mapdef: 'mosaic_terraces', type: 'rooms', size: 50 }, like: ['ziggurat', 'sunken', 'monument'] },
+    { id: 'palace', theme: 'palace', w: 1, layout: { mapdef: 'marble_palace', type: 'rooms', size: 50 }, like: ['ballroom', 'castle', 'monument'] },
+    { id: 'scrapheap', theme: 'scrapheap', w: 1, layout: { mapdef: 'rust_heap', type: 'open', size: 50 }, like: ['factory', 'slums', 'assembly'] },
+    { id: 'bamboo', theme: 'bamboo', w: 1, layout: { mapdef: 'bamboo_forest', type: 'open', size: 50 }, like: ['jongai', 'grove', 'poppies'] } ];
+  // about a third of all maps roll a signature area (.12 with 5 places, .26 at 20, .34 now the third batch makes it 35)
+  M.SIGNATURE_SHARE = .34;
   M.MAPDEF_SHARE = .65;    // share of maps shaped by a drawn template instead of LAYOUTS (js/maps.js mapdefFor)
   M.MAPDEF_SIZE = { ramparts_switchback: .72, graveyard_plots: .74, regret_fields: .78, jongai_ruins: .78, frozen_lake: .8, sascha_manor: .86, ship_deck: .88, sanguine_halls: .92 };   // big open templates shrunk for maps (~1.6x the old map area overall)
   M.BOSS_ROOM_R = 9;        // radius (tiles) of the room the map boss waits in

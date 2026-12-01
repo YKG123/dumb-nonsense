@@ -718,15 +718,17 @@
     features: [{ t: 'structure', id: 'bell_tower', x: .5, y: .38, spread: .05 }, { t: 'structure', id: 'cell_block', x: .7, y: .78, spread: .08, v: ['cloister'] },
       { t: 'modules', pts: [[.04, .7], [.45, .7], [.45, .97], [.04, .97]], set: 'cellblock', braid: .8, choke: .2, v: ['cells'] }] });
 
-  // Conestoga Cold Storage: a warehouse of shelving aisles (braided module halls), freezer rooms, the loading dock at the front
-  add({ id: 'cold_storage', sizeScale: 1.08, thick: 1, name: 'Cold storage', theme: 'glacier', type: 'rooms', frontScale: .8,
-    variants: [{ id: 'aisles', name: 'Aisles', w: 2 }, { id: 'freezers', name: 'Freezer block', w: 1 }],
-    scatter: { rocks: 0, pits: 1, lows: 2 },
-    nodes: [n('e', .07, .1, 4.5, 'rect', 'entry'), n('dock', .3, .14, [6, 7], 'racks'), n('in', .44, .36, 3, 'none'), n('fz', .5, .62, [5.5, 6.5], 'cells', '', { v: ['freezers'] }),
-      n('b', .86, .86, 8, 'rect', 'boss'), n('c1', .86, .2, 2, 'none', 'chest'), n('c2', .2, .8, 2, 'none', 'chest')],
-    edges: [e('e', 'dock', 'corridor', 5), e('dock', 'in', 'corridor', 4)],
-    features: [{ t: 'modules', pts: [[.36, .26], [.97, .26], [.97, .97], [.06, .97], [.06, .5]], set: 'warehouse', braid: .8, choke: .1 },
-      { t: 'structure', id: 'crates', x: .2, y: .2, count: 2, spread: .1 }] });
+  // Conestoga Cold Storage: a frozen industrial cold store (the map-only Deep Freezer's layout + theme, swapped in 2026-12-01). The loading dock,
+  // the racked aisles, the coolant plant (slush pools under the pipes), the blast chiller, and the ice wyrm in the deep freeze.
+  // Structures fz_racks / fz_tanks live in js/data/mapdefs_signature3.js (theme 'freezer': js/art/themes_sig_e.js)
+  add({ id: 'cold_storage', sizeScale: 1.18, thick: 1.12, name: 'Conestoga Cold Storage', theme: 'freezer', type: 'rooms', frontScale: .4,
+    scatter: { rocks: .012, pits: 0, lows: 2 },
+    nodes: [n('e', .08, .1, 4, 'rect', 'entry'), n('dk', .34, .12, [6.5, 7], 'rect'), n('a1', .7, .14, [5.5, 6], 'racks', 'chest'), n('cp', .24, .48, [7.5, 8], 'machines'),
+      n('a2', .58, .44, [6.5, 7], 'rect'), n('bc', .18, .84, [5, 5.5], 'racks', 'chest'), n('mid', .52, .78, [6, 6.5], 'cross'), n('b', .86, .8, 9, 'rect', 'boss')],
+    edges: [e('e', 'dk', 'hall', 4), e('dk', 'a1', 'hall', 3.6), e('dk', 'cp', 'hall', 3.8), e('dk', 'a2', 'hall', 3.6, null, { opt: .6 }), e('a1', 'a2', 'corridor', 3.2), e('cp', 'a2', 'hall', 3.8),
+      e('cp', 'bc', 'hall', 3.6), e('bc', 'mid', 'hall', 3.6), e('a2', 'mid', 'hall', 3.8), e('a2', 'b', 'hall', 4, [[.8, .5]]), e('mid', 'b', 'hall', 4)].map(x => Object.assign({ road: 1.1 }, x)),
+    features: [{ t: 'structure', id: 'fz_racks', x: .7, y: .14 }, { t: 'structure', id: 'fz_racks', x: .18, y: .84 }, { t: 'structure', id: 'fz_tanks', x: .24, y: .48, count: 2, spread: .05 },
+      { t: 'lake', c: [.24, .58], rx: .05, ry: .035, noise: .5 }, { t: 'lake', c: [.62, .62], rx: .035, ry: .03, noise: .5, opt: .6 }] });
 
   // =================================================================== ACT 7 — THE UNDERDEEP
   // Callander Mine: a mine of drifts and stopes - work chambers, the headframe shaft, cart track down the main drift;

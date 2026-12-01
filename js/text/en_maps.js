@@ -25,13 +25,13 @@ LW.addText({
       overseer: 'Machine Overseer', bloom: 'Psychic Eye', azgoroth: 'Dream King', morcant_ascendant: 'Ascended Vampire' },
     // name parts: "<terrain> <dressing>" (veils removed)
     terrain: { gloamwood: 'Gloamwood', graveyard: 'Graveyard', ramparts: 'Ramparts', halls: 'Halls', throne: 'Throne Room', frostpine: 'Pinewood', mirrorlake: 'Mirror Lake',
-      monastery: 'Monastery', glacier: 'Glacier', summit: 'Summit', mine: 'Mine', fungal: 'Grotto', crystal: 'Hollows', drowned: 'Sunken Halls', cindermaw: 'Cinder Maw',
+      monastery: 'Monastery', glacier: 'Glacier', freezer: 'Cold Store', summit: 'Summit', mine: 'Mine', fungal: 'Grotto', crystal: 'Hollows', drowned: 'Sunken Halls', cindermaw: 'Cinder Maw',
       hellgate: 'Hellgate', flesh: 'Flesh Pits', ironchoir: 'Foundry', garden: 'Garden', shattered: 'Isles', dreamthrone: 'Dream Court', eclipse: 'Eclipse',
       basin: 'Lakeshore', jongai: 'Campground', lodge: 'Lodge', regret: 'Fallow', reactor: 'Reactor', outerdark: 'Dark', mall: 'Mall', highway: 'Highway', reef: 'Reef',
       boiler: 'Engine Room', cabins: 'Cabins', casino: 'Casino', suburbs: 'Suburb', manor: 'Manor', crypt: 'Crypt', factory: 'Factory', netsu: 'Office', weeping: 'Willows',
       hive: 'Hive', skydungeon: 'Sky Prison', castle: 'Castle' },
     dress: { gloamwood: 'of Old Pines', graveyard: 'of Graves', ramparts: 'of Banners', halls: 'of Candles', throne: 'of Thrones', frostpine: 'of Frost', mirrorlake: 'of Reflections',
-      monastery: 'of Prayer', glacier: 'of Ice', summit: 'of the Altar', mine: 'of Timber', fungal: 'of Spores', crystal: 'of Shards', drowned: 'of the Deep', cindermaw: 'of Embers',
+      monastery: 'of Prayer', glacier: 'of Ice', freezer: 'of Frostbite', summit: 'of the Altar', mine: 'of Timber', fungal: 'of Spores', crystal: 'of Shards', drowned: 'of the Deep', cindermaw: 'of Embers',
       hellgate: 'of Brimstone', flesh: 'of Meat', ironchoir: 'of Wires', garden: 'of Petals', shattered: 'of the Void', dreamthrone: 'of Dreams', eclipse: 'of the Black Sun',
       basin: 'of Stars', jongai: 'of Webs', lodge: 'of Blight', regret: 'of Regret', reactor: 'of Fallout', outerdark: 'of Eyes', mall: 'of Bargains', highway: 'of Wrecks',
       reef: 'of Coral', boiler: 'of Steam', cabins: 'of Guests', casino: 'of Chance', suburbs: 'of Porchlights', manor: 'of Maids', crypt: 'of Nine Lives', factory: 'of Letters',
@@ -69,7 +69,10 @@ LW.addText({
     signature: { parkinggarage: 'The Parking Garage', gallery: 'The Gallery', esports: 'The Esports Arena', mahjong: 'The Mahjong Parlour', carpets: 'The Carpet Emporium',
       belltower: 'The Belltower', brickworks: 'The Brickworks', bubbles: 'The Bubble Basin', burialbog: 'The Burial Bog', sunquarry: 'The Sun Quarry',
       downpour: 'The Downpour Temple', greenhouse: 'Permafrost Plantation', icecream: 'Palace Dulait', lockcity: 'The City of Locks', pier: 'The Pier',
-      seedbed: 'The Seedbed', shadowvillage: 'The Shadow Village', shardfield: 'The Shardworks', torment: 'The Torment Pits', fortress: 'The Wooden Fortress' } },
+      seedbed: 'The Seedbed', shadowvillage: 'The Shadow Village', shardfield: 'The Shardworks', torment: 'The Torment Pits', fortress: 'The Wooden Fortress',
+      amberfall: 'The Amberfall Bluffs', brassworks: 'The Brassworks', confectionery: 'The Confectionery', celestial: 'The Celestial Temple', circuit: 'The Circuit Board',
+      glacier: 'The Glacier', undergrowth: 'The Grim Undergrowth', grotto: 'The Runic Grotto', hoard: "The Dragon's Hoard", jade: 'The Jade Cliffs',
+      bloomvine: 'The Bloomvine Tangle', mosaic: 'The Mosaic Terraces', palace: 'The Marble Palace', scrapheap: 'The Rust Heap', bamboo: 'The Bamboo Forest' } },
 });
 
 // map-only signature areas: their monsters and the Mahjong Parlour's yakuman (js/data/bosses_signature.js)
