@@ -32,12 +32,15 @@ js/zonefx.js               LW.ZoneFx: LIVE theme effects a baked zone image can'
                            (scales with the hit), doors = auto doors on mapdef 'D' cells, eyes = eyeballs in wall faces that follow you, chains =
                            swaying chains with hooks, refract = crystals that bend the scene behind them). Baked from the render buffers in world.js
                            (ZF.bake), drawn from render.js (ground / depth / lights / over), hits arrive through LW.Game.hitProp. Add a kind: ZF.reg.
-js/combat.js               LW.Combat kernel: enemies, projectiles, AoE, telegraphs, ailments, loot drops, their drawing
+js/combat.js               LW.Combat kernel: enemies, projectiles, AoE, telegraphs, ailments, loot drops, their drawing. A shot that would stop asks
+                           C.projGoOn (chain > pierce > bounce): NEW projectile tricks (fork, split ...) go there, so q.onStop (its real end) stays last
 js/items.js                LW.Items: item generation, naming, tooltips, crafting, vendor stock (rules in the header of js/data/items.js)
 js/lootfilter.js           LW.Loot: the "advanced" loot filter (potential / strict upgrades judged through LW.DpsLab)
 js/skills.js               LW.Skills: every skill `kind` from the header of js/data/skills.js, bar + binds (K.DEFBINDS), auto-cast
 js/skills_more.js          newer skill kinds (boomerang, channel, clone, curse, rift, plague) + kunai / spear projectile art; plugs into
                            js/skills.js via K.KIND / K.hooks {update, reset, cast, draw} / K.auto (auto-cast rules)
+js/skills_fire.js          fire ordnance: Explosive Shot (proj + params.fuse: sticks where the shot REALLY stops via the kernel's onStop, blows
+                           after fuse.t x duration) and Cluster Bomb (kind 'grenade': lob, roll, contact blast, bomblets that bounce off walls)
 js/minions.js              LW.Minions: minions with bodies (kind 'minion': seals, brutes, skulls, rimecaps). Wraps LW.AI.update so enemies can target
                            them (G().p proxy + C.hitPlayer swap); C.allyShot / C.allyAoe let enemy shots and blasts hit them. Art: js/art/sprites_minions.js
 js/treefx.js               LW.TreeFx: behaviours of the passive-tree mechanic nodes (ks_wildfire, ks_phoenix, ks_mothSwarm ...), via hooks in combat/skills/game

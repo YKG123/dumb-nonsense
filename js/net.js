@@ -20,13 +20,16 @@
 // after a short countdown every machine loads the same instance (layouts are deterministic per seed).
 // Death (softcore): you fall as a ghost; a living partner standing over you for REVIVE_T s brings you back at half life;
 // if everyone is down the party respawns in the same instance. Hardcore witches die for good (and drop out of the game).
+// Dialogue pause (2026-12-02): when anyone's dialogue box opens, the whole party's world stops (N.paused). The first reader to
+// finish starts it again for everyone; whoever is still reading then gets GRACE_T s of grace (p.graceT: monsters don't see them,
+// nothing hurts them), ending early when they close their box. Reading state rides on 'st' (rd, gr) and a prompt 'rd' on change.
 // Monsters get Bal.PARTY.life / .dmg more per extra player (the host rescales live monsters when someone joins / leaves).
 (function () {
   const C = LW.Combat, Bal = LW.Bal, Gm = LW.Game, AI = LW.AI, K = LW.Skills, rnd = LW.rnd;
   const G = () => LW.G;
-  const PROTO = 3, MAX = 4, APP = 'lanternwitch-coop', REVIVE_T = 2, ST_HZ = 20, SN_HZ = 15, FR_HZ = 15, VIEW = 26;
+  const GRACE_T = 5, PROTO = 3, MAX = 4, APP = 'lanternwitch-coop', REVIVE_T = 2, ST_HZ = 20, SN_HZ = 15, FR_HZ = 15, VIEW = 26;
   const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ';   // no I / L / O: codes get read out over voice chat
-  const N = LW.Net = { open: false, on: false, host: false, guest: false, code: null, peers: {}, applying: false, err: null, zk: null };
+  const N = LW.Net = { open: false, on: false, host: false, guest: false, code: null, peers: {}, applying: false, err: null, zk: null, paused: false, rd: {} };
   N.MAX = MAX;
   N.newCode = () => Array.from(crypto.getRandomValues(new Uint32Array(4)), n => CODE_CHARS[n % CODE_CHARS.length]).join('');
   N.clean = t => String(t || '').toUpperCase().split('').filter(c => CODE_CHARS.includes(c)).join('').slice(0, 4);
@@ -63,7 +66,7 @@
   function peer(id) { return N.peers[id] || (N.peers[id] = { id, in: false, name: '?', lvl: 1, hc: 0, zk: null, known: new Set(), knownP: new Set(), revT: 0, av: null }); }
   // an avatar: where another player is, as a body the monsters can fight (G().p's fields underneath, own position / state on top)
   function avatar(q) { if (q.av) return q.av; const av = q.av = { remote: true, peer: q.id, rx: 0, ry: 0, mvx: .7, mvy: .7, moving: false, dx: 1, back: false, walk: 0, cast: 0, hp: 1, mhp: 1, inv: 0, dead: false, r: .28, equip: {}, mn: [] };
-    av.hurt = (amt, elem, o = {}) => { if (av.dead || !(amt > 0) || (!o.dot && av.inv > 0)) return 0; if (!o.dot) av.inv = .3;
+    av.hurt = (amt, elem, o = {}) => { if (av.dead || av.grace || !(amt > 0) || (!o.dot && av.inv > 0)) return 0; if (!o.dot) av.inv = .3;
       send({ t: 'hurt', a: Math.round(amt * 10) / 10, el: elem, d: o.dot ? 1 : 0, pr: o.pre ? 1 : 0, s: o.src && o.src.uid }, q.id); return Math.max(1, amt); };
     // x / y written by monster code (a swap, a pull) are caught here and sent to the owner (tick); the owner's own updates go
     // through av.put and never count as a move; while a move is waiting to be sent, the owner's (older) position doesn't overwrite it
@@ -93,15 +96,15 @@
     N.findT = 30; N.status = 'find'; return true; };
   N.leave = quiet => { const was = N.open, wasGuest = N.guest && N.welcomed;
     if (N.link) { if (N.host) send({ t: 'bye', r: 'closed' }); try { N.link.close(); } catch (_) { } }
-    Object.assign(N, { link: null, open: false, on: false, host: false, guest: false, welcomed: false, inGame: false, peers: {}, pend: null, hostId: null, code: null, mir: {}, prj: {}, frames: {} });
+    Object.assign(N, { link: null, open: false, on: false, host: false, guest: false, welcomed: false, inGame: false, peers: {}, pend: null, hostId: null, code: null, mir: {}, prj: {}, frames: {}, paused: false, rd: {} }); const lp = G().p; if (lp) lp.graceT = 0;
     if (!was || quiet) return;
     // a guest left on its own with mirrors and no host: load a fresh solo copy of the same area
     const g = G(); if (wasGuest && g.p && (g.mode === 'play' || g.mode === 'loading') && g.zid) Gm.travel(g.zid, 'map');
     rescale(); };
   function joined(id) { if (N.guest && !N.welcomed) send({ t: 'hi', v: PROTO, ...me() }, id); }
-  function left(id) { const q = N.peers[id]; delete N.peers[id];
+  function left(id) { const q = N.peers[id]; delete N.peers[id]; setRd(id, false); delete N.rd[id];
     if (N.guest && id === N.hostId) { Gm.toast(LW.t('net.hostLeft'), LW.UIC.red, 5); N.leave(); return; }
-    if (N.host && q && q.in) { Gm.toast(LW.t('net.left', { n: q.name }), LW.UIC.dim, 4); sendParty(); } }
+    if (q && q.in) notice(LW.t('net.left', { n: q.name }), '#a0a0b0'); if (N.host && q && q.in) { Gm.toast(LW.t('net.left', { n: q.name }), LW.UIC.dim, 4); sendParty(); } }
   function sendParty() { send({ t: 'pty', h: N.self, ids: party().map(q => q.id) }); }
 
   // ---------------------------------------------------------- messages
@@ -113,7 +116,7 @@
     q.in = true; q.name = m.n; q.lvl = m.l; q.hc = m.hc; avatar(q); q.zk = null;
     const g = G(), def = LW.ZONES[g.zid];
     send({ t: 'wel', z: { id: g.zid, seed: g.inst && g.inst.id === g.zid ? g.inst.seed : 0, def: def && (def.map || def.dev) ? def : null } }, from);
-    sendParty(); Gm.toast(LW.t('net.joined', { n: m.n }), LW.UIC.goldHi, 4); LW.snd('portal'); };
+    sendParty(); Gm.toast(LW.t('net.joined', { n: m.n }), LW.UIC.goldHi, 4); notice(LW.t('net.joined', { n: m.n }), LW.UIC.goldHi); LW.snd('portal'); };
   H.wel = (m, from) => { if (!N.guest || N.welcomed) return; N.welcomed = true; N.inGame = true; N.hostId = from; N.status = null; peer(from).in = true;
     LW.UI.close(true); travelNow({ id: m.z.id, how: 'map', seed: m.z.seed, def: m.z.def }); };
   H.bye = (m, from) => { if (N.guest && (!N.hostId || from === N.hostId)) { const r = m.r || 'closed'; if (!N.welcomed) { N.err = r; N.leave(true); N.status = 'err'; } else { Gm.toast(LW.t('net.bye.' + r), LW.UIC.red, 5); N.leave(); } } };
@@ -125,10 +128,24 @@
     if (first && N.host) { q.known = new Set(); q.knownP = new Set(); }
     q.zk = m.zk; q.name = m.n; q.lvl = m.l; q.hc = m.hc;
     av.put(m.x, m.y); if (first || Math.hypot(av.rx - m.x, av.ry - m.y) > 4) { av.rx = m.x; av.ry = m.y; }   // x/y: latest (hits), rx/ry: smoothed (drawing)
-    av.af = m.af || 0;
+    av.af = m.af || 0; av.grace = !!m.gr; setRd(from, !!m.rd);
     if (N.host) { const seen = new Set(); for (const d of m.mb || []) { minionAv(q, d); seen.add(d[0]); } for (const u in q.mav || {}) if (!seen.has(+u)) { q.mav[u].dead = true; delete q.mav[u]; } }
+    const wasDead = av.dead;
     av.mvx = m.mx; av.mvy = m.my; av.moving = !!m.mv; av.dx = m.dx; av.back = !!m.b; av.walk = m.w; av.cast = m.c ? .2 : 0; av.hp = m.hp; av.mhp = m.mh; av.dead = !!m.g; av.hc = m.hc;
+    if (!first && av.dead !== wasDead) { if (av.dead) { notice(LW.t(m.hc ? 'net.chatDiedHc' : 'net.chatDied', { n: m.n }), '#ff6050'); LW.snd('deny'); } else notice(LW.t('net.chatRevived', { n: m.n }), '#a0f080'); }
     if (m.i) av.inv = Math.max(av.inv, m.i); if (m.vs) q.vst = m.vs; visState(q, m.v || {}); if (m.eq) { av.equip = {}; for (const [s, base, uq] of m.eq) av.equip[s] = { base, uq: uq || undefined }; } };
+  // dialogue pause: someone starts reading -> stop the world; the first to finish -> go again, grace for whoever is still reading
+  function setRd(id, v) { if (!!N.rd[id] === v) return; N.rd[id] = v;
+    if (v) N.paused = true;
+    else if (N.paused) { N.paused = false; const p = G().p; if (p && N.rd[N.self]) p.graceT = GRACE_T; } }
+  H.rd = (m, from) => { const q = N.peers[from]; if (q && q.in) setRd(from, !!m.v); };
+  const reading = () => { const g = G(); return !!(g.p && g.mode === 'play' && g.ui === 'dialog'); };
+  N.readers = () => Object.keys(N.rd).filter(id => N.rd[id]).map(id => id === N.self ? Gm.heroName() : (N.peers[id] && N.peers[id].name) || '?');
+  // a party notice in the chat log (and a toast, so it is seen even with the log scrolled away)
+  const notice = (text, col) => { if (LW.Chat && LW.Chat.sys) LW.Chat.sys(text, col); };
+  // party chat (js/ui/chat.js): any member, to everyone
+  H.chat = (m, from) => { const q = N.peers[from]; if (q && q.in && LW.Chat) LW.Chat.recv(m); };
+  N.say = (name, parts) => { if (N.open) send({ t: 'chat', n: name, p: parts }); };
   H.hurt = m => { const p = G().p; if (!p || G().mode !== 'play') return; C.hitPlayer(m.a, m.el, { dot: !!m.d, pre: !!m.pr, src: m.s && N.mir[m.s] }); };
   H.tp = (m, from) => { const p = G().p; if (!N.guest || from !== N.hostId || !p || G().mode !== 'play') return; p.x = m.x; p.y = m.y; sendState(); };
   H.sl = (m, from) => { const p = G().p; if (!N.guest || from !== N.hostId || !p) return; p.slowT = Math.max(p.slowT || 0, m.t); p.slowAmt = m.a; };
@@ -188,9 +205,10 @@
   N.entered = () => { N.zk = zoneKey(); N.mir = {}; N.prj = {}; N.frames = {}; if (N.host) for (const q of party()) { q.known = new Set(); q.knownP = new Set(); } if (N.open) sendState(); };
 
   // ---------------------------------------------------------- host: monsters fight whoever is nearest
-  const bodies = () => { const out = [], p = G().p; if (p && !p.ghost && p.hp > 0) out.push(p); for (const q of party()) if (sameZone(q) && !q.av.dead) out.push(q.av); return out; };
+  const bodies = () => { const out = [], p = G().p; if (p && !p.ghost && p.hp > 0 && !(p.graceT > 0)) out.push(p); for (const q of party()) if (sameZone(q) && !q.av.dead && !q.av.grace) out.push(q.av); return out; };
+  const hidden = () => { const p = G().p; return (p && p.graceT > 0) || party().some(q => sameZone(q) && q.av && q.av.grace); };
   N.nearDist = e => { let d = 1e9; for (const b of bodies()) d = Math.min(d, Math.hypot(b.x - e.x, b.y - e.y)); return d; };
-  function pick(e) { const g = G(), cur = e.ntg, ok = cur && (cur.remote ? !cur.dead && sameZone(N.peers[cur.peer] || {}) : cur === g.p && !cur.ghost);
+  function pick(e) { const g = G(), cur = e.ntg, ok = cur && (cur.remote ? !cur.dead && !cur.grace && sameZone(N.peers[cur.peer] || {}) : cur === g.p && !cur.ghost && !(cur.graceT > 0));
     if (ok && g.t < (e.ntgT || 0)) return cur; e.ntgT = g.t + (e.boss ? 2.5 : .5);
     let best = null, bd = 1e9; for (const b of bodies()) { const d = Math.hypot(b.x - e.x, b.y - e.y) * (b === cur ? .8 : 1); if (d < bd) { bd = d; best = b; } }
     // other players' minions (bosses always want a witch): like js/minions.js, a decoy inside its taunt counts as 3x nearer
@@ -198,7 +216,8 @@
       const sc = (m.taunt && d < m.taunt ? d * .33 : d * 1.15) * (m === cur ? .8 : 1); if (sc < bd) { bd = sc; best = m; } }
     return e.ntg = best; }
   const hostWorld = () => N.host && N.on;
-  const fight = upd => (e, dt, d) => { if (!hostWorld()) return upd(e, dt, d); const t = pick(e); if (!t || !t.remote) return upd(e, dt, t ? Math.hypot(t.x - e.x, t.y - e.y) : d);
+  const fight = upd => (e, dt, d) => { if (!hostWorld()) return upd(e, dt, d); const t = pick(e); if (!t && hidden()) { e.moving = false; return; }   // everyone it could see is in grace: it loses them
+    if (!t || !t.remote) return upd(e, dt, t ? Math.hypot(t.x - e.x, t.y - e.y) : d);
     return C.withTarget(t, () => upd(e, dt, Math.hypot(t.x - e.x, t.y - e.y))); };
   AI.update = fight(AI.update);
   if (LW.Boss) LW.Boss.update = fight(LW.Boss.update);
@@ -321,7 +340,7 @@
   const VRAW = ['projCount', 'projSpeed', 'pierce', 'chain', 'ks_echo', 'cloneCount', 'minionCount', 'curseLimit', 'curseEffect', 'ks_bloodMagic'];
   function sendState() { const g = G(), p = g.p; if (!p || !N.link || !N.inGame) return; const M = LW.Minions;
     const m = { t: 'st', zk: N.zk, x: r2(p.x), y: r2(p.y), mx: r2(p.mvx || 0), my: r2(p.mvy || 0), mv: p.moving ? 1 : 0, dx: p.dx, b: p.back ? 1 : 0, w: r2(p.walk || 0), c: p.cast > 0 ? 1 : 0,
-      hp: Math.round(p.hp), mh: Math.round(p.st.maxLife), g: p.ghost || g.mode === 'dead' || p.hp <= 0 ? 1 : 0, hc: g.prog && g.prog.hc ? 1 : 0, i: p.inv > .3 ? r2(p.inv) : 0, n: Gm.heroName(), l: p.lvl,
+      hp: Math.round(p.hp), mh: Math.round(p.st.maxLife), g: p.ghost || g.mode === 'dead' || p.hp <= 0 ? 1 : 0, hc: g.prog && g.prog.hc ? 1 : 0, i: p.inv > .3 ? r2(p.inv) : 0, n: Gm.heroName(), l: p.lvl, rd: reading() ? 1 : 0, gr: p.graceT > 0 ? 1 : 0,
       af: (p.ail && p.ail.freeze > 0 ? 1 : 0) | (p.ail && p.ail.chill > 0 ? 2 : 0) | (p.ail && p.ail.burn > 0 ? 4 : 0) | (p.ail && p.ail.shock > 0 ? 8 : 0),
       mb: M ? M.list.filter(x => !x.dead && x.body && !x.sw).slice(0, 12).map(x => [x.uid, r2(x.x), r2(x.y), r2(x.r), x.kind === 'decoy' ? x.sk.params.taunt : 0]) : [] };
     // what my lasting spells are doing right now (drawn by the others, see above)
@@ -346,6 +365,10 @@
     if (N.inGame && g.mode === 'title') { N.leave(true); return; }   // back at the title (saved and quit, or a hardcore death)
     if (N.guest && !N.welcomed) { if ((N.findT -= dt) <= 0) { N.err = 'notFound'; N.status = 'err'; N.leave(true); } return; }
     N.on = N.open && (N.guest ? N.welcomed : party().length > 0);
+    if (!N.on) { N.paused = false; N.rd = {}; if (g.p) g.p.graceT = 0; }
+    else { const r = reading(); if (r !== !!N.rd[N.self]) { send({ t: 'rd', v: r ? 1 : 0 }); setRd(N.self, r); }
+      if (N.paused && !Object.values(N.rd).some(Boolean)) N.paused = false;   // nobody reading any more (a lost message, someone left)
+      const p = g.p; if (p && p.graceT > 0) { p.graceT = r ? Math.max(0, p.graceT - dt) : 0; } }
     for (const q of party()) { const av = q.av; if (!av) continue; if (g.p && Object.getPrototypeOf(av) !== g.p) Object.setPrototypeOf(av, g.p);
       // monster code moved this player (a position swap, a pull) or slowed them: tell them (on the host only the stand-in moved)
       if (av.moved) { av.moved = false; if (N.host) send({ t: 'tp', x: r2(av.x), y: r2(av.y) }, q.id); }
@@ -366,7 +389,7 @@
         q.revT += dt; if (q.revT >= REVIVE_T) { q.revT = -2; send({ t: 'rev' }, q.id); } }
       // the whole party down: everyone respawns in the same instance
       if (N.host && !N.pend) { const down = (!p || p.ghost || p.hp <= 0) && party().every(q => !sameZone(q) || q.av.dead);
-        wipeT = down ? wipeT + dt : 0; if (wipeT > 1.5) { wipeT = 0; Gm.toast(LW.t('net.wipe'), LW.UIC.red, 3); startTravel(g.zid, 'respawn', null, ''); } } }
+        wipeT = down ? wipeT + dt : 0; if (wipeT > 1.5) { wipeT = 0; Gm.toast(LW.t('net.wipe'), LW.UIC.red, 3); notice(LW.t('net.wipe'), '#ff6050'); startTravel(g.zid, 'respawn', null, ''); } } }
     else { fxQ = []; dmgQ = []; } };
 
   // ---------------------------------------------------------- effect recordings (LW.REC)
@@ -500,7 +523,7 @@
   const w2s = (x, y, z) => LW.World.w2s(x, y, z);
   function drawAv(c, av) { const g = G(), D = LW.Doll && LW.Doll.get(av); if (!D) return; const [sx, sy] = w2s(av.rx, av.ry);
     const fr = av.moving ? (Math.floor(av.walk) & 3) : 0, fl = av.dx > 0, V = av.back ? D.back : D.front, img = (fl ? V.ff : V.f)[fr], H = D.held;
-    c.globalAlpha = av.dead ? .35 + .1 * Math.sin(g.t * 3) : 1;
+    c.globalAlpha = av.dead ? .35 + .1 * Math.sin(g.t * 3) : av.grace ? .45 : 1;
     const X = Math.round(sx) - 12, Y = Math.round(sy) - 30, by = fr & 1 ? 0 : 1, lift = av.cast > 0 ? 4 : 0, hx = fl ? X + 24 - H.x - H.w : X + H.x, hy = Y + H.y + by - lift, held = fl ? H.ff : H.f;
     if (av.back) c.drawImage(held, hx, hy); c.drawImage(img, X - 4, Y); if (!av.back) c.drawImage(held, hx, hy); c.globalAlpha = 1;
     if (av.cast > 0) { const tx = fl ? hx + H.w - 1 - H.tx : hx + H.tx; LW.R(tx - 1, hy + H.ty - 1, 3, 3, H.glow); LW.R(tx, hy + H.ty, 1, 1, '#ffffff'); }
@@ -527,5 +550,7 @@
       if (av) { LW.R(4, y + 7, 40, 2, '#0a0810'); LW.R(4, y + 7, Math.max(0, Math.round(40 * av.hp / Math.max(1, av.mhp))), 2, av.dead ? '#604040' : '#58d040'); } y += 12; }
     if (N.pend) { const m = N.pend.m, zn = LW.has('zone.' + m.id + '.name') ? LW.t('zone.' + m.id + '.name') : m.id;
       LW.txs(m.how === 'respawn' ? LW.t('net.respawning', { s: Math.ceil(N.pend.t) }) : LW.t('net.travel', { n: m.by || '', zone: zn, s: Math.ceil(N.pend.t) }), LW.W / 2, 40, U.goldHi, 1, 1); }
+    if (N.paused && !N.rd[N.self]) LW.txs(LW.t('net.paused', { n: N.readers().join(', ') }), LW.W / 2, 64, U.goldHi, 1, 1);
+    if (g.p && g.p.graceT > 0) LW.txs(LW.t('net.grace', { s: Math.ceil(g.p.graceT) }), LW.W / 2, 64, '#a8e4fc', 1, 1);
     if (g.p && g.p.ghost) LW.txs(LW.t(party().some(q => sameZone(q) && !q.av.dead) ? 'net.ghost' : 'net.ghostAll'), LW.W / 2, 52, '#c0a0a0', 1, 1); };
 })();

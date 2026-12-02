@@ -35,7 +35,7 @@ LW.addText({
     full: 'No room for another affix', needAffix: 'Needs an item with affixes', needLower: 'Item level is already yours', done: 'The reagent takes hold', kindled: 'Item level raised, affixes upgraded', kindledLvl: 'Item level raised (affixes already at their tier)' },
   // online co-op (js/net.js, js/ui/online.js)
   net: {
-    hud: 'Online  ({n}/{max})', member: '{n}  Lv {l}', joined: '{n} joined the game', left: '{n} left the game', hostLeft: 'The host left. You are on your own now.',
+    hud: 'Online  ({n}/{max})', member: '{n}  Lv {l}', joined: '{n} joined the game', left: '{n} left the game', hostLeft: 'The host left. You are on your own now.', paused: 'Paused: {n} reading', chatDied: '{n} has fallen! Stand over them to revive.', chatDiedHc: '{n} has died for good.', chatRevived: '{n} is back on their feet.', grace: 'Still reading: hidden from monsters {s}s',
     revived: 'GO!', reviveHint: 'Stand here to revive', ghost: 'You died. A friend can revive you by standing over you.', ghostAll: 'Everyone is retarded...',
     wipe: 'Everyone died from being retarded & bad at video games', respawning: 'Respawning in {s}...', travel: '{n} is leaving for {zone}  {s}',
     bye: { full: 'That game is full (4 witches).', version: 'That game runs a different version.', closed: 'The host closed the game.' },

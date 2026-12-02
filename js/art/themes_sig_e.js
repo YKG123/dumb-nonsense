@@ -180,12 +180,13 @@
   });
 
   // ================================================================================================ THE DRAGON'S HOARD
-  const coinField = (x, y) => vn(x * .16 + 2, y * .16 + 7) > .5;   // drifts of coin vs bare black rock (one big slow field)
+  const coinField = (x, y) => vn(x * .16 + 2, y * .16 + 7) > .34;   // drifts of coin vs bare black rock (one big slow field; gold is the baseline, rock the outcrop)
   const coins = (x, y, o, base) => { const X = x * 6, Y = y * 6, ix = Math.floor(X), iy = Math.floor(Y); let best = 9, id = 0, ddx = 0, ddy = 0;   // overlapping coins, lit from the upper left
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const cx = ix + i + .5 + (hash(ix + i, iy + j) - .5) * .7, cy = iy + j + .5 + (hash(ix + i + 9, iy + j + 4) - .5) * .7, dx = X - cx, dy = (Y - cy) * 1.3, d = dx * dx + dy * dy, z = hash(ix + i + 2, iy + j + 7);
       if (d < .3 && d - z * .2 < best) { best = d - z * .2; id = z; ddx = dx; ddy = dy; } }
     if (best > 8) { set(o, 'gold', base - .3); return; } const r = Math.sqrt(best + id * .2); set(o, 'gold', base + .15 * id - ddx * .25 - ddy * .2); if (r > .5) o.s -= .22; else if (r > .42) o.s += .1; if (o.hp > .985) set(o, 'gold', 1); };
-  const lavaRock = (x, y, o, base) => { vor(x * 1.2, y * 1.2, .9); set(o, 'lrock', base + .2 * V.id - V.dx * .3); if (V.e < .045) set(o, 'lava', .45 + .4 * (.045 - V.e) / .045); else if (V.e < .09) o.s -= .12; };
+  // black rock; only some of its seams glow (thin, dim), the rest are plain dark cracks
+  const lavaRock = (x, y, o, base) => { vor(x * 1.2, y * 1.2, .9); set(o, 'lrock', base + .2 * V.id - V.dx * .3); if (V.e < .03 && V.id < .35) set(o, 'lava', .3 + .35 * (.03 - V.e) / .03); else if (V.e < .07) o.s -= .14; };
   LW.Themes.reg('hoard', { portal: '#ffd040',
     ramps: {
       gold: ['#3a2004', '#6a4008', '#a06a10', '#d0981c', '#f0c030', '#fce060', '#fff6b0'],
@@ -200,7 +201,7 @@
       rock: (x, y, c) => { const d = Math.hypot(x - c.ix - .5, y - c.iy - .5), R = .36; return d < R ? 2.1 * Math.pow(1 - d / R, .8) * (.8 + .4 * c.h) : 0; } },   // a twisted black stalagmite
     top(kind, x, y, c, o) {
       switch (kind) {
-        case 'floor': if (coinField(x, y) && vn(x * .9, y * .9) > .35) coins(x, y, o, .55); else lavaRock(x, y, o, .35); break;
+        case 'floor': if (coinField(x, y) && vn(x * .9, y * .9) > .2) coins(x, y, o, .55); else lavaRock(x, y, o, .35); break;
         case 'path': Pat.brick(x * 1.3, y * .9, o, 'gold'); o.s = o.s * .8 + .05; break;   // gilt brick
         case 'wall': case 'void': { const sl = Pat.slope(x, y); if (coinField(x, y)) coins(x, y, o, .3 + .35 * sl); else lavaRock(x, y, o, .15 + .3 * sl); if (kind === 'void') o.s *= .75; break; }
         case 'low': Pat.brick(x * 2, y, o, 'gold'); o.s += .05; break;
@@ -225,7 +226,7 @@
       { spr: 'prop_hd_stalag', on: 'void', density: .03, bake: true, minDist: 1, maxDist: 5 },
       { spr: ['prop_hd_coins', 'prop_hd_chest'], on: 'wall', density: .02, bake: true, minDist: 1, maxDist: 3 },
     ],
-    lights: { pit: ['#ff6a20', 46, .45, .14] },
+    lights: { pit: ['#ff6a20', 40, .35, .1] },
     fx: [{ kind: 'liquid', dir: 'flow', max: 360, emit: [{ p: 'streak', rate: 8, cols: ['#ffc040', '#fff0a0'], r: [1, 3], life: 1.4, speed: .8 }, { p: 'ember', rate: 4, cols: ['#ff7a10', '#ffd060'], life: 1.4, speed: 1 }] },
       { kind: 'chains', density: .014, cols: ['#6a4008', '#d0981c', '#fff6b0'], top: 3.8, len: [1.4, 2.6] }],
     sparkle: { ramp: 'gold', col: '#fffbe0', density: .008 },

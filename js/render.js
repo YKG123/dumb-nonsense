@@ -91,6 +91,7 @@
     else if ((g.mode === 'play' || g.mode === 'dead' || g.mode === 'ending') && Wd.cur && g.p) { R.world(); if (g.mode !== 'ending') { LW.UI.drawHud(ctx); if (LW.Net) LW.Net.drawHud(ctx); } }
     else { ctx.fillStyle = '#05040a'; ctx.fillRect(0, 0, W, VH); }
     LW.UI.draw(ctx);
+    if (LW.Chat) LW.Chat.draw(ctx);
     if (FPS) R.fpsTick(performance.now(), performance.now() - t0);
   };
 })();

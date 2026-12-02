@@ -98,7 +98,7 @@
       const tgt = (s.tags || []).includes('area') ? nT : Math.min(nT, 1 + (pr.pierce || 0) + (st.raw.pierce || 0) + (pr.chain || 0) + (st.raw.chain || 0));
       switch (s.kind) {
         case 'proj': deal(hitN(h, (s.hits || 1) * nProj(pr.count) / (pr.count || 1), tgt, s), src); break;
-        case 'cone': deal(hitN(h, s.hits || 1, nT, s), src); break;
+        case 'cone': case 'grenade': case 'arrowrain': deal(hitN(h, s.hits || 1, nT, s), src); break;
         case 'arc': { let m = s.hits || 1; for (let i = 0; i < Math.min(nT, 1 + pr.chain + (st.raw.chain || 0)); i++) { deal(hitN(h, m, 1, s, i), src); m *= pr.falloff; } break; }
         case 'nova': { const n = pr.pulses || s.hits || 1; for (let i = 0; i < n; i++) em.push({ k: 'once', t: (pr.gap || 0) * i, hit: h, mult: 1, tg: nT, sk: s, src }); break; }
         case 'target': { const n = pr.count || 1; for (let i = 0; i < n; i++) em.push({ k: 'once', t: (pr.delay || 0) + (pr.gap || 0) * i, hit: h, mult: 1, tg: nT, sk: s, src }); break; }
@@ -126,7 +126,7 @@
       if (!isClone && s.elem === 'shadow' && s.dmg && !NOECHO[s.kind] && s.kind !== 'beam' && s.kind !== 'vortex') for (const c of em.filter(e => e.k === 'clone')) fire(Object.assign({}, s, { dmg: s.dmg * c.echo }), false, true); };
     // ---- bar
     const bar = (o.bar || b.bar || []).filter(Boolean).filter(id => S[id] && S[id].unlock <= b.lvl);
-    const prim = o.primary !== undefined ? o.primary : bar.find(id => S[id].primary) || (b.bar && b.bar[0]);
+    const prim = o.primary !== undefined ? o.primary : bar.find(id => S[id].primary) || null;   // primaries may sit in any slot; a mana skill in slot 0 is not a primary
     const main = o.main || null;
     const maintain = bar.filter(id => !S[id].primary && id !== main && (LASTING[S[id].kind] && S[id].kind !== 'zone' && S[id].dmg && S[id].params.ai !== 'decoy' || S[id].kind === 'clone' || S[id].kind === 'curse'));   // ground zones stack: they are a 'main' (spammed), not kept up
     const util = o.utility === false ? [] : bar.filter(id => !S[id].primary && (S[id].kind === 'buff' || S[id].kind === 'heal'));

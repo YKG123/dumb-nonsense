@@ -1,6 +1,7 @@
 // Lanternwitch — MAP-ONLY signature themes, batch 3f (templates js/data/mapdefs_signature3.js, props js/art/sprites_signature3.js):
 //   bloomvine  THE BLOOMVINE TANGLE   leaf-heaped banks wrapped in fat green vines, pink lilies, strings of pearls, walkways along vine stems
-//   mosaic     THE MOSAIC TERRACES    gilt-framed panels of blue + green tesserae, braided gold columns, ochre rock, amphorae, blue water
+//   mosaic     THE MOSAIC TERRACES    half outdoors (ochre boulders, sandy flagstones, blue water), half a sandstone + gilt palace;
+//                                     blue + green mosaic is the accent: inlaid panels, a frieze, the hall runners
 //   palace     THE MARBLE PALACE      gold-veined white marble, round arcades on ionic columns, maroon brick, lattice and key-fret, a blue pool
 //   scrapheap  THE RUST HEAP          a world of scrap: heaps of crushed grey metal blooming with rust, oil drums burning, black oil pools
 //   bamboo     THE BAMBOO FOREST      flat and green like the poppy field, but walled in by DENSE bamboo (stalks at the edge, a canopy
@@ -75,51 +76,68 @@
     const tx = Math.floor(u * 14), ty = Math.floor(v * 14), tile = (fr(u * 14) < .14 || fr(v * 14) < .14);
     set(o, d < .3 ? (k ? 'green' : 'blue') : 'blue', d < .3 ? .55 + .25 * hash(tx, ty) : .3 + .15 * hash(tx, ty)); if (d < .3 && d > .2) set(o, k ? 'blue' : 'green', .7); if (tile) o.s -= .12; if (D < .04 || E < .04) o.s += .05; };
   const braid = (a, z, o) => { const t = fr(z * 2.2 + a * 1.1), t2 = fr(z * 2.2 - a * 1.1 + .5); set(o, 'gilt', .35 + .45 * Math.min(Math.abs(t - .5), Math.abs(t2 - .5)) * 3); };   // a rope-twist column
+  // TWO HALVES (2026-12-02): blue is the ACCENT, not the ground. Level 0 of the template is OUTSIDE - ochre boulders cracked into
+  // blocks with green drips, sandy flagstones, the blue water; levels 1+ are INSIDE the palace - sandstone + gilt, the blue only in
+  // inlaid panels, a frieze band near the top of the walls and the runner down the halls. (c.lv: walls take the level of the ground
+  // they face, so the palace's outer wall shows as a facade from the yard.)
+  const outside = c => !(c.lv > .5);
+  const boulder = (x, y, o, base) => { vor(x * 1.1, y * 1.1, .9); set(o, 'ochre', base + .22 * V.id - V.dx * .35 - V.dy * .15); if (V.e < .05) set(o, 'ochre', .08); else if (V.e < .1) o.s -= .14; };   // ochre rock cracked into blocks
+  const boulderFace = (u, z, o, c) => { vor(u * 1.1, z * 1.5 + c.iy * .37, .9); set(o, 'ochre', .38 + .25 * V.id - V.dx * .45 + (V.dy > 0 ? .12 : -.05)); if (V.e < .05) set(o, 'ochre', .08); else if (V.e < .1) o.s -= .14;
+    if (V.dy < -.25 && V.e > .1 && hash(Math.floor(u * 6), Math.floor(z * 1.5 + c.iy * .37)) > .7) set(o, 'moss', .35 + .3 * (1 + V.dy)); };   // green drips under the ledges
+  const rockH = (x, y, c, b, a) => b + a * vn(x * .55 + 3, y * .55 + 1) + .3 * vn(x * 1.6, y * 1.6);
   LW.Themes.reg('mosaic', { portal: '#60c0ff',
     ramps: {
       gilt: ['#2a1806', '#4a2e0e', '#6e4818', '#946424', '#b88432', '#d8a848', '#f0cc70', '#fff0b0'],
       blue: ['#0e1e5a', '#1a3a9a', '#2a5ad0', '#4a84f0', '#8ab8ff'],
       green: ['#0a3a2a', '#146a4a', '#20966a', '#40c090', '#80e8bc'],
       ochre: ['#2a1606', '#4a280c', '#6e3e14', '#94581e', '#b8762c', '#d49440', '#ecb460'],
+      sand: ['#3a2410', '#5a3a1a', '#7e5628', '#a07038', '#c08c4c', '#dcac68', '#f0cc8c'],
+      moss: ['#0e2a10', '#1a4a1a', '#2a6a24', '#448a30'],
       water: ['#141e8a', '#2030b8', '#2e48e0', '#4a6af8', '#7a96ff', '#d0dcff'],
       dark: DARK },
     ambient: '#f4ead8', bg: '#040302', fogCol: '#241806', blend: .2, frontScale: .4, smooth: {}, elevTint: .05,
-    hgt: { wall: () => 2.1, void: (x, y, c) => c.dist > 2 ? 1.6 + .6 * vn(x * .5, y * .5) : 2.2, low: () => .55, pit: () => -.4,
-      rock: (x, y, c) => Pat.pillar(x, y, c, .3, 2.2, .3) },
+    hgt: { wall: (x, y, c) => outside(c) ? rockH(x, y, c, 1.5, .8) * (.45 + .55 * Pat.edge(x, y, c, .6)) : 2.1,
+      void: (x, y, c) => c.dist > 2 || outside(c) ? rockH(x, y, c, 1.5, .7) : 2.2, low: (x, y, c) => outside(c) ? .5 + .2 * vn(x * 2, y * 2) : .55, pit: () => -.4,
+      rock: (x, y, c) => outside(c) ? Pat.dome(x, y, c) * 1.3 : Pat.pillar(x, y, c, .3, 2.2, .3) },
     top(kind, x, y, c, o) {
+      const out = outside(c);
       switch (kind) {
-        case 'floor': { const X = Math.floor(x / 3), Y = Math.floor(y / 3);   // gilt sandstone paving; every so often a 3x3 mosaic panel inlaid in it
-          if (hash(X + 7, Y + 3) > .55) mosaic(fr(x / 3), fr(y / 3), o, (X + Y) & 1); else { Pat.flag(x * .8, y * .8, o, 'gilt'); o.s = o.s * .8 + .05; } break; }
-        case 'path': { const t = Pat.track(x, y, c), a = fr(t.ac / 3 + .5); if (a > .2 && a < .8) mosaic(fr(t.al / 3), (a - .2) / .6, o, 1); else { Pat.flag(x, y, o, 'gilt'); o.s *= .85; } break; }   // a mosaic runner down the way
-        case 'wall': if (fr(x) < .06 || fr(y) < .06) set(o, 'gilt', .42); else { mosaic(fr(x * 1.3), fr(y * 1.3), o, 0); o.s *= .9; } break;
-        case 'void': if (c.dist > 2) { vor(x * .9, y * .9, .9); set(o, 'ochre', .25 + .4 * Pat.slope(x, y) * .7 + .15 * V.id); if (V.e < .06) o.s -= .2; } else { set(o, 'gilt', .5); } o.s *= .8; break;   // the ochre rock the terraces were cut from
-        case 'low': mosaic(fr(x), fr(y), o, 1); break;
-        case 'rock': set(o, 'gilt', .7); if (Math.hypot(x - c.ix - .5, y - c.iy - .5) < .14) set(o, 'blue', .6); break;
+        case 'floor': { if (out) { Pat.flag(x * .7, y * .7, o, 'sand'); o.s = o.s * .85 + .04 + .1 * (vn(x * .4, y * .4) - .5); if (vn(x * 1.3 + 4, y * 1.3) > .7) { set(o, 'ochre', .45 + .2 * hash(Math.floor(x * 4), Math.floor(y * 4))); } break; }   // sandy flagstones, drifts of grit
+          const X = Math.floor(x / 3), Y = Math.floor(y / 3);   // inside: sandstone paving; now and then ONE inlaid mosaic panel
+          if (hash(X + 7, Y + 3) > .86) mosaic(fr(x / 3), fr(y / 3), o, (X + Y) & 1); else { Pat.flag(x * .8, y * .8, o, 'gilt'); o.s = o.s * .8 + .05; } break; }
+        case 'path': { if (out) { Pat.flag(x, y, o, 'gilt'); o.s *= .8; break; } const t = Pat.track(x, y, c), a = fr(t.ac / 3 + .5); if (a > .36 && a < .64) mosaic(fr(t.al / 3), (a - .36) / .28, o, 1); else { Pat.flag(x, y, o, 'gilt'); o.s *= .85; } break; }   // a narrow mosaic runner
+        case 'wall': if (out) { boulder(x, y, o, .2 + .4 * Pat.slope(x, y)); break; } if (fr(x) < .08 || fr(y) < .08) set(o, 'gilt', .5); else { Pat.flag(x * 1.3, y * 1.3, o, 'sand'); o.s = o.s * .7 + .1; } break;   // wall tops: sandstone coping
+        case 'void': boulder(x, y, o, .15 + .35 * Pat.slope(x, y)); o.s *= .8; break;   // the ochre rock the terraces were cut from
+        case 'low': if (out) { boulder(x * 2, y * 2, o, .4); break; } set(o, 'gilt', .55); if (fr(x * 2) < .1 || fr(y * 2) < .1) o.s = .75; break;
+        case 'rock': if (out) { boulder(x * 2, y * 2, o, .25 + .45 * Pat.slope(x, y)); break; } set(o, 'gilt', .7); if (Math.hypot(x - c.ix - .5, y - c.iy - .5) < .14) set(o, 'blue', .6); break;
         case 'pit': Pat.water(x, y, o, 'water'); if (o.hp > .985) set(o, 'water', 1); break;
         default: set(o, 'dark', .4);
       }
     },
     side(kind, u, z, c, o) {
-      const hh = o.hh;
+      const hh = o.hh, out = outside(c);
       if (kind === 'pit') { vor(u * 1.2, z * 1.6, .9); set(o, 'ochre', .3 + .2 * V.id); if (V.e < .06) o.s -= .15; if (z > -.1) set(o, 'water', .7); return; }
-      if (kind === 'low') { mosaic(fr(u), clamp(z / Math.max(.1, hh), 0, 1), o, 1); return; }
-      if (kind === 'rock') { if (z < .3 || z > hh - .25) { set(o, 'gilt', .5 + .4 * (.5 - Pat.lat(c, o))); if (fr(z * 8) < .25) o.s -= .2; return; } braid(Math.atan2(o.y - c.iy - .5, o.x - c.ix - .5), z, o); o.s += .3 * (.5 - Pat.lat(c, o)); return; }
-      if (c.dist > 2 && kind === 'void') { Pat.rockface(u, z, o, 'ochre'); return; }
-      // the terraces: mosaic panels in gilt frames, a braided column every 4 tiles, a gilt cornice and plinth
+      if (kind === 'low') { if (out) { boulderFace(u * 1.6, z * 1.6, o, c); return; } if (z > hh - .1) { set(o, 'gilt', .75); return; } Pat.brick(u * 1.4, z * 2, o, 'sand'); if (Math.abs(z - hh * .5) < .07) set(o, 'blue', .55); return; }   // a sandstone parapet, one blue tile line
+      if (kind === 'rock') { if (out) { boulderFace(u * 1.6, z * 1.6, o, c); o.s += .2 * (.5 - Pat.lat(c, o)); return; }
+        if (z < .3 || z > hh - .25) { set(o, 'gilt', .5 + .4 * (.5 - Pat.lat(c, o))); if (fr(z * 8) < .25) o.s -= .2; return; } braid(Math.atan2(o.y - c.iy - .5, o.x - c.ix - .5), z, o); o.s += .3 * (.5 - Pat.lat(c, o)); return; }
+      if (out || kind === 'void') { boulderFace(u, z, o, c); if (z < .12) o.s *= .75; return; }
+      // the palace walls: sandstone ashlar between braided gilt columns every 4 tiles, a gilt plinth + cornice, and ONE band of
+      // mosaic (the frieze) under the cornice
       const pu = fr(u / 4) * 4; if (pu < .7) { braid(pu * 3, z, o); o.s += .15 * Math.cos((pu / .7 - .5) * 3.14); return; }
       if (z > hh - .22) { set(o, 'gilt', .55 + .3 * (z > hh - .06 ? 1 : 0)); return; } if (z < .2) { set(o, 'gilt', .4); return; }
-      mosaic(fr((pu - .7) / 3.3), clamp((z - .2) / Math.max(.2, hh - .42), 0, 1), o, Math.floor(u / 4) & 1);
+      const fb = hh - .22 - .45; if (z > fb) { mosaic(fr((pu - .7) / 3.3), clamp((z - fb) / .45, 0, 1), o, Math.floor(u / 4) & 1); return; }
+      const r = Math.floor(z * 3), bu = (pu - .7) * 1.2 + (r & 1) * .5; set(o, 'sand', .5 + .12 * hash(Math.floor(bu), r + c.ix) + .08 * (o.hp - .5)); if (fr(z * 3) < .08 || fr(bu) < .05) o.s -= .2;
     },
     props: [
       { spr: ['prop_ms_amphora', 'prop_ms_urn'], on: 'floor', near: 'wall', density: .018, r: .25 },
-      { spr: 'prop_ms_broken', on: 'floor', density: .008, r: .2 },
+      { spr: 'prop_ms_broken', on: 'floor', density: .01, r: .2 },
       { spr: 'prop_ms_arch', on: 'floor', near: 'wall', density: .004, r: .45 },
     ],
     railing: { over: ['pit'], style: 'balusters', cols: ['#6e4818', '#d8a848', '#fff0b0'] },
     fx: [{ kind: 'liquid', max: 220, emit: [{ p: 'crest', rate: 6, cols: ['#d0dcff', '#ffffff'], r: [1, 2.5], life: 1.1, speed: 1 }, { p: 'glint', rate: 4, cols: ['#ffffff'], r: [1, 2], life: .6 }] }],
     sparkle: { ramp: 'water', col: '#ffffff', density: .01 },
     weather: { kind: 'mote', cols: ['#f0cc70', '#fff0b0'], rate: 2 },
-    mini: { floor: '#2a5ad0', path: '#b88432', wall: '#d8a848', pit: '#2e48e0' },
+    mini: { floor: '#c08c4c', path: '#b88432', wall: '#94581e', pit: '#2e48e0' },
   });
 
   // ================================================================================================ THE MARBLE PALACE

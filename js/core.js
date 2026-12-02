@@ -154,11 +154,12 @@ const LW = window.LW = {};
   LW.typed = []; LW.typing = false;
   const K = LW.K = {}, pressed = LW.pressed = {}; const mouse = LW.mouse = { x: W / 2, y: VH / 2, down: [false, false, false, false, false], click: [false, false, false, false, false], up: [false, false, false, false, false], wheel: 0, touch: false };
   LW.joy = { x: 0, y: 0, id: null };
-  addEventListener('keydown', e => { LW.audio(); if (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Enter') { LW.typed.push(e.key); if (LW.typing) e.preventDefault(); } if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'AltLeft', 'AltRight'].includes(e.code)) e.preventDefault(); if (e.repeat) return; K[e.code] = true; pressed[e.code] = true; });
+  addEventListener('keydown', e => { LW.audio(); if (LW.Chat && LW.Chat.key(e)) return; if (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Enter') { LW.typed.push(e.key); if (LW.typing) e.preventDefault(); } if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'AltLeft', 'AltRight'].includes(e.code)) e.preventDefault(); if (e.repeat) return; K[e.code] = true; pressed[e.code] = true; });
   addEventListener('keyup', e => { if (e.code === 'AltLeft' || e.code === 'AltRight') e.preventDefault(); K[e.code] = false; });
   addEventListener('blur', () => { for (const k in K) K[k] = false; mouse.down.fill(false); });
   const cpos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * VH / r.height]; };
   cv.addEventListener('pointerdown', e => { LW.audio(); e.preventDefault(); const [x, y] = cpos(e); mouse.touch = e.pointerType === 'touch'; try { cv.setPointerCapture(e.pointerId); } catch (_) { }
+    if (!(e.pointerType === 'touch') && LW.Chat && LW.Chat.pointer(x, y, e)) { mouse.x = x; mouse.y = y; return; }   // chat: link clicks, click-outside-to-close (js/ui/chat.js)
     if (mouse.touch && LW.touchJoy && LW.touchJoy(x, y, e.pointerId)) return;
     mouse.x = x; mouse.y = y; syncBtns(e); });
   // Buttons are synced from the e.buttons bitmask: a 2nd button pressed while one is held arrives as pointermove, not pointerdown.

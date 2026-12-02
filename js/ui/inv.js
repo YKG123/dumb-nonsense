@@ -23,7 +23,8 @@
       if (k.startsWith('ks_')) { if (a[k] && !b[k]) out.push({ t: '+ ' + LW.t('stat.' + k), c: U.green }); else if (!a[k] && b[k]) out.push({ t: '- ' + LW.t('stat.' + k), c: U.red }); continue; }
       const d = (a[k] || 0) - (b[k] || 0); if (Math.abs(d) < 1e-6) continue; out.push({ t: LW.statLine(k, d), c: d > 0 ? U.green : U.red }); }
     return out.length ? out : [{ t: LW.t('ui.inv.same'), c: U.dim }]; };
-  UI.itemTip = (ctx, it, x, y, cmp, extra) => { const p = P(), adv = altHeld(), L = LW.Items.tooltip(it, adv); if (extra) L.push(...extra);
+  // top: lines put above the item's own (the chat's item links put the item's picture there)
+  UI.itemTip = (ctx, it, x, y, cmp, extra, top) => { if (LW.Chat) LW.Chat.offer(it, x, y); const p = P(), adv = altHeld(), L = LW.Items.tooltip(it, adv); if (extra) L.push(...extra); if (top) L.unshift(...top);
     const worn = Object.values(p.equip).includes(it), eqs = cmp && !worn ? [it.slot].map(s => p.equip[s]).filter(e => e && e !== it) : [], sh = eqs.length && shiftHeld();
     const hint = [eqs.length && !sh && LW.t('ui.inv.shiftCmp'), !adv && (it.aff.length || it.mods) && LW.t('itemUi.altHint')].filter(Boolean); if (hint.length) L.push({ t: hint.join('   '), c: U.dim });
     if (sh) for (const e of eqs) { L.push({ t: '-', sep: 1 }, { t: LW.t('ui.inv.vs', { name: LW.Items.name(e) }), c: U.dim }); L.push(...UI.statDiff(it, e)); }

@@ -289,15 +289,15 @@
       { t: 'lake', c: [.66, .7], rx: .035, ry: .03, noise: .5, opt: .6 }] });
 
   // ============================================================================================ 9. THE DRAGON'S HOARD
-  // A dragon's lair under the mountain. Black rock veined with lava, the lava river, and gold everywhere: drifts of coin, the
+  // A dragon's lair under the mountain. Gold everywhere, black rock showing through here and there, one short lava channel: drifts of coin, the
   // treasure halls with their dragon pillars, the counting room, and the hoard itself where the boss sleeps on the heap.
   add({ id: 'dragons_hoard', sizeScale: 1.2, thick: 1.15, beads: { every: 12, r: [4, 5.5], shape: ['cavern', 'blobs'] }, name: "The Dragon's Hoard", theme: 'hoard', type: 'cave', frontScale: .45,
-    scatter: { rocks: .02, pits: 1, lows: 1 },
+    scatter: { rocks: .02, pits: 0, lows: 1 },
     nodes: [n('e', .08, .1, 4.5, 'cavern', 'entry'), n('f1', .34, .18, [7.5, 8], 'cavern'), n('th', .7, .16, [6, 6.5], 'rect', 'chest'), n('f2', .2, .52, [7.5, 8], 'blobs'),
       n('cr', .54, .48, [7, 7.5], 'rect'), n('c2', .86, .42, [5, 5.5], 'cavern', 'chest'), n('f3', .38, .84, [6.5, 7], 'cavern'), n('b', .84, .82, 10, 'cavern', 'boss')],
     edges: [e('e', 'f1', 'tunnel', 4), e('f1', 'th', 'tunnel', 3.8), e('f1', 'f2', 'tunnel', 4), e('f2', 'cr', 'tunnel', 3.8), e('th', 'cr', 'tunnel', 3.6, null, { opt: .6 }), e('th', 'c2', 'tunnel', 3.4),
       e('cr', 'c2', 'tunnel', 3.4, null, { opt: .5 }), e('f2', 'f3', 'tunnel', 3.8), e('cr', 'b', 'tunnel', 4.2), e('f3', 'b', 'tunnel', 4)],
-    features: [{ t: 'river', pts: [[.08, .0], [.18, .3], [.44, .34], [.68, .64], [.62, 1]], w: [2.6, 3.4], bridges: 1, bw: 3.2 },
+    features: [{ t: 'river', pts: [[.3, .26], [.44, .34], [.68, .64], [.64, .8]], w: [1.6, 2.1], bridges: 1, bw: 3.2 },   // one short lava channel, not a river across the map
       { t: 'structure', id: 'hd_pillars', x: .7, y: .16 }, { t: 'structure', id: 'hd_pillars', x: .54, y: .48 }, { t: 'structure', id: 'hd_heap', x: .2, y: .52, count: 2, spread: .05 },
       { t: 'structure', id: 'hd_heap', x: .84, y: .82, count: 2, spread: .06 }] });
 
@@ -332,17 +332,23 @@
       { t: 'area', fill: 'wall', c: [.5, .3], rx: .05, ry: .04, noise: 1.2 }, { t: 'area', fill: 'wall', c: [.2, .96], rx: .06, ry: .035, noise: 1.2 }] });
 
   // ============================================================================================ 12. THE MOSAIC TERRACES
-  // A palace of tesserae cut into ochre rock above blue water. The water stair at the bottom (level 0), the colonnade (level 1),
-  // the mosaic basin, the upper galleries (level 2), and the boss in the throne court at the top.
+  // Half outdoors, half in (2026-12-02). Level 0 is OUTSIDE (the theme shades it as ochre rock + sand): the entry yard, the rocky
+  // water stair down to the blue river, a boulder field, and a sunken chest grotto. Stairs climb into the palace at level 1+ (INSIDE:
+  // sandstone halls with mosaic accents): the colonnade, the basin court, the gallery, and the throne court at the top (level 2).
   add({ id: 'mosaic_terraces', sizeScale: 1.18, thick: 1.15, name: 'The Mosaic Terraces', theme: 'mosaic', type: 'rooms', frontScale: .4,
     scatter: { rocks: .012, pits: 0, lows: 1 },
-    nodes: [n('e', .08, .12, 4, 'rect', 'entry', { level: 0 }), n('ws', .32, .2, [6.5, 7], 'rect', '', { level: 0 }), n('c1', .1, .5, [4.5, 5], 'stalls', 'chest', { level: 0 }),
-      n('cl', .58, .24, [6.5, 7], 'rect', '', { level: 1 }), n('c2', .86, .16, [4.5, 5], 'stalls', 'chest', { level: 1 }), n('bs', .44, .56, [7, 7.5], 'court', '', { level: 1 }),
-      n('ga', .26, .84, [5.5, 6], 'cross', '', { level: 2 }), n('b', .8, .78, 9, 'court', 'boss', { level: 2 })],
-    edges: [e('e', 'ws', 'hall', 4), e('ws', 'c1', 'hall', 3.6), e('ws', 'cl', 'hall', 4, null, STAIRS(3)), e('cl', 'c2', 'hall', 3.6), e('cl', 'bs', 'hall', 4), e('ws', 'bs', 'hall', 3.8, null, Object.assign({ opt: .6 }, STAIRS(3))),
-      e('c1', 'ga', 'hall', 3.6, null, STAIRS(3)), e('bs', 'ga', 'hall', 3.8, null, STAIRS(3)), e('bs', 'b', 'hall', 4.2, null, STAIRS(3)), e('ga', 'b', 'hall', 4)].map(x => Object.assign({ road: 1.1 }, x)),
-    features: [{ t: 'river', pts: [[.0, .32], [.2, .36], [.24, .6], [.0, .7]], w: [2.6, 3.2], bridges: 1, bw: 3 }, { t: 'lake', c: [.62, .5], rx: .04, ry: .035, noise: .3, opt: .7 },
-      { t: 'structure', id: 'ms_colonnade', x: .58, y: .24 }, { t: 'structure', id: 'ms_basin', x: .44, y: .56 }, { t: 'structure', id: 'ms_colonnade', x: .8, y: .78, opt: .6 }] });
+    nodes: [n('e', .08, .12, 4.5, 'clearing', 'entry', { level: 0 }), n('o1', .28, .2, [7, 7.5], 'clearing', '', { level: 0 }), n('c1', .08, .5, [4.5, 5], 'cavern', 'chest', { level: 0 }),
+      n('o2', .3, .52, [7.5, 8], 'clearing', '', { level: 0 }), n('o3', .2, .84, [6, 6.5], 'blobs', 'chest', { level: 0 }),
+      n('cl', .64, .2, [6.5, 7], 'rect', '', { level: 1 }), n('c2', .9, .14, [4.5, 5], 'stalls', 'chest', { level: 1 }), n('bs', .66, .52, [7, 7.5], 'court', '', { level: 1 }),
+      n('ga', .56, .84, [5.5, 6], 'cross', '', { level: 1 }), n('b', .86, .8, 9, 'court', 'boss', { level: 2 })],
+    edges: [e('e', 'o1', 'path', 4.2), e('o1', 'c1', 'path', 3.8), e('o1', 'o2', 'path', 4.4), e('c1', 'o2', 'path', 3.6, null, { opt: .6 }), e('o2', 'o3', 'path', 4),
+      e('o1', 'cl', 'hall', 4, null, Object.assign({ road: 1.1 }, STAIRS(3))), e('o2', 'bs', 'hall', 4, null, Object.assign({ road: 1.1, opt: .6 }, STAIRS(3))),
+      e('o3', 'ga', 'hall', 3.8, null, Object.assign({ road: 1.1 }, STAIRS(3))),
+      e('cl', 'c2', 'hall', 3.6, null, { road: 1.1 }), e('cl', 'bs', 'hall', 4, null, { road: 1.1 }), e('bs', 'ga', 'hall', 3.8, null, { road: 1.1 }),
+      e('bs', 'b', 'hall', 4.2, null, Object.assign({ road: 1.1 }, STAIRS(3))), e('ga', 'b', 'hall', 4, null, Object.assign({ road: 1.1 }, STAIRS(3)))],
+    features: [{ t: 'river', pts: [[.0, .32], [.14, .36], [.18, .62], [.0, .72]], w: [2.6, 3.2], bridges: 1, bw: 3 }, { t: 'lake', c: [.3, .56], rx: .05, ry: .04, noise: .5 },
+      { t: 'structure', id: 'af_stones', x: .28, y: .2 }, { t: 'structure', id: 'af_knoll', x: .3, y: .5, opt: .7 }, { t: 'structure', id: 'af_stones', x: .2, y: .84, opt: .6 },
+      { t: 'structure', id: 'ms_colonnade', x: .64, y: .2 }, { t: 'structure', id: 'ms_basin', x: .66, y: .52 }, { t: 'structure', id: 'ms_colonnade', x: .86, y: .8, opt: .6 }] });
 
   // ============================================================================================ 13. THE MARBLE PALACE
   // White marble and gold. The great stair, the long gallery of arcades, the reflecting-pool court, the sculpture hall, the

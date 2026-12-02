@@ -1,7 +1,7 @@
 'use strict';
 // ============================================================ LW.SKILLS — Wren's spells (data only; logic lives in js/skills.js)
-// One class, many builds. Slot 0 = primary (held / auto-fired, free, `cast` seconds per cast before cast speed),
-// slots 1-5 = mana skills (rebindable keys / mouse buttons). Skills unlock at character level `unlock`.
+// One class, many builds. Primaries (`primary: true`: free, `cast` seconds per shot before cast speed) and mana skills go in ANY of the
+// six bar slots (slot 0 = LMB + auto-fire; slots 1-5 rebindable keys / mouse buttons). Skills unlock at character level `unlock`.
 // DESIGN: spells are gated by MANA and CAST TIME, not cooldowns. Damage skills have cd 0 and a `cast` (seconds the cast lock
 // lasts, / cast speed; shared with the primary). Only utility (blink, heal, defensive / self buffs) keeps a short `cd`, so mana
 // can't buy permanent invulnerability or healing.
@@ -59,6 +59,9 @@
 //           ice from the impact point (range x areaMult); the cone also hits the struck enemy; cone hit = `mult` x the projectile hit.
 //   boomerang  Thrown blade: flies `range` tiles toward the aim (decelerating), then returns to the witch; pierces all, each enemy can be
 //           hit once going out and once coming back. projCount adds throws fanned `spread` rad apart.
+//   proj extra: `fuse:{t, tip, r, kb}` = Explosive Shot (see its entry): grazes for tip x, sticks where the shot really stops, explodes t s later.
+//   grenade    Lobbed bomb that rolls, bursts on contact and scatters bomblets (Cluster Bomb; js/skills_fire.js).
+//   arrowrain  A volley up, raining down as separate arrows over an area, each its own hitbox (Storm Rain; js/skills_storm.js).
 //   channel / clone / minion / curse / rift / plague: see the comments on flameblast, shadow_clone, infernal_seals, doom_mark,
 //           prism_rift and black_contagion below. Their logic lives in js/skills_more.js (minions: js/minions.js).
 //
@@ -100,6 +103,24 @@
     ice_shot: { kind: 'proj', elem: 'cold', tags: ['proj', 'area'], unlock: 5, dmg: 0.9, hits: 5.5, cd: 0, cast: 0.6, mana: 1.8, icon: 'icon_skill_ice_shot',
       params: { speed: 15, life: 0.8, r: 0.3, count: 3, focus: [0.42, 0.035], focusD: [1.5, 7], pierce: 0, chain: 0, kb: 0.2,
         burst: { range: 2.6, half: 0.5, mult: 0.85 }, ail: { freezeCh: 12, freezeDur: 0.6 }, gfx: { kind: 'shard', size: 4 } } },
+    // ---- fire ordnance (2026-12-01, logic: js/skills_fire.js)
+    // EXPLOSIVE SHOT: three fused arrows (fanned by cursor distance like Ice Shot). The arrow itself only grazes (fuse.tip x the hit); where
+    // the shot finally STOPS - the last enemy (after any chain / pierce / fork ...), a wall, a prop, or the ground at the end of its flight - it
+    // sticks and explodes after fuse.t s (x duration: duration lengthens the fuse) for the full hit in fuse.r tiles. hits = 3 x (1 + tip).
+    explosive_shot: { kind: 'proj', elem: 'fire', tags: ['proj', 'area'], unlock: 5, dmg: 1.5, hits: 3.3, cd: 0, cast: 0.6, mana: 1.8, icon: 'icon_skill_explosive_shot',
+      params: { speed: 13, life: 0.75, r: 0.28, count: 3, focus: [0.3, 0.03], focusD: [1.5, 7], pierce: 0, chain: 0, kb: 0.05,
+        fuse: { t: 1, tip: 0.1, r: 1.3, kb: 2.5 }, ail: { burn: 20 }, snd: 'whoosh', gfx: { kind: 'xarrow', size: 3, trail: false, light: '#ff7030' } } },
+    // CLUSTER BOMB (kind 'grenade'): a CLEAR skill. Lobbed to the aim (min..reach tiles), harmless in the air; once it touches down it rolls
+    // and blows up on the first enemy it touches (or where it stops): main blast r, then n bomblets lobbed evenly round it (d0..d1 tiles,
+    // +-jit rad of noise) that bounce off walls and burst where they land (mr, mmult x the hit). Deliberately under the single-target
+    // budget (hits/mana ~2.4 vs ~2.8): one target eats the main blast and ~1-2 bomblets; a pack eats all seven.
+    cluster_bomb: { kind: 'grenade', elem: 'fire', tags: ['area'], unlock: 4, dmg: 2.4, hits: 1.6, cd: 0, cast: 0.6, mana: 1.6, icon: 'icon_skill_cluster_bomb',
+      params: { min: 1.5, reach: 5.5, air: 0.5, keep: 0.5, rollSp: 4.5, fric: 3.2, roll: 1.4, r: 1.7, kb: 2.5, n: 6, d0: 1.1, d1: 2.3, jit: 0.2, mr: 0.95, mmult: 0.45, shake: 0.25, ail: { burn: 15 } } },
+    // STORM RAIN (kind 'arrowrain', js/skills_storm.js): a volley loosed straight up comes down as `count` lightning arrows spread evenly
+    // over r tiles round the aim (max `range` away), landing at random moments over `spread` s after `up` s. Each arrow is its own small
+    // hitbox (hitR + the enemy's radius) and throws a little arc where it lands. Single target eats ~2 of the 12 (hits 2); a pack eats them all.
+    storm_rain: { kind: 'arrowrain', elem: 'light', tags: ['proj', 'area'], unlock: 6, dmg: 1.4, hits: 2, cd: 0, cast: 0.6, mana: 1.1, crit: 3, icon: 'icon_skill_storm_rain',
+      params: { range: 8, r: 2.2, count: 12, up: 0.4, spread: 0.45, fall: 0.22, hitR: 0.45, kb: 0.4, ail: { shock: 12 } } },
     // icicles swirl around the witch; every cast adds a stack (own duration), damage ticks scale with stacks
     shard_vortex: { kind: 'vortex', elem: 'cold', tags: ['area'], unlock: 8, dmg: 0.25, hits: 12, cd: 0, cast: 0.4, mana: 1.1, icon: 'icon_skill_shard_vortex',
       params: { max: 8, per: 3, dur: 6, tick: 0.5, r: 2.0, spin: 4.2, kb: 0.3 } },

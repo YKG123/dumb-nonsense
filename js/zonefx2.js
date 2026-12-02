@@ -28,7 +28,7 @@
 //   billboards { kind:'billboards', density:.06, set:'vapor' }   VAPORWAVE: Win95 windows, error screens, cursors, prisms, busts with
 //              censor bars, katakana, a synth sun, palm silhouettes ... floating over the void beside the walkways.
 //   crt        { kind:'crt', alpha:.07 }   scanlines + a slow rolling bar over the whole screen.
-//   sunset     { kind:'sunset', ... }   THE CANOPY: the sky glare of the sunset clearings (a bloom + god rays round the sun, warm light
+//   sunset     { kind:'sunset', ... }   THE CANOPY: the sky glare of the sunset clearings (slanting sunbeams from an off-screen sun, warm light
 //              on everything in them) and the rain falling only in the gloomy undergrowth (theme.biome(x, y) > .5 = sunset).
 //   clouds     { kind:'clouds', cols:[..], n:14, speed:.4, wind:{ rate, cols, gust } }   SKY: banks of cloud drifting below the
 //              platforms (masked to the pit = the open sky), wind streaks, and gusts that lean on you.
@@ -495,15 +495,17 @@
       // rain (undergrowth only)
       ctx.fillStyle = spec.rainCol || '#8aa0a8'; for (const d of st.drops) { const x = Math.round(d.x - cam.x), y = Math.round(d.y - cam.y); ctx.globalAlpha = .28; ctx.fillRect(x, y, 1, 7); }
       ctx.globalAlpha = 1;
-      // THE sun: one, far off in the sky, so it is pinned high on the screen (barely drifting) - you can never walk up to it. It burns
-      // as strongly as the share of sunset in view (eased), so it sets behind the undergrowth.
+      // SUNBEAMS (2026-12-02: the sun disc + its bloom were dropped, a sun popping in and out read as silly): the sun is off-screen,
+      // up and to the right; only its shafts of light come slanting down across the view. They fade in with the share of sunset in
+      // view (eased), so they die away under the undergrowth, and each one breathes slowly on its own.
       { let n = 0, sn = 0; const N = st.N; for (let k = 0; k < 40; k++) { const [wx, wy] = Wd().s2w((k % 8 + .5) / 8 * W, ((k >> 3) + .5) / 5 * VH), ix = Math.floor(wx), iy = Math.floor(wy); if (ix < 0 || iy < 0 || ix >= N || iy >= N) continue; n++; if (st.B[iy * N + ix]) sn++; }
         st.sv = (st.sv === undefined ? 0 : st.sv) + ((n ? sn / n : 0) - (st.sv || 0)) * .04; }
-      if (st.sv > .18) { const s = (st.sv - .18) / .55, sx = W * .74 - (cam.x % 4000) * .004, sy = 26 - (cam.y % 4000) * .002;
-        ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, s * 1.4);
-        const gr = ctx.createRadialGradient(sx, sy, 0, sx, sy, 230); gr.addColorStop(0, 'rgba(255,240,190,.55)'); gr.addColorStop(.12, 'rgba(255,200,110,.35)'); gr.addColorStop(.4, 'rgba(255,120,40,.14)'); gr.addColorStop(1, 'rgba(255,80,20,0)');
-        ctx.fillStyle = gr; ctx.fillRect(sx - 230, sy - 230, 460, 460);
-        ctx.globalAlpha = .07 * Math.min(1, s * 1.4); ctx.fillStyle = '#ffd890'; for (let k = 0; k < 9; k++) { const a = k / 9 * 6.283 + t * .03, b = a + .07 + .04 * Math.sin(t * .4 + k); ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + Math.cos(a) * 320, sy + Math.sin(a) * 320); ctx.lineTo(sx + Math.cos(b) * 320, sy + Math.sin(b) * 320); ctx.closePath(); ctx.fill(); }
-        ctx.globalAlpha = Math.min(1, s * 1.4); LW.ell(ctx, sx, sy, 13, 13, 'rgba(255,250,225,.55)'); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; } },
+      if (st.sv > .18) { const s = Math.min(1, (st.sv - .18) / .55 * 1.4), dx = -.62, dy = 1, L = VH * 1.6, px = cam.x * .02;   // beams run down-left
+        ctx.globalCompositeOperation = 'lighter';
+        for (let k = 0; k < 6; k++) { const br = .5 + .5 * Math.sin(t * (.21 + .05 * k) + k * 2.1), a = s * (.03 + .05 * br);   // breathing
+          if (a < .006) continue; const x0 = W * (.32 + k * .16) - (px % (W * .16)), w0 = 10 + 8 * hash(k, 3), w1 = w0 * 3.2, ex = x0 + dx * L, ey = dy * L;
+          const gr = ctx.createLinearGradient(x0, -10, ex, ey); gr.addColorStop(0, 'rgba(255,214,140,1)'); gr.addColorStop(.55, 'rgba(255,170,80,.45)'); gr.addColorStop(1, 'rgba(255,120,40,0)');
+          ctx.globalAlpha = a; ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(x0 - w0, -10); ctx.lineTo(x0 + w0, -10); ctx.lineTo(ex + w1, ey); ctx.lineTo(ex - w1, ey); ctx.closePath(); ctx.fill(); }
+        ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; } },
   });
 })();

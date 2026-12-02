@@ -1,5 +1,5 @@
 // Lanternwitch — MAP-ONLY signature areas, batch 4: props (themes js/art/themes_sig_{g,h}.js). Painter: js/art/paint.js.
-// Sprites face LEFT, light from the upper-left, 1px dark outline (limbo's are white on black, no outline).
+// Sprites face LEFT, light from the upper-left, 1px dark outline.
 (function () {
   const LW = window.LW, { S, F } = LW.Paint;
   const one = (w, h, fn) => [S(w, h, fn)];
@@ -27,15 +27,6 @@
   const TR = { k: '#000000', V: '#cc88ec', v: '#7a2aa0', A: '#ffd870', a: '#d07a10', L: '#fff4dc', l: '#d0b088', R: '#c83838', s: '#fff0b0', d: '#06040c' };
   R('prop_tr_hourglass', one(12, 20, g => { g.r(0, 0, 12, 2, 'V'); g.r(0, 18, 12, 2, 'a'); g.p([[1, 2], [11, 2], [7, 9], [7, 11], [11, 18], [1, 18], [5, 11], [5, 9]], 'L'); g.p([[2, 3], [10, 3], [6, 8]], 'd'); g.p([[3, 17], [9, 17], [6, 13]], 'A'); g.px(6, 10, 'A').px(6, 12, 'A'); g.o('k'); }), TR, { glow: true });
   R('prop_tr_clock', one(16, 22, g => { g.r(7, 14, 2, 8, 'l'); g.e(8, 8, 7.5, 7.5, 'L'); g.e(8, 8, 6, 6, 'd'); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; g.px(8 + Math.cos(a) * 5, 8 + Math.sin(a) * 5, i % 3 ? 'v' : 'A'); } g.l(8, 8, 8, 4, 'A').l(8, 8, 11, 9, 'R'); g.o('k'); }), TR, { glow: true });
-
-  // ================================================================ LIMBO (pure white on black; no outline: the black IS the ground)
-  const LB = { W: '#ffffff', K: '#000000', g: '#2a2a2a' };
-  // a bonsai on a meander pedestal, a dark disc behind its crown (as in the reference)
-  R('prop_lb_bonsai', one(26, 40, g => { g.e(13, 11, 12, 11, 'g'); g.e(13, 9, 8, 4.5, 'W'); g.e(8, 10, 4, 3, 'W'); g.e(18, 10, 4, 3, 'W');
-    g.l(13, 13, 13, 16, 'W', 1).l(13, 16, 10, 18, 'W', 1).l(10, 18, 13, 21, 'W', 1).l(13, 21, 15, 23, 'W', 1).l(15, 23, 13, 26, 'W', 1).l(10, 18, 7, 19, 'W').l(15, 23, 18, 22, 'W');
-    g.r(7, 27, 13, 13, 'W'); g.r(8, 28, 11, 11, 'K'); g.d(9, 29, 'WWWWWWWWW').d(9, 30, 'W.......W').d(9, 31, 'W.WWWWW.W').d(9, 32, 'W.W...W.W').d(9, 33, 'W.W.W.W.W').d(9, 34, 'W...W...W').d(9, 35, 'WWWWWWW.W').d(9, 36, '........W').d(9, 37, 'WWWWWWWWW'); }), LB);
-  R('prop_lb_diamond', one(14, 14, g => { g.p([[7, 0], [14, 7], [7, 14], [0, 7]], 'W'); g.p([[7, 2], [12, 7], [7, 12], [2, 7]], 'K'); }), LB, { fly: 8 });
-  R('prop_lb_glyph', one(14, 14, g => { g.r(0, 0, 14, 14, 'W'); g.r(1, 1, 12, 12, 'K'); g.d(2, 2, 'WWWW.WWWWW').d(2, 3, 'W..W.W....').d(2, 4, 'W..W.W.WWW').d(2, 5, 'WW.W.W.W.W').d(2, 6, '...W...W.W').d(2, 7, 'WWWW.WWW.W').d(2, 8, 'W........W').d(2, 9, 'W.WWWWWW.W').d(2, 10, 'W.W....W.W').d(2, 11, 'WWW.WW.WWW'); }), LB);
 
   // ================================================================ THE PALACE OF MIRRORS
   const MP = { k: '#0a0a1a', F: '#eeecff', f: '#c8c6ee', h: '#9c9ad0', m: '#7270aa', n: '#4e4c84', G: '#f6faff', g: '#d8e4f4', q: '#b2c2dc', r: '#8698b6', s: '#5a6a88', C: '#fff4d0', c: '#ffd890' };
@@ -74,6 +65,28 @@
     for (let x = 3; x < 16; x += 3) g.l(x, 27, x, 44, 'x'); g.r(2, 44, 14, 2, 'Wwx'); g.l(2, 34, 15, 34, 'w'); g.o('k'); }), CN, { fly: 26 });
   R('prop_cn_fern', one(18, 14, g => { [[-1, -.5], [1, -.5], [-1, -.1], [1, -.15], [0, -1]].forEach(([dx, dy]) => { for (let i = 0; i < 8; i++) g.px(9 + dx * i, 13 + dy * i - (Math.abs(dx) > 0 ? -i * i * .06 : 0), i < 4 ? 'g' : 'G'); }); g.o('k'); }), CN);
   R('prop_cn_lantern', one(8, 14, g => { g.l(4, 0, 4, 3, 'r'); g.r(1, 3, 6, 9, 'L'); g.r(2, 4, 4, 7, 'l'); g.r(0, 2, 8, 2, 'tuv'); g.r(0, 12, 8, 2, 'tuv'); g.o('k'); }), CN, { glow: true });
+
+  // ================================================================ THE RICE PADDIES
+  const RP = { k: '#1a1006', T: '#e8cc78', t: '#c0a050', u: '#8a6a30', v: '#5a4420', W: '#7a5430', w: '#523618', B: '#3a5a8a', b: '#24406a', R: '#c84030', r: '#8a2418', G: '#8cc83c', g: '#46801c', S: '#f0e0c0' };
+  // a scarecrow: straw hat, a sack face, arms out on the cross-pole, a blue rag coat, straw at the cuffs
+  R('prop_rp_scarecrow', one(22, 36, g => { g.r(10, 14, 2, 22, 'Ww'); g.r(1, 15, 20, 2, 'Ww'); g.r(6, 14, 10, 11, 'Bb'); g.l(6, 24, 16, 24, 'b'); g.px(9, 18, 'R').px(12, 20, 'R');
+    g.e(11, 9, 3.6, 3.6, 'Stu'); g.px(10, 9, 'k').px(12, 9, 'k'); g.l(10, 11, 12, 11, 'v'); g.p([[3, 7], [19, 7], [14, 3], [8, 3]], 'T'); g.p([[8, 3], [14, 3], [12, 0], [10, 0]], 't'); g.l(3, 7, 19, 7, 'u');
+    g.l(1, 17, 0, 19, 'T').l(2, 17, 2, 19, 't').l(20, 17, 21, 19, 'T').l(19, 17, 19, 19, 't'); g.o('k'); }), RP);
+  // a stook: rice sheaves leant together, tied at the waist
+  R('prop_rp_sheaf', one(16, 20, g => { g.p([[8, 0], [15, 19], [1, 19]], 'Ttu'); g.p([[8, 0], [8, 19], [1, 19]], 'T'); for (let x = 3; x < 14; x += 2) g.l(8, 2, x, 19, x < 8 ? 't' : 'u'); g.r(4, 9, 8, 2, 'Ww'); g.px(8, 0, 'G'); g.o('k'); }), RP);
+
+  // ================================================================ THE SALT WORKS
+  const SW = { k: '#16161a', S: '#ffffff', s: '#dce0e4', t: '#a8b0b8', B: '#d8c8a0', b: '#a8946a', c: '#786644', R: '#c84030', I: '#8494a4', i: '#4e5a68', j: '#28303a', Y: '#f0c828', L: '#fff8e0', l: '#ffe8a0' };
+  // stacked sacks of salt, tied at the neck, one spilling
+  R('prop_sw_sacks', one(24, 18, g => { g.e(7, 13, 6.5, 4.5, 'Bbc'); g.e(17, 13, 6.5, 4.5, 'Bbc'); g.e(12, 7, 6.5, 4.5, 'Bbc'); g.r(10, 1, 4, 2, 'c'); g.l(5, 12, 9, 12, 'R'); g.l(15, 12, 19, 12, 'R');
+    g.e(21, 17, 3, 1, 's'); g.px(22, 16, 'S'); g.o('k'); }), SW);
+  // a heap of loose salt, a shovel stuck in it
+  R('prop_sw_heap', one(26, 18, g => { g.p([[0, 17], [9, 5], [14, 2], [19, 6], [26, 17]], 's'); g.p([[0, 17], [9, 5], [14, 2], [12, 17]], 'S'); g.p([[19, 6], [26, 17], [18, 17]], 't');
+    g.l(17, 0, 15, 9, 'c'); g.r(16, 0, 3, 1, 'b'); g.o('k'); }), SW);
+  // a pipe coming up out of the floor with a red valve wheel
+  R('prop_sw_valve', one(14, 20, g => { g.r(5, 6, 4, 14, 'Iij'); g.r(3, 17, 8, 3, 'Iij'); g.e(7, 5, 5, 2.5, 'R'); g.e(7, 5, 3, 1.2, 'k'); g.r(6, 3, 2, 3, 'i'); g.o('k'); }), SW);
+  // a work lamp on a post: a cage over the bulb, a yellow band
+  R('prop_sw_lamp', one(10, 34, g => { g.r(4, 8, 2, 26, 'Iij'); g.r(2, 31, 6, 3, 'ij'); g.r(4, 20, 2, 3, 'Y'); g.r(1, 0, 8, 8, 'i'); g.r(2, 1, 6, 6, 'L'); g.r(3, 2, 4, 4, 'l'); g.l(1, 4, 8, 4, 'i'); g.l(5, 0, 5, 7, 'i'); g.o('k'); }), SW, { glow: true });
 
   // ================================================================ THE FOGSPIRES
   const FS = { k: '#1a0a0c', R: '#e0c0b8', r: '#a45a5a', q: '#703236', s: '#582428', W: '#fff0ea', w: '#ecccc4', P: '#c8507a', p: '#8a2a4a' };

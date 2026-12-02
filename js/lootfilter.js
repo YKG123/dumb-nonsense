@@ -15,9 +15,9 @@
   const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
   // the skill checked: opts.upSkill if it is a damage skill on the bar, else the primary (bar[0]). Sim main = null for the primary.
-  L.choices = () => { const p = G().p, S = LW.SKILLS; return p ? p.bar.filter((id, i) => id && S[id] && LW.Skills.known(id) && (i === 0 || (LW.DpsLab.isDamage(id) && !S[id].primary))) : []; };
+  L.choices = () => { const p = G().p, S = LW.SKILLS; return p ? p.bar.filter(id => id && S[id] && LW.Skills.known(id) && (S[id].primary || LW.DpsLab.isDamage(id))) : []; };
   L.skill = () => { const c = L.choices(), w = LW.opts.upSkill; return c.includes(w) ? w : c[0] || null; };
-  const mainOf = id => { const p = G().p; return !id || id === p.bar[0] || (LW.SKILLS[id] && LW.SKILLS[id].primary) ? null : id; };
+  const mainOf = id => { const p = G().p; return !id || (LW.SKILLS[id] && LW.SKILLS[id].primary) ? null : id; };
 
   const build = equip => { const g = G(), p = g.p, pst = g.zone && g.zone.map && g.zone.pstats ? [g.zone.pstats] : [];
     return { lvl: p.lvl, equip, tree: p.tree, bar: p.bar, resPen: LW.Game.resPenalty(), extra: pst }; };

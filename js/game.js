@@ -373,7 +373,7 @@
     migrateRings(G.p); migrateTree(G.p, s.p.treeVer || 1);
     if (G.prog.cycle) { delete G.prog.cycle; delete G.prog.ngBase; }   // Deeper Night was removed
     // skills removed from the game (2026-11-27: frost nova, daybreak, storm call, candlebreath, ember orbit, wisps, winter lantern) leave their slot empty
-    G.p.bar = G.p.bar.map((id, i) => id && S[id] && !!S[id].primary === (i === 0) ? id : i === 0 ? LW.START_BAR[0] : null);
+    G.p.bar = G.p.bar.map(id => id && S[id] ? id : null); if (!G.p.bar.some(Boolean)) G.p.bar[0] = LW.START_BAR[0];   // any skill in any slot (2026-12-02)
     if (LW.Minions) LW.Minions.clear(); Gm.recalc(); refill(); if (LW.Minions) LW.Minions.restore(s.minions || []); };
   // saves before v3 used the pre-Basin act numbers in zone / dialogue ids (a1z1 was the Dark Kingdom, now act 2): a1->a2, a2->a6, a3->a7, a4->a8
   // in every id the prog holds (zone, mapHub, unlocked keys, flags such as boss_a1boss / talk_bram_a1). One pass, so a1->a2 never chains on to a6.
@@ -417,12 +417,12 @@
       LW.UI.wantHand = false;   // UI.hov / UI.btn raise it again this frame if the mouse is over something clickable
       hotkeys();
       LW.UI.update(dt);
-      if (G.mode === 'play' && (!G.ui || (LW.Net && LW.Net.on))) updatePlay(dt);   // online the game never pauses
+      if (G.mode === 'play' && (!G.ui || (LW.Net && LW.Net.on)) && !(LW.Net && LW.Net.paused)) updatePlay(dt);   // online only dialogue pauses (the whole party: js/net.js)
       else if (G.mode === 'dead') { G.deadT += dt; C.update(dt); Wd.updateWeather(dt); }
     }
     // some effects (shadow pools, burning ground...) emit particles from their draw code; while the world is paused nothing
     // moves or ages them, so they'd pile up and all burst out on unpause - drop whatever drawing added while paused
-    const sim = (G.mode === 'play' && (!G.ui || (LW.Net && LW.Net.on))) || G.mode === 'dead', ptN = G.pt ? G.pt.length : 0;
+    const sim = (G.mode === 'play' && (!G.ui || (LW.Net && LW.Net.on)) && !(LW.Net && LW.Net.paused)) || G.mode === 'dead', ptN = G.pt ? G.pt.length : 0;
     LW.Render.frame();
     if (!sim && G.pt && G.pt.length > ptN) G.pt.length = ptN;
     Gm.applyCursor(!!LW.UI.wantHand);

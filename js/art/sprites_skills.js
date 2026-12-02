@@ -206,6 +206,51 @@
     'mwl..........',
     'dl...........',
     'd............']);
+  // a fused arrow flying up-right, its point wrapped in a red-orange halo
+  skill('explosive_shot', 'fire', [
+    '.............',
+    '........mmm..',
+    '..m....mlllm.',
+    '......mlwwlm.',
+    '......lwwwl.m',
+    '.....d.lwl...',
+    '....d...m....',
+    '...d.........',
+    '..d..........',
+    '.dl..........',
+    'ld.l.........',
+    '.l...........',
+    '.............']);
+  // lightning arrows raining down, sparking where they land
+  skill('storm_rain', 'light', [
+    '..l....l.....',
+    '..m....m...l.',
+    '..m....m...m.',
+    '..m....m...m.',
+    '..d....d...m.',
+    '.ddd..ddd..d.',
+    '..d....d..ddd',
+    '...........d.',
+    '....w.....w..',
+    '...w.l...w.l.',
+    '..l...l.w....',
+    '.l.....w.....',
+    '.....yyyyy...']);
+  // a round bomb with a lit fuse, bomblets flying off round it
+  skill('cluster_bomb', 'fire', [
+    '........w....',
+    '.......l.....',
+    '......md.....',
+    '....ddddd....',
+    '...dmlmddd...',
+    'm.ddlmddddd.m',
+    '..ddmdddddd..',
+    '..ddddddddd..',
+    '...ddddddd...',
+    '.l..ddddd..l.',
+    'lm.........ml',
+    '.............',
+    '.....m.m.....']);
   // icicles spiralling around a cold centre
   skill('shard_vortex', 'cold', [
     '.....lww.....',

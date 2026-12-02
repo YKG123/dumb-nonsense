@@ -123,11 +123,12 @@
     { id: 'concourse', theme: 'concourse', w: 1, layout: { mapdef: 'grand_concourse', type: 'rooms', size: 50 }, like: ['highway', 'mall', 'reactor'] },
     { id: 'subspace', theme: 'subspace', w: 1, layout: { mapdef: 'subspace_drift', type: 'open', size: 50 }, like: ['outerdark', 'flesh', 'shattered'] },
     { id: 'timerift', theme: 'timerift', w: 1, layout: { mapdef: 'time_rift', type: 'open', size: 50 }, like: ['planetarium', 'outerdark', 'skydungeon'] },
-    { id: 'limbo', theme: 'limbo', w: 1, layout: { mapdef: 'limbo_void', type: 'open', size: 50 }, like: ['outerdark', 'monument', 'shattered'] },
     { id: 'mirrors', theme: 'mirrors', w: 1, layout: { mapdef: 'mirror_palace', type: 'rooms', size: 50 }, like: ['crystal', 'ballroom', 'mirrorlake'] },
     { id: 'rgb', theme: 'rgb', w: 1, layout: { mapdef: 'rgb_lattice', type: 'open', size: 50 }, like: ['msword', 'reactor', 'planetarium'] },
     { id: 'vaporwave', theme: 'vaporwave', w: 1, layout: { mapdef: 'vapor_plaza', type: 'open', size: 50 }, like: ['msword', 'mall', 'casino'] },
     { id: 'canopy', theme: 'canopy', w: 1, layout: { mapdef: 'sunset_canopy', type: 'open', size: 50 }, like: ['jongai', 'grove', 'gloamwood'] },
+    { id: 'saltworks', theme: 'saltworks', w: 1, layout: { mapdef: 'salt_works', type: 'rooms', size: 50 }, like: ['factory', 'boiler', 'assembly'] },
+    { id: 'paddy', theme: 'paddy', w: 1, layout: { mapdef: 'rice_paddies', type: 'open', size: 50 }, like: ['jongai', 'poppies', 'grove'] },
     { id: 'fogspire', theme: 'fogspire', w: 1, layout: { mapdef: 'fog_spires', type: 'open', size: 50 }, like: ['skydungeon', 'ramparts', 'monastery'] },
     { id: 'redsteel', theme: 'redsteel', w: 1, layout: { mapdef: 'redsteel_fleet', type: 'open', size: 50 }, like: ['shipdeck', 'skyisles', 'factory'] } ];
   // about a third of all maps roll a signature area (.12 with 5 places, .26 at 20, .34 at 35, .4 now the fourth batch makes it 45)

@@ -49,7 +49,7 @@
     const pst = g.zone && g.zone.map && g.zone.pstats ? [g.zone.pstats] : [], sig = [p.lvl, p.bar.join(), JSON.stringify(p.tree), JSON.stringify(p.equip), LW.Game.resPenalty(), JSON.stringify(pst)].join('|');
     if (sig === BD.sig) return BD.rows; BD.sig = sig; BD.rows = {};
     try { const a = LW.DpsLab.analyze({ lvl: p.lvl, equip: p.equip, tree: p.tree, bar: p.bar, resPen: LW.Game.resPenalty(), extra: pst }, { areaLvl: g.zone ? LW.Game.zoneLvl(g.zone) : p.lvl });
-      for (const r of a.rows) BD.rows[r.main || p.bar[0]] = r; BD.ehp = a.ehp; } catch (e) { console.warn('bar dps', e); }
+      for (const r of a.rows) BD.rows[r.main || p.bar.find(id => id && LW.SKILLS[id] && LW.SKILLS[id].primary) || p.bar[0]] = r; BD.ehp = a.ehp; } catch (e) { console.warn('bar dps', e); }
     return BD.rows; };
   UI.fmtK = fmtK; UI.buildDps = () => { const rows = barDps(); return { rows, ehp: BD.ehp }; };   // the inventory's spell bar (js/ui/inv.js)
   function hudInput() { const g = G(), p = g.p;
@@ -102,7 +102,7 @@
     // ground item labels
     hudLabels = [];
     for (const o of g.drops) { if (o.k !== 'item' || o.z > .1) continue; const d = Math.hypot(p.x - o.x, p.y - o.y); if (d > 7 || (LW.Loot ? LW.Loot.wanted(o.v) !== true : o.v.rar < (LW.opts.lootMin || 0)) && d > 2) continue; const [sx, sy] = LW.World.w2s(o.x, o.y), s = LW.Items.name(o.v), w = LW.textW(s) + 4, x = Math.round(sx - w / 2), y = Math.round(sy) - 26;
-      if (x < 0 || x + w > W || y < 0 || y > VH - 40) continue; ctx.fillStyle = 'rgba(8,6,12,.75)'; ctx.fillRect(x, y, w, 8); LW.tx(ctx, s, x + 2, y + 2, U.rar[o.v.rar]); hudLabels.push({ x, y, w, o }); }
+      if (x < 0 || x + w > W || y < 0 || y > VH - 40) continue; ctx.fillStyle = 'rgba(8,6,12,.75)'; ctx.fillRect(x, y, w, 8); LW.tx(ctx, s, x + 2, y + 2, U.rar[o.v.rar]); hudLabels.push({ x, y, w, o }); if (LW.Chat && LW.inRect(x, y, w, 8)) LW.Chat.offer(o.v, M.x, M.y); }
     // zone + level (top-left)
     LW.txs(LW.t('ui.hud.zone', { name: LW.t('zone.' + g.zid + '.name'), n: LW.Game.zoneLvl(g.zone) }), 6, 5, U.dim);
     if (g.prog.hc) LW.txs(LW.t('ui.chars.hc'), 6, 13, U.red);

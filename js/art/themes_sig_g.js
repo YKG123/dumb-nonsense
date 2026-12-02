@@ -6,8 +6,6 @@
 //                                    A ghost train crosses a walkway between two tears in the dark; the eyes are its signals.
 //   timerift   THE TIME RIFT         black, a few stars; framed tiles floating in it, purple corners above and amber below, a red diamond
 //                                    in each; panels of stars that scroll.
-//   limbo      LIMBO                 black and white, nothing else. Outlined shapes floating in an empty dark, a bonsai here and there,
-//                                    now and then a white meander set in a wall.
 //   mirrors    THE PALACE OF MIRRORS walls of live mirrors (some cracked: the reflection breaks into shards; some dead), mirror floors
 //                                    that show you upside down, framed mirrors hanging on wires, glitter in the air
 (function () {
@@ -189,43 +187,6 @@
     props: [{ spr: 'prop_tr_hourglass', on: 'floor', density: .004, r: .25, bake: true }, { spr: 'prop_tr_clock', on: 'floor', density: .004, r: .25, bake: true }],
     fx: [{ kind: 'starscroll', ramp: 'sfield', speed: 9 }],   // (the 'reveal' veil was dropped 2026-12-01: the map reads better fully visible)
     mini: { floor: '#7a2aa0', path: '#d07a10', wall: '#000000', pit: '#000000' },
-  });
-
-  // ================================================================================================ LIMBO
-  // Pure black and pure white: every ramp is one colour (no dither greys), the white lines are emissive (no shadows), raw (no face
-  // darkening). Shapes are outlined: floor / walk edges, block tops, their corners and feet, island undersides. Sparse white meander
-  // tiles in a few wall faces; bonsai on pedestals; diamonds hanging in the dark (props).
-  const B4 = ['#000000', '#000000', '#000000', '#000000'], W4 = ['#ffffff', '#ffffff', '#ffffff', '#ffffff'];
-  // a square meander (greek key spiral) in u, v in 0..1: true where the white line is
-  const meander = (u, v) => { if (u < .08 || v < .08 || u > .92 || v > .92) return u < .14 || v < .14 || u > .86 || v > .86;   // frame
-    const a = (u - .14) / .72, b = (v - .14) / .72, A = Math.floor(a * 5), Bq = Math.floor(b * 5), fa = fr(a * 5), fb = fr(b * 5), on = fa < .4 || fb < .4;
-    const P = ['11111', '10001', '10101', '10111', '10000']; const cell = P[Bq] && P[Bq][A] === '1'; return cell && on && ((fa < .4 && fb < .4) || (fa < .4 ? (P[Bq + 1] && P[Bq + 1][A] === '1') || (P[Bq - 1] && P[Bq - 1][A] === '1') : (P[Bq][A + 1] === '1' || P[Bq][A - 1] === '1'))); };
-  LW.Themes.reg('limbo', { portal: '#ffffff',
-    ramps: { ink: B4, line: W4, dark: B4 },
-    emissive: ['line'],
-    ambient: '#ffffff', bg: '#000000', fogCol: '#000000', blend: 0, frontScale: .45, smooth: {}, chasm: true, readable: false, falls: false, cutStub: .15,
-    hgt: { wall: (x, y, c) => .9 + .9 * c.h, void: () => -1, low: () => .4, pit: () => -1,
-      rock: (x, y, c) => Math.abs(x - c.ix - .5) + Math.abs(y - c.iy - .5) < .36 ? 1.1 : 0 },
-    top(kind, x, y, c, o) {
-      const w = .08;
-      switch (kind) {
-        case 'floor': case 'path': { const e = edgeD(x, y, c, wk); set(o, 'ink', 0); if (e < w) { set(o, 'line', 1); o.raw = 1; }
-          else if (kind === 'floor' && hash(c.ix * 7 + 1, c.iy * 3 + 5) > .985 && meander(fr(x), fr(y))) { set(o, 'line', 1); o.raw = 1; } break; }
-        case 'wall': case 'low': { const e = edgeD(x, y, c, k => k === kind_n(kind)); set(o, 'ink', 0); if (e < w) { set(o, 'line', 1); o.raw = 1; } break; }
-        case 'rock': { const d = Math.abs(x - c.ix - .5) + Math.abs(y - c.iy - .5); set(o, 'ink', 0); if (d > .31 || (d > .1 && d < .16)) { set(o, 'line', 1); o.raw = 1; } break; }   // outlined, a small diamond set in the top
-        case 'pit': case 'void': set(o, 'ink', 0); break;
-        default: set(o, 'ink', 0);
-      }
-    },
-    side(kind, u, z, c, o) { const hh = o.hh; set(o, 'ink', 0);
-      if (kind === 'pit') { if (z > -.09 || z < -.91) { set(o, 'line', 1); o.raw = 1; } return; }   // island sides: a white lip and foot
-      if (kind === 'rock') { const l = Pat.lat(c, o); if (Math.abs(l) > .44 || z > hh - .06 || z < .05) { set(o, 'line', 1); o.raw = 1; } return; }
-      if (faceEdge(z, hh, 0, c, o, .07, k => k === kind_n(kind))) { set(o, 'line', 1); o.raw = 1; return; }
-      // a meander tile set in the face, sparsely (one face in ~14), centred, square
-      if (kind === 'wall' && hh > .9 && hash(c.ix * 5 + (o.f === 1 ? 1 : 2), c.iy * 7 + 3) > .93) { const a = (o.f === 1 ? o.x - c.ix : o.y - c.iy), mz = hh * .5, s = Math.min(.36, hh * .3);
-        const uu = (a - .5) / (2 * s) + .5, vv = (z - mz) / (2 * s) + .5; if (uu > 0 && uu < 1 && vv > 0 && vv < 1 && meander(uu, 1 - vv)) { set(o, 'line', 1); o.raw = 1; } } },
-    props: [{ spr: 'prop_lb_bonsai', on: 'floor', density: .005, r: .3 }, { spr: 'prop_lb_diamond', on: 'pit', density: .006, bake: true }, { spr: 'prop_lb_glyph', on: 'floor', density: .004, r: .25 }],
-    mini: { floor: '#ffffff', path: '#ffffff', wall: '#606060', pit: '#000000' },
   });
 
   // ================================================================================================ THE PALACE OF MIRRORS

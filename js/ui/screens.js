@@ -27,8 +27,7 @@
       const b = LW.opts.binds = [0, 1, 2, 3, 4, 5].map(Sk.bind), j = b.indexOf(code); if (j >= 0) b[j] = b[this.rebind];   // already used by another slot: swap
       b[this.rebind] = code; this.rebind = null; this.msg = ''; LW.Game.saveOpts(); LW.snd('equip'); },
     assign(slot) { const p = P(), id = this.sel; if (!id) return; const sk = S[id];
-      if (!!sk.primary !== (slot === 0)) { LW.snd('deny'); this.msg = LW.t(slot === 0 ? 'ui.skills.needPrimary' : 'ui.skills.needCd'); return; }
-      const old = p.bar.indexOf(id); if (old >= 0 && old !== slot) p.bar[old] = p.bar[slot] && !!S[p.bar[slot]].primary === !!sk.primary ? p.bar[slot] : null; p.bar[slot] = id; this.msg = ''; LW.snd('equip'); },
+      const old = p.bar.indexOf(id); if (old >= 0 && old !== slot) p.bar[old] = p.bar[slot] || null; p.bar[slot] = id; this.msg = ''; LW.snd('equip'); },   // any skill in any slot; moving one swaps
     draw(ctx) { const p = P(), x0 = 20, y0 = 10; UI.dim(ctx); LW.panel(ctx, x0, y0, 440, 250, LW.t('ui.skills.title')); let hover = null;
       LW.tx(ctx, LW.t('ui.skills.assign'), x0 + 12, y0 + 10, U.dim);
       // the rows: a coloured label, then the skills (rifts and curses share the last row)
@@ -37,8 +36,8 @@
         UI.slot(ctx, x, y, 22, this.sel === id, hv); if (!known) ctx.globalAlpha = .3; UI.icon(ctx, sk.icon, x + 3, y + 3); ctx.globalAlpha = 1;
         if (!known) LW.tx(ctx, String(sk.unlock), x + 11, y + 8, U.red, 1, 1); if (p.bar.includes(id)) LW.R(x + 2, y + 19, 18, 1, U.goldHi);
         if (sk.primary) LW.R(x + 1, y + 1, 2, 2, U.gold);
-        if (LW.opts.autoCast[id] && !sk.primary) LW.R(x + 18, y + 2, 2, 2, '#80f060');
-        if (hv) { hover = id; if (M.click[0] && known) { this.sel = id; LW.snd('ui'); } if (M.click[2] && known && !sk.primary) { LW.opts.autoCast[id] = !LW.opts.autoCast[id]; LW.Game.saveOpts(); LW.snd('ui'); } } };
+        if (LW.opts.autoCast[id]) LW.R(x + 18, y + 2, 2, 2, '#80f060');
+        if (hv) { hover = id; if (M.click[0] && known) { this.sel = id; LW.snd('ui'); } if (M.click[2] && known) { LW.opts.autoCast[id] = !LW.opts.autoCast[id]; LW.Game.saveOpts(); LW.snd('ui'); } } };
       menuGrid().forEach((row, r) => { const y = y0 + 20 + r * 23; let x = x0 + 10;
         for (const g of row) { const col = ROWC[g.k] || U.elem[g.k] || U.text; LW.tx(ctx, LW.t('ui.skills.row.' + g.k), x, y + 8, col); x += 30;
           g.ids.forEach((id, i) => cell(id, x + i * 24, y)); x += g.ids.length * 24 + 8; } });
@@ -49,7 +48,7 @@
         LW.tx(ctx, rb ? '...' : LW.Skills.slotKey(i), x + 14, by + 31, rb ? U.green : kh ? U.goldHi : U.dim, 1, 1); if (kh && M.click[0] && this.rebind == null) { this.rebind = i; this.msg = ''; LW.snd('ui'); }
         const auto = i === 0 ? LW.opts.autoFire : id && LW.opts.autoCast[id]; if (id) LW.tx(ctx, auto ? LW.t('ui.hud.auto') : '', x + 14, by + 38, '#80f060', 1, 1);
         if (hv) { if (id) hover = id; if (M.click[0]) { if (this.sel) this.assign(i); } if (M.click[2]) { if (i === 0) LW.opts.autoFire = !LW.opts.autoFire; else if (id) LW.opts.autoCast[id] = !LW.opts.autoCast[id]; LW.Game.saveOpts(); LW.snd('ui'); } } }
-      if (this.sel && !S[this.sel].primary) { const on = LW.opts.autoCast[this.sel]; if (UI.btn(ctx, x0 + 12, by + 48, 120, 16, LW.t(on ? 'ui.skills.autoOn' : 'ui.skills.autoOff'))) { LW.opts.autoCast[this.sel] = !on; LW.Game.saveOpts(); } }
+      if (this.sel) { const on = LW.opts.autoCast[this.sel]; if (UI.btn(ctx, x0 + 12, by + 48, 120, 16, LW.t(on ? 'ui.skills.autoOn' : 'ui.skills.autoOff'))) { LW.opts.autoCast[this.sel] = !on; LW.Game.saveOpts(); } }
       
       if (UI.btn(ctx, x0 + 140, by + 48, 70, 16, LW.t('ui.skills.resetKeys'))) { LW.opts.binds = null; this.rebind = null; LW.Game.saveOpts(); LW.snd('ui'); }
       if (this.rebind != null) LW.tx(ctx, LW.t('ui.skills.press'), x0 + 12, by + 67, U.green); else if (this.msg) LW.tx(ctx, this.msg, x0 + 12, by + 67, U.red);

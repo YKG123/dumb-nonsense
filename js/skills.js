@@ -1,6 +1,7 @@
 'use strict';
 // ============================================================ LW.Skills — implements every skill `kind` from the header of js/data/skills.js
-// with the Combat kernel primitives. Bar: p.bar[0] = primary (auto-fire / hold LMB), p.bar[1..5] = RMB Space MMB E Q by default (K.DEFBINDS, rebindable; hold to repeat),
+// with the Combat kernel primitives. Bar: p.bar[0] = LMB (auto-fire), p.bar[1..5] = RMB Space MMB E Q by default (K.DEFBINDS, rebindable; hold to repeat);
+// any skill goes in any slot (a primary keeps its free shot rhythm, p.castT, wherever it sits),
 // per-skill auto-cast toggle LW.opts.autoCast[id]. Beams / vortex are per zone. The newer kinds (boomerang, channel, clone, curse, rift, plague)
 // live in js/skills_more.js and the walking minions in js/minions.js; they plug in through K.KIND / K.hooks / K.auto.
 (function () {
@@ -86,10 +87,12 @@
     ctx.globalAlpha = al; pass(-W * .55, .9, PULSE[5]); pass(-W * .25, .95, PULSE[4]); pass(0, .8, PULSE[3]); pass(W * .3, .55, PULSE[2]);
     ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .7 * al; pass(W * .55, .28, PULSE[1]); ctx.globalAlpha = .9 * al; pass(W * .7, .12, PULSE[0]);
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
-  KIND.proj = (sk, a) => { const p = P(), pr = sk.params, hit = K.hit(sk); let spread = null, extra = null;
+  KIND.proj = (sk, a) => { const p = P(), pr = sk.params; let hit = K.hit(sk), spread = null, extra = null;
     // focus: the closer the aim point is to the witch, the wider the fan
     if (pr.focus) { const d = Math.hypot(a.x - p.x, a.y - p.y), u = clamp((d - pr.focusD[0]) / (pr.focusD[1] - pr.focusD[0]), 0, 1); spread = pr.focus[0] + (pr.focus[1] - pr.focus[0]) * u; }
     if (pr.burst) extra = { onHit: (q, e) => { ail(e, sk, hit.avg); iceBurst(sk, q, e); } };
+    // fuse (Explosive Shot): the shot itself only grazes (x fuse.tip); where it finally STOPS (C.projGoOn spent) it sticks and blows up later
+    if (pr.fuse && K.fuseStick) { const boom = hit; hit = K.hit(sk, pr.fuse.tip); extra = Object.assign(extra || {}, { onStop: (q, why, e, dt) => K.fuseStick(sk, q, why, e, dt, boom) }); }
     shootProj(sk, p.x, p.y, Math.atan2(a.y - p.y, a.x - p.x), spread, hit, extra); LW.snd(pr.snd || sndOf(sk.elem)); };
   // Ice Shot burst: a forward cone of ice from the struck enemy along the shard's flight. The struck enemy is always inside it.
   function iceBurst(sk, q, e0) { const b = sk.params.burst, ang = Math.atan2(q.vy, q.vx), co = Math.cos(ang), si = Math.sin(ang), R = area(b.range), ox = e0.x - co * .6, oy = e0.y - si * .6;
@@ -267,6 +270,7 @@
     const g = G(), p = g.p, id = p.bar[slot]; K.why = null; if (!id || !K.known(id)) return false; const sk = Object.assign({ id }, S[id]);
     if ((p.cd[id] || 0) > 0) { K.why = 'cd'; return false; }
     const mv = K.isMove(sk); if (!mv && (p.lockT || 0) > 0) { K.why = 'lock'; return false; }   // movement skills cut through any cast lock
+    if (sk.primary && (p.castT || 0) > 0) { K.why = 'lock'; return false; }   // a primary keeps its own shot rhythm in whichever slot it sits
     if (C.frozen(p)) { K.why = 'frozen'; return false; }
     const free = LW.TreeFx && LW.TreeFx.isFree(sk), cost = free ? 0 : K.cost(sk), blood = raw().ks_bloodMagic;   // Candlemass: every 4th mana skill is free
     if (auto && cost && !blood && p.mp < cost + p.st.maxMana * .3) { K.why = 'reserve'; return false; }   // auto-cast keeps 30% of the pool in reserve
@@ -278,6 +282,7 @@
     if (cost) { if (blood) p.hp = Math.max(1, p.hp - cost); else p.mp -= cost; }
     if (mv) { p.lockT = 0; p.castT = 0; K.buf = null; }   // a movement skill cancels the spell being cast (and any queued press): you move NOW
     else if (!sk.primary && sk.cast) p.lockT = sk.cast / p.st.castMult;
+    if (sk.primary) p.castT = (sk.cast || Bal.PRIMARY_CAST) / p.st.castMult;
     if (!sk.primary) { if (sk.cd) p.cd[id] = K.cdOf(sk); if (raw().ks_echo && K.echoes(sk)) for (let i = 1; i <= +raw().ks_echo; i++) K.echo.push({ t: .35 * i, sk, a, mouse: G().aimMouse }); }   // each ks_echo source (tree, Echo Bell) adds a repeat
     if (LW.TreeFx) LW.TreeFx.onCast(sk);   // spends Static / the Blood Oath store, counts Candlemass casts
     for (const h of K.hooks.cast) h(sk, a, slot);   // shadow clones re-cast it
@@ -322,11 +327,12 @@
         if (press) { if (K.why === 'lock' || K.why === 'frozen' || (K.why === 'cd' && p.cd[id] < .6)) K.buf = { s, t: .6 }; else if (K.why === 'cd') say(LW.t('msg.notReady', { t: p.cd[id].toFixed(1) }), U().dim); else if (K.why === 'target') say(LW.t('msg.noTarget'), U().dim); else if (K.why === 'life') say(LW.t('msg.noLife'), U().red); } }
       else if (LW.opts.autoCast[id] && (p.cd[id] || 0) <= 0 && wantAuto(Object.assign({ id }, S[id]))) K.cast(s, true); }
     else prev.length = 0;
-    // primary: fills every gap between spells (free)
+    // slot 0 (LMB, auto-fire): any skill since 2026-12-02. A primary there fills every gap between spells (free); any other skill is
+    // held like the other slots, and auto-fire casts it by the same effect-aware rules as auto-cast
     const prim = p.bar[0] && S[p.bar[0]];
-    if (prim && p.castT <= 0 && p.lockT <= 0 && !K.buf && !g.ui && !g.noFire) {
-      const hold = K.held(K.bind(0)), want = hold || (LW.opts.autoFire && K.autoTarget(9));
-      if (want) { if (K.cast(0, !hold)) p.castT = (prim.cast || Bal.PRIMARY_CAST) / st.castMult; }
+    if (prim && K.known(p.bar[0]) && (p.castT <= 0 || !prim.primary) && p.lockT <= 0 && !K.buf && !g.ui && !g.noFire) {
+      const hold = K.held(K.bind(0)), want = hold || (LW.opts.autoFire && (prim.primary ? K.autoTarget(9) : (p.cd[p.bar[0]] || 0) <= 0 && wantAuto(Object.assign({ id: p.bar[0] }, prim))));
+      if (want) K.cast(0, !hold);
     }
     // timers
     for (let i = K.active.length - 1; i >= 0; i--) { const a = K.active[i]; a.t -= dt; if (a.t <= 0) { K.active.splice(i, 1); if (a.ph) C.asPhantom(a.ph, a.fn); else a.fn(); } }   // a.ph: another player's spell re-run for its look (online)

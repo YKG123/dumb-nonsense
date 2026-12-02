@@ -18,13 +18,6 @@
     ',,,#,,,',
     ',o,,,o,',
     ',,,,,,,'] };
-  S.lb_blocks = { name: 'Outlined blocks', tall: true, rows: [
-    ',,,,,,,,',
-    ',##,,,#,',
-    ',##,,,,,',
-    ',,,,=,,,',
-    ',#,,,,o,',
-    ',,,,,,,,'] };
   S.mp_screens = { name: 'Mirror screens', tall: true, rows: [
     ',,,,,,,,,,,',
     ',###,,,###,',
@@ -146,16 +139,6 @@
       e('w', 's', 'plank', 2.6), e('s', 't', 'plank', 2.6), e('m', 't', 'plank', 2.6), e('t', 'b', 'plank', 2.8), e('c2', 'b', 'plank', 2.4, null, { opt: .5 })],
     features: [] });
 
-  // ============================================================================================ 4. LIMBO
-  // Lots of empty dark. Outlined shapes: an octagon, a cross, a ring, a long plinth, joined by thin white-edged walks. Sparse.
-  add({ id: 'limbo_void', sizeScale: 1.1, thick: 1, name: 'Limbo', theme: 'limbo', type: 'open', base: 'pit', frontScale: .45,
-    scatter: { clumps: 0, rocks: .006, pits: 0, lows: 0 },
-    nodes: [n('e', .1, .14, 4.5, 'rect', 'entry'), n('a', .4, .12, [6, 6.5], 'octo'), n('c1', .72, .14, [3.5, 4], 'rect', 'chest'), n('w', .16, .52, [6, 6.5], 'cross'),
-      n('m', .56, .46, [7, 7.5], 'ring'), n('c2', .9, .46, [3.5, 4], 'rect', 'chest'), n('s', .34, .84, [5.5, 6], 'octo'), n('b', .82, .82, 8.5, 'octo', 'boss')],
-    edges: [e('e', 'a', 'plank', 2.4), e('a', 'c1', 'plank', 2.2), e('e', 'w', 'plank', 2.4), e('a', 'm', 'plank', 2.4), e('w', 'm', 'plank', 2.2, null, { opt: .5 }), e('m', 'c2', 'plank', 2.2),
-      e('w', 's', 'plank', 2.4), e('s', 'b', 'plank', 2.6), e('m', 'b', 'plank', 2.4)],
-    features: [{ t: 'structure', id: 'lb_blocks', x: .4, y: .12, opt: .7 }, { t: 'structure', id: 'lb_blocks', x: .82, y: .82, opt: .6 }] });
-
   // ============================================================================================ 5. THE PALACE OF MIRRORS
   // Galleries walled in glass, courts with mirror screens standing in them, a mirror pool in the great hall, the boss in the hall of
   // a thousand reflections at the end.
@@ -223,4 +206,47 @@
       e('w', 's', 'plank', 2.8), e('s', 'b', 'plank', 3), e('m', 'b', 'plank', 3)],
     features: [{ t: 'structure', id: 'rs_cargo', x: .54, y: .48 }, { t: 'structure', id: 'rs_masts', x: .4, y: .14, opt: .7 }, { t: 'structure', id: 'rs_cargo', x: .82, y: .84, opt: .7 },
       { t: 'structure', id: 'rs_masts', x: .14, y: .5, opt: .6 }] });
+
+  // ============================================================================================ THE RICE PADDIES
+  // A VERTICAL DESCENT (2026-12-02): five terraces of flooded paddies stepping DOWN THE SCREEN. The terraces are bands of x+y (the
+  // screen's vertical in iso), entry on the top terrace (level 4), the boss on the valley floor by the pond (level 0); each band's
+  // front edge is a dry-stone terrace wall (lh 1.5: tall enough to read), stone stairs cut down it where the paths cross.
+  add({ id: 'rice_paddies', sizeScale: 1.1, thick: 1.1, name: 'The Rice Paddies', theme: 'paddy', type: 'open', frontScale: .45, lh: 1.5,
+    transform: { rot: 'none', mirror: true, squash: [.96, 1.04], jitter: .5 },
+    scatter: { clumps: 1, rocks: .01, pits: 0, lows: 1 },
+    nodes: [n('e', .07, .08, 4.5, 'clearing', 'entry', { level: 4 }), n('a1', .27, .07, [5.5, 6], 'rect', '', { level: 4 }), n('c1', .07, .28, [4, 4.5], 'clearing', 'chest', { level: 4 }),
+      n('b1', .44, .16, [6, 6.5], 'rect', '', { level: 3 }), n('b2', .18, .42, [6, 6.5], 'rect', '', { level: 3 }),
+      n('c2', .76, .1, [4.5, 5], 'clearing', 'chest', { level: 2 }), n('m1', .47, .48, [7, 7.5], 'rect', '', { level: 2 }), n('m2', .12, .82, [4.5, 5], 'clearing', 'chest', { level: 2 }),
+      n('d1', .76, .54, [6, 6.5], 'rect', '', { level: 1 }), n('d2', .52, .78, [6, 6.5], 'rect', '', { level: 1 }),
+      n('b', .84, .84, 8.5, 'clearing', 'boss', { level: 0 })],
+    edges: [e('e', 'a1', 'path', 3.8), e('e', 'c1', 'path', 3.4), e('a1', 'b1', 'path', 3.8, null, STAIRS(3)), e('c1', 'b2', 'path', 3.6, null, STAIRS(3)), e('b1', 'b2', 'path', 3.8, null, { opt: .7 }),
+      e('b1', 'c2', 'path', 3.4, null, STAIRS(3)), e('b1', 'm1', 'path', 4, null, STAIRS(3)), e('b2', 'm1', 'path', 4, null, STAIRS(3)), e('b2', 'm2', 'path', 3.4, null, STAIRS(3)),
+      e('m1', 'd1', 'path', 4, null, STAIRS(3)), e('m1', 'd2', 'path', 4, null, STAIRS(3)), e('d1', 'd2', 'path', 3.6, null, { opt: .6 }),
+      e('d1', 'b', 'path', 4.2, null, STAIRS(3)), e('d2', 'b', 'path', 4.2, null, STAIRS(3))],
+    features: [
+      { t: 'area', fill: 'floor', pts: [[0.05, 0.05], [0.355, 0.05], [0.05, 0.355]], noise: .3 },
+      { t: 'height', pts: [[0, 0], [0.42, 0], [0, 0.42]], level: 4 },
+      { t: 'area', fill: 'floor', pts: [[0.385, 0.05], [0.715, 0.05], [0.05, 0.715], [0.05, 0.385]], noise: .3 },
+      { t: 'height', pts: [[0.42, 0], [0.78, 0], [0, 0.78], [0, 0.42]], level: 3 },
+      { t: 'area', fill: 'floor', pts: [[0.745, 0.05], [0.95, 0.05], [0.95, 0.175], [0.175, 0.95], [0.05, 0.95], [0.05, 0.745]], noise: .3 },
+      { t: 'height', pts: [[0.78, 0], [1, 0], [1, 0.14], [0.14, 1], [0, 1], [0, 0.78]], level: 2 },
+      { t: 'area', fill: 'floor', pts: [[0.95, 0.205], [0.95, 0.535], [0.535, 0.95], [0.205, 0.95]], noise: .3 },
+      { t: 'height', pts: [[1, 0.14], [1, 0.5], [0.5, 1], [0.14, 1]], level: 1 },
+      { t: 'area', fill: 'floor', pts: [[0.95, 0.565], [0.95, 0.95], [0.565, 0.95]], noise: .3 },
+      { t: 'lake', c: [.62, .96], rx: .07, ry: .03, noise: .5 }, { t: 'area', fill: 'wall', c: [.62, .3], rx: .05, ry: .04, noise: 1, opt: .6 }, { t: 'area', fill: 'wall', c: [.3, .64], rx: .05, ry: .04, noise: 1, opt: .6 }] });
+
+  // ============================================================================================ THE SALT WORKS
+  // A salt factory. The intake hall, the evaporation pans (a sunk pool of brine), the machine hall of presses, the packing warehouse
+  // (racks of sacks); stairs up to the raised steel deck (level 1) with the conveyor hall and the crusher hall where the boss waits.
+  // Halls carry a conveyor down the middle (road -> belt); pipe runs and boilers stand in the bigger rooms.
+  add({ id: 'salt_works', sizeScale: 1.15, thick: 1.1, name: 'The Salt Works', theme: 'saltworks', type: 'rooms', frontScale: .45,
+    scatter: { rocks: .012, pits: 0, lows: 1 },
+    nodes: [n('e', .08, .1, 4.5, 'rect', 'entry', { level: 0 }), n('ev', .36, .16, [7, 7.5], 'pool', '', { level: 0 }), n('c1', .72, .1, [4.5, 5], 'stalls', 'chest', { level: 0 }),
+      n('mh', .18, .5, [7, 7.5], 'machines', '', { level: 0 }), n('cv', .56, .46, [7, 7.5], 'rect', '', { level: 1 }), n('c2', .88, .42, [4.5, 5], 'rect', 'chest', { level: 1 }),
+      n('pk', .3, .84, [6, 6.5], 'racks', '', { level: 0 }), n('b', .8, .8, 9, 'court', 'boss', { level: 1 })],
+    edges: [e('e', 'ev', 'hall', 4, null, { road: 1.4 }), e('ev', 'c1', 'hall', 3.6), e('ev', 'mh', 'hall', 4, null, { road: 1.4 }), e('ev', 'cv', 'hall', 4, null, Object.assign({ road: 1.4 }, STAIRS(3))),
+      e('c1', 'c2', 'hall', 3.6, null, Object.assign({ opt: .5 }, STAIRS(3))), e('mh', 'cv', 'hall', 3.8, null, Object.assign({ opt: .6 }, STAIRS(3))), e('mh', 'pk', 'hall', 4, null, { road: 1.4 }),
+      e('cv', 'c2', 'hall', 3.6), e('cv', 'b', 'hall', 4.2, null, { road: 1.4 }), e('pk', 'b', 'hall', 4, null, Object.assign({ road: 1.4 }, STAIRS(3)))],
+    features: [{ t: 'structure', id: 'bs_pipes', x: .56, y: .46 }, { t: 'structure', id: 'bs_boiler', x: .18, y: .5, opt: .6 }, { t: 'structure', id: 'bs_pipes', x: .8, y: .8, opt: .6 },
+      { t: 'lake', c: [.36, .16], rx: .04, ry: .03, noise: .3, opt: .6 }] });
 })();

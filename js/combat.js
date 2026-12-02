@@ -144,7 +144,7 @@
   // hitPlayer(amount, elem='phys', opts{src:enemy, dot:bool (no i-frames, no flinch, no ailments), pre:bool (amount is already mitigated), pierceInv})
   C.hitPlayer = (amount, elem = 'phys', o = {}) => {
     const g = G(), p = g.p; if (g.mode !== 'play' || p.hp <= 0) return 0; if (!o.dot && p.inv > 0) return 0;
-    if (p.god) return 0;
+    if (p.god || p.graceT > 0) return 0;   // online: grace after the party moved on from a dialogue (js/net.js)
     if (o.src && o.src.curses && LW.Skills.curseWeak) amount *= LW.Skills.curseWeak(o.src);   // Wither Hex
     let d = o.pre ? amount : Bal.mitigate(amount, elem, p.st); p.wardT = 0;
     const ail = C.ailOf(p); if (ail.shock > 0) d *= 1 + ail.shockAmt;
@@ -165,8 +165,27 @@
   // ---------------------------------------------------------- projectiles
   // shoot({x,y,vx,vy, life=1.2, r=.3, friendly:true, hit (Bal.skillHit result, friendly) | dmg (number, enemy), elem,
   //        pierce=0, chain=0, bounce=0 (wall ricochets), fork=0, z=.7, kb=.25, gfx:{c:[3 colours], size:3, kind:'orb'|'shard'|'bolt', light:'#rgb'|null, trail:true},
-  //        onHit(q,target), onEnd(q), upd(q,dt) (custom steering), src, wallPass:false }) -> q
+  //        onHit(q,target), onEnd(q), onStop(q, why, e), upd(q,dt) (custom steering), src, wallPass:false }) -> q
+  //   onStop: the shot's REAL end, why = 'enemy' (e = the enemy it ended in) | 'wall' | 'prop' | 'expire'. Fires once, only after projGoOn
+  //   (below) has no trick left to keep it flying (Explosive Shot sticks in there). onEnd fires on every removal, onStop's after it ran.
   C.shoot = o => { const q = Object.assign({ life: 1.2, r: .3, friendly: true, pierce: 0, chain: 0, z: .7, kb: .25, elem: o.hit ? o.hit.elem : 'phys' }, o); if (C.phantom) { q.ghost = true; q._ph = C.phantom; } q.l = q.life; q.gfx = Object.assign({ c: COL[q.elem] || COL.gold, size: 3, kind: 'orb', trail: true }, o.gfx); q.hitSet = new Set(); G().pr.push(q); return q; };
+  // A shot that would stop (why: 'enemy' it hit e | 'wall' | 'prop') first spends one of its keep-going effects, in this order.
+  // -> 'turn' (redirected: stop testing enemies this step), true (flies on), false (it stops: onStop / onEnd).
+  // ADD NEW PROJECTILE BEHAVIOURS (fork, split, return, ...) HERE, never as a separate death test: everything that waits for a shot's
+  // real end (onStop) then sees it only once every trick is used up. Copies a behaviour makes should carry the original's onStop.
+  const projGoOn = C.projGoOn = (q, why, e, dt) => { const sp = Math.hypot(q.vx, q.vy) || 1;
+    if (why === 'enemy') {
+      if (q.chain > 0) { const n = C.nearest(e.x, e.y, 6, q.hitSet); if (n) { q.chain--; const a = Math.atan2(n.y - q.y, n.x - q.x); q.vx = Math.cos(a) * sp; q.vy = Math.sin(a) * sp; q.l = Math.max(q.l, .5); C.part(q.x, q.y, q.z, 4, q.gfx.c, 2, .3); return 'turn'; } }
+      if (q.pierce > 0) { q.pierce--; return true; }
+      return false; }
+    if (why === 'prop') return q.pierce-- > 0;
+    if (why === 'wall' && q.l > 0 && q.bounce > 0) {   // ricochet: reflect off whichever axis crossed into the wall
+      const w = Wd(), isW = w.gz ? (x, y) => wallAt(w, x, y, q.zb) : (x, y) => w.hgt(x, y) > 0.9, ox = q.x - q.vx * dt, oy = q.y - q.vy * dt, bx = isW(q.x, oy), by = isW(ox, q.y);
+      if (bx || !by) q.vx = -q.vx; if (by || !bx) q.vy = -q.vy; q.x = ox; q.y = oy; q.bounce--; q.l = Math.max(q.l, .4); C.part(q.x, q.y, q.z, 4, q.gfx.c, 2, .3); return true; }
+    return false; };
+  // is (x, y) a wall for something travelling at base height zb (elevated zones: a cliff face too high to climb)? zb from C.groundZ.
+  C.isWall = (x, y, zb) => { const w = Wd(); return w.gz ? wallAt(w, x, y, zb === undefined ? w.gz(x, y) : zb) : w.hgt(x, y) > 0.9; };
+  C.groundZ = (x, y) => { const w = Wd(); return w.gz ? w.gz(x, y) : 0; };
   function updProj(dt) { C.noShare++; try { updProj0(dt); } finally { C.noShare--; } }   // shots' trails / bursts: every machine draws its own copies
   C.noShare = 0;
   function updProj0(dt) {
@@ -177,11 +196,9 @@
     {
       if (q.upd) q.upd(q, dt); if (w.gz && q.zb === undefined) q.zb = w.gz(q.x, q.y); q.x += q.vx * dt; q.y += q.vy * dt; q.l -= dt;
       const isW = w.gz ? (x, y) => wallAt(w, x, y, q.zb) : (x, y) => w.hgt(x, y) > 0.9;
-      let dead = q.l <= 0 || (!q.wallPass && isW(q.x, q.y));
+      let dead = q.l <= 0 || (!q.wallPass && isW(q.x, q.y)), why = dead ? (q.l <= 0 ? 'expire' : 'wall') : null, stopE = null;
       if (w.gz && !dead) { const gq = w.gz(q.x, q.y); q.zb = gq > q.zb ? gq : Math.max(gq, q.zb - dt * 2.4); }
-      if (dead && q.l > 0 && q.bounce > 0) {   // ricochet: reflect off whichever axis crossed into the wall
-        const ox = q.x - q.vx * dt, oy = q.y - q.vy * dt, bx = isW(q.x, oy), by = isW(ox, q.y);
-        if (bx || !by) q.vx = -q.vx; if (by || !bx) q.vy = -q.vy; q.x = ox; q.y = oy; q.bounce--; q.l = Math.max(q.l, .4); dead = false; C.part(q.x, q.y, q.z, 4, q.gfx.c, 2, .3); }
+      if (why === 'wall' && projGoOn(q, 'wall', null, dt)) { dead = false; why = null; }
       if (q.gfx.trail && Math.random() < .6 && g.pt.length < 600) g.pt.push({ x: q.x, y: q.y, z: q.z + C.projBase(q), vx: rnd(.6, -.6), vy: rnd(.6, -.6), vz: rnd(.5), l: .25, c: q.gfx.c[(Math.random() * 3) | 0], g: 0 });
       if (!dead) {
         if (q.ghost && !q._ph) { }   // another player's shot without its caster (online): looks only
@@ -189,13 +206,12 @@
         else if (q.friendly) {   // (a phantom's ghost runs this too: its hits do nothing, but it stops / chains / bursts where the real one did)
           for (const e of g.en) { if (e.dead || e.hide || e.spawnT > 0 || q.hitSet.has(e) || Math.hypot(e.x - q.x, e.y - q.y) > e.r + q.r) continue;
             q.hitSet.add(e); const sp = Math.hypot(q.vx, q.vy) || 1; C.hitEnemy(e, q.hit, { kx: q.vx / sp * q.kb * 12, ky: q.vy / sp * q.kb * 12, mult: (q.mult === undefined ? 1 : q.mult) * (q.amp || 1), minion: q.minion }); if (q.onHit) q.onHit(q, e);
-            if (q.chain > 0) { const n = C.nearest(e.x, e.y, 6, q.hitSet); if (n) { q.chain--; const a = Math.atan2(n.y - q.y, n.x - q.x); q.vx = Math.cos(a) * sp; q.vy = Math.sin(a) * sp; q.l = Math.max(q.l, .5); C.part(q.x, q.y, q.z, 4, q.gfx.c, 2, .3); break; } }
-            if (q.pierce > 0) { q.pierce--; continue; } dead = true; break; }
-          if (!dead && LW.Game.hitProp) { if (LW.Game.hitProp(q.x, q.y, q.r, q.hit, (q.mult === undefined ? 1 : q.mult) * (q.amp || 1))) dead = q.pierce-- <= 0; }
+            const go = projGoOn(q, 'enemy', e, dt); if (go === 'turn') break; if (go) continue; dead = true; why = 'enemy'; stopE = e; break; }
+          if (!dead && LW.Game.hitProp) { if (LW.Game.hitProp(q.x, q.y, q.r, q.hit, (q.mult === undefined ? 1 : q.mult) * (q.amp || 1)) && !projGoOn(q, 'prop', null, dt)) { dead = true; why = 'prop'; } }
         } else if (C.allyShot && C.allyShot(q)) dead = true;   // the witch's minions have bodies (js/minions.js)
         else if (Math.hypot(p.x - q.x, p.y - q.y) < q.r + .22) { if (C.hitPlayer(q.dmg, q.elem, { src: q.src }) || p.inv <= 0) { dead = true; if (q.onHit) q.onHit(q, p); } }
       }
-      if (dead) { C.part(q.x, q.y, q.z, 6, q.gfx.c, 2.5, .3); if (q.onEnd) q.onEnd(q); pr.splice(i, 1); }
+      if (dead) { C.part(q.x, q.y, q.z, 6, q.gfx.c, 2.5, .3); if (q.onStop && q.friendly && !q.stopped) { q.stopped = true; q.onStop(q, why, stopE, dt); } if (q.onEnd) q.onEnd(q); pr.splice(i, 1); }
     }
   }
 
