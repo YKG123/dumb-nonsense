@@ -79,7 +79,9 @@
     st.critChance = raw.ks_noCrit ? 0 : clamp(B.BASE.critChance + g(raw, 'critChance'), 0, 75);
     st.critMulti = B.BASE.critMulti + g(raw, 'critMulti');
     st.areaMult = Math.sqrt(Math.max(0.2, 1 + g(raw, 'area') / 100));                       // radius multiplier
-    st.durMult = Math.max(0.2, 1 + g(raw, 'duration') / 100);
+    st.ailDurMult = Math.max(0.2, 1 + g(raw, 'duration') / 100);                            // ailments you inflict (burn / chill / shock): ignore moreDuration
+    st.durMult = Math.max(0.1, st.ailDurMult * m(raw, 'moreDuration'));                     // skill effect duration (Short Fuse keystone: 50% less)
+    st.burnMult = m(raw, 'moreBurn');                                                       // x the Burn dps you inflict
     st.taken = m(raw, 'moreTaken');                                                         // damage taken multiplier (negative % = less)
     st.leech = g(raw, 'leech'); st.lifeOnKill = g(raw, 'lifeOnKill'); st.manaOnKill = g(raw, 'manaOnKill');
     st.goldFind = g(raw, 'goldFind'); st.itemFind = g(raw, 'itemFind'); st.xpGain = g(raw, 'xpGain');

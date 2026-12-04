@@ -49,15 +49,15 @@
     if (r.ks_arcLash && crit && !o.arc) { const t = C.nearest(e.x, e.y, 5, e); if (t) { arcFx(e, t, COL.light); C.hitEnemy(t, d * .35, { elem: 'light', arc: true }); } }
     if (e.dead || o.noAil) return;
     // Hoarlight Prism: lightning chills, cold may shock
-    if (r.ks_prism) { if (elem === 'light') { e.st.chill = A.chillDur * st.durMult; e.chillAmt = Math.max(e.st.chill > 0 ? e.chillAmt || 0 : 0, Math.min(.7, A.chillSlow * (1 + (r.chillEffect || 0) / 100)) * (e.boss ? .5 : 1)); }
-      else if (elem === 'cold' && Math.random() * 100 < A.shockChance + (r.shockChance || 0)) e.st.shock = A.shockDur * st.durMult; }
+    if (r.ks_prism) { if (elem === 'light') { e.st.chill = A.chillDur * (st.ailDurMult || st.durMult); e.chillAmt = Math.max(e.st.chill > 0 ? e.chillAmt || 0 : 0, Math.min(.7, A.chillSlow * (1 + (r.chillEffect || 0) / 100)) * (e.boss ? .5 : 1)); }
+      else if (elem === 'cold' && Math.random() * 100 < A.shockChance + (r.shockChance || 0)) e.st.shock = A.shockDur * (st.ailDurMult || st.durMult); }
     // Absolute Zero: cold crits (or the freeze chance roll) briefly freeze bosses, then they are immune for 3 s
     if (r.ks_absoluteZero && e.boss && elem === 'cold' && e.st.freeze <= 0 && !(e.azImm > g.t) && (crit || Math.random() * 100 < (r.freezeChance || 0))) {
       e.st.freeze = .4; e.azImm = g.t + 3.4; C.text(e.x, e.y - .8, LW.t('msg.frozen'), '#8fd8f8'); C.part(e.x, e.y, .8, 16, COL.cold, 2, .5); } };
   TF.onKill = e => { const r = raw(), g = G(), s = S();
     // Wildfire Spread: the burn leaps to the two nearest enemies
     if (r.ks_wildfire && e.st.burn > 0 && e.st.burnDps > 0) { const near = C.enemiesIn(e.x, e.y, 3.5).filter(o => o !== e).sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y)).slice(0, 2);
-      for (const o of near) { if (o.st.burn <= 0 || o.st.burnDps < e.st.burnDps) o.st.burnDps = e.st.burnDps; o.st.burn = Bal.AIL.burnDur * P().st.durMult; arcFx(e, o, COL.fire); C.part(o.x, o.y, .5, 6, COL.fire, 1.5, .5, -3); } }
+      for (const o of near) { if (o.st.burn <= 0 || o.st.burnDps < e.st.burnDps) o.st.burnDps = e.st.burnDps; o.st.burn = Bal.AIL.burnDur * (P().st.ailDurMult || P().st.durMult); arcFx(e, o, COL.fire); C.part(o.x, o.y, .5, 6, COL.fire, 1.5, .5, -3); } }
     // Thunderhead: shocked enemies discharge arcing bolts at their neighbours
     if (r.ks_overload && e.st.shock > 0) discharge(e);
     // Contagion: hex everything nearby

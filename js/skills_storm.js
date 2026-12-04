@@ -4,7 +4,7 @@
 //               over the target area (spread evenly over the circle, landing at random moments). Every arrow is its OWN small hitbox
 //               where it lands (hitR tiles + the enemy's radius), and throws a little arc of lightning as it strikes.
 // Plugs into js/skills.js through K.KIND. Lives in one G().fx object, so another player's cast (online phantom) animates the same
-// and deals nothing. Mirror number changes in js/dpslab.js ('arrowrain' is dealt like 'grenade': hits per cast).
+// and deals nothing. projSpeed shortens the rise (up) and each fall; spread is untouched. Mirror number changes in js/dpslab.js ('arrowrain' is dealt like 'grenade': hits per cast).
 (function () {
   const C = LW.Combat, K = LW.Skills, KIND = K.KIND, rnd = LW.rnd;
   const G = () => LW.G, P = () => LW.G.p, raw = () => P().st.raw || {};
@@ -20,13 +20,14 @@
   KIND.arrowrain = (sk, a) => { const p = P(), pr = sk.params, hit = K.hit(sk);
     let dx = a.x - p.x, dy = a.y - p.y; const l = Math.hypot(dx, dy); if (l > pr.range) { dx *= pr.range / l; dy *= pr.range / l; }
     const cx = p.x + dx, cy = p.y + dy, R = area(pr.r), n = pr.count + 2 * (raw().projCount || 0), hr = pr.hitR * Math.sqrt(P().st.areaMult), a0 = rnd(6.283);
+    const ps = Math.max(.25, 1 + (raw().projSpeed || 0) / 100);   // projectile speed: the volley flies up and drops down faster (spread untouched)
     const arrows = [];
     for (let i = 0; i < n; i++) { const ang = a0 + i * 2.39996, d = Math.min(R, R * Math.sqrt((i + .5) / n) * rnd(1.12, .88));   // golden-angle spiral: even cover
-      arrows.push({ x: cx + Math.cos(ang) * d, y: cy + Math.sin(ang) * d, tl: pr.up + rnd(pr.spread), launch: i * .012, lx: rnd(5, -5), done: false, arcs: null }); }
-    C.addFx(rainFx(sk, hit, { x0: p.x, y0: p.y, cx, cy, R, hr, arrows }));
+      arrows.push({ x: cx + Math.cos(ang) * d, y: cy + Math.sin(ang) * d, tl: pr.up / ps + rnd(pr.spread), launch: i * .012, lx: rnd(5, -5), done: false, arcs: null }); }
+    C.addFx(rainFx(sk, hit, { x0: p.x, y0: p.y, cx, cy, R, hr, arrows, ps }));
     LW.snd('whoosh'); };
 
-  function rainFx(sk, hit, v) { const pr = sk.params, END = pr.up + pr.spread + .6;
+  function rainFx(sk, hit, v) { const pr = sk.params, ps = v.ps, FALL = pr.fall / ps, UPT = .5 / ps, END = pr.up / ps + pr.spread + .6;
     return { x: v.cx, y: v.cy,
       upd(f, dt) {
         for (const q of v.arrows) { if (q.done || f.t < q.tl) continue; q.done = true; q.at = f.t;
@@ -36,16 +37,16 @@
           sndOnce('zap', .07); }
         return f.t < END; },
       // where each arrow will come down: a faint ring that tightens as it falls
-      ground(f, ctx) { for (const q of v.arrows) { const u = (f.t - (q.tl - pr.fall * 1.6)) / (pr.fall * 1.6); if (q.done || u < 0) continue; const [gx, gy] = w2s(q.x, q.y), s = 1 - u * .6;
+      ground(f, ctx) { for (const q of v.arrows) { const u = (f.t - (q.tl - FALL * 1.6)) / (FALL * 1.6); if (q.done || u < 0) continue; const [gx, gy] = w2s(q.x, q.y), s = 1 - u * .6;
         ctx.globalAlpha = .18 + .3 * u; LW.ell(ctx, Math.round(gx), Math.round(gy), Math.round(5 * s), Math.max(1, Math.round(2.5 * s)), '#1a1430'); ctx.globalAlpha = 1; } },
       light(f) { for (const q of v.arrows) { if (q.done && f.t - q.at < .18) LW.Light.add(q.x, q.y, .3, 26, '#f8ec70', .7 * (1 - (f.t - q.at) / .18));
-        else if (!q.done && q.tl - f.t < pr.fall) LW.Light.add(q.x, q.y, TOP * (q.tl - f.t) / pr.fall, 12, '#c8b8ff', .35); } },
+        else if (!q.done && q.tl - f.t < FALL) LW.Light.add(q.x, q.y, TOP * (q.tl - f.t) / FALL, 12, '#c8b8ff', .35); } },
       over(f, ctx) { ctx.globalCompositeOperation = 'lighter';
         for (const q of v.arrows) {
           // going up from the witch's bow, fanning a little, gone off the top of the screen
-          const tu = f.t - q.launch; if (tu > 0 && tu < .5) { const z = .8 + tu * UP; const [sx, sy] = w2s(v.x0, v.y0, z); arrow(ctx, sx + q.lx * tu * 14, sy, -1, .9); }
+          const tu = f.t - q.launch; if (tu > 0 && tu < UPT) { const z = .8 + tu * UP * ps; const [sx, sy] = w2s(v.x0, v.y0, z); arrow(ctx, sx + q.lx * tu * ps * 14, sy, -1, .9); }
           // coming down
-          const tf = q.tl - f.t; if (!q.done && tf < pr.fall) { const z = TOP * Math.max(0, tf) / pr.fall, [sx, sy] = w2s(q.x, q.y, z); arrow(ctx, sx, sy, 1, 1); }
+          const tf = q.tl - f.t; if (!q.done && tf < FALL) { const z = TOP * Math.max(0, tf) / FALL, [sx, sy] = w2s(q.x, q.y, z); arrow(ctx, sx, sy, 1, 1); }
           // landed: the arc, then the arrow stuck in the ground, fading
           if (q.done) { const age = f.t - q.at;
             if (age < .18) { ctx.globalAlpha = 1 - age / .18; for (const e of q.arcs) jag(ctx, q.x, q.y, e.x, e.y); }

@@ -75,19 +75,6 @@
   // a stook: rice sheaves leant together, tied at the waist
   R('prop_rp_sheaf', one(16, 20, g => { g.p([[8, 0], [15, 19], [1, 19]], 'Ttu'); g.p([[8, 0], [8, 19], [1, 19]], 'T'); for (let x = 3; x < 14; x += 2) g.l(8, 2, x, 19, x < 8 ? 't' : 'u'); g.r(4, 9, 8, 2, 'Ww'); g.px(8, 0, 'G'); g.o('k'); }), RP);
 
-  // ================================================================ THE SALT WORKS
-  const SW = { k: '#16161a', S: '#ffffff', s: '#dce0e4', t: '#a8b0b8', B: '#d8c8a0', b: '#a8946a', c: '#786644', R: '#c84030', I: '#8494a4', i: '#4e5a68', j: '#28303a', Y: '#f0c828', L: '#fff8e0', l: '#ffe8a0' };
-  // stacked sacks of salt, tied at the neck, one spilling
-  R('prop_sw_sacks', one(24, 18, g => { g.e(7, 13, 6.5, 4.5, 'Bbc'); g.e(17, 13, 6.5, 4.5, 'Bbc'); g.e(12, 7, 6.5, 4.5, 'Bbc'); g.r(10, 1, 4, 2, 'c'); g.l(5, 12, 9, 12, 'R'); g.l(15, 12, 19, 12, 'R');
-    g.e(21, 17, 3, 1, 's'); g.px(22, 16, 'S'); g.o('k'); }), SW);
-  // a heap of loose salt, a shovel stuck in it
-  R('prop_sw_heap', one(26, 18, g => { g.p([[0, 17], [9, 5], [14, 2], [19, 6], [26, 17]], 's'); g.p([[0, 17], [9, 5], [14, 2], [12, 17]], 'S'); g.p([[19, 6], [26, 17], [18, 17]], 't');
-    g.l(17, 0, 15, 9, 'c'); g.r(16, 0, 3, 1, 'b'); g.o('k'); }), SW);
-  // a pipe coming up out of the floor with a red valve wheel
-  R('prop_sw_valve', one(14, 20, g => { g.r(5, 6, 4, 14, 'Iij'); g.r(3, 17, 8, 3, 'Iij'); g.e(7, 5, 5, 2.5, 'R'); g.e(7, 5, 3, 1.2, 'k'); g.r(6, 3, 2, 3, 'i'); g.o('k'); }), SW);
-  // a work lamp on a post: a cage over the bulb, a yellow band
-  R('prop_sw_lamp', one(10, 34, g => { g.r(4, 8, 2, 26, 'Iij'); g.r(2, 31, 6, 3, 'ij'); g.r(4, 20, 2, 3, 'Y'); g.r(1, 0, 8, 8, 'i'); g.r(2, 1, 6, 6, 'L'); g.r(3, 2, 4, 4, 'l'); g.l(1, 4, 8, 4, 'i'); g.l(5, 0, 5, 7, 'i'); g.o('k'); }), SW, { glow: true });
-
   // ================================================================ THE FOGSPIRES
   const FS = { k: '#1a0a0c', R: '#e0c0b8', r: '#a45a5a', q: '#703236', s: '#582428', W: '#fff0ea', w: '#ecccc4', P: '#c8507a', p: '#8a2a4a' };
   R('prop_fs_banner', F(14, 34, 2, (g, f) => { g.l(1, 0, 1, 34, 'q', 'q'); g.px(1, 0, 'R'); const s = f ? 1 : -1; g.p([[3, 2], [13, 3 + s], [12, 9 + s], [13, 15 + s * 2], [3, 14]], 'P'); g.l(3, 2, 3, 14, 'p'); g.l(5, 6, 11, 7 + s, 'W'); g.o('k'); }), FS);

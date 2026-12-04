@@ -19,7 +19,7 @@
 // notables, keystones and the new mechanic nodes carry the power and ~112 points buy roughly a quarter of the tree.
 // NO LIFE ON THE TREE: no incLife / flat life on any node (tools/check_build.js errors). Defence is a real choice between
 // armour + regen (hearth), ward (cold), leech (shadow), mana shield... The only life is moreLife on keystones with costs (he_SE, sh_K1).
-// keystones: more* <= 35% and ks_* flags with real drawbacks. Mechanic notables (ks_* flags with no drawback) are
+// keystones: more* <= 35% (except trade keystones listed in check_build BIG_MORE: Short Fuse) and ks_* flags with real drawbacks. Mechanic notables (ks_* flags with no drawback) are
 // implemented in js/treefx.js. Verified by tools/check_build.js.
 //
 // v2 outer domain (u 160-280, beyond each wing's grand notable GM):
@@ -190,6 +190,10 @@
     const mid = (cid, from, to, st) => { const A = nodes[from], B = nodes[to]; nodes[cid] = { x: Math.round((A.x + B.x) / 2), y: Math.round((A.y + B.y) / 2), kind: 'small', wing: 'hub', stats: st, links: [] }; link(from, cid); link(cid, to); };
     mid(id + '_ca', a + '_u2', rid(1), ca); mid(id + '_cb', b + '_w2', rid(4), cb);
   });
+  // Short Fuse (fire only, added 2026-12-03): a second outer keystone branching off the S wheel (r2) - half as long, burns much hotter
+  { const ang = 240 * Math.PI / 180, add = (id, u, v, kind, stats) => { const [x, y] = place(ang, u, v); nodes[id] = { x, y, kind, wing: 'fire', stats, links: [] }; };
+    add('fi_bk1', 256, -27, 'small', { incDot: 5 }); add('fi_BK', 270, -37, 'keystone', { moreDuration: -50, moreBurn: 80 });
+    link('fi_r2', 'fi_bk1'); link('fi_bk1', 'fi_BK'); }
   let bx = 0, by = 0; for (const id in nodes) { bx = Math.max(bx, Math.abs(nodes[id].x)); by = Math.max(by, Math.abs(nodes[id].y)); }
   LW.TREE = { start: 'start', ver: 3, nodes, bounds: { x: bx, y: by } };
 })();

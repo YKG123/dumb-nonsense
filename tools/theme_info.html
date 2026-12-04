@@ -1,0 +1,92 @@
+<!doctype html><html><head><meta charset="utf-8"><title>LW theme info</title>
+<style>
+body{margin:0;background:#0e0b12;color:#e8dcc4;font:13px/1.35 system-ui,sans-serif}
+header{position:sticky;top:0;z-index:2;background:#16111c;border-bottom:1px solid #2e2438;padding:8px 12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header h1{font-size:15px;margin:0;color:#f0c878}
+input,select{background:#0e0b12;color:#e8dcc4;border:1px solid #3a2e46;padding:4px 6px;font:inherit}
+#count{color:#8a7e98}
+table{border-collapse:collapse;width:100%}
+th{position:sticky;top:41px;background:#1b1522;text-align:left;padding:5px 8px;color:#b8a8c8;font-weight:600;cursor:pointer;user-select:none;border-bottom:1px solid #2e2438;z-index:1}
+td{padding:5px 8px;border-bottom:1px solid #1e1826;vertical-align:top}
+tr:hover td{background:#17121e}
+code{color:#9fd0ff;font-size:12px}
+.k{display:inline-block;padding:1px 6px;border-radius:3px;font-size:11px;font-weight:600}
+.k.sig{background:#5a2a6a;color:#f3c8ff}.k.pool{background:#24485a;color:#bfe8ff}.k.camp{background:#3e3a22;color:#f0e4a0}.k.none{background:#333;color:#aaa}
+.name{color:#f0e0b8;font-weight:600}.dim{color:#8a7e98;font-size:12px}
+.ramps{display:flex;flex-direction:column;gap:1px;width:180px}.ramp{display:flex;height:7px}.ramp span{flex:1}
+.zones span{display:inline-block;margin:0 6px 2px 0}
+button{background:#2a2034;color:#e8dcc4;border:1px solid #4a3a5a;padding:2px 8px;cursor:pointer;font:inherit;font-size:12px}
+button:hover{background:#3a2e48}
+#pv{position:fixed;right:10px;bottom:10px;width:640px;height:420px;border:1px solid #4a3a5a;background:#000;display:none;z-index:5}
+#pv iframe{width:100%;height:100%;border:0}#pv b{position:absolute;top:2px;right:6px;cursor:pointer;color:#fff}
+#err{color:#ff8070}
+</style></head><body>
+<header><h1>Theme info</h1>
+<input id="q" placeholder="search id / name / zone..." size="30">
+<select id="kind"><option value="">all kinds</option><option value="sig">signature maps</option><option value="pool">remix pool</option><option value="camp">campaign only</option><option value="none">skins / unused</option></select>
+<span id="count">loading...</span><span id="err"></span></header>
+<table><thead><tr><th data-s="id">theme id</th><th data-s="kind">kind</th><th data-s="name">map name</th><th data-s="zones">campaign zones</th><th data-s="file">file</th><th>palette</th><th></th></tr></thead><tbody id="tb"></tbody></table>
+<canvas id="c" style="display:none"></canvas>
+<div id="pv"><b onclick="this.parentNode.style.display='none';this.parentNode.querySelector('iframe').src='about:blank'">x</b><iframe></iframe></div>
+<script>
+// Every registered theme: is it a signature map, in the map remix pool (THEMES -> "<terrain> <dress>" names), or campaign only,
+// which campaign zones use it, where it is defined, its palette ramps. "render" opens tools/theme_preview.html for it.
+// Script list mirrors index.html; anything new gets picked up as long as it's listed below (or ?f=extra.js).
+(async function () {
+  const T = s => 'js/text/' + s + '.js', D = s => 'js/data/' + s + '.js', A = s => 'js/art/' + s + '.js';
+  const files = ['js/core.js', 'js/cast.js'].concat(
+    ['en', 'en_cast', 'en_ui', 'en_items', 'en_skills', 'en_tree', 'en_kingdom', 'en_frostfang', 'en_bosses', 'en_underdeep', 'en_pandemonium', 'en_basin', 'en_ship', 'en_suburbs', 'en_sky', 'en_wedding', 'en_prison', 'en_pantheon', 'en_beastking', 'en_timeoff', 'en_bloodrun', 'en_maps', 'en_dev'].map(T),
+    ['balance', 'items', 'skills', 'mods', 'act_basin', 'act_kingdom', 'act_ship', 'act_suburbs', 'act_sky', 'act_frostfang', 'act_underdeep', 'act_pandemonium', 'act_wedding', 'act_prison', 'act_pantheon', 'act_beastking', 'act_timeoff', 'act_bloodrun', 'bosses_signature', 'maps'].map(D),
+    ['paint', 'sprites_basin', 'sprites_kingdom', 'sprites_ship', 'sprites_suburbs', 'sprites_sky', 'sprites_frostfang', 'sprites_underdeep', 'sprites_pandemonium', 'sprites_wedding', 'sprites_signature', 'sprites_signature2', 'sprites_signature3', 'sprites_signature4', 'sprites_signature5', 'sprites_prison', 'sprites_pantheon', 'sprites_beastking', 'sprites_timeoff', 'sprites_bloodrun'].map(A),
+    ['js/world.js', 'js/elev.js', A('sprites_world')],
+    ['themes_core', 'themes_basin', 'themes_kingdom', 'themes_ship', 'themes_suburbs', 'themes_sky', 'themes_frostfang', 'themes_underdeep', 'themes_pandemonium', 'themes_wedding', 'themes_signature', 'themes_sig_a', 'themes_sig_b', 'themes_sig_c', 'themes_sig_d', 'themes_sig_e', 'themes_sig_f', 'themes_sig_g', 'themes_sig_h', 'themes_sig_i', 'themes_prison', 'themes_pantheon', 'themes_beastking', 'themes_timeoff', 'themes_bloodrun', 'themes_dawn'].map(A),
+    (new URLSearchParams(location.search).get('f') || '').split(',').filter(Boolean));
+  const errs = [], fileOf = {};
+  const load = f => new Promise(r => { const s = document.createElement('script'); s.src = '../' + f; s.onload = r; s.onerror = () => { errs.push(f); r(); }; document.body.appendChild(s); });
+  window.addEventListener('error', e => errs.push((e.filename || '').replace(/.*\/js\//, 'js/') + ': ' + e.message));
+  for (const f of files) {
+    const before = window.LW && LW.Themes ? new Set(Object.keys(LW.Themes.all)) : new Set();
+    await load(f);
+    if (window.LW && LW.Themes) for (const id of Object.keys(LW.Themes.all)) if (!before.has(id) && !fileOf[id]) fileOf[id] = f.replace('js/art/', '');
+  }
+  if (errs.length) document.getElementById('err').textContent = 'load errors: ' + errs.join(' | ');
+
+  const MD = LW.MAPDATA || {}, has = k => LW.has && LW.has(k), t = k => has(k) ? LW.t(k) : null;
+  const pool = new Set(MD.THEMES || []), sigs = {}; (MD.SIGNATURES || []).forEach(s => sigs[s.theme] = s);
+  const zonesOf = {};
+  for (const k in LW.ZONES || {}) { const z = LW.ZONES[k]; if (!z || !z.theme || z.map) continue; (zonesOf[z.theme] = zonesOf[z.theme] || []).push({ k, act: z.act, camp: z.camp, name: t('zone.' + k + '.name') || k }); }
+  const rows = Object.keys(LW.Themes.all).filter(id => !id.startsWith('_')).map(id => {
+    const th = LW.Themes.all[id], s = sigs[id], zs = zonesOf[id] || [];
+    const kind = s ? 'sig' : pool.has(id) ? 'pool' : zs.length ? 'camp' : 'none';
+    let name, sub = '';
+    if (s) { name = t('maps.signature.' + id) || '(no maps.signature.' + id + ' text!)';
+      sub = 'layout ' + (s.layout.mapdef ? '<code>' + s.layout.mapdef + '</code> ' : '') + s.layout.type + (s.like ? ' &middot; enemies like ' + s.like.join(', ') : '') + (s.bosses ? ' &middot; bosses ' + s.bosses.join(', ') : '') + (s.extra ? ' &middot; +' + s.extra.map(e => e[0]).join(', ') : ''); }
+    else if (kind === 'pool') { const tn = t('maps.terrain.' + id), dn = t('maps.dress.' + id);
+      name = (tn || '<i style="color:#f87">no terrain name</i>') + ' &hellip; / &hellip; ' + (dn || '<i style="color:#f87">no dress name</i>');
+      sub = 'e.g. "' + (tn || '?') + ' ' + (t('maps.dress.' + ([...pool].find(x => x !== id) || id)) || '?') + '"'; }
+    else name = '<span class="dim">not in maps</span>';
+    return { id, th, kind, name, sub, zs, file: fileOf[id] || '?', plainName: (s ? t('maps.signature.' + id) : (t('maps.terrain.' + id) || '') + ' ' + (t('maps.dress.' + id) || '')) || '' };
+  });
+  const KL = { sig: 'signature', pool: 'remix pool', camp: 'campaign', none: 'skin / unused' };
+  let sortK = 'kind', sortD = 1;
+  const ramps = th => '<div class="ramps">' + (th._names || []).slice(0, 8).map(n => '<div class="ramp" title="' + n + '">' + th.ramps[n].map(c => '<span style="background:' + (typeof c === 'string' ? c : '#000') + '"></span>').join('') + '</div>').join('') + '</div>';
+  function draw() {
+    const q = document.getElementById('q').value.toLowerCase(), kf = document.getElementById('kind').value;
+    const order = { sig: 0, pool: 1, camp: 2, none: 3 };
+    const key = r => sortK === 'kind' ? order[r.kind] + r.id : sortK === 'name' ? r.plainName.toLowerCase() : sortK === 'zones' ? (r.zs[0] ? String(r.zs[0].act).padStart(2) + r.zs[0].k : 'zz') : r[sortK];
+    const list = rows.filter(r => (!kf || r.kind === kf) && (!q || (r.id + ' ' + r.plainName + ' ' + r.file + ' ' + r.zs.map(z => z.k + ' ' + z.name).join(' ')).toLowerCase().includes(q)))
+      .sort((a, b) => (key(a) > key(b) ? 1 : key(a) < key(b) ? -1 : 0) * sortD);
+    document.getElementById('count').textContent = list.length + ' / ' + rows.length + ' themes  (' + rows.filter(r => r.kind === 'sig').length + ' signature, ' + rows.filter(r => r.kind === 'pool').length + ' remix pool)';
+    document.getElementById('tb').innerHTML = list.map(r => '<tr><td><code>' + r.id + '</code></td><td><span class="k ' + r.kind + '">' + KL[r.kind] + '</span></td>' +
+      '<td><div class="name">' + r.name + '</div>' + (r.sub ? '<div class="dim">' + r.sub + '</div>' : '') + '</td>' +
+      '<td class="zones">' + (r.zs.length ? r.zs.map(z => '<span title="' + z.k + '">' + (z.act !== undefined ? '<span class="dim">A' + z.act + '</span> ' : '') + z.name + (z.camp ? ' <span class="dim">(camp)</span>' : '') + '</span>').join('') : '<span class="dim">-</span>') + '</td>' +
+      '<td class="dim">' + r.file + '</td><td>' + ramps(r.th) + '</td><td><button data-id="' + r.id + '">render</button></td></tr>').join('');
+  }
+  document.getElementById('q').oninput = draw; document.getElementById('kind').onchange = draw;
+  document.querySelectorAll('th[data-s]').forEach(h => h.onclick = () => { if (sortK === h.dataset.s) sortD = -sortD; else { sortK = h.dataset.s; sortD = 1; } draw(); });
+  document.getElementById('tb').onclick = e => { const id = e.target.dataset && e.target.dataset.id; if (!id) return; const s = sigs[id], L = s ? s.layout : {};
+    const pv = document.getElementById('pv'); pv.style.display = 'block';
+    pv.querySelector('iframe').src = 'theme_preview.html?theme=' + id + '&layout=' + (L.type && L.type !== 'tower' ? L.type : 'open') + '&size=40&overview=1&still=1'; };
+  draw();
+})();
+</script></body></html>

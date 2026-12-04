@@ -161,7 +161,7 @@
     fbox.forEach((b, c) => { const w = b[2] - b[0] + 1, h = b[3] - b[1] + 1, tp = new Int16Array(w).fill(32767), bt = new Int16Array(w).fill(-1); let cols = null, f1 = 0, f2 = 0;
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const p = (b[1] + y) * WW + b[0] + x; if (!(FC[p] & 64) || CI[p] !== c) continue; if (y < tp[x]) tp[x] = y; if (y > bt[x]) bt[x] = y; if ((FC[p] & 3) === 1) f1++; else f2++; if (!cols && MT[p] !== 255) cols = j.RGB[MT[p]]; }
       const base = cols || [[60, 110, 160], [150, 200, 230], [230, 245, 255]], top = base[base.length - 1], mixW = k => '#' + top.map(c => Math.round(c + (255 - c) * k).toString(16).padStart(2, '0')).join('');
-      const pal = [mixW(.15), mixW(.4), mixW(.7)];   // falling water is whiter than the pool it comes from
+      const fw = j.th && j.th.fallWhite !== undefined ? j.th.fallWhite / .7 : 1, pal = [mixW(.15 * fw), mixW(.4 * fw), mixW(.7 * fw)];   // falling water is whiter than the pool it comes from (theme.fallWhite: sand stays sand)
       const ix = c % N, iy = (c / N) | 0, f = f1 >= f2 ? 1 : 2, bx = f === 2 ? ix + 1.15 : ix + .5, by = f === 1 ? iy + 1.15 : iy + .5;
       F.push({ x: b[0], y: b[1], w, h, top: tp, bot: bt, img: maskOf(b, p => (FC[p] & 64) && CI[p] === c), hi: pal[pal.length - 1], mid: pal[Math.max(0, pal.length - 2)], lo: pal[Math.max(0, pal.length - 3)], ph: hash(ix, iy) * 9, wx: bx, wy: by });
       if (hash(ix * 3 + 7, iy * 5 + 1) < .5) Z.lights.push({ x: bx, y: by, z: .2, col: pal[pal.length - 1], r: 26, a: .22, flick: 0 }); });

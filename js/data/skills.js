@@ -159,6 +159,25 @@
     // Twice Told / Echo Bell: each dart fires again .35 s later per source. jitter = random heading spread (rad) per dart.
     dart_gatling: { kind: 'channel', elem: 'shadow', tags: ['proj'], unlock: 8, dmg: 0.38, hits: 1, cd: 0, cast: 0.15, mana: 0.3, icon: 'icon_skill_dart_gatling',
       params: { mode: 'gun', drain: 0, shot: 0.13, rate0: 3.5, maxMul: 4, maxT: 2.4, speed: 19, life: 0.5, r: 0.2, count: 1, spread: 0.12, jitter: 0.07, pierce: 0, chain: 0, kb: 0.05, gfx: { kind: 'dart', size: 2, trail: false } } },
+    // FLAMETHROWER (channel, mode 'flame', js/skills_more.js): hold to spray licks of piercing fire at the cursor, rate0 a second x cast speed.
+    // The licks together draw a leaf: thin at the hand, fattest past the middle (w tiles each side), a rounded tip at len tiles where it fades.
+    // Each lick hits everything it sweeps over once, for dmg x (stem .4 -> 1 in the sweet spot u .4-.7 -> .3 at the tip). They move WITH the
+    // witch, so walking doesn't stretch or squash the flame. len x projectile speed (and x sqrt area); w x area. `mana` starts it (first lick),
+    // every lick after costs `shot` units. Budget: sweet-spot dps 14 x .36 = 5 std hits/s (~4.3 over the leaf; gatling top 5.3, but this pierces a whole pack);
+    // .36 / .14 = 2.6 std hits per mana unit at the sweet spot (~2.2 averaged over the leaf), under the 2.8 single-target budget for the area.
+    flamethrower: { kind: 'channel', elem: 'fire', tags: ['proj', 'area'], unlock: 7, dmg: 0.36, hits: 1, cd: 0, cast: 0.15, mana: 0.3, icon: 'icon_skill_flamethrower',
+      params: { mode: 'flame', drain: 0, shot: 0.14, rate0: 14, maxMul: 1, maxT: 1, len: 4.2, w: 0.85, life: 0.42, jitter: 0.05, kb: 0.04 } },
+    // SNOWGLOBE (channel, mode 'globe', js/skills_more.js): hold to shake up a snowglobe over your head, crawling at `move` x speed (other
+    // channels: Bal.CHAN_MOVE .65). Stage 1 at once, then one more every maxT / (stages - 1) s (x cast speed) up to `stages`. Let go: it
+    // floats over you for perStage s a stage (x duration) and lobs a snowball at the nearest enemy within `range` every 1 / rate s;
+    // each one grazes what it strikes (x graze) and bursts in snow (burstR tiles, x area) for x blast. Charge it, then run.
+    // Budget: start .8 units + drain 2/s (1 unit a stage). A full globe: 5.8 units, 12 s, 26 snowballs x (.2 + 1.2) x .42 = 15.5 std hits on one
+    // target = 2.7 per mana unit (an early release a bit more), under the 2.8 single-target budget; the burst usually catches 2-3.
+    // Kept up, it eats ~.4 units/s (about all the base regen), like two shadow clones.
+    // hits = snowball equivalents in a full globe (26.4 x 1.4), so check_build prices a full charge.
+    snowglobe: { kind: 'channel', elem: 'cold', tags: ['proj', 'area'], unlock: 6, dmg: 0.42, hits: 37, cd: 0, cast: 0.3, mana: 0.8, icon: 'icon_skill_snowglobe',
+      params: { mode: 'globe', move: 0.25, drain: 2.0, maxT: 2.5, maxMul: 1, stages: 6, perStage: 2, rate: 2.2, range: 8, speed: 10, life: 0.9, r: 0.25, count: 1, spread: 0.22,
+        pierce: 0, chain: 0, kb: 0.15, graze: 0.2, blast: 1.2, burstR: 1.2, gfx: { kind: 'snowball', size: 3, trail: false } } },
     // SHADOW CLONE: a shade of the witch stands beside her for `dur` s and re-casts every SHADOW damage skill she casts (primary too),
     // from its own spot at the same aim, at `echo` x damage, for free. Not a minion (no minion damage, doesn't count to the limit).
     // Worth it: over 12 s a shadow primary alone (~2.9 std hits/s) gives 0.4 x 2.9 x 12 ~ 14 std hits per clone = ~5.8 std per mana unit,

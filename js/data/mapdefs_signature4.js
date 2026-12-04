@@ -235,18 +235,4 @@
       { t: 'area', fill: 'floor', pts: [[0.95, 0.565], [0.95, 0.95], [0.565, 0.95]], noise: .3 },
       { t: 'lake', c: [.62, .96], rx: .07, ry: .03, noise: .5 }, { t: 'area', fill: 'wall', c: [.62, .3], rx: .05, ry: .04, noise: 1, opt: .6 }, { t: 'area', fill: 'wall', c: [.3, .64], rx: .05, ry: .04, noise: 1, opt: .6 }] });
 
-  // ============================================================================================ THE SALT WORKS
-  // A salt factory. The intake hall, the evaporation pans (a sunk pool of brine), the machine hall of presses, the packing warehouse
-  // (racks of sacks); stairs up to the raised steel deck (level 1) with the conveyor hall and the crusher hall where the boss waits.
-  // Halls carry a conveyor down the middle (road -> belt); pipe runs and boilers stand in the bigger rooms.
-  add({ id: 'salt_works', sizeScale: 1.15, thick: 1.1, name: 'The Salt Works', theme: 'saltworks', type: 'rooms', frontScale: .45,
-    scatter: { rocks: .012, pits: 0, lows: 1 },
-    nodes: [n('e', .08, .1, 4.5, 'rect', 'entry', { level: 0 }), n('ev', .36, .16, [7, 7.5], 'pool', '', { level: 0 }), n('c1', .72, .1, [4.5, 5], 'stalls', 'chest', { level: 0 }),
-      n('mh', .18, .5, [7, 7.5], 'machines', '', { level: 0 }), n('cv', .56, .46, [7, 7.5], 'rect', '', { level: 1 }), n('c2', .88, .42, [4.5, 5], 'rect', 'chest', { level: 1 }),
-      n('pk', .3, .84, [6, 6.5], 'racks', '', { level: 0 }), n('b', .8, .8, 9, 'court', 'boss', { level: 1 })],
-    edges: [e('e', 'ev', 'hall', 4, null, { road: 1.4 }), e('ev', 'c1', 'hall', 3.6), e('ev', 'mh', 'hall', 4, null, { road: 1.4 }), e('ev', 'cv', 'hall', 4, null, Object.assign({ road: 1.4 }, STAIRS(3))),
-      e('c1', 'c2', 'hall', 3.6, null, Object.assign({ opt: .5 }, STAIRS(3))), e('mh', 'cv', 'hall', 3.8, null, Object.assign({ opt: .6 }, STAIRS(3))), e('mh', 'pk', 'hall', 4, null, { road: 1.4 }),
-      e('cv', 'c2', 'hall', 3.6), e('cv', 'b', 'hall', 4.2, null, { road: 1.4 }), e('pk', 'b', 'hall', 4, null, Object.assign({ road: 1.4 }, STAIRS(3)))],
-    features: [{ t: 'structure', id: 'bs_pipes', x: .56, y: .46 }, { t: 'structure', id: 'bs_boiler', x: .18, y: .5, opt: .6 }, { t: 'structure', id: 'bs_pipes', x: .8, y: .8, opt: .6 },
-      { t: 'lake', c: [.36, .16], rx: .04, ry: .03, noise: .3, opt: .6 }] });
 })();

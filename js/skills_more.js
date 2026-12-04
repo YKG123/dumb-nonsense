@@ -1,6 +1,7 @@
 'use strict';
 // ============================================================ LW.Skills, part 2: the skill kinds added 2026-11-27 (data + budgets: js/data/skills.js)
-//   boomerang  Spectral Throw            channel  Flameblast (mode 'blast'), Spirit Snapshot (mode 'photo'), Dart Gatling (mode 'gun')
+//   boomerang  Spectral Throw            channel  Flameblast (mode 'blast'), Spirit Snapshot (mode 'photo'), Dart Gatling (mode 'gun'), Flamethrower (mode 'flame'),
+//                                                Snowglobe (mode 'globe')
 //   clone      Shadow Clone              curse    Doom Mark, Wither Hex, Hound's Mark
 //   rift       Prism / Ember / Lens Rift plague   Black Contagion
 // plus the projectile art for Night Kunai / Grave Spear. Plugs into js/skills.js through K.KIND (cast), K.hooks (update / reset / cast /
@@ -71,7 +72,7 @@
       q.boom = { out: true, t: 0, R, sp, spin: rnd(6) }; q.upd = boomUpd; q.draw = boomDraw; }
     LW.snd(pr.snd || 'zap'); };
 
-  // ================================================================= channel (Flameblast, Spirit Snapshot, Dart Gatling)
+  // ================================================================= channel (Flameblast, Spirit Snapshot, Dart Gatling, Flamethrower, Snowglobe)
   // K.chan = { sk, t (charge seconds, 0..maxT), slot, auto, x/y (blast centre), ang (photo aim) }. While it runs: the witch is slowed /
   // rooted (p.chanMul), every other spell and the primary are locked out (p.lockT), mana drains per real second; charging is faster
   // with cast speed (channelling speed IS cast speed). Let go (or run dry, or an auto-cast reaching full) = release.
@@ -83,11 +84,14 @@
   KIND.channel = (sk, a) => { const p = P(), pr = sk.params; if (K.chan) return false; a = chanAim(K.autoNow);
     const c = K.chan = { sk, t: 0, slot: K.castSlot, auto: !!K.autoNow, ang: Math.atan2(a.y - p.y, a.x - p.x), tick: 0, x: p.x, y: p.y };
     if (pr.mode === 'blast') { const at = clampTo(p, a, Bal.REACH); if (!LW.World.cur.blocked(at.x, at.y, .1)) { c.x = at.x; c.y = at.y; } }
-    if (pr.mode === 'gun') c.acc = 1;   // the first dart goes at once (the start cost paid for it)
-    p.chanMul = Bal.CHAN_MOVE; if (pr.mode === 'blast') LW.snd('cast'); };   // charging is silent (playtest: the ticks were grating)
+    if (pr.mode === 'gun' || pr.mode === 'flame') c.acc = 1;   // the first dart / lick goes at once (the start cost paid for it)
+    if (pr.mode === 'flame') LW.snd('whoosh');
+    if (pr.mode === 'globe') { globeStart(c); c.stage = globeStage(c); LW.snd('ice', { vol: .5 }); }
+    p.chanMul = pr.move !== undefined ? pr.move : Bal.CHAN_MOVE; if (pr.mode === 'blast') LW.snd('cast'); };   // charging is silent (playtest: the ticks were grating)
   K.chanRelease = () => { const c = K.chan; if (!c) return; K.chan = null; if (!c.auto) K.chanHold = c.slot; const p = P(), sk = c.sk, pr = sk.params, u = chargeOf(c), mult = 1 + (pr.maxMul - 1) * Math.pow(u, pr.curve || 1);   // curve > 1: an early release is punished
     p.chanMul = undefined; p.lockT = Math.max(p.lockT || 0, (sk.cast || .3) / p.st.castMult); p.cast = .25;
-    if (pr.mode === 'gun') return;   // the darts were the damage (each one echoes on its own: gunDart)
+    if (pr.mode === 'gun' || pr.mode === 'flame') return;   // the darts / licks were the damage (each one echoes on its own)
+    if (pr.mode === 'globe') { globeFire(c); return; }   // the globe does its own shooting (each snowball echoes on its own)
     if (pr.mode === 'blast') blastFire(c, mult, u); else photoFire(c, mult, u);
     // shadow clones release it too, from their own spot (a blast circle shifted by the clone's offset from the witch)
     const x0 = p.x, y0 = p.y; K.cloneRepeat(sk, (s, cl) => { const c2 = Object.assign({}, c, { sk: s, x: c.x + cl.x - x0, y: c.y + cl.y - y0 }); if (pr.mode === 'blast') blastFire(c2, mult, u); else photoFire(c2, mult, u); });
@@ -106,19 +110,21 @@
     if (pr.mode === 'blast') { const u = chargeOf(c), tr = blastTier(u); if (tr > (c.tier || 1)) blastStep(c, tr, false); c.tier = tr; if (u >= 1 && !c.maxed) { c.maxed = true; blastStep(c, tr, true); } }
     p.lockT = Math.max(p.lockT || 0, .05); p.castT = Math.max(p.castT || 0, .05); p.cast = .2;
     if (pr.mode === 'gun' && !dry) dry = gunUpdate(c, dt, rate);
+    else if (pr.mode === 'flame' && !dry) dry = flameUpdate(c, dt, rate);
     if (pr.mode === 'photo') { const a = chanAim(c.auto); c.ang = Math.atan2(a.y - p.y, a.x - p.x); LW.Game.faceTo(a.x - p.x, a.y - p.y);
       // with a mouse the frame sits on the cursor (the ground under the frame's centre, which is drawn 10 px up), only held back by
       // the reach the charge allows; gamepad / touch / auto-cast have no distance to read and use the full reach
       if (!c.auto && !LW.mouse.touch && LW.joy.id === null) { const [wx, wy] = LW.World.s2w(LW.mouse.x, LW.mouse.y + 10); c.ang = Math.atan2(wy - p.y, wx - p.x); c.want = Math.hypot(wx - p.x, wy - p.y); }
       else c.want = Infinity; }
-    else if (pr.mode === 'gun') { const a = chanAim(c.auto); c.ang = Math.atan2(a.y - p.y, a.x - p.x); LW.Game.faceTo(a.x - p.x, a.y - p.y); }
+    else if (pr.mode === 'globe') globeTick(c);   // no aim: she faces the way she crawls
+    else if (pr.mode === 'gun' || pr.mode === 'flame') { const a = chanAim(c.auto); c.ang = Math.atan2(a.y - p.y, a.x - p.x); LW.Game.faceTo(a.x - p.x, a.y - p.y); }
     else { if (pr.mode === 'blast' && !c.auto && !LW.mouse.touch && LW.joy.id === null) {   // the circle glides after the cursor (ground under it)
         const at = clampTo(p, G().aim, Bal.REACH); if (!LW.World.cur.blocked(at.x, at.y, .1)) { const k = Math.min(1, dt * 12); c.x += (at.x - c.x) * k; c.y += (at.y - c.y) * k; } }
       LW.Game.faceTo(c.x - p.x, c.y - p.y); }
     if (pr.mode === 'blast' && g.pt.length < 600) { const R = blastR(pr, chargeOf(c)); for (let i = 0; i < 2; i++) { const a = rnd(6.283); g.pt.push({ x: c.x + Math.cos(a) * R, y: c.y + Math.sin(a) * R, z: .1, vx: -Math.cos(a) * R * .9, vy: -Math.sin(a) * R * .9, vz: rnd(1.2, .3), l: .5, c: COL.fire[(Math.random() * 3) | 0], g: -1 }); } }
     // keep charging while the button stays down, even if the cursor passes over a loot label / UI (K.held ignores clicks on those,
     // which is right for STARTING a cast but must not cut a running one)
-    const bd = K.bind(c.slot), held = c.auto ? (pr.mode === 'gun' ? !!K.autoTarget(8) : !full) : (K.isMouse(bd) ? !!LW.mouse.down[+bd.slice(5)] && !LW.mouse.touch : K.held(bd)) || g.touchSlot === c.slot;
+    const bd = K.bind(c.slot), held = c.auto ? (pr.mode === 'gun' ? !!K.autoTarget(8) : pr.mode === 'flame' ? !!K.autoTarget(flameDims(pr).L + 1) : !full) : (K.isMouse(bd) ? !!LW.mouse.down[+bd.slice(5)] && !LW.mouse.touch : K.held(bd)) || g.touchSlot === c.slot;
     if (!held || dry) K.chanRelease(); }
 
   // ---- Dart Gatling: darts per second = rate0 x cast speed x (1 + (maxMul - 1) x spin-up), spin-up = c.t / maxT (c.t runs at cast speed).
@@ -145,6 +151,106 @@
     ctx.globalAlpha = a < .2 ? a / .2 : 1; LW.pline(ctx, X - ux * L, Y - uy * L, X + ux * L, Y + uy * L, '#2a1448');
     LW.pline(ctx, X, Y - 1, X + ux * L, Y + uy * L - 1, '#9a6ad8'); LW.R(Math.round(X + ux * (L + 1)), Math.round(Y + uy * (L + 1)), 1, 1, '#e0c8ff');
     ctx.globalAlpha = 1; };
+
+
+  // ---- Flamethrower (mode 'flame'): hold to spray licks of flame at the cursor, `rate0` a second x cast speed. Every lick is a piercing
+  // band of fire flying out from the hand along the aim it left with (swinging the aim bends the stream), shaped so the licks together
+  // draw a LEAF / club: thin at the stem, fattest a bit past the middle, closing to a rounded tip where it fades out (leafW). Each lick
+  // hits every enemy it sweeps over once, for dmg x sweet(u) (u = how far along the flame: 0 hand .. 1 tip), so the middle of the leaf
+  // is the sweet spot and the stem and the tip burn less. The licks ride along WITH the witch (their spot = her spot + distance x aim),
+  // so walking into or away from your own flames never makes them look longer or shorter. Projectile speed makes the flame longer
+  // (len x speed), area makes it longer (x sqrt) and fatter (x area). Every lick after the first costs `shot` mana units, unrounded.
+  const FLAME_HAND = .35, FLAME_Z = .6;
+  const smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+  const flameDims = pr => { const a = P().st.areaMult; return { L: pr.len * (1 + (raw().projSpeed || 0) / 100) * Math.sqrt(a), W: pr.w * a }; };
+  const leafW = u => Math.max(.07, Math.pow(Math.sin(Math.PI * Math.pow(clamp(u, 0, 1), 1.35)), .7));   // x W: .25 at u .1, 1 at u .6, .53 at .9, 0 at the tip
+  const sweet = u => u < .4 ? .4 + .6 * smooth(u / .4) : u <= .7 ? 1 : 1 - .7 * smooth((u - .7) / .3);   // damage x: stem .4 -> 1 in the middle -> .3 at the tip
+  const flameRate = (c, rate) => c.sk.params.rate0 * rate;
+  const flameShotCost = sk => { const st = P().st; return Bal.manaCost(Bal.skillLevel(st, sk)) * sk.params.shot * st.costMult * (raw().ks_echo ? 1.5 : 1); };
+  let flameSndT = -9;
+  function flameUpdate(c, dt, rate) { const p = P(); c.acc += dt * flameRate(c, rate);
+    while (c.acc >= 1) { if (c.free === undefined) c.free = 1;
+      if (!c.free) { const need = flameShotCost(c.sk); if (raw().ks_bloodMagic) { if (p.hp - need < 1) return true; p.hp -= need; } else { if (p.mp < need) return true; p.mp -= need; } }
+      c.free = 0; c.acc -= 1; flameLick(c.sk, c.ang + rnd(c.sk.params.jitter, -c.sk.params.jitter));
+      const nE = +(raw().ks_echo || 0), ang = c.ang, sk = c.sk; for (let k = 1; k <= nE; k++) C.addFx({ t: 0, upd(f) { if (f.t < .35 * k) return true; flameLick(sk, ang, k); return false; } }); }
+    const t = G().t; if (t - flameSndT >= .24) { flameSndT = t; LW.snd('whoosh', { vol: .7 }); }   // a soft rushing roar, not a tick
+    return false; }
+  // one lick: a G().fx object (so another player's flames animate the same through C.addFx's phantom tag, and deal nothing). Licks do the
+  // damage; the picture is drawn once per STREAM (flameStream below) through all the live licks of one caster + lane (lane k = the k-th
+  // Twice Told echo), so it reads as one body of fire rather than a row of balls.
+  function flameLick(sk, ang, lane = 0) { const p = P(); if (!p || p.hp <= 0) return; const pr = sk.params, D = flameDims(pr), st = flameStream(lane);
+    const f = { x: p.x, y: p.y, sk, ang, L: D.L, W: D.W, T: pr.life, d: 0, hit: K.hit(sk), hits: new Set(), u: 0, hot: Math.random(),
+      upd(f, dt) { const p = P(); if (!p || f.t >= f.T) { f.gone = true; return false; }
+        const ux = Math.cos(f.ang), uy = Math.sin(f.ang), d0 = f.d, v = f.t / f.T;
+        f.d = flameD(f, v); f.u = f.d / f.L;   // fast out of the hand, slowing as it spreads
+        f.x = p.x + ux * f.d; f.y = p.y + uy * f.d;
+        if (wallAt(f.x, f.y)) { C.part(f.x - ux * .2, f.y - uy * .2, FLAME_Z, 3, COL.fire, 1.4, .3, -1); f.gone = true; return false; }   // splashes on the wall
+        const kb = pr.kb || 0;
+        for (const e of G().en) { if (e.dead || e.hide || e.spawnT > 0 || e.faded || f.hits.has(e)) continue; const er = e.r || .4, rx = e.x - p.x, ry = e.y - p.y, al = rx * ux + ry * uy;
+          if (al < d0 - .3 - er || al > f.d + er) continue;   // the band this lick swept this frame (a little thick, so nothing slips between frames)
+          const u = clamp(al / f.L, 0, 1); if (Math.abs(rx * uy - ry * ux) > leafW(u) * f.W + er) continue;
+          f.hits.add(e); const d = K.hitE(e, f.sk, f.hit, { mult: sweet(u), quiet: true, kx: ux * kb, ky: uy * kb });
+          if (d > 0) { const t = G().t; e.flNum = (e.flNum || 0) + d; if (t - (e.flShow || -9) >= .4) { e.flShow = t; C.text(e.x, e.y, Math.round(e.flNum), LW.UIC.elem.fire || '#ff9a40'); e.flNum = 0; } } }
+        if (f.u > .5 && Math.random() < dt * 7) { const s = rnd(1, -1) * leafW(f.u) * f.W; pt({ x: f.x - uy * s, y: f.y + ux * s, z: FLAME_Z + .4, vx: ux * 1.2 + rnd(.4, -.4), vy: uy * 1.2 + rnd(.4, -.4), vz: rnd(1.6, .6), l: rnd(.6, .3), c: FL[(1 + Math.random() * 4) | 0], g: -1.5 }); }   // embers off the fat end
+        return true; },
+      light(f) { if (f.u > .15 && f.u < .85 && f.hot < .5) LW.Light.add(f.x, f.y, FLAME_Z, 26 + 30 * leafW(f.u) * f.W, '#ff7030', .35); } };
+    C.addFx(f); st.licks.push(f); st.last = G().t; st.rate = pr.rate0; }
+  const flameD = (f, v) => FLAME_HAND + (f.L - FLAME_HAND) * (1 - Math.pow(1 - clamp(v, 0, 1), 1.5));
+
+  // ---- the stream picture. Centre line: the hand (while it's still pouring), then every live lick by distance (each at its own aim, so
+  // a swing bends it), subdivided. Around it 5 layered bodies, each a pixel polygon (scanline fill, no blur): a dark-red rim, red, orange,
+  // yellow, a white-hot core; the inner ones end sooner (the core only near the hand). Every edge ripples with waves running OUT along
+  // the flame (phase d x k - t x w) plus sharp tongues on the rim, so the fire visibly licks forward. Past the middle the segments fade.
+  // Loose tongues peel off the top and float up; the tip breaks into them as the stream ends.
+  const FL = ['#fffbe8', '#fff0b0', '#ffd070', '#ff9a40', '#ff6a28', '#e0381c', '#a8181a', '#6a0c10'];   // ember colours
+  const owners = new WeakMap(), ME = {};
+  function flameStream(lane) { const who = C.phantom || ME; let m = owners.get(who); if (!m) owners.set(who, m = {});
+    let st = m[lane]; if (st && !st.gone && G().fx.includes(st)) return st;   // (a zone change clears G().fx)
+    st = m[lane] = { licks: [], wisps: [], last: G().t, rate: 14, seed: rnd(100),
+      upd(st, dt) { st.licks = st.licks.filter(f => !f.gone);
+        for (let i = st.wisps.length - 1; i >= 0; i--) { const w = st.wisps[i]; w.t += dt; w.z += dt * w.vz; w.x += w.vx * dt; w.y += w.vy * dt; if (w.t >= w.life) st.wisps.splice(i, 1); }
+        if (!st.licks.length && !st.wisps.length && G().t - st.last > .2) { st.gone = true; return false; } return true; },
+      over: drawStream };
+    return C.addFx(st); }
+  const FLAYER = [ // [width x, colour, ends at u, alpha, phase]
+    [1.0, '#7a1210', 1.02, .75, 0], [.8, '#d8301a', .97, .9, 1.7], [.58, '#ff7a28', .86, .95, 3.1], [.36, '#ffc850', .7, 1, 4.6], [.15, '#fffbe0', .42, 1, 5.9]];
+  function fillPoly(ctx, xs, ys, col) { const n = xs.length; let y0 = 1e9, y1 = -1e9; for (const y of ys) { if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    ctx.fillStyle = col; const X = [];
+    for (let y = Math.ceil(y0 - .5); y + .5 < y1; y++) { const yc = y + .5; X.length = 0;
+      for (let i = 0, j = n - 1; i < n; j = i++) { const ya = ys[i], yb = ys[j]; if ((ya <= yc) !== (yb <= yc)) X.push(xs[i] + (yc - ya) / (yb - ya) * (xs[j] - xs[i])); }
+      X.sort((a, b) => a - b); for (let k = 0; k + 1 < X.length; k += 2) { const a = Math.round(X[k]), b = Math.round(X[k + 1]); if (b > a) { if (LW.REC) LW.R(a, y, b - a, 1, col); else ctx.fillRect(a, y, b - a, 1); } } } }
+  function drawStream(st, ctx) { const p = P(); if (!p) return; const L = st.licks.slice().sort((a, b) => a.d - b.d), t = G().t, live = t - st.last < 2.2 / st.rate;
+    if (!L.length && !st.wisps.length) return;
+    // centre-line samples {d, a, u, W}
+    const key = [], S = [];
+    if (live && L.length) { const nw = L.reduce((a, b) => a.t < b.t ? a : b); key.push({ d: FLAME_HAND * .7, a: nw.ang, L: nw.L, W: nw.W }); }
+    for (const f of L) if (f.d > 0) key.push({ d: f.d, a: f.ang, L: f.L, W: f.W });
+    for (let i = 0; i < key.length; i++) { const A = key[i], B = key[i + 1]; if (!B) { S.push(A); break; }
+      for (let k = 0; k < 3; k++) { const m = k / 3; S.push({ d: A.d + (B.d - A.d) * m, a: A.a + (B.a - A.a) * m, L: A.L, W: A.W }); } }
+    if (S.length >= 2) {
+      const P2 = S.map(s => { const u = clamp(s.d / s.L, 0, 1), [x, y] = w2s(p.x + Math.cos(s.a) * s.d, p.y + Math.sin(s.a) * s.d, FLAME_Z + u * u * .55); return { x, y, u, d: s.d, hw: leafW(u) * s.W * 13 }; });
+      // flame is a volume: the same pixel width whichever way it points (a screen-space normal, not the ground's)
+      for (let i = 0; i < P2.length; i++) { const a = P2[Math.max(0, i - 1)], b = P2[Math.min(P2.length - 1, i + 1)]; let tx = b.x - a.x, ty = b.y - a.y; const l = Math.hypot(tx, ty) || 1; P2[i].nx = -ty / l; P2[i].ny = tx / l; }
+      const tail = !live;   // the stream has stopped: the stem end tapers too
+      for (const [sc, col, cut, al, ph] of FLAYER) { const lx = [], ly = [], rx = [], ry = [];
+        for (const q of P2) { const wave = (s) => 1 + .2 * Math.sin(q.d * 4.3 - t * 19 + ph + s + st.seed) + .12 * Math.sin(q.d * 9.7 - t * 33 + ph * 2.3 + s * 2)
+              + (sc === 1 ? .55 * Math.pow(Math.max(0, Math.sin(q.d * 6.1 - t * 26 + s * 1.3 + st.seed)), 8) : 0);   // rim tongues
+            let w = q.hw * sc * clamp((cut - q.u) / .14, 0, 1); if (tail) w *= clamp((q.u - P2[0].u) / .12, 0, 1);
+            const wl = w * wave(0) + (sc === 1 ? .5 : 0), wr = w * wave(2.1) + (sc === 1 ? .5 : 0);
+            lx.push(q.x + q.nx * wl); ly.push(q.y + q.ny * wl - wl * .25); rx.push(q.x - q.nx * wr); ry.push(q.y - q.ny * wr - wr * .25); }   // the -w x .25 lifts the body: fire climbs
+        for (let i = 0; i + 1 < P2.length; i++) { const um = (P2[i].u + P2[i + 1].u) / 2; if (um > cut) break;
+          const fade = um < .58 ? 1 : Math.pow(Math.max(0, (1 - um) / .42), 1.3); if (fade <= .02) continue;
+          ctx.globalAlpha = al * fade; fillPoly(ctx, [lx[i], lx[i + 1], rx[i + 1], rx[i]], [ly[i], ly[i + 1], ry[i + 1], ry[i]], col); } }
+      ctx.globalAlpha = 1;
+      if (live) { const h = P2[0], fl = 1 + (Math.sin(t * 47) > 0 ? 1 : 0); LW.disc(ctx, Math.round(h.x), Math.round(h.y), 1 + fl, '#ffc850'); LW.disc(ctx, Math.round(h.x), Math.round(h.y), fl - 1, '#ffffff'); }   // nozzle flare
+      // loose tongues: peel off the upper edge past the middle (more as the stream thins out at the tip)
+      if (!st._wt || t - st._wt > .03) { st._wt = t; for (const q of P2) if (q.u > .45 && q.u < .97 && Math.random() < .07) {
+        const [wx, wy] = LW.World.s2w(q.x + rnd(q.hw * .6, -q.hw * .6), q.y + (FLAME_Z + .3) * 16); st.wisps.push({ x: wx, y: wy, z: FLAME_Z + .3 + q.u * q.u * .55, vx: rnd(.6, -.6), vy: rnd(.6, -.6), vz: rnd(1.6, .9), t: 0, life: rnd(.4, .22), h: rnd(5, 3) | 0 }); } } }
+    for (const w of st.wisps) { const v = w.t / w.life, [x, y] = w2s(w.x, w.y, w.z), X = Math.round(x), Y = Math.round(y), h = Math.max(1, Math.round(w.h * (1 - v * .6)));
+      ctx.globalAlpha = 1 - v * v;   // a little tapered flame: 2 px wide at the root, a 1 px flick on top, cooling as it rises
+      LW.R(X - 1, Y - 1, 3, 2, v < .4 ? '#ff7a28' : '#a8201a'); LW.R(X, Y - h, 1, h, v < .3 ? '#ffc850' : v < .65 ? '#ff7a28' : '#7a1210'); }
+    ctx.globalAlpha = 1; }
+  const pt = o => { const g = G(); if (g.pt.length < 600) g.pt.push(o); };
 
   // ---- Flameblast: the decorated circle (ground) and the explosion
   // the circle's radius springs out fast and slows near r1, like the Snapshot frame's reach (1 - (1-u)^growEase)
@@ -267,6 +373,77 @@
     g.flash = Math.max(g.flash || 0, .12 + .3 * u);
     // the shutter: higher and louder the longer it was held (playtest: the old full charge is the new tap, ~ice +6 dB; full ~ice +8, still under the explosion); a full charge adds the flashbulb's crackle
     LW.snd('shutter', { rate: 1.3 + .15 * u, vol: 1 + .3 * u }); if (u >= .95) LW.snd('zap', { vol: .9 }); C.shake(.05 + .15 * u); }
+
+  // ---- Snowglobe (mode 'globe'): hold to shake up a winter snowglobe over your head. It gains a STAGE every maxT / (stages - 1) s
+  // (stage 1 at once: the start cost buys it; cast speed charges faster) while the witch crawls at params.move x speed (far slower
+  // than other channels). Let go: the globe stays over her head for perStage s per stage (x duration) and lobs a snowball at the
+  // nearest enemy in `range` every 1 / rate s; each one bursts in a puff of snow on contact (burst radius x area) for dmg x blast to
+  // all in it (the struck enemy also takes the graze). Charge it, then run. One globe each: channelling again shakes the old one into
+  // the new charge (its whole stages left come back as charge, so topping up never wastes what you paid).
+  const SNOW = ['#ffffff', '#f0faff', '#d8f0ff', '#a8e4fc'];
+  const globeStage = c => { const pr = c.sk.params; return 1 + Math.floor(chargeOf(c) * (pr.stages - 1) + 1e-6); };
+  const myGlobe = () => { const who = C.phantom || null; return G().fx.find(f => f.globe && !f.gone && (f._ph || null) === who); };
+  const GLOBE_Z = 2.6;   // the globe's height over the witch's feet (world z; ~16 px a unit)
+  function globeStart(c) { const old = myGlobe(); if (!old) return; const pr = c.sk.params, left = Math.floor(old.left / old.per + 1e-6);
+    if (left > 1) c.t = pr.maxT * Math.min(1, (left - 1) / (pr.stages - 1));
+    old.gone = true; }
+  function globeFire(c) { const p = P(); if (!p || p.hp <= 0) return; const sk = c.sk, pr = sk.params, n = globeStage(c), per = dur(pr.perStage);
+    const old = myGlobe(); if (old) old.gone = true;
+    C.addFx({ globe: true, sk, n, per, left: per * n, acc: 1, flash: 0, ph: rnd(6),
+      upd(f, dt) { const p = P(); if (f.gone) return false; if (!p || p.hp <= 0 || (f.left -= dt) <= 0) { globePop(f); return false; }
+        f.flash = Math.max(0, f.flash - dt); f.acc = Math.min(1, f.acc + dt * f.sk.params.rate);
+        if (f.acc >= 1) { const e = K.autoTarget(f.sk.params.range); if (e) { f.acc -= 1; f.flash = .15; globeShot(f.sk, Math.atan2(e.y - p.y, e.x - p.x));
+          const nE = C.phantom ? 0 : +(raw().ks_echo || 0); for (let k = 1; k <= nE; k++) C.addFx({ t: 0, upd(q) { if (q.t < .35 * k) return true; const p = P(), e2 = p && K.autoTarget(f.sk.params.range); if (e2) globeShot(f.sk, Math.atan2(e2.y - p.y, e2.x - p.x)); return false; } }); } }
+        return true; },
+      over(f, ctx) { const p = P(); if (!p) return; const [sx, sy] = w2s(p.x, p.y); drawGlobe(ctx, sx, sy, f.left / f.per, f.n, f.sk.params.stages, f.flash / .15, f.ph, Math.min(1, f.left / .4)); },
+      light(f) { const p = P(); if (p) LW.Light.add(p.x, p.y, GLOBE_Z, 18 + 3 * f.n, '#a8e4fc', .35 + .25 * f.flash / .15); } });
+    C.part(p.x, p.y, GLOBE_Z, 10, SNOW, 1.5, .6, 1.5); LW.snd('ice', { vol: .6 }); }
+  // the globe's time is up: the glass breaks into a shower of snow
+  function globePop(f) { const p = P(); if (!p) return; C.part(p.x, p.y, GLOBE_Z, 16, SNOW, 2.2, .8, 2); C.part(p.x, p.y, GLOBE_Z, 6, ['#a8e4fc', '#6ab8e8'], 2.8, .4, 4); }
+  // one snowball, lobbed from the globe: it drops from head height toward knee height as it flies
+  function globeShot(sk, ang) { const p = P(); if (!p || p.hp <= 0) return; const pr = sk.params;
+    K.shootProj(sk, p.x, p.y, ang, null, K.hit(sk, pr.graze), { z: GLOBE_Z, upd: (q, dt) => { q.z += (.6 - q.z) * Math.min(1, dt * 5); }, onStop: q => snowBurst(sk, q) });
+    const t = G().t; if (t - globeSndT >= .15) { globeSndT = t; LW.snd('ice', { vol: .35 }); } }   // soft: it goes off every ~2/3 s for 12 s
+  let globeSndT = -9, burstSndT = -9;
+  // the snowball bursts: everything in the puff takes the blast; a white splash on the ground, a cloud of flakes drifting down
+  function snowBurst(sk, q) { const pr = sk.params, R = area(pr.burstR), x = q.x - q.vx * .02, y = q.y - q.vy * .02;
+    K.aoe(x, y, R, sk, K.hit(sk, pr.blast), { kb: pr.kb });
+    C.part(x, y, .5, 12, SNOW, 2.4 * Math.sqrt(R), .7, 1.2); C.part(x, y, .3, 5, ['#a8e4fc', '#6ab8e8'], 1.5, .4, 2);
+    const specks = []; for (let i = 0; i < 9; i++) { const a = rnd(6.283), d = Math.sqrt(Math.random()) * R; specks.push([Math.cos(a) * d, Math.sin(a) * d, Math.random() < .3 ? 2 : 1]); }
+    C.addFx({ x, y, dur: .8, ground(f, ctx) { const u = f.t / f.dur, [sx, sy] = w2s(x, y), r = Math.round(R * 16 * Math.min(1, .5 + u * 4));   // a ring puffing out + flecks of snow left lying
+        ctx.globalAlpha = .5 * (1 - u); LW.ering(ctx, sx, sy, r, Math.round(r * .5), '#e8f6ff'); ctx.globalAlpha = .8 * (1 - u * u);
+        for (const [dx, dy, sz] of specks) { const [px, py] = w2s(x + dx, y + dy); LW.R(Math.round(px), Math.round(py), sz, 1, '#f0faff'); } ctx.globalAlpha = 1; },
+      light(f) { LW.Light.add(x, y, .3, 20 + R * 14, '#a8e4fc', .5 * (1 - f.t / f.dur)); } });
+    const t = G().t; if (t - burstSndT >= .12) { burstSndT = t; LW.snd('ice', { vol: .3 }); } }
+  // the snowball: a lumpy white ball with a blue shaded underside, shedding flakes
+  K.gfxDraw.snowball = (q, ctx, X, Y) => { X = Math.round(X); Y = Math.round(Y);
+    ctx.globalAlpha = .35; LW.ell(ctx, X, Y + Math.round(q.z * 16), 2, 1, '#1a3858'); ctx.globalAlpha = 1;   // its shadow on the ground
+    LW.disc(ctx, X, Y, 3, '#6ab8e8'); LW.disc(ctx, X - 1, Y - 1, 2, '#e8f6ff'); LW.R(X - 2, Y - 2, 2, 1, '#ffffff'); LW.R(X + 2, Y + 1, 1, 1, '#3a78b8');
+    if (Math.random() < .5) C.part(q.x, q.y, q.z, 1, SNOW, .3, .5, 1); };
+  // the snowglobe, centred over the witch's head (sx, sy = her feet on screen). s = stages of snow left (fractional), n = stages it
+  // was shaken to, N = the most there can be, fl = a shot's flash 0..1, a = fade. The glass grows with n; the snow in it settles into a
+  // drift at the bottom as it runs down; a little pine stands in it from stage 2; the pips on top count the stages left.
+  function drawGlobe(ctx, sx, sy, s, n, N, fl, ph, a) { const t = G().t, R = 5 + n, cx = Math.round(sx), cy = Math.round(sy - 34 - R + Math.sin(t * 2.2 + ph) * 1.2);
+    ctx.globalAlpha = a;
+    LW.R(cx - R + 2, cy + R - 1, 2 * R - 3, 3, '#5a3a24'); LW.R(cx - R + 3, cy + R - 1, 2 * R - 5, 1, '#8a5a34'); LW.R(cx - R + 1, cy + R + 2, 2 * R - 1, 1, '#3a2414');   // the wooden base
+    ctx.globalAlpha = a * .6; LW.disc(ctx, cx, cy, R, '#12305a'); ctx.globalAlpha = a * .45; LW.disc(ctx, cx, cy - 1, R - 1, '#3a78b8'); ctx.globalAlpha = a;
+    const h = Math.max(1, Math.round(R * .25 + Math.min(s, n) * .7));   // the drift at the bottom
+    for (let y = 0; y < h; y++) { const yy = R - 1 - y, w = Math.floor(Math.sqrt(Math.max(0, (R - 1) * (R - 1) - yy * yy))); LW.R(cx - w, cy + yy, 2 * w + 1, 1, y === h - 1 ? '#ffffff' : '#d8f0ff'); }
+    if (n >= 2) { const th = 2 + Math.min(n, 6), by = cy + R - h;   // a little pine, snow on its tiers
+      LW.R(cx, by - 1, 1, 2, '#5a3a24'); for (let i = 0; i < th; i++) { const w = Math.floor((th - i) * .45); LW.R(cx - w, by - 2 - i, 2 * w + 1, 1, i % 2 ? '#2a6a50' : '#1e4a3c'); if (i % 2 === 0 && w) LW.R(cx - w, by - 2 - i, 1, 1, '#ffffff'); } LW.R(cx, by - 2 - th, 1, 1, '#ffffff'); }
+    const nf = 3 + Math.round(Math.min(s, n) * 3);   // flakes swirling inside, more the more snow is left
+    for (let i = 0; i < nf; i++) { const k = i * 2.39996 + ph, fall = (k * .37 + t * (.18 + (i % 3) * .07)) % 1, fy = cy - R + 2 + fall * (2 * R - h - 2), fx = cx + Math.sin(t * 1.7 + k * 3) * (R - 2) * ((i * .618) % 1);
+      if ((fx - cx) * (fx - cx) + (fy - cy) * (fy - cy) < (R - 1) * (R - 1)) LW.R(Math.round(fx), Math.round(fy), 1, 1, '#ffffff'); }
+    LW.ering(ctx, cx, cy, R, R, fl > 0 ? '#ffffff' : '#a8e4fc');   // the glass
+    LW.R(cx - Math.round(R * .55), cy - Math.round(R * .6), 2, 1, '#ffffff'); LW.R(cx - Math.round(R * .7), cy - Math.round(R * .35), 1, 2, '#ffffff');   // its shine
+    if (fl > 0) { ctx.globalAlpha = a * fl * .6; LW.disc(ctx, cx, cy, R - 1, '#ffffff'); ctx.globalAlpha = a; }
+    for (let i = 0; i < N; i++) { const px = cx - N * 2 + 1 + i * 4, py = cy - R - 4, on = i < Math.ceil(s - 1e-6), last = i === Math.ceil(s - 1e-6) - 1 && s % 1 > 0 && s % 1 < .35 && Math.floor(t * 8) & 1;   // the last pip blinks as it runs out
+      LW.R(px, py, 3, 2, i >= n ? '#12305a' : on && !last ? '#ffffff' : '#3a78b8'); }
+    ctx.globalAlpha = 1; }
+  // while charging: the globe over her head fills up stage by stage (a puff of snow and a shake each time it gains one)
+  function globeCharge(ctx, c) { const p = P(), pr = c.sk.params, n = globeStage(c), [sx, sy] = w2s(p.x, p.y), sh = Math.max(0, (c.shake || 0) - G().t) * 10;
+    drawGlobe(ctx, sx + (sh ? Math.round(Math.sin(G().t * 70) * sh) : 0), sy, n, n, pr.stages, 0, 0, 1); }
+  function globeTick(c) { const n = globeStage(c); if (n > (c.stage || 1)) { const p = P(); C.part(p.x, p.y, GLOBE_Z, 6 + n, SNOW, 1.4, .5, 1); c.shake = G().t + .15; } c.stage = n; }
 
   // ================================================================= Shadow Clone
   // K.clones = [{ sk, t, max, x, y (where it was cast: clones don't move), face }]. A shadow damage cast (any, primary too) is re-cast by each
@@ -454,6 +631,7 @@
   C.hooks.ground.push(ctx => { for (const rf of K.rifts || []) drawRift(ctx, rf); });   // rifts lie flat on the ground
   C.hooks.ground.push(ctx => { const c = K.chan; if (c && c.sk.params.mode === 'blast') drawBlastCircle(ctx, c); });
   C.hooks.over.push(ctx => { const g = G(), c = K.chan;
+    if (c && c.sk.params.mode === 'globe') globeCharge(ctx, c);
     if (c && c.sk.params.mode === 'photo') { const u = chargeOf(c), rc = photoRect(c), full = u >= 1; drawPhoto(ctx, c, rc, full ? (Math.floor(g.t * 8) & 1 ? '#ffffff' : '#f8ec70') : '#f8ec70', .65 + .35 * u);
       LW.R(rc.x + 2, rc.y + rc.h + 2, Math.round((rc.w - 4) * u), 1, '#f8ec70'); if (Math.floor(g.t * 2) & 1) LW.R(rc.x + rc.w - 5, rc.y + 3, 2, 2, '#ff4040'); }   // charge meter + a blinking REC dot
     // curse sigils over cursed enemies: a small turning ring with three beads, in the curse's colour
@@ -464,12 +642,17 @@
   C.hooks.lights.push(() => { const p = P(); if (!p) return; const c = K.chan;
     if (c && c.sk.params.mode === 'blast') LW.Light.add(c.x, c.y, .3, 30 + 50 * chargeOf(c), '#ff5a28', .4 + .5 * chargeOf(c));
     if (c && c.sk.params.mode === 'gun') LW.Light.add(p.x + Math.cos(c.ang) * .5, p.y + Math.sin(c.ang) * .5, .7, 14 + 16 * chargeOf(c), '#9a6ad8', .25 + .35 * chargeOf(c));
+    if (c && c.sk.params.mode === 'flame') LW.Light.add(p.x + Math.cos(c.ang) * .5, p.y + Math.sin(c.ang) * .5, FLAME_Z, 26, '#ffb050', .5);
+    if (c && c.sk.params.mode === 'globe') LW.Light.add(p.x, p.y, GLOBE_Z, 18 + 3 * globeStage(c), '#a8e4fc', .4);
     for (const rf of K.rifts || []) for (const k of [-.6, 0, .6]) LW.Light.add(rf.x + rf.ux * rf.hl * k, rf.y + rf.uy * rf.hl * k, 1, 30, RIFT_COL[rf.sk.params.mode][1], .5);
     for (const cl of K.clones || []) LW.Light.add(cl.x, cl.y, .8, 18, '#9a6ad8', .35); });
 
   // ================================================================= auto-cast rules (true = cast now)
   const near7 = () => K.autoTarget(7);
-  K.auto.channel = (sk, near) => !!near && !K.chan && (sk.params.mode !== 'gun' || raw().ks_bloodMagic || P().mp >= P().st.maxMana * .5);   // the gatling waits for half a pool (else it stutters at empty)
+  K.auto.channel = (sk, near) => { const m = sk.params.mode; if (!near || K.chan) return false;
+    if (m === 'flame' && Math.hypot(near.x - P().x, near.y - P().y) > flameDims(sk.params).L + .5) return false;   // only when something is in the flame's reach
+    if (m === 'globe') { const gl = myGlobe(); return !gl || gl.left < 1; }   // a new globe when the old one is nearly out
+    return (m !== 'gun' && m !== 'flame') || raw().ks_bloodMagic || P().mp >= P().st.maxMana * .5; };   // the gatling / flamethrower wait for half a pool (else they stutter at empty)
   K.auto.clone = sk => !!near7() && (K.clones || []).filter(c => c.t > 1.5).length < sk.params.max + (raw().cloneCount || 0);
   K.auto.curse = (sk, near) => !!near && !(near.curses || []).some(c => c.id === sk.id && c.t > G().t + 1);
   // rifts: auto-cast opens one BETWEEN you and what you are shooting at (the last primary shot's aim point, else the nearest enemy),
@@ -499,18 +682,22 @@
     clone: (ctx, cl) => drawClone(ctx, cl),
     cloneLight: cl => LW.Light.add(cl.x, cl.y, .8, 18, '#9a6ad8', .35),
     chanGround: (ctx, c) => { if (c.sk.params.mode === 'blast') drawBlastCircle(ctx, c); },
-    chanOver: (ctx, c) => { if (c.sk.params.mode !== 'photo') return; const g = G(), u = chargeOf(c), rc = photoRect(c), full = u >= 1;
+    chanOver: (ctx, c) => { if (c.sk.params.mode === 'globe') { globeCharge(ctx, c); return; } if (c.sk.params.mode !== 'photo') return; const g = G(), u = chargeOf(c), rc = photoRect(c), full = u >= 1;
       drawPhoto(ctx, c, rc, full ? (Math.floor(g.t * 8) & 1 ? '#ffffff' : '#f8ec70') : '#f8ec70', .65 + .35 * u); LW.R(rc.x + 2, rc.y + rc.h + 2, Math.round((rc.w - 4) * u), 1, '#f8ec70'); },
     chanLight: c => { const p = P(), m = c.sk.params.mode, u = chargeOf(c);
       if (m === 'blast') LW.Light.add(c.x, c.y, .3, 30 + 50 * u, '#ff5a28', .4 + .5 * u);
-      else if (m === 'gun') LW.Light.add(p.x + Math.cos(c.ang) * .5, p.y + Math.sin(c.ang) * .5, .7, 14 + 16 * u, '#9a6ad8', .25 + .35 * u); },
+      else if (m === 'gun') LW.Light.add(p.x + Math.cos(c.ang) * .5, p.y + Math.sin(c.ang) * .5, .7, 14 + 16 * u, '#9a6ad8', .25 + .35 * u);
+      else if (m === 'flame') LW.Light.add(p.x + Math.cos(c.ang) * .5, p.y + Math.sin(c.ang) * .5, FLAME_Z, 26, '#ffb050', .5);
+      else if (m === 'globe') LW.Light.add(p.x, p.y, GLOBE_Z, 18 + 3 * globeStage(c), '#a8e4fc', .4); },
     // per frame: the circle's sparks and its tier pops, or the gatling's darts at the caster's rate (castMult: their cast speed)
     chanTick: (c, dt, castMult) => { const pr = c.sk.params, g = G();
       if (pr.mode === 'blast') { const u = chargeOf(c), tr = blastTier(u); if (tr > (c.tier || 1)) blastStep(c, tr, false); c.tier = tr; if (u >= 1 && !c.maxed) { c.maxed = true; blastStep(c, tr, true); }
         if (g.pt.length < 600) { const R = blastR(pr, u); for (let i = 0; i < 2; i++) { const a = rnd(6.283); g.pt.push({ x: c.x + Math.cos(a) * R, y: c.y + Math.sin(a) * R, z: .1, vx: -Math.cos(a) * R * .9, vy: -Math.sin(a) * R * .9, vz: rnd(1.2, .3), l: .5, c: COL.fire[(Math.random() * 3) | 0], g: -1 }); } } }
-      else if (pr.mode === 'gun') { c.acc = (c.acc || 0) + dt * gunRate(c, castMult || 1); let n = 0; while (c.acc >= 1 && n++ < 4) { c.acc -= 1; gunDart({ sk: c.sk, ang: c.ang, echo: true }); } } },
+      else if (pr.mode === 'gun') { c.acc = (c.acc || 0) + dt * gunRate(c, castMult || 1); let n = 0; while (c.acc >= 1 && n++ < 4) { c.acc -= 1; gunDart({ sk: c.sk, ang: c.ang, echo: true }); } }
+      else if (pr.mode === 'globe') { if (!c.started) { c.started = true; const old = myGlobe(); if (old) old.gone = true; } globeTick(c); }   // their old globe went into this charge
+      else if (pr.mode === 'flame') { c.acc = (c.acc || 0) + dt * flameRate(c, castMult || 1); let n = 0; while (c.acc >= 1 && n++ < 4) { c.acc -= 1; flameLick(c.sk, c.ang + rnd(pr.jitter, -pr.jitter), 0); } } },
     // let go: the same eruptions / snap (and Twice Told repeats) as chanRelease
-    release: c => { const pr = c.sk.params, u = chargeOf(c), mult = 1 + (pr.maxMul - 1) * Math.pow(u, pr.curve || 1); if (pr.mode === 'gun') return;
+    release: c => { const pr = c.sk.params, u = chargeOf(c), mult = 1 + (pr.maxMul - 1) * Math.pow(u, pr.curve || 1); if (pr.mode === 'gun' || pr.mode === 'flame') return; if (pr.mode === 'globe') { globeFire(c); return; }
       const fire = () => { if (pr.mode === 'blast') blastFire(c, mult, u); else photoFire(c, mult, u); }; fire();
       const nE = +(raw().ks_echo || 0); if (nE) { let k = 0; if (pr.mode === 'photo') photoEchoes++;
         C.addFx({ t: 0, upd(f) { while (k < nE && f.t >= .35 * (k + 1)) { k++; fire(); } if (k >= nE && pr.mode === 'photo') photoEchoes--; return k < nE; } }); } } };

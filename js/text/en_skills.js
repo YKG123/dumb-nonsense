@@ -20,6 +20,8 @@ LW.addText({
     night_kunai: { name: 'Night Kunai', desc: 'Flick a short fan of five shadow kunai, {dmg} damage each. Best up close.' },
     grave_spear: { name: 'Grave Spear', desc: 'A lance of black bone: {dmg} shadow damage to every enemy in a long line.' },
     flameblast: { name: 'Inferno', desc: 'Hold to grow a fire circle at the cursor. Let go: 1-3 eruptions, {dmg} fire damage, up to 5x.' },
+    flamethrower: { name: 'Flamethrower', desc: 'Hold to spray a leaf of piercing flame at the cursor. {dmg} per lick, hottest in the middle of the leaf.' },
+    snowglobe: { name: 'Snowglobe', desc: 'Hold to fill a snowglobe over you (you crawl). Let go: it lobs bursting snowballs, {dmg}, 2 s a stage.' },
     dart_gatling: { name: 'Dart Gatling', desc: 'Hold to hose shadow darts at the cursor, spinning up to 4x faster. {dmg} per dart; each dart costs mana.' },
     snapshot: { name: 'Spirit Snapshot', desc: 'Hold to frame a shot; the frame shrinks and drifts away. Let go: {dmg} damage, up to 26x held.' },
     shadow_clone: { name: 'Shadow Clone', desc: 'A shade of you for 12 s. It repeats every shadow skill you cast at 40% damage. One at a time.' },

@@ -48,6 +48,7 @@ LW.addText({
     la_OB: { name: "Soulthrift", desc: "Wasted words make dry the tongue" },
     la_GM: { name: "The Lanternwitch", desc: "Know thyself, master thyself" },
     // outer domain (v2): per wing W / E wheel notables, S wheel mechanic notable, apex keystone
+    fi_BK: { name: "Short Fuse", desc: "Brighter, not longer" },
     fi_WN: { name: "Patient Flame", desc: "Hot yuh" },
     fi_EN: { name: "Ashborn", desc: "What burns cannot burn twice" },
     fi_SN: { name: "Wildfire Spread", desc: "Pass it on" },

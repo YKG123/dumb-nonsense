@@ -74,7 +74,8 @@ LW.addText({
       glacier: 'The Glacier', undergrowth: 'The Grim Undergrowth', grotto: 'The Runic Grotto', hoard: "The Dragon's Hoard", jade: 'The Jade Cliffs',
       bloomvine: 'The Bloomvine Tangle', mosaic: 'The Mosaic Terraces', palace: 'The Marble Palace', scrapheap: 'The Rust Heap', bamboo: 'The Bamboo Forest',
       concourse: 'The Grand Concourse', subspace: 'Subspace', timerift: 'The Time Rift', mirrors: 'The Palace of Mirrors',
-      rgb: 'RGB', vaporwave: 'Vaporwave', canopy: 'The Sunset Canopy', paddy: 'The Rice Paddies', saltworks: 'The Salt Works', fogspire: 'The Fogspires', redsteel: 'The Redsteel Fleet' } },
+      rgb: 'RGB', vaporwave: 'Vaporwave', canopy: 'The Sunset Canopy', paddy: 'The Rice Paddies', fogspire: 'The Fogspires', redsteel: 'The Redsteel Fleet',
+      feral: 'The Feral Tower', geosphere: 'The Geosphere', infestation: 'The Swarmspire', quarantine: 'Quarantine', cascades: 'The Cascades' } },
 });
 
 // map-only signature areas: their monsters and the Mahjong Parlour's yakuman (js/data/bosses_signature.js)

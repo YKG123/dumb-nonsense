@@ -35,10 +35,38 @@
         if (Math.random() < .35 + u * .6) pt({ x: s.x - ux * .2, y: s.y - uy * .2, z: s.z + .05, vx: rnd(.8, -.8), vy: rnd(.8, -.8), vz: rnd(1.6, .4), l: rnd(.3, .12), c: FIRE[1 + ((Math.random() * 3) | 0)], g: 3 });   // the fuse fizzing
         if (f.t < T) return true;
         const R = area(fz.r); K.aoe(s.x, s.y, R, sk, boom, { kb: fz.kb || 0 });
-        C.addFx(K.fx.explode(s.x, s.y, R * .75, 'fire')); C.addFx(K.fx.scorch(s.x, s.y, R * .6)); C.part(s.x, s.y, .4, 14, COL.fire, 3.5, .5, 4); C.shake(.12); sndOnce('boom', .1);
+        C.addFx(haloBurst(s.x, s.y, s.z, R)); C.shake(.12); sndOnce('boom', .1);
         return false; },
       light(f) { const u = f.t / T, b = .5 + .5 * Math.sin(f.t * (8 + 34 * u * u)); LW.Light.add(s.x, s.y, s.z, 16 + 14 * u + 6 * b, '#ff7030', .45 + .45 * b); },
       over(f, ctx) { const u = f.t / T; drawArrow(ctx, s.x, s.y, s.z, s.vx, s.vy, s.ground ? 1 : s.e ? .55 : .7, .5 + .5 * Math.sin(f.t * (8 + 34 * u * u)), u, s.ground); } }); };
+  // Explosive Shot's own blast (not the shared fireball): the arrow tip's red-orange halo swells outward into a round glowing burst that
+  // covers the hit radius, hollows out from the middle into a ring and fades. Additive light only - no smoke, no puffs, no scorch.
+  // Every layer is kept faint on purpose (user, 2026-12-03) so overlapping blasts add up into a brighter bloom instead of an opaque blob.
+  const HALO = ['#ffffff', '#ffe070', '#ffb050', '#ff5a20', '#c82820'];
+  function haloBurst(x, y, z, R) { const D = .5, PX = R * 22.6, sparks = [];
+    for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283 + rnd(.2, -.2); sparks.push({ a, v: rnd(1.1, .75), w: Math.random() < .4 }); }
+    return { x, y, upd(f) { return f.t < D; },
+      light(f) { const u = f.t / D; LW.Light.add(x, y, z + .3, 30 + PX * 1.2, '#ff7030', .7 * Math.max(0, 1 - u * 1.2)); },
+      ground(f, ctx) { const u = f.t / D, e = 1 - Math.pow(1 - Math.min(1, u * 3), 3), [gx, gy] = w2s(x, y);   // the glow cast on the ground under it
+        ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .14 * (1 - u);
+        LW.ell(ctx, Math.round(gx), Math.round(gy), Math.round(PX * e), Math.round(PX * e * .5), '#c82820');
+        ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; },
+      over(f, ctx) { const t = f.t, u = t / D, [sx, sy] = w2s(x, y, z), X = Math.round(sx), Y = Math.round(sy);
+        const e = 1 - Math.pow(1 - Math.min(1, t / .14), 3), r = Math.max(3, PX * .8 * e), fade = u < .3 ? 1 : 1 - (u - .3) / .7;
+        const hole = u < .25 ? 0 : (u - .25) / .75;   // the middle burns out first, leaving an expanding ring of glow
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = .12 * fade; LW.disc(ctx, X, Y, Math.round(r + 3), HALO[4]);
+        ctx.globalAlpha = .16 * fade; LW.disc(ctx, X, Y, Math.round(r), HALO[3]);
+        if (hole < .85) { ctx.globalAlpha = .2 * fade * (1 - hole); LW.disc(ctx, X, Y, Math.round(r * (.72 - hole * .5)), HALO[2]); }
+        if (hole < .5) { ctx.globalAlpha = .28 * (1 - hole * 2); LW.disc(ctx, X, Y, Math.round(r * (.42 - hole * .6)), HALO[1]); }
+        if (t < .1) { ctx.globalAlpha = .4 * (1 - t / .1); LW.disc(ctx, X, Y, Math.round(2 + r * .25), HALO[0]); }   // the white flash of the point going off
+        // thin bright rim racing out just ahead of the glow
+        if (u < .7) { const rr = Math.round(r + 2 + u * 6); ctx.globalAlpha = .25 * (1 - u / .7);
+          for (let i = 0; i < 48; i++) { const a = i / 48 * 6.283; LW.R(Math.round(X + Math.cos(a) * rr), Math.round(Y + Math.sin(a) * rr), 1, 1, HALO[1]); } }
+        // sparks flung straight out from the centre, streaking
+        for (const s of sparks) { const d = (r + 2) * s.v * (.6 + u * .6), l = 3 + (1 - u) * 4, ca = Math.cos(s.a), sa = Math.sin(s.a);
+          ctx.globalAlpha = .4 * Math.max(0, 1 - u * 1.4); LW.pline(ctx, X + ca * (d - l), Y + sa * (d - l), X + ca * d, Y + sa * d, s.w ? HALO[1] : HALO[2]); }
+        ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; } }; }
   // one fused arrow. bury: 0 = whole arrow (in flight) .. 1 = only the tail shows. glow 0..1 pulses the halo; u (0..1) = fuse burnt.
   function drawArrow(ctx, x, y, z, vx, vy, bury, glow, u, down) { let [ux, uy] = sdir(vx, vy);
     if (down) { ux *= .45; uy = .9; }   // stuck in the ground: tail up and back
@@ -107,10 +135,54 @@
     const ha = b.spin, hx = Math.round(X + Math.cos(ha) * r * .45 - 1), hy = Math.round(Y + Math.sin(ha) * r * .3 - 1); LW.R(hx, hy, 1, 1, '#8a8090'); if (r > 2) LW.R(hx + 1, hy, 1, 1, '#5a5058');
     const fx = Math.round(X + Math.cos(ha + 1.2) * (r - 1)), fy = Y - r; LW.R(fx, fy, 1, 1, '#a07040');
     ctx.globalCompositeOperation = 'lighter'; LW.R(fx + (Math.sin(t * 40) > 0 ? 1 : 0), fy - 1, 1, 1, Math.sin(t * 53) > 0 ? '#ffe070' : '#ff7030'); ctx.globalCompositeOperation = 'source-over'; }
+  // Cluster Bomb's own blast (not the fireball, not Explosive Shot's glow): the iron shell bursting FLAT along the ground.
+  // A four-point flare pops at the centre, jagged fire cracks race out across the ground in a star, a thin shockwave ring runs out
+  // to the hit radius, and black-iron shrapnel is flung out in arcs, bouncing once and cooling from red to dark. It leaves a
+  // star-shaped burn of cracks that fades. No smoke, no puffs. big: 1 = the main bomb, 0 = a bomblet (fewer, shorter, quicker).
+  const SHELL = ['#ffffff', '#fff4c0', '#ffd060', '#ff8a30', '#d84a20', '#6a2414'];
+  function shrapnelBlast(x, y, R, big) { const D = big ? 2.2 : 1.4, nS = big ? 9 : 5, nF = big ? 16 : 7, cracks = [], frags = [], a0 = rnd(6.283);
+    for (let i = 0; i < nS; i++) { const a = a0 + i / nS * 6.283 + rnd(.25, -.25), L = R * rnd(1, .7), pts = [[0, 0]];   // a jagged crack: 4 kinked segments
+      for (let k = 1; k <= 4; k++) { const d = L * k / 4, j = k < 4 ? rnd(.35, -.35) * R * .18 : 0; pts.push([Math.cos(a) * d - Math.sin(a) * j, Math.sin(a) * d + Math.cos(a) * j]); }
+      cracks.push({ pts, del: rnd(.03) }); }
+    for (let i = 0; i < nF; i++) { const a = rnd(6.283), v = rnd(big ? 5.5 : 3.5, 1.5); frags.push({ x, y, z: .2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rnd(big ? 5 : 3.5, 1.5), b: 0, heat: 1, sz: Math.random() < .3 ? 2 : 1 }); }
+    const at = (px, py) => w2s(x + px, y + py);
+    return { x, y, upd(f, dt) { for (const q of frags) { if (q.b > 1) { q.heat = Math.max(0, q.heat - dt * .8); continue; }
+          q.x += q.vx * dt; q.y += q.vy * dt; q.vz -= 22 * dt; q.z += q.vz * dt; q.heat = Math.max(0, q.heat - dt * .9);
+          if (q.z <= 0) { q.z = 0; q.b++; q.vz = -q.vz * .3; q.vx *= .45; q.vy *= .45; } }
+        return f.t < D; },
+      light(f) { const u = f.t / .35; if (u < 1) LW.Light.add(x, y, .2, (big ? 50 : 26) + R * 14, '#ffa040', (big ? .9 : .55) * (1 - u)); },
+      ground(f, ctx) { const t = f.t;
+        // the burn left behind: dark cracks in the same star, fading out
+        ctx.globalAlpha = .5 * Math.min(1, t * 8) * Math.max(0, 1 - t / D);
+        for (const c of cracks) for (let k = 0; k < 4; k++) { const [ax, ay] = at(...c.pts[k]), [bx, by] = at(...c.pts[k + 1]); LW.pline(ctx, ax, ay, bx, by, '#140a06'); }
+        ctx.globalCompositeOperation = 'lighter';
+        // fire running along the cracks: shoots out over .1 s, then cools from the inside out
+        for (const c of cracks) { const g = Math.min(1, Math.max(0, (t - c.del) / .1)), cool = Math.max(0, (t - .08) / .45); if (g <= 0 || cool >= 1) continue;
+          for (let k = 0; k < 4; k++) { const v = (k + 1) / 4; if (v > g + .01 || v < cool) continue;   // segments still lit
+            const [ax, ay] = at(...c.pts[k]), [bx, by] = at(...c.pts[k + 1]), h = 1 - cool;
+            ctx.globalAlpha = .35 * h; LW.pline(ctx, ax, ay - 1, bx, by - 1, SHELL[4]); LW.pline(ctx, ax, ay + 1, bx, by + 1, SHELL[4]);
+            ctx.globalAlpha = .7 * h; LW.pline(ctx, ax, ay, bx, by, k < 2 && cool < .4 ? SHELL[1] : SHELL[3]); } }
+        // the shockwave: a thin ring flat on the ground, out to the radius
+        const w = t / .22; if (w < 1) { const rr = R * (.15 + .85 * (1 - Math.pow(1 - w, 2))), n = Math.round(24 + rr * 20);
+          ctx.globalAlpha = .55 * (1 - w); for (let i = 0; i < n; i++) { const a = i / n * 6.283, [sx, sy] = at(Math.cos(a) * rr, Math.sin(a) * rr); LW.R(Math.round(sx), Math.round(sy), 1, 1, w < .4 ? SHELL[1] : SHELL[2]); } }
+        ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; },
+      over(f, ctx) { const t = f.t, [cx, cy] = w2s(x, y, .25), X = Math.round(cx), Y = Math.round(cy);
+        // four-point flare: long thin arms, quickly shrinking
+        const u = t / (big ? .16 : .11); if (u < 1) { const L = Math.round((big ? 16 : 9) * (1 - u * .6) * Math.sqrt(R)), l2 = Math.round(L * .45);
+          ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .8 * (1 - u);
+          LW.R(X - L, Y, L * 2 + 1, 1, SHELL[2]); LW.R(X, Y - l2, 1, l2 * 2 + 1, SHELL[2]); LW.R(X - (L >> 1), Y, L + 1, 1, SHELL[0]); LW.R(X, Y - (l2 >> 1), 1, l2 + 1, SHELL[0]);
+          LW.disc(ctx, X, Y, big ? 2 : 1, SHELL[0]); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+        // shrapnel: black iron chips, red-hot at first
+        for (const q of frags) { const [sx, sy] = w2s(q.x, q.y, q.z), qx = Math.round(sx), qy = Math.round(sy), fade = Math.min(1, (D - t) / .4); if (fade <= 0) continue;
+          ctx.globalAlpha = fade; LW.R(qx, qy, q.sz, 1, '#2a2226'); if (q.sz > 1) LW.R(qx, qy - 1, 1, 1, '#4a4046');
+          if (q.heat > .05) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fade * q.heat; LW.R(qx, qy, 1, 1, q.heat > .6 ? SHELL[2] : SHELL[4]);
+            if (q.b === 0 && q.heat > .5) { ctx.globalAlpha = fade * q.heat * .4; LW.R(Math.round(qx - q.vx * .02), Math.round(qy - q.vy * .02), 1, 1, SHELL[3]); }
+            ctx.globalCompositeOperation = 'source-over'; } }
+        ctx.globalAlpha = 1; } }; }
   // the main blast, then n bomblets lobbed out evenly round it with a little noise
   function clusterBlast(sk, hit, b) { const pr = sk.params, R = area(pr.r), x = b.x, y = b.y;
     K.aoe(x, y, R, sk, hit, { kb: pr.kb || 0 });
-    C.addFx(K.fx.explode(x, y, R * .8, 'fire')); C.addFx(K.fx.scorch(x, y, R * .7)); C.part(x, y, .3, 18, COL.fire, 4, .6, 5); if (pr.shake) C.shake(pr.shake); LW.snd('boom');
+    C.addFx(shrapnelBlast(x, y, R, 1)); if (pr.shake) C.shake(pr.shake); LW.snd('boom');
     const n = pr.n, a0 = rnd(6.283), ds = Math.sqrt(P().st.areaMult);
     for (let i = 0; i < n; i++) { const a = a0 + i / n * 6.283 + rnd(pr.jit, -pr.jit), d = rnd(pr.d1, pr.d0) * ds, T = rnd(.5, .38), z0 = .35;
       C.addFx(bombletFx(sk, hit, { x, y, z: z0, vx: Math.cos(a) * d / T, vy: Math.sin(a) * d / T, vz: vzFor(T, z0), gz: b.gz, spin: rnd(6.283), del: rnd(.05) })); } }
@@ -120,7 +192,7 @@
         const [sx, sy] = w2s(m.x, m.y, m.z); trail.unshift({ x: sx, y: sy, a: 0 }); for (const q of trail) q.a += dt; while (trail.length && trail[trail.length - 1].a > .22) trail.pop();
         if (!landed && f.t < 2) return true;
         const R = area(pr.mr); K.aoe(m.x, m.y, R, sk, hit, { mult: pr.mmult, kb: (pr.kb || 0) * .4 });
-        C.addFx(K.fx.explode(m.x, m.y, R * .75, 'fire')); C.part(m.x, m.y, .2, 7, COL.fire, 2.5, .4, 4); sndOnce('boom', .12);
+        C.addFx(shrapnelBlast(m.x, m.y, R, 0)); sndOnce('boom', .12);
         return false; },
       ground(f, ctx) { if (f.t < m.del) return; const [gx, gy] = w2s(m.x, m.y); ctx.globalAlpha = .3; LW.ell(ctx, Math.round(gx), Math.round(gy), 2, 1, '#0c0604'); ctx.globalAlpha = 1; },
       over(f, ctx) { if (f.t < m.del) return; ctx.globalCompositeOperation = 'lighter';   // a curl of smoke-and-spark trail behind it

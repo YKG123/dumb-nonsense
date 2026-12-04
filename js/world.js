@@ -87,7 +87,7 @@
 //   get z / o.hh relative to it, so themes need no changes. Optional extras:
 //   cliff:   'wall' (default) | 'low' | 'rock' | fn(u, z, c, o, stair)   how terrace cliffs + stair risers are shaded (a kind to
 //            borrow side() from, or a shader; z = height above the foot of the cliff, o.hh = cliff height). Risers use 'low'.
-//   elevTint: .05   brightness added per unit of height (higher ground reads lighter)      falls: false   no waterfalls (sky pits)
+//   elevTint: .05   brightness added per unit of height (higher ground reads lighter)      falls: false   no waterfalls (sky pits)   fallWhite: .7   how much whiter the falling sheet is than its pool (sand: .25)
 // });
 //
 // LW.Pat — pattern helpers for shaders. All take (x,y,o,...) and write o.s; ramp arguments are optional

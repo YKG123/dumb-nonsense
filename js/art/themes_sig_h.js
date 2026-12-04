@@ -6,7 +6,6 @@
 //                                    columns, Win95 bevels, night-city blocks, BSOD panels, wingdings tiles; windows, cursors, busts,
 //                                    prisms and a synth sun float in the void (fx billboards), CRT scanlines, glitch
 //   paddy      THE RICE PADDIES      terraced rice fields stepping down a hillside, five levels: flooded plots, bunds, stone stairs
-//   saltworks  THE SALT WORKS        corrugated steel halls crusted with salt, conveyor belts, pink brine pans, hazard rails, a steel deck
 //   canopy     THE SUNSET CANOPY     platforms and rope bridges high in a jungle canopy. Some of it is lit by a sunset so bright that
 //                                    everything else goes black against it; some is dark, wet undergrowth in the rain (theme.biome)
 //   fogspire   THE FOGSPIRES         tower tops in a sea of pink fog: you cross from spire to spire, the towers fall away under you into
@@ -252,66 +251,6 @@
     sparkle: { ramp: 'water', col: '#ffffff', density: .006 },
     weather: { kind: 'mote', cols: ['#e8f6c0', '#ffffff', '#c0e870'], rate: 2 },
     mini: { floor: '#528a86', path: '#8e6834', wall: '#205c26', pit: '#36686e' },
-  });
-
-  // ================================================================================================ THE SALT WORKS
-  // An old salt factory. Halls of corrugated steel streaked with rust, salt crusting the foot of every wall and drifting across the
-  // concrete; conveyor belts down the middle of the halls carrying salt; pink brine in the evaporation pans; salt pillars and hoppers;
-  // yellow-and-black hazard rails; a raised steel deck (level 1) up grated stairs, where the crusher hall is.
-  const saltCrust = (x, y, o, base) => { vor(x * 3, y * 3, .9); set(o, 'salt', base + .25 * V.id - V.dx * .3 - V.dy * .2); if (V.e < .04) o.s -= .16; };   // crystalline crust
-  const hazard = (a, b) => fr((a + b) * 1.4) < .5;   // diagonal yellow / black stripes
-  LW.Themes.reg('saltworks', { portal: '#f0c0d0',
-    ramps: {
-      conc: ['#2a2a2c', '#3e3d3e', '#545252', '#6c6a68', '#868380', '#a09c96'],
-      steel: ['#1a2028', '#28303a', '#3a4450', '#4e5a68', '#667484', '#8494a4', '#a8b8c6'],
-      rust: ['#3a1a0c', '#5a2a12', '#7e3e1a', '#a45626', '#c87436'],
-      salt: ['#8c949c', '#a8b0b8', '#c4cad0', '#dce0e4', '#eef0f2', '#ffffff'],
-      brine: ['#4a1e30', '#6e2e46', '#94445e', '#b8647a', '#d88c9c', '#f0bcc4', '#fff0f2'],
-      belt: ['#121214', '#1c1c20', '#28282e', '#36363e', '#46464e'],
-      haz: ['#3a2a04', '#7a5a0a', '#c89a14', '#f0c828', '#fce878'],
-      dark: ['#050506', '#0a0a0c', '#101014'] },
-    ambient: '#e8e4dc', bg: '#060607', fogCol: '#2a2628', blend: .2, frontScale: .45, smooth: {}, elevTint: .05,
-    hgt: { wall: () => 2.2, void: () => 2.3, low: (x, y, c) => .55 * Pat.edge(x, y, c, .2), pit: () => -.4, rock: (x, y, c) => Pat.pillar(x, y, c, .32, 2.1, .2) },
-    top(kind, x, y, c, o) {
-      switch (kind) {
-        case 'floor': { Pat.flag(x * .5, y * .5, o, 'conc'); o.s = o.s * .85 + .05; const dr = vn(x * .45 + 3, y * .45 + 8) + .15 * vn(x * 2, y * 2);   // concrete slabs, drifts of salt
-          if (dr > .66) saltCrust(x, y, o, .45 + (dr - .66) * 1.5); else if (dr > .6 && hash(Math.floor(x * 8), Math.floor(y * 8)) > .6) set(o, 'salt', .5);
-          if (vn(x * .7 + 9, y * .7) > .82) set(o, 'rust', .25 + .15 * vn(x * 5, y * 5)); break; }   // rust stains
-        case 'path': { const t = Pat.track(x, y, c), a = Math.abs(fr(t.ac + .5) - .5);   // a conveyor belt: steel rails, rubber slats, salt riding on it
-          if (a > .4) { set(o, 'steel', .55 + (a > .46 ? .25 : 0)); if (fr(t.al * 1.5) < .12) set(o, 'steel', .3); break; }
-          set(o, 'belt', .45 - (fr(t.al * 3) < .18 ? .3 : 0)); if (hash(Math.floor(t.al * 4), Math.floor(t.ac * 4 + 7)) > .93) set(o, 'salt', .7 + .2 * o.hp); break; }
-        case 'wall': case 'void': { const px = fr(x * 1.2), py = fr(y * 1.2); set(o, 'steel', .35 + .1 * hash(Math.floor(x * 1.2), Math.floor(y * 1.2)));   // roof plates, rivets, salt caked on
-          if (px < .06 || py < .06) o.s -= .15; else if ((px < .14 || px > .86) && (py < .14 || py > .86)) set(o, 'steel', .75);
-          if (vn(x * .5 + 2, y * .5) > .76) saltCrust(x, y, o, .35); if (kind === 'void') o.s *= .75; break; }
-        case 'low': set(o, 'haz', hazard(x, y) ? .7 : .05); if (!hazard(x, y)) set(o, 'belt', .15); break;   // hazard rail
-        case 'rock': saltCrust(x * 1.5, y * 1.5, o, .6); break;   // a salt pillar, crystal on top
-        case 'pit': Pat.water(x, y, o, 'brine'); if (o.hp > .985) set(o, 'brine', 1); if (vn(x * 2.5, y * 2.5) > .74) saltCrust(x, y, o, .6); break;   // brine with rafts of salt
-        default: set(o, 'dark', .4);
-      }
-    },
-    side(kind, u, z, c, o) { const hh = o.hh;
-      if (kind === 'pit') { saltCrust(u, z * 2 + 4, o, .4); if (z > -.08) set(o, 'brine', .55); return; }   // the pan's salt-crusted rim
-      if (kind === 'low') { set(o, hazard(u, z) ? 'haz' : 'belt', hazard(u, z) ? .6 : .2); if (z > hh - .07) set(o, 'steel', .7); return; }
-      if (kind === 'rock') { vor(u * 2.4, z * 1.6, .9); set(o, 'salt', .45 + .3 * V.id - V.dx * .4 + .25 * (.5 - Pat.lat(c, o))); if (V.e < .05) o.s -= .15; if (z < .15) set(o, 'salt', .3); return; }   // faceted salt
-      // corrugated steel: ribs, rust bleeding down from the bolts, salt crust heaped at the foot, a steel cap
-      if (z > hh - .14) { set(o, 'steel', .6 + (z > hh - .05 ? .2 : 0)); return; }
-      const rib = fr(u * 3.5); set(o, 'steel', .32 + .22 * Math.sin(rib * 6.283) * .5 + .08 * (o.f === 1 ? 1 : 0));
-      const st = vn(u * 2.2, 3) > .62 && vn(u * 9, z * .6) > .4; if (st) set(o, 'rust', .25 + .4 * vn(u * 6, z * 3) * (z / hh));
-      if (fr(z * 1.6) < .05) set(o, 'steel', .2);   // panel seams
-      const cr = .22 + .3 * vn(u * 1.3, c.iy * .7) + .08 * vn(u * 6, 2); if (z < cr) saltCrust(u, z * 2, o, .3 + .4 * (cr - z) / cr); },
-    cliff: (u, z, c, o, stair) => { if (stair) { const f = fr(z * 6); set(o, 'steel', .6 - f * .35); if (f > .85) set(o, 'haz', .6); return; }   // grated steel stairs, yellow nosing
-      if (z > o.hh - .1) { set(o, 'haz', hazard(u, z) ? .7 : .05); if (!hazard(u, z)) set(o, 'belt', .15); return; }   // the deck edge: hazard paint
-      set(o, 'steel', .3 + .15 * Math.sin(fr(u * 3.5) * 6.283)); if (fr(u * .5) < .06) set(o, 'steel', .6); },   // deck skirt, steel posts
-    props: [
-      { spr: 'prop_sw_sacks', on: 'floor', near: 'wall', density: .012, r: .35 },
-      { spr: 'prop_sw_heap', on: 'floor', density: .006, r: .4 },
-      { spr: 'prop_sw_valve', on: 'floor', near: 'wall', density: .006, r: .25 },
-      { spr: 'prop_sw_lamp', on: 'floor', near: 'wall', density: .008, r: 0, glow: true, light: ['#fff0d0', 50, .5] },
-    ],
-    fx: [{ kind: 'liquid', max: 160, emit: [{ p: 'glint', rate: 3, cols: ['#ffffff', '#fff0f2'], r: [1, 2], life: .6 }] }],
-    sparkle: { ramp: 'salt', col: '#ffffff', density: .006 },
-    weather: { kind: 'mote', cols: ['#ffffff', '#e8eaee', '#f0d8dc'], rate: 3 },
-    mini: { floor: '#6c6a68', path: '#36363e', wall: '#4e5a68', pit: '#b8647a' },
   });
 
   // ================================================================================================ THE FOGSPIRES

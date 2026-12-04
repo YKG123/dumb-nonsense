@@ -87,9 +87,9 @@
     if (e.asleep) C.wake(e);
     const kb = e.boss ? 0.08 : (e.def.heavy ? 0.4 : 1); if (o.kx || o.ky) { e.kx += (o.kx || 0) * kb; e.ky += (o.ky || 0) * kb; }
     if (!o.noAil && !e.dead) {
-      if (elem === 'fire' && Math.random() * 100 < A.burnChance + (raw.igniteChance || 0)) { const dps = d * A.burnPct * (1 + ((raw.incDot || 0) + (raw.incFire || 0) * .5) / 100); if (dps > e.st.burnDps || e.st.burn <= 0) e.st.burnDps = dps; e.st.burn = A.burnDur * st.durMult; }
-      else if (elem === 'cold') { e.st.chill = A.chillDur * st.durMult; e.chillAmt = Math.min(.7, A.chillSlow * (1 + (raw.chillEffect || 0) / 100)) * (e.boss ? .5 : 1); if (crit && !e.boss || Math.random() * 100 < (raw.freezeChance || 0) * (e.boss ? .25 : 1)) e.st.freeze = A.freezeDur * (e.boss ? .5 : 1); }
-      else if (elem === 'light' && Math.random() * 100 < A.shockChance + (raw.shockChance || 0)) e.st.shock = A.shockDur * st.durMult;
+      if (elem === 'fire' && Math.random() * 100 < A.burnChance + (raw.igniteChance || 0)) { const dps = d * A.burnPct * (1 + ((raw.incDot || 0) + (raw.incFire || 0) * .5) / 100) * (st.burnMult || 1); if (dps > e.st.burnDps || e.st.burn <= 0) e.st.burnDps = dps; e.st.burn = A.burnDur * (st.ailDurMult || st.durMult); }
+      else if (elem === 'cold') { e.st.chill = A.chillDur * (st.ailDurMult || st.durMult); e.chillAmt = Math.min(.7, A.chillSlow * (1 + (raw.chillEffect || 0) / 100)) * (e.boss ? .5 : 1); if (crit && !e.boss || Math.random() * 100 < (raw.freezeChance || 0) * (e.boss ? .25 : 1)) e.st.freeze = A.freezeDur * (e.boss ? .5 : 1); }
+      else if (elem === 'light' && Math.random() * 100 < A.shockChance + (raw.shockChance || 0)) e.st.shock = A.shockDur * (st.ailDurMult || st.durMult);
     }
     if (!o.noLeech) { const le = d * ((st.leech || 0) + (elem === 'shadow' ? A.shadowLeech : 0)) / 100; if (le > 0) C.heal(Math.min(le, st.maxLife * .05), true); }
     if (!o.quiet) { C.text(e.x, e.y, d, crit ? '#ffb040' : LW.UIC.elem[elem] || '#fff0a0', crit); if (NET()) NET().num(e, d, crit, elem); }

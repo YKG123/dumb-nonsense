@@ -14,7 +14,8 @@
 //     rimecaps deal nothing here (they need enemies hitting them).
 //   - channels (flameblast, snapshot) are charged to full: lock = charge time, cost = start + drain x charge time.
 //   - Dart Gatling (channel mode 'gun') is modelled as a long hold at full spin-up: one 'cast' = one dart, lock = 1 / top rate,
-//     cost = the unrounded per-dart price (the spin-up and the start cost are ignored).
+//     cost = the unrounded per-dart price (the spin-up and the start cost are ignored). Flamethrower (mode 'flame') the same, per lick at x.85.
+//   - Snowglobe (mode 'globe'): charged to full, then kept up like a lasting skill: a snowball every 1 / rate s for perStage x stages s.
 //   - shadow clones re-cast every shadow damage cast at `echo` x; curses multiply the damage their eff.taken / minionTaken says;
 //     rifts are not modelled (they depend on where you stand).
 //   - ks_echo: each source (tree Twice Told, Echo Bell) repeats non-move damage skills .35 s apart for free; the skill costs x1.5 mana.
@@ -82,9 +83,9 @@
       const cm = curseMult(skl);
       for (let i = from; i < k; i++) { const D = dum[i]; const r = B.roll(h); let d = r.dmg * mult * cm * (1 - (o.res || 0) / 100); if (D.shock > 0) d *= 1 + A.shockAmp * (1 + (st.raw.shockEffect || 0) / 100); d = Math.max(1, Math.round(d)); dealt += d;
         const el = h.elem, raw = st.raw;
-        if (el === 'fire' && rng() * 100 < A.burnChance + (raw.igniteChance || 0)) { const bd = d * A.burnPct * (1 + ((raw.incDot || 0) + (raw.incFire || 0) * .5) / 100); if (bd > D.burnDps || D.burn <= 0) D.burnDps = bd; D.burn = A.burnDur * st.durMult; }
-        else if (el === 'light' && rng() * 100 < A.shockChance + (raw.shockChance || 0)) D.shock = A.shockDur * st.durMult;
-        const a = skl.params && skl.params.ail; if (a) { if (a.burn && rng() * 100 < a.burn) { D.burnDps = Math.max(D.burnDps, d * A.burnPct); D.burn = A.burnDur * st.durMult; } if (a.shock && rng() * 100 < a.shock) D.shock = A.shockDur * st.durMult; }
+        if (el === 'fire' && rng() * 100 < A.burnChance + (raw.igniteChance || 0)) { const bd = d * A.burnPct * (1 + ((raw.incDot || 0) + (raw.incFire || 0) * .5) / 100) * (st.burnMult || 1); if (bd > D.burnDps || D.burn <= 0) D.burnDps = bd; D.burn = A.burnDur * (st.ailDurMult || st.durMult); }
+        else if (el === 'light' && rng() * 100 < A.shockChance + (raw.shockChance || 0)) D.shock = A.shockDur * (st.ailDurMult || st.durMult);
+        const a = skl.params && skl.params.ail; if (a) { if (a.burn && rng() * 100 < a.burn) { D.burnDps = Math.max(D.burnDps, d * A.burnPct * (st.burnMult || 1)); D.burn = A.burnDur * (st.ailDurMult || st.durMult); } if (a.shock && rng() * 100 < a.shock) D.shock = A.shockDur * (st.ailDurMult || st.durMult); }
         const cap = st.maxLife * .05, le = d * ((st.leech || 0) + (el === 'shadow' ? A.shadowLeech : 0)) / 100; if (le > 0) tot.leech += heal(Math.min(le, cap));
         if (skl.params && skl.params.leech) tot.leech += heal(Math.min(d * skl.params.leech / 100, cap)); }
       return dealt; };
@@ -109,6 +110,12 @@
           em.push({ k: 'single', id: s.id, t: dur, every: pr.tick, acc: 0, hit: h, mult: pr.tick, tg: nT, sk: s, src }); break; }   // it spreads: assume every target rots
         case 'boomerang': deal(hitN(h, (s.hits || 1) * nProj(1), nT, s), src); break;
         case 'channel': if (pr.mode === 'gun') { deal(hitN(h, nProj(pr.count) / (pr.count || 1), tgt, s), src); break; }
+          if (pr.mode === 'flame') { deal(hitN(h, .85, nT, s), src); break; }   // one lick, mostly in the sweet spot (x.4 stem .. x1 .. x.3 tip)
+          if (pr.mode === 'globe') { if (isEcho) break;   // Twice Told repeats each snowball (below), not the globe
+            for (let i = em.length - 1; i >= 0; i--) if (em[i].id === s.id) em.splice(i, 1);
+            const tg = Math.min(nT, 3), T0 = chanT(s);   // a full charge; then a snowball every 1 / rate s, the burst catching up to 3
+            em.push({ k: 'globe', id: s.id, t: T0 + pr.perStage * pr.stages * st.durMult, every: 1 / pr.rate, acc: 1 / pr.rate - T0, hit: h,
+              mult: (pr.blast + pr.graze / tg) * nProj(pr.count) * (1 + echoN()), tg, sk: s, src }); break; }
           em.push({ k: 'once', t: chanT(s), hit: B.skillHit(s, st, ctx(), pr.maxMul),   // full charge (the curve only punishes early releases)
            mult: 1, tg: s.params.mode === 'blast' ? nT : Math.min(nT, 3), sk: s, src }); break;
         case 'minion': { if (pr.ai === 'decoy') break; const mine = em.filter(e => e.id === s.id), max = pr.noLimit ? pr.cap : (pr.max || 1) + (st.raw.minionCount || 0); if (mine.length >= max) em.splice(em.indexOf(mine[0]), 1);
@@ -128,7 +135,7 @@
     const bar = (o.bar || b.bar || []).filter(Boolean).filter(id => S[id] && S[id].unlock <= b.lvl);
     const prim = o.primary !== undefined ? o.primary : bar.find(id => S[id].primary) || null;   // primaries may sit in any slot; a mana skill in slot 0 is not a primary
     const main = o.main || null;
-    const maintain = bar.filter(id => !S[id].primary && id !== main && (LASTING[S[id].kind] && S[id].kind !== 'zone' && S[id].dmg && S[id].params.ai !== 'decoy' || S[id].kind === 'clone' || S[id].kind === 'curse'));   // ground zones stack: they are a 'main' (spammed), not kept up
+    const maintain = bar.filter(id => !S[id].primary && id !== main && (LASTING[S[id].kind] && S[id].kind !== 'zone' && S[id].dmg && S[id].params.ai !== 'decoy' || S[id].kind === 'clone' || S[id].kind === 'curse' || globe(S[id])));   // ground zones stack: they are a 'main' (spammed), not kept up
     const util = o.utility === false ? [] : bar.filter(id => !S[id].primary && (S[id].kind === 'buff' || S[id].kind === 'heal'));
     // permanent minions follow you between zones: assume they are already out
     for (const id of maintain) if (S[id].kind === 'minion' && !S[id].params.dur) { const s = sk(id), max = (s.params.max || 1) + (st.raw.minionCount || 0); for (let i = 0; i < max; i++) fire(s); }
@@ -140,7 +147,8 @@
       if (s.kind === 'clone') return mine.length < s.params.max + (st.raw.cloneCount || 0) || mine.some(e => e.t <= lock + .1);
       if (SINGLE[s.kind]) return !mine.length || mine[0].t <= lock + .1;
       const max = s.params.max || 1; return mine.length < max || mine.some(e => e.t <= lock + .1); };
-    const gun = s => s.kind === 'channel' && s.params.mode === 'gun';
+    const gun = s => s.kind === 'channel' && (s.params.mode === 'gun' || s.params.mode === 'flame');   // per-shot priced channels (Flamethrower: maxMul 1)
+    function globe(s) { return s.kind === 'channel' && s.params.mode === 'globe'; }   // Snowglobe: charged, then kept up like a lasting skill
     const tryCast = (id, starveCounts) => { const s = sk(id), c = gun(s) ? B.manaCost(B.skillLevel(st, s)) * s.params.shot * st.costMult * (st.raw.ks_echo ? 1.5 : 1) : cost(s); if ((P.cd[id] || 0) > 0) return false;
       if (!canPay(c)) { if (starveCounts) { tot.starved++; if (firstStarve < 0) firstStarve = t; } return false; }
       pay(c); tot.casts++; fire(s); if (s.cd) P.cd[id] = s.cd; if (s.cast) P.lockT = s.cast / st.castMult;
@@ -161,7 +169,7 @@
         let cast = false;
         for (const id of util) { const s = S[id]; if ((P.cd[id] || 0) > 0) continue; if (s.kind === 'heal' && P.hp > st.maxLife * .7) continue; if (tryCast(id, false)) { cast = true; break; } }
         if (!cast) for (const id of maintain) if (wantLasting(id) && tryCast(id, true)) { cast = true; break; }
-        if (!cast && main && (!LASTING[S[main].kind] || S[main].kind === 'zone' || S[main].params.noLimit || wantLasting(main))) cast = tryCast(main, true);   // noLimit minions (skulls) as the main: spammed
+        if (!cast && main && (!LASTING[S[main].kind] && !globe(S[main]) || S[main].kind === 'zone' || S[main].params.noLimit || wantLasting(main))) cast = tryCast(main, true);   // noLimit minions (skulls) as the main: spammed
         if (!cast && prim && P.castT <= 0) { fire(sk(prim)); P.castT = (S[prim].cast || B.PRIMARY_CAST) / st.castMult; }
       }
       // echoes

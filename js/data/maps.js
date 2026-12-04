@@ -127,12 +127,17 @@
     { id: 'rgb', theme: 'rgb', w: 1, layout: { mapdef: 'rgb_lattice', type: 'open', size: 50 }, like: ['msword', 'reactor', 'planetarium'] },
     { id: 'vaporwave', theme: 'vaporwave', w: 1, layout: { mapdef: 'vapor_plaza', type: 'open', size: 50 }, like: ['msword', 'mall', 'casino'] },
     { id: 'canopy', theme: 'canopy', w: 1, layout: { mapdef: 'sunset_canopy', type: 'open', size: 50 }, like: ['jongai', 'grove', 'gloamwood'] },
-    { id: 'saltworks', theme: 'saltworks', w: 1, layout: { mapdef: 'salt_works', type: 'rooms', size: 50 }, like: ['factory', 'boiler', 'assembly'] },
     { id: 'paddy', theme: 'paddy', w: 1, layout: { mapdef: 'rice_paddies', type: 'open', size: 50 }, like: ['jongai', 'poppies', 'grove'] },
     { id: 'fogspire', theme: 'fogspire', w: 1, layout: { mapdef: 'fog_spires', type: 'open', size: 50 }, like: ['skydungeon', 'ramparts', 'monastery'] },
-    { id: 'redsteel', theme: 'redsteel', w: 1, layout: { mapdef: 'redsteel_fleet', type: 'open', size: 50 }, like: ['shipdeck', 'skyisles', 'factory'] } ];
-  // about a third of all maps roll a signature area (.12 with 5 places, .26 at 20, .34 at 35, .4 now the fourth batch makes it 45)
-  M.SIGNATURE_SHARE = .4;
+    { id: 'redsteel', theme: 'redsteel', w: 1, layout: { mapdef: 'redsteel_fleet', type: 'open', size: 50 }, like: ['shipdeck', 'skyisles', 'factory'] },
+    // batch 5 (2026-12-04): themes js/art/themes_sig_i.js, templates js/data/mapdefs_signature5.js, live fx js/zonefx3.js
+    { id: 'feral', theme: 'feral', w: 1, layout: { mapdef: 'feral_tower', type: 'rooms', size: 50 }, like: ['saltflat', 'ziggurat', 'cindermaw'] },
+    { id: 'geosphere', theme: 'geosphere', w: 1, layout: { mapdef: 'geosphere_halls', type: 'rooms', size: 50 }, like: ['hospital', 'reactor', 'laundromat'] },
+    { id: 'infestation', theme: 'infestation', w: 1, layout: { mapdef: 'swarm_spire', type: 'open', size: 50 }, like: ['hive', 'fungal', 'flesh'] },
+    { id: 'quarantine', theme: 'quarantine', w: 1, layout: { mapdef: 'quarantine_house', type: 'rooms', size: 50 }, like: ['hospital', 'manor', 'crypt'] },
+    { id: 'cascades', theme: 'cascades', w: 1, layout: { mapdef: 'cascades_gorge', type: 'open', size: 50 }, like: ['highland', 'jongai', 'sunken'] } ];
+  // about a third of all maps roll a signature area (.12 with 5 places, .26 at 20, .34 at 35, .4 at 45, .42 now the fifth batch makes it 50)
+  M.SIGNATURE_SHARE = .42;
   M.MAPDEF_SHARE = .65;    // share of maps shaped by a drawn template instead of LAYOUTS (js/maps.js mapdefFor)
   M.MAPDEF_SIZE = { ramparts_switchback: .72, graveyard_plots: .74, regret_fields: .78, jongai_ruins: .78, frozen_lake: .8, sascha_manor: .86, ship_deck: .88, sanguine_halls: .92 };   // big open templates shrunk for maps (~1.6x the old map area overall)
   M.BOSS_ROOM_R = 9;        // radius (tiles) of the room the map boss waits in

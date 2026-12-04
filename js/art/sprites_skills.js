@@ -352,6 +352,36 @@
     'e...........e',
     'e...........e',
     'eee.......eee']);
+  // a leaf of flame fanning up-right out of a small nozzle, white at the heart, fading at the tip
+  skill('flamethrower', 'fire', [
+    '.............',
+    '.........m...',
+    '......mmmlm..',
+    '.....mllllm..',
+    '....mlwwwlm..',
+    '...mlwwwllm..',
+    '...mlwwlllm..',
+    '..mlwwllmm...',
+    '..mlwlmm.....',
+    '.mlwm........',
+    '.dlm.........',
+    'dd...........',
+    'd............']);
+  // a snowglobe: glass dome over a wooden base, a little pine in a drift, flakes inside
+  skill('snowglobe', 'cold', [
+    '....ddddd....',
+    '..ddmlwlmdd..',
+    '.dml..w..wmd.',
+    '.dlw..m.l.ld.',
+    'dmw..mmm...md',
+    'dl.w.mmm.w.ld',
+    'dm..mmmmm..md',
+    'dlwwwwmwwwwld',
+    '.dwwwwwwwwwd.',
+    '..ddlwwwldd..',
+    '..kkkkkkkkk..',
+    '.kkkkkkkkkkk.',
+    '.............']);
   // three needle darts streaking up-right in a staggered stream, the lead one brightest
   skill('dart_gatling', 'shadow', [
     '..........w..',

@@ -29,7 +29,7 @@ for (const id of LW.SKILL_ORDER) { const s = S[id];
   const rb = s.kind === 'rift' ? ({ split: pr => pr.n * .5, explode: pr => pr.mult * 1.33, amp: pr => pr.mult - 1 + .15 * pr.pierce })[s.params.mode](s.params) : 0;
   // curses: dur x 70% of the damage on cursed foes x (you ~4 std hits/s x taken, minions ~3 x minionTaken, Wither: weak 60% + slow 30% as good)
   const ce = s.kind === 'curse' ? s.params.eff : null, cv = ce ? s.params.dur * .7 * (4 * (ce.taken || 0) + 3 * (ce.minionTaken || 0) + 4 * (.6 * (ce.weak || 0) + .3 * (ce.slow || 0))) / 100 : 0;
-  const per = s.kind === 'clone' ? s.params.dur * s.params.echo / 0.34 : s.kind === 'rift' ? s.params.dur * .6 * rb / 0.34 : ce ? cv : s.dmg * (s.hits || 1), dmgSkill = !s.primary && (s.dmg > 0 || s.kind === 'clone' || s.kind === 'rift' || !!ce), gun = s.kind === 'channel' && s.params.mode === 'gun', manaU = gun ? s.params.shot : s.mana + (s.kind === 'channel' ? s.params.drain * s.params.maxT : 0), castU = gun ? 1 / (s.params.rate0 * s.params.maxMul) : s.kind === 'channel' ? s.cast + s.params.maxT : s.cast;
+  const per = s.kind === 'clone' ? s.params.dur * s.params.echo / 0.34 : s.kind === 'rift' ? s.params.dur * .6 * rb / 0.34 : ce ? cv : s.dmg * (s.hits || 1), dmgSkill = !s.primary && (s.dmg > 0 || s.kind === 'clone' || s.kind === 'rift' || !!ce), gun = s.kind === 'channel' && (s.params.mode === 'gun' || s.params.mode === 'flame'), manaU = gun ? s.params.shot : s.mana + (s.kind === 'channel' ? s.params.drain * s.params.maxT : 0), castU = gun ? 1 / (s.params.rate0 * s.params.maxMul) : s.kind === 'channel' ? s.cast + s.params.maxT : s.cast;
   if (dmgSkill && s.cd) err('skill ' + id + ': damage skills are mana-gated (cd must be 0)');
   if (dmgSkill && !(s.cast > 0)) err('skill ' + id + ': mana skill needs a cast time');
   if (!s.primary && !s.cd && !(s.mana > 0)) err('skill ' + id + ': no cooldown and no mana cost');
@@ -52,7 +52,10 @@ for (const id of ids) { const n = N[id]; cnt[n.kind] = (cnt[n.kind] || 0) + 1; (
   if (Math.abs(n.x) > 480 || Math.abs(n.y) > 300) err('tree ' + id + ' out of bounds ' + n.x + ',' + n.y);   // the tree screen pans (bounds from LW.TREE.bounds)
   for (const k of ['incLife', 'life']) if (n.stats[k]) err('tree ' + id + ': no life on the passive tree (' + k + ')');
   if (n.stats.moreLife > 0 && !['he_SE', 'sh_K1'].includes(id)) err('tree ' + id + ': moreLife only on the Iron Hearth / Blood Magic keystones');
-  if (n.kind === 'keystone') for (const k in n.stats) if (k.startsWith('more') && k !== 'moreTaken' && n.stats[k] > 35) err('keystone ' + id + ' more > 35'); }
+  // keystones: more* <= 35%. Exception (2026-12-03): Short Fuse buys +80% more burn with -50% duration on EVERY skill (fuses, zones, buffs...): the
+  // trade is the design, burn is its only damage. Add any other deliberate trade keystone here, with its drawback.
+  const BIG_MORE = { fi_BK: { moreBurn: 80 } };
+  if (n.kind === 'keystone') for (const k in n.stats) if (k.startsWith('more') && k !== 'moreTaken' && n.stats[k] > 35 && !(BIG_MORE[id] && BIG_MORE[id][k] >= n.stats[k])) err('keystone ' + id + ' more > 35'); }
 let minD = 1e9, minP = ''; for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) { const a = N[ids[i]], b = N[ids[j]], d = Math.hypot(a.x - b.x, a.y - b.y); if (d < minD) { minD = d; minP = ids[i] + '/' + ids[j]; } if (d < 9) err('nodes overlap ' + ids[i] + ' ' + ids[j] + ' d=' + d.toFixed(1)); }
 const seen = new Set([T.start]), qu = [T.start]; while (qu.length) for (const l of N[qu.pop()].links) if (!seen.has(l)) { seen.add(l); qu.push(l); }
 if (seen.size !== ids.length) err('tree not connected: ' + ids.filter(i => !seen.has(i)).join(','));
