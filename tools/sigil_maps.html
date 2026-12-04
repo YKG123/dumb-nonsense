@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Sigils -> maps</title>
+<style>
+body{background:#120e18;color:#e8dcc8;font:13px/1.35 system-ui,sans-serif;margin:0;padding:12px 16px 80px}
+h1{font-size:17px;margin:0 0 4px;color:#f0e4c8}
+.help{color:#9a90a8;margin-bottom:10px;max-width:1000px}
+.bar{position:sticky;top:0;z-index:5;background:#120e18ee;padding:8px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-bottom:1px solid #2c2438;margin-bottom:12px}
+button{background:#2a2034;color:#f0e4c8;border:1px solid #5a4a6a;border-radius:4px;padding:5px 10px;cursor:pointer;font:inherit}
+button:hover{background:#3a2c48}button.hot{background:#6a4a20;border-color:#c8a868}
+input{background:#1c1624;color:#f0e4c8;border:1px solid #4a3c58;border-radius:4px;padding:5px 8px;font:inherit;width:200px}
+#status{color:#c8a868;margin-left:6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.card{background:#1a1422;border:1px solid #2e2440;border-radius:6px;padding:8px;display:flex;flex-direction:column;align-items:center;gap:5px}
+.card.changed{border-color:#7a6030}
+.card canvas{width:96px;height:96px;background:radial-gradient(#241c30,#16101e 70%);border-radius:50%}
+.sid{font-size:10px;color:#6a5e78;font-family:monospace}
+.chip{width:100%;box-sizing:border-box;text-align:center;padding:4px 4px;border-radius:4px;background:#241c30;border:1px solid #3a3048;cursor:pointer;user-select:none}
+.chip:hover{border-color:#8a7a9a}.chip .id{display:block;font-size:10px;color:#7a7090;font-family:monospace}
+.chip.sel{background:#5a3a14;border-color:#f0c070}.chip.hit{outline:2px solid #70d0ff}.chip.moved{color:#ffd890}
+.list{columns:4 220px;margin-top:24px;color:#b0a4c0}.list div{break-inside:avoid;padding:1px 0;cursor:pointer}.list div:hover{color:#fff}
+.list canvas{width:20px;height:20px;vertical-align:middle;margin-right:6px}
+textarea{width:100%;height:200px;background:#0c0a10;color:#c8e0c8;font:11px monospace;border:1px solid #333;margin-top:10px;display:none}
+</style></head><body>
+<h1>Ancient sigils &rarr; maps</h1>
+<div class="help">Every sigil marks exactly two maps. <b>Click a map, then click another map</b> (on any sigil) to swap them. Hover a sigil to watch it write itself.
+Edits are kept in this browser (localStorage) until you save. <b>Save</b> writes <code>js/data/map_sigils.js</code> (pick that file in the save dialog;
+if your browser only downloads, move the downloaded file over <code>js/data/map_sigils.js</code>). Then run <code>node tools/check_maps.js</code>.</div>
+<div class="bar">
+  <input id="q" placeholder="find a map / sigil..." autocomplete="off">
+  <button id="save" class="hot">Save map_sigils.js</button>
+  <button id="copy">Copy JS</button>
+  <button id="show">Show JS</button>
+  <button id="revert">Revert to file</button>
+  <button id="byname">Sort: file order</button>
+  <span id="status"></span>
+</div>
+<div class="grid" id="grid"></div>
+<div class="list" id="list"></div>
+<textarea id="js" readonly></textarea>
+<script>window.LW = { TEXT: {}, addText(src) { const m = (d, s) => { for (const k in s) { if (s[k] && typeof s[k] === 'object' && !Array.isArray(s[k])) m(d[k] = d[k] || {}, s[k]); else d[k] = s[k]; } }; m(LW.TEXT, src); } };</script>
+<script src="../js/data/sigils.js"></script>
+<script src="../js/data/map_sigils.js"></script>
+<script src="../js/text/en_maps.js"></script>
+<script src="../js/sigils.js"></script>
+<script>
+(function () {
+  const S = LW.Sigils, NAMES = (LW.TEXT.maps && LW.TEXT.maps.area) || {}, FILE = JSON.parse(JSON.stringify(LW.MAP_SIGILS)), KEY = 'lw_sigil_maps_v1';
+  let M = JSON.parse(JSON.stringify(FILE)), sel = null, sortName = false;
+  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && valid(s)) M = s; } catch (e) {}
+  function valid(m) { const a = Object.values(m).flat(), all = Object.values(FILE).flat(); return Object.keys(m).length === Object.keys(FILE).length && a.length === all.length && all.every(x => a.includes(x)); }
+  const origOf = {}; for (const s in FILE) for (const a of FILE[s]) origOf[a] = s;
+  const nm = a => NAMES[a] || a;
+  const $ = id => document.getElementById(id);
+  const status = t => { $('status').textContent = t; };
+  function js() { const L = ["'use strict';", '// Which ancient sigil each endgame map bears: 73 sigils x 2 maps = 146 maps. Edit with tools/sigil_maps.html (it writes this file).',
+      '// The sigils have no names; ids are internal (js/data/sigils.js). Every map id must appear exactly once (tools/check_maps.js).', 'LW.MAP_SIGILS = {'];
+    for (const s of S.ids) L.push('  ' + s + ': ' + JSON.stringify(M[s]).replace(/,/g, ', ') + ',');
+    return L.concat(['};', '']).join('\n'); }
+  function changes() { let n = 0; for (const s in M) for (const a of M[s]) if (origOf[a] !== s) n++; return n; }
+  function keep() { localStorage.setItem(KEY, JSON.stringify(M)); const n = changes(); status(n ? n + ' map(s) moved since the file (unsaved)' : 'matches the file'); }
+  // sigil canvases: written once on load, rewritten on hover
+  const anim = new Map();
+  function paint(cv, id, o) { const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); S.draw(g, id, 8, 8, cv.width - 16, '#f0e4c8', Object.assign({ glow: '#c8a868' }, o || {})); }
+  function write(cv, id) { const t0 = performance.now(); anim.set(cv, true);
+    const step = () => { if (!anim.get(cv)) return; const tt = (performance.now() - t0) / 1000; paint(cv, id, { time: tt }); if (tt < S.dur(id)) requestAnimationFrame(step); else anim.delete(cv); }; step(); }
+  function chip(a, s) { const d = document.createElement('div'); d.className = 'chip' + (sel === a ? ' sel' : '') + (origOf[a] !== s ? ' moved' : ''); d.dataset.a = a;
+    d.innerHTML = nm(a) + '<span class="id">' + a + '</span>'; d.title = origOf[a] !== s ? 'was on ' + origOf[a] : '';
+    d.onclick = () => { if (!sel) { sel = a; render(); return; } if (sel === a) { sel = null; render(); return; }
+      const sa = Object.keys(M).find(k => M[k].includes(sel)), sb = Object.keys(M).find(k => M[k].includes(a));
+      const ia = M[sa].indexOf(sel), ib = M[sb].indexOf(a); M[sa][ia] = a; M[sb][ib] = sel; sel = null; keep(); render(); };
+    return d; }
+  function render() { const q = $('q').value.trim().toLowerCase(), grid = $('grid'); grid.innerHTML = '';
+    let ids = S.ids.slice(); if (sortName) ids.sort((x, y) => nm(M[x][0]).localeCompare(nm(M[y][0])));
+    for (const s of ids) { const c = document.createElement('div'), ch = M[s].some(a => origOf[a] !== s); c.className = 'card' + (ch ? ' changed' : ''); c.id = 'sg_' + s;
+      const cv = document.createElement('canvas'); cv.width = cv.height = 112; c.appendChild(cv); paint(cv, s);
+      c.onmouseenter = () => write(cv, s);
+      const t = document.createElement('div'); t.className = 'sid'; t.textContent = s + '  (' + (LW.SIGIL_DATA.src[s] || '') + ')'; c.appendChild(t);
+      for (const a of M[s]) { const d = chip(a, s); if (q && (a.includes(q) || nm(a).toLowerCase().includes(q))) d.classList.add('hit'); c.appendChild(d); }
+      if (q && !s.includes(q) && !M[s].some(a => a.includes(q) || nm(a).toLowerCase().includes(q))) c.style.opacity = .25;
+      grid.appendChild(c); }
+    const list = $('list'); list.innerHTML = '<h3 style="column-span:all;color:#f0e4c8">All maps A-Z</h3>';
+    const all = Object.keys(M).flatMap(s => M[s].map(a => [a, s])).sort((x, y) => nm(x[0]).localeCompare(nm(y[0])));
+    for (const [a, s] of all) { const d = document.createElement('div'), cv = document.createElement('canvas'); cv.width = cv.height = 40; S.draw(cv.getContext('2d'), s, 2, 2, 36, '#f0e4c8');
+      d.appendChild(cv); d.appendChild(document.createTextNode(nm(a) + '  ')); const sp = document.createElement('span'); sp.style.color = '#6a5e78'; sp.textContent = a + ' / ' + s; d.appendChild(sp);
+      d.onclick = () => { const el = $('sg_' + s); el.scrollIntoView({ block: 'center' }); el.animate([{ background: '#6a4a20' }, { background: '#1a1422' }], 900); };
+      list.appendChild(d); }
+    if ($('js').style.display === 'block') $('js').value = js(); }
+  $('q').oninput = render;
+  $('byname').onclick = () => { sortName = !sortName; $('byname').textContent = 'Sort: ' + (sortName ? 'map name' : 'file order'); render(); };
+  $('show').onclick = () => { const t = $('js'); t.style.display = t.style.display === 'block' ? 'none' : 'block'; t.value = js(); };
+  $('copy').onclick = async () => { try { await navigator.clipboard.writeText(js()); status('copied'); } catch (e) { $('js').style.display = 'block'; $('js').value = js(); $('js').select(); status('select + copy from the box below'); } };
+  $('revert').onclick = () => { if (!confirm('Throw away the unsaved swaps?')) return; M = JSON.parse(JSON.stringify(FILE)); localStorage.removeItem(KEY); sel = null; keep(); render(); };
+  $('save').onclick = async () => { const text = js();
+    if (window.showSaveFilePicker) { try { const h = await showSaveFilePicker({ suggestedName: 'map_sigils.js', types: [{ description: 'JavaScript', accept: { 'text/javascript': ['.js'] } }] });
+        const w = await h.createWritable(); await w.write(text); await w.close(); status('saved ' + h.name + ' - reload this page to compare against it'); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/javascript' })); a.download = 'map_sigils.js'; a.click(); status('downloaded map_sigils.js - move it over js/data/map_sigils.js'); };
+  S.onReady = () => { keep(); render(); }; if (S.ready) S.onReady();
+})();
+</script>
+</body></html>

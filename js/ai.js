@@ -167,7 +167,7 @@
     if (CULT[e.id] && Math.random() < .2) { const b = LW.t('bark.cult_die'); if (Array.isArray(b)) C.text(e.x, e.y, LW.pick(b), '#ff8a80'); }
   };
   // magic: 1 mod, rare: 2-3 mods
-  AI.applyMods = e => { const n = e.rar === 1 ? 1 : 2 + (Math.random() < .4 ? 1 : 0), pool = Object.keys(LW.MODS).filter(k => (LW.MODS[k].minLvl || 1) <= e.lvl);
+  AI.applyMods = e => { const n = e.rar === 1 ? 1 : 2 + (Math.random() < .4 ? 1 : 0), pool = Object.keys(LW.MODS).filter(k => (LW.MODS[k].minLvl || 1) <= e.lvl && !e.mods.includes(k));   // (a map can hand every monster an affix first: js/maps.js)
     for (let i = 0; i < n && pool.length; i++) { const id = LW.wpick(pool.map(k => [k, LW.MODS[k].w])); pool.splice(pool.indexOf(id), 1); const M = LW.MODS[id]; e.mods.push(id);
       if (M.hp) { e.mhp = Math.round(e.mhp * M.hp); e.hp = e.mhp; } if (M.dmg) e.dmg *= M.dmg; if (M.sp) e.sp *= M.sp; if (M.res) for (const k of ['fire', 'cold', 'light', 'shadow']) e.res[k] = (e.res[k] || 0) + M.res; if (M.elem && !M.fx) e.elemO = M.elem; }
     if (e.rar === 2) { const T = LW.TEXT.mobName; e.name = LW.pick(T.a) + ' ' + LW.pick(T.b); }

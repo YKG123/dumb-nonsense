@@ -1,90 +1,67 @@
 'use strict';
-// ============================================================ LW.Runes + LW.Maps — the endgame: rune-inscribed maps opening remixed areas.
-// Data: js/data/maps.js (LW.MAPDATA), glyphs: js/data/runes_glyphs.js (traced from "ancient runes/"), text: js/text/en_maps.js.
+// ============================================================ LW.Maps — the endgame: maps, each opening one of 146 areas, each area bearing an ancient sigil.
+// Data: js/data/maps.js (LW.MAPDATA), sigil per area: js/data/map_sigils.js (tools/sigil_maps.html), sigils: js/sigils.js (LW.Sigils),
+// text: js/text/en_maps.js.
 //
-// LW.Runes.draw(g, id, x, y, size, col, {prog, thick, glow, alpha})   draw a rune glyph into the box (x,y,size,size)
-// LW.Runes.icon(id, size, col)                                         cached canvas of a glowing rune
-// LW.Maps.gen({tier, rar})          new map item                 LW.Maps.area(item)   its deterministic remix recipe
+// LW.Maps.gen({tier, rar, area})   new map item                 LW.Maps.area(item)   its deterministic recipe (theme, layout, ruler, sigil)
 // LW.Maps.open(item)                consume it and travel in     LW.Maps.leave()      back to the camp it was opened from
-// LW.Maps.unlocked()                Rune Gates awake? (campaign done)
-// Hooks called by the engine: onSpawn(e) (combat.spawnEnemy), onLoot(e) (combat.dropLoot), onEnter(Z) (game.enterZone),
-//   update(dt) (game.updatePlay), complete(e) (game.onKill of the map boss), placeGate(Z) (camps).
-// Remix: a map's theme is registered at runtime as 'map_<uid>': terrain theme A shades void/floor/wall/low, dressing theme B shades
-//   path/pit/rock; their ramps are merged (prefixed a_/b_), colours as the themes have them (no map colour shaders: removed
-//   2026-11-27). Fused props are new sprites 'fuse_<seed>_<n>'.
+// LW.Maps.unlocked()                Rune Gates awake? (campaign done)       LW.Maps.sigilOf(areaId)   the sigil an area bears
+// Hooks called by the engine: onSpawn(e) (combat.spawnEnemy), onLoot(e) (combat.dropLoot), onKill(e) (game.onKill, in a map),
+//   onEnter(Z) (game.enterZone), update(dt) (game.updatePlay), complete(e) (game.onKill of the map boss), placeGate(Z) (camps).
+// (2026-12-04: no more two-theme remix, fused props, rune shrines or nine runes: every map is one whole area.)
 (function () {
   const D = LW.MAPDATA, U = () => LW.UIC, G = () => LW.G, P = () => LW.G.p;
-  const clamp = LW.clamp, lerp = LW.lerp;
-
-  // ================================================================ runes
-  const RN = LW.Runes = {};
-  const GL = () => LW.RUNE_GLYPHS || {};
-  const lenCache = {};
-  function strokesLen(id) { if (lenCache[id]) return lenCache[id]; let L = 0; for (const s of (GL()[id] || {}).strokes || []) for (let i = 2; i < s.length; i += 2) L += Math.hypot(s[i] - s[i - 2], s[i + 1] - s[i - 1]); return (lenCache[id] = L || 1); }
-  // draw strokes; prog (0..1) reveals the glyph stroke by stroke like an inscription
-  RN.draw = (g, id, x, y, size, col, o = {}) => { const gl = GL()[id]; if (!gl) return; const th = o.thick || 1, total = strokesLen(id) * (o.prog === undefined ? 1 : clamp(o.prog, 0, 1));
-    const pass = (c, t, a) => { let left = total; g.globalAlpha = a; g.fillStyle = c;
-      for (const s of gl.strokes) { for (let i = 2; i < s.length && left > 0; i += 2) { const x0 = x + s[i - 2] * size, y0 = y + s[i - 1] * size; let x1 = x + s[i] * size, y1 = y + s[i + 1] * size; const L = Math.hypot(s[i] - s[i - 2], s[i + 1] - s[i - 1]);
-          if (L > left) { const f = left / L; x1 = x0 + (x1 - x0) * f; y1 = y0 + (y1 - y0) * f; } left -= L;
-          for (let dy = 0; dy < t; dy++) for (let dx = 0; dx < t; dx++) LW.pline(g, x0 + dx - (t >> 1), y0 + dy - (t >> 1), x1 + dx - (t >> 1), y1 + dy - (t >> 1)); } } };
-    const a0 = g.globalAlpha, A = o.alpha === undefined ? 1 : o.alpha;
-    if (o.glow) pass(o.glow, th + 2, .35 * A); pass(col, th, A); g.globalAlpha = a0; };
-  const iconCache = {};
-  RN.icon = (id, size, col, glow) => { const k = id + size + col + (glow || ''); if (iconCache[k]) return iconCache[k]; const c = LW.mk(size + 2, size + 2), g = c.getContext('2d');
-    RN.draw(g, id, 1, 1, size - 1, col, { glow: size < 16 ? null : glow === undefined ? col : glow, thick: size >= 20 ? 2 : 1 }); return (iconCache[k] = c); };   // small glyphs: no glow (it smears them)
-  RN.name = id => LW.t('rune.' + id + '.name');
-
-
-  // ================================================================ fused props (two existing sprites combined)
-  function fuse(baseId, accId, seed, n) { const id = 'fuse_' + seed + '_' + n; if (LW.SPR[id]) return id; const B = LW.SPR[baseId], A = LW.SPR[accId]; if (!B || !A) return null;
-    const rng = LW.RNG(seed * 31 + n), base = B.f[0];
-    let acc = A.f[0]; if (acc.height > base.height * .55) { const k = Math.max(.34, base.height * .5 / acc.height), c = LW.mk(Math.max(1, Math.round(acc.width * k)), Math.max(1, Math.round(acc.height * k))), g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(acc, 0, 0, c.width, c.height); acc = c; }
-    const bd = base.getContext('2d').getImageData(0, 0, base.width, base.height).data, top = [];
-    for (let x = 0; x < base.width; x++) { let t = -1; for (let y = 0; y < base.height; y++) if (bd[(y * base.width + x) * 4 + 3]) { t = y; break; } top.push(t); }
-    const cols = top.map((t, x) => t >= 0 ? x : -1).filter(x => x >= 0), feet = rng() < .4, k = acc.width <= 8 ? 2 + (rng() < .5 ? 1 : 0) : 1, place = [];
-    for (let i = 0; i < k; i++) { if (feet) { const side = i % 2 ? 1 : -1; place.push({ x: Math.round(base.width / 2 + side * (base.width / 2 - 1) + (rng() - .5) * 4), y: base.height }); }
-      else { const cx = cols[Math.floor((i + .5) / k * cols.length + (rng() - .5) * cols.length / k * .6)] || cols[0]; place.push({ x: cx, y: top[cx] + 2 }); } }
-    let minX = 0, maxX = base.width, minY = 0; for (const q of place) { minX = Math.min(minX, q.x - (acc.width >> 1)); maxX = Math.max(maxX, q.x - (acc.width >> 1) + acc.width); minY = Math.min(minY, q.y - acc.height); }
-    const pad = Math.max(-minX, maxX - base.width, 0), W = base.width + 2 * pad, H = base.height - minY, c = LW.mk(W, H), g = c.getContext('2d'), ox = pad, oy = -minY;   // symmetric: the base stays on the anchor
-    g.drawImage(base, ox, oy); for (const q of place) g.drawImage(acc, ox + q.x - (acc.width >> 1), oy + q.y - acc.height);
-    LW.Sprites.regCanvas(id, [c], { light: A.light || B.light, glow: A.glow || B.glow, flame: null }); return id; }
+  const clamp = LW.clamp, lerp = LW.lerp, SG = LW.Sigils;
+  const SIGCOL = '#f0e4c8', SIGGLOW = '#c8a868';
 
   // ================================================================ map items
   const M = LW.Maps = { active: null };
-  const RU = D.RUNES;
   M.isMap = it => !!(it && it.map);
   // a boss ruling a map goes by a generic name (maps.boss.<id>) and is titled as an echo of the campaign zone it came from
   M.bossName = id => LW.has('maps.boss.' + id) ? LW.t('maps.boss.' + id) : LW.t('boss.' + id + '.name');
   M.bossTitle = id => { for (const k in LW.ZONES) { const z = LW.ZONES[k]; if (!z.map && (z.boss === id || z.mini === id)) return LW.t('maps.bossTitle', { zone: LW.t('zone.' + k + '.name') }); } return LW.has('boss.' + id + '.title') ? LW.t('boss.' + id + '.title') : ''; };   // map-only rulers keep their own title
+  // areas + sigils
+  const areaOk = id => !!(LW.Themes && LW.Themes.all[id]);
+  M.areas = () => D.AREA_IDS.filter(areaOk);
+  let sigOf = null;
+  M.sigilOf = id => { if (!sigOf) { sigOf = {}; for (const s in LW.MAP_SIGILS || {}) for (const a of LW.MAP_SIGILS[s]) sigOf[a] = s; } return sigOf[id] || null; };
+  M.mapsOf = sig => (LW.MAP_SIGILS && LW.MAP_SIGILS[sig]) || [];
+  // the area a map opens (old map items from the remix days get one from their seed, kept on the item)
+  M.areaId = it => { if (!it.area || !D.AREA_IDS.includes(it.area)) { const A = M.areas(); it.area = A[(it.seed >>> 0) % A.length]; delete it.sigil; it.aff = (it.aff || []).filter(a => D.MODS[a.id]); for (const a of it.aff) delete a.rune; } return it.area; };
+  M.sigil = it => M.sigilOf(M.areaId(it));
   function rollMod(id, tier, rng) { const m = D.MODS[id], u = (tier - 1) / 9; let v = m.lo === m.hi ? m.lo : Math.round(lerp(m.lo, m.hi, u) * (.9 + rng() * .2)); if (v === 0) v = Math.sign(m.hi) || 1;
-    const a = { id, rune: m.rune, v }; if (m.el) a.el = D.ELEMS[(rng() * 4) | 0]; return a; }
-  function addMods(it, n, rng) { const ids = Object.keys(D.MODS); for (let i = 0; i < n; i++) { const free = ids.filter(id => !it.aff.some(a => a.id === id)); if (!free.length) return; it.aff.push(rollMod(free[(rng() * free.length) | 0], it.tier, rng)); } }
+    const a = { id, v }; if (m.el) a.el = D.ELEMS[(rng() * 4) | 0]; return a; }
+  function addMods(it, n, rng) { const ids = Object.keys(D.MODS); for (let i = 0; i < n; i++) { const free = ids.filter(id => !it.aff.some(a => a.id === id)); if (!free.length) return;
+      const id = LW.wpick(free.map(k => [k, D.MODS[k].w || 1]), rng); it.aff.push(rollMod(id, it.tier, rng)); } }
   M.gen = (o = {}) => { const tier = clamp(Math.round(o.tier || 1), 1, D.TIERS), seed = (Math.random() * 1e9) | 0, rar = o.rar === undefined ? LW.wpick([[0, 6], [1, 3], [2, 1]]) : o.rar;
-    const it = { uid: 'm' + seed.toString(36), map: true, slot: 'map', rar, tier, ilvl: D.level(tier), seed, sigil: RU[seed % RU.length], aff: [] };
+    const A = M.areas(), area = o.area && A.includes(o.area) ? o.area : A[(Math.random() * A.length) | 0];
+    const it = { uid: 'm' + seed.toString(36), map: true, slot: 'map', rar, tier, ilvl: D.level(tier), seed, area, aff: [] };
     if (rar) addMods(it, LW.wpick(D.MODCOUNT[rar]), Math.random); return it; };
-  M.runesOf = it => [it.sigil].concat(it.aff.map(a => a.rune));
-  M.attune = r => Math.min(D.ATTUNE_CAP, ((G().prog && G().prog.atlas && G().prog.atlas.att) || {})[r] || 0);
-  M.quant = it => { let q = D.RARQ[it.rar] + it.aff.length * D.QUANT(it.tier); for (const r of new Set(M.runesOf(it))) q += M.attune(r); return Math.round(q); };
+  M.attune = sig => Math.min(D.ATTUNE_CAP, ((G().prog && G().prog.atlas && G().prog.atlas.sig) || {})[sig] || 0);
+  M.quant = it => Math.round(D.RARQ[it.rar] + it.aff.length * D.QUANT(it.tier) + M.attune(M.sigil(it)));
+  M.packSize = it => Math.round(it.aff.reduce((n, a) => n + ((D.MODS[a.id] && D.MODS[a.id].ps) || 0), 0) * D.PS_TIER(it.tier));   // reward: bigger packs
   M.rarity = it => Math.round((D.RARQ[it.rar] + it.aff.length * D.QUANT(it.tier)) * 1.5);
-  // most maps borrow a drawn template (the campaign's, js/data/mapdefs*.js) for their shape; the rest keep the old plan layouts
-  // (the only place the O-shaped loop still appears). Own rng so older map items keep their theme / boss / fuse rolls.
-  M.mapdefFor = it => { const r = LW.RNG((it.seed ^ 0x5bd1e995) >>> 0), ids = Object.keys(LW.MAPDEFS || {}).filter(k => !LW.MAPDEFS[k].size && !LW.MAPDEFS[k].sig);   // fixed-size templates come out too small at map level; sig = a signature map's own (its live fx need its own theme)
-    if (!ids.length || r() >= D.MAPDEF_SHARE) return {}; const id = ids[(r() * ids.length) | 0]; return { mapdef: id, sizeMul: D.MAPDEF_SIZE[id] || 1 }; };
-  // the remix recipe, deterministic from the seed
-  M.area = it => { if (it._area) return it._area; const rng = LW.RNG(it.seed), pick = a => a[(rng() * a.length) | 0], T = D.THEMES.filter(t => LW.Themes.all[t]);
-    // a signature map (D.SIGNATURES: map-only areas like the Parking Garage) keeps its own theme + layout
-    const sigs = (D.SIGNATURES || []).filter(q => LW.Themes.all[q.theme]), sig = sigs.length && rng() < (D.SIGNATURE_SHARE || 0) ? LW.wpick(sigs.map(q => [q, q.w || 1]), rng) : null;
-    let terrain = pick(T), dress = pick(T); while (dress === terrain && T.length > 1) dress = pick(T); if (sig) terrain = dress = sig.theme;
-    if (!sig) rng();   // (was the veil roll; colour shaders were removed 2026-11-27 - the draw stays so existing map items keep their areas)
-    const layout = Object.assign({}, sig ? sig.layout : pick(D.LAYOUTS), { seed: (it.seed % 9973) + 7, bossR: D.BOSS_ROOM_R || 9, endgame: true }, sig ? {} : M.mapdefFor(it));
-    const sb = sig && sig.bosses && sig.bosses.filter(b => LW.BOSSES[b]), boss = pick(sb && sb.length ? sb : D.BOSSES.filter(b => LW.BOSSES[b]));   // one draw either way: later rolls unchanged
-    const fuses = []; for (let i = 0; i < 3; i++) { const b = pick(D.FUSE_BASE.filter(s => LW.SPR[s])), a = pick(D.FUSE_ACC.filter(s => LW.SPR[s])); if (b && a) fuses.push([b, a]); }
-    const shrines = [RU[(rng() * RU.length) | 0], RU[(rng() * RU.length) | 0]];
-    Object.defineProperty(it, '_area', { value: { terrain, dress, layout, boss, fuses, shrines, sig: sig ? sig.id : null }, enumerable: false });
+  const campZones = id => Object.keys(LW.ZONES).map(k => LW.ZONES[k]).filter(z => z.theme === id && !z.map && !z.dev);
+  const NOTPL = { camp: 1, arena: 1 };
+  // the recipe, deterministic from the seed
+  M.area = it => { if (it._area && it._area.id === it.area) return it._area; const id = M.areaId(it), rng = LW.RNG(it.seed), pick = a => a[(rng() * a.length) | 0], def = D.AREA_DEFS[id];
+    const base = { seed: (it.seed % 9973) + 7, bossR: D.BOSS_ROOM_R || 9, endgame: true };
+    let layout = null;
+    if (def && def.layout) layout = Object.assign({}, def.layout, base);
+    else { // a campaign area: its zone's own template, unless that zone is a camp / an arena / a fixed-size template
+      const z = campZones(id).find(z => z.layout && !NOTPL[z.layout.type] && !(z.layout.mapdef && LW.MAPDEFS && LW.MAPDEFS[z.layout.mapdef] && LW.MAPDEFS[z.layout.mapdef].size));
+      if (z) layout = Object.assign({}, z.layout, base, z.layout.mapdef ? { sizeMul: D.MAPDEF_SIZE[z.layout.mapdef] || 1 } : {});
+      else layout = Object.assign({}, pick(D.LAYOUTS), base); }   // (not another area's drawn template: its landmarks would come along)
+    const own = def && def.bosses ? def.bosses.filter(b => LW.BOSSES[b]) : [];
+    const home = campZones(id).map(z => z.boss || z.mini).filter(b => b && D.BOSSES.includes(b) && LW.BOSSES[b]);
+    const r0 = rng(), boss = own.length ? own[(r0 * own.length) | 0] : home.length && r0 < D.OWN_BOSS ? home[0] : pick(D.BOSSES.filter(b => LW.BOSSES[b]));
+    Object.defineProperty(it, '_area', { value: { id, theme: id, layout, boss, sigil: M.sigilOf(id) }, enumerable: false, configurable: true });
     return it._area; };
-  M.name = it => { const a = M.area(it); if (a.terrain === a.dress) return LW.t('maps.signature.' + a.terrain); return LW.t('maps.terrain.' + a.terrain) + ' ' + LW.t('maps.dress.' + a.dress); };
+  M.name = it => LW.t('maps.area.' + M.areaId(it));
+  M.itemName = it => LW.t('maps.itemName', { name: M.name(it) });   // the item: 'Freezer Map' (the area itself stays 'Freezer')
   M.value = it => Math.round(20 * it.tier * [1, 2, 4][it.rar]);
-  const modText = a => { const m = D.MODS[a.id]; return LW.t('maps.mod.' + a.id, { v: a.v, a: Math.abs(a.v), el: a.el ? LW.t('maps.el.' + a.el) : '' }); };
+  const modText = a => LW.t('maps.mod.' + a.id, { v: a.v, a: Math.abs(a.v), el: a.el ? LW.t('maps.el.' + a.el) : '' });
+  const SIDECOL = { a: '#e0c080', m: '#e08070', p: '#80b8f0' };
 
   // icon: an inscribed stone tablet, tinted by tier, the sigil glowing in the rarity colour
   const icoCache = {};
@@ -92,28 +69,28 @@
   const TIERCOL = [['#1c1814', '#3e362c', '#6e6250', '#b0a088'], ['#141c24', '#34404c', '#66788a', '#b8c8d8'], ['#0c2014', '#1e4a2c', '#3e8a52', '#9ce0a8'],
     ['#082224', '#145056', '#2a9098', '#90e8ec'], ['#0c1636', '#1c3678', '#3a68c8', '#a0c4ff'], ['#1c0c34', '#3e1c70', '#7a44c0', '#d0a8ff'],
     ['#2c0828', '#641a5c', '#b03aa0', '#f8a0e8'], ['#2a2008', '#6a5420', '#b89a48', '#f8e090'], ['#301404', '#7a3810', '#d06a20', '#ffc080'], ['#3a0c14', '#7a1c24', '#d03a3a', '#ff9080']];
-  M.icon = it => { const k = it.sigil + it.tier + it.rar; if (icoCache[k]) return icoCache[k]; const c = LW.mk(16, 16), g = c.getContext('2d');
+  M.icon = it => { const sg = M.sigil(it), k = sg + it.tier + it.rar; if (icoCache[k]) return icoCache[k]; const c = LW.mk(16, 16), g = c.getContext('2d');
     const ramp = TIERCOL[clamp(it.tier, 1, TIERCOL.length) - 1];
     const R = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
     R(3, 1, 10, 14, ramp[0]); R(2, 2, 12, 12, ramp[0]); R(3, 2, 10, 12, ramp[1]); R(3, 2, 9, 1, ramp[3]); R(3, 2, 1, 11, ramp[2]); R(4, 13, 9, 1, ramp[0]); R(12, 3, 1, 10, ramp[0]);
-    const col = it.rar ? U().rar[it.rar] : '#8fd8f8'; RN.draw(g, it.sigil, 4, 4, 9, ramp[0]); RN.draw(g, it.sigil, 3, 3, 9, col);   // carved groove + lit glyph
+    const col = it.rar ? U().rar[it.rar] : '#8fd8f8'; SG.draw(g, sg, 3, 3, 10, ramp[0]); SG.draw(g, sg, 2, 2, 10, col);   // carved groove + lit glyph
     // tier badge, bottom-right: a dark plate with the tier number in the tablet's own light colour
     const ts = String(it.tier), bw = ts.length * 4 + 1; R(16 - bw - 1, 9, bw + 1, 7, '#05040a'); R(16 - bw, 10, bw - 1, 5, ramp[0]);
     LW.tx(g, ts, 16 - bw + 1, 10, ramp[3]);
-    return (icoCache[k] = c); };
+    if (SG.ready) icoCache[k] = c; return c; };   // (not cached before the sigil atlas has decoded)
 
-  // tooltip lines (with the runes drawn as glyphs)
-  M.tooltip = (it, adv) => { const Uc = U(), L = [], a = M.area(it), runes = M.runesOf(it);
-    L.push({ t: M.name(it), c: Uc.rar[it.rar] });
+  // tooltip lines
+  M.tooltip = (it, adv) => { M.tidy(it); const Uc = U(), L = [], a = M.area(it);
+    L.push({ t: M.itemName(it), c: Uc.rar[it.rar] });
     L.push({ t: LW.t('maps.tip.head', { t: it.tier, l: D.level(it.tier) }), c: Uc.dim });
-    L.push({ t: '', h: 17, w: runes.length * 17, draw(ctx, x, y) { runes.forEach((r, i) => { ctx.drawImage(RN.icon(r, 14, i ? D.RUNECOL[r] : '#f0e4c8'), x + i * 17, y); }); } });
+    L.push({ t: '', h: 26, w: 26, draw(ctx, x, y) { SG.draw(ctx, a.sigil, x, y, 24, SIGCOL, { glow: SIGGLOW }); } });
     L.push({ t: '-', c: Uc.goldLo, sep: 1 });
     if (!it.aff.length) L.push({ t: LW.t('maps.tip.noMods'), c: Uc.dim });
-    for (const m of it.aff) { L.push({ t: modText(m), c: Uc.blue, h: 10, icon: RN.icon(m.rune, 8, D.RUNECOL[m.rune]) }); if (adv) L.push({ t: '   ' + LW.t('maps.tip.modRune', { rune: RN.name(m.rune), lo: D.MODS[m.id].lo, hi: D.MODS[m.id].hi }), c: '#7a7090' }); }
+    for (const m of it.aff) L.push({ t: modText(m), c: Uc.blue });
     L.push({ t: '-', c: Uc.goldLo, sep: 1 });
     L.push({ t: LW.t('maps.tip.quant', { v: M.quant(it) }), c: Uc.goldHi }); L.push({ t: LW.t('maps.tip.rarity', { v: M.rarity(it) }), c: Uc.goldHi });
-    if (adv) { L.push({ t: LW.t('maps.tip.recipe', { a: LW.t('maps.terrain.' + a.terrain), b: LW.t('maps.terrain.' + a.dress) }), c: '#7a7090' });
-      L.push({ t: LW.t('maps.tip.boss', { name: M.bossName(a.boss) }), c: '#7a7090' }); }
+    if (M.packSize(it)) L.push({ t: LW.t('maps.tip.packSize', { v: M.packSize(it) }), c: Uc.goldHi });
+    if (adv) L.push({ t: LW.t('maps.tip.boss', { name: M.bossName(a.boss) }), c: '#7a7090' });
     L.push({ t: LW.t('maps.tip.use'), c: Uc.dim }); return L; };
 
   // crafting with the normal reagents
@@ -128,65 +105,45 @@
       case 'annul': if (!it.aff.length) return no(T('needMods')); it.aff.splice((rng() * it.aff.length) | 0, 1); return ok(T('done'));
       case 'scour': if (!it.rar) return no(T('needMods')); it.rar = 0; it.aff = []; return ok(T('done'));
       case 'divine': if (!it.aff.length) return no(T('needMods')); it.aff = it.aff.map(a => Object.assign(rollMod(a.id, it.tier, rng), a.el ? { el: a.el } : {})); return ok(T('done'));
-      // (Kindling Shard removed: it also tiered maps up)
-      case '__none': if (it.tier >= D.TIERS) return no(T('maxTier')); it.tier++; it.ilvl = D.level(it.tier); it.aff = it.aff.map(a => Object.assign(rollMod(a.id, it.tier, rng), a.el ? { el: a.el } : {})); return ok(T('kindled'));
     } return no(T('nothing')); };
+  // old map items still carry mods that no longer exist / a rune per mod: drop the dead ones
+  M.tidy = it => { if (it && it.map && it.aff.some(a => !D.MODS[a.id] || a.rune)) { it.aff = it.aff.filter(a => D.MODS[a.id]); for (const a of it.aff) delete a.rune; M.areaId(it); } return it; };
 
-  // ================================================================ the remixed area
+  // ================================================================ the area
   const modsOf = it => { const o = {}; for (const a of it.aff) o[a.id] = a; return o; };
-  function buildTheme(it) { const a = M.area(it), id = 'map_' + it.uid, A = LW.Themes.get(a.terrain), B = LW.Themes.get(a.dress);
-    const route = { void: A, floor: A, wall: A, low: A, path: B, pit: B, rock: B }, tag = T => T === A ? 'a_' : 'b_';
-    const ramps = {}; for (const n in A.ramps) ramps['a_' + n] = A.ramps[n]; for (const n in B.ramps) ramps['b_' + n] = B.ramps[n];
-    const hgt = {}; for (const k in route) if (route[k].hgt && route[k].hgt[k]) hgt[k] = route[k].hgt[k];
-    // smooth kinds follow the theme that SHADES them (engine default {rock:true} only when a theme gives no smooth at all): a dress
-    // theme with hand-shaded pillar sides (smooth: {}) used to get them forced smooth here -> flat cap colour down the whole column
-    const smA = A.smooth || { rock: true }, smB = B.smooth || { rock: true }, sm = {}; for (const k in route) sm[k] = !!(route[k] === A ? smA : smB)[k];
-    const thin = p => Object.assign({}, p, { density: (p.density === undefined ? .05 : p.density) * .65 });   // two themes' props: each at 65%
-    const props = A.props.map(thin).concat(B.props.map(thin));
-    const fused = []; a.fuses.forEach((f, i) => { const fid = fuse(f[0], f[1], it.seed % 100000, i); if (fid) fused.push({ spr: fid, on: 'floor', density: .012, r: .3, near: i === 0 ? 'wall' : undefined }); });
-    // a SIGNATURE map is its own theme, whole: fog, fx (js/zonefx.js), mirrors, beams, weather masks all kept (the a_/b_ remix below
-    // only carries the basics, which used to strip them), its own props at full density (no fused grave-and-candle props: they broke
-    // the look of places with a strong identity)
-    if (a.sig && A === B) { const th = Object.assign({}, A, { props: A.props.slice(), portal: A.portal || LW.Themes.portalCol(A) || '#ffb060' }); delete th._portal; LW.Themes.reg(id, th); return id; }
-    props.push(...fused);
-    const lights = {}; for (const T of [A, B]) if (T.lights) for (const k in T.lights) if (route[k] === T) lights[k] = T.lights[k];
-    const wt = (LW.RNG(it.seed + 5)() < .6 ? B : A).weather;
-    const th = { ramps, emissive: (A.emissive || []).map(n => 'a_' + n).concat((B.emissive || []).map(n => 'b_' + n)),
-      ambient: A.ambient, portal: LW.Themes.portalCol(A) || '#ffb060', bg: A.bg || '#05040a', fogCol: B.fogCol || A.fogCol, blend: B.blend, frontScale: A.frontScale, smooth: sm, hgt,
-      top(kind, x, y, c, o) { const T = route[kind] || A; T.top(kind, x, y, c, o); if (o.m) o.m = tag(T) + o.m; },
-      side(kind, u, z, c, o) { const T = route[kind] || A; if (!T.side) return; T.side(kind, u, z, c, o); if (o.m) o.m = tag(T) + o.m; },
-      props, lights, sparkle: B.sparkle ? Object.assign({}, B.sparkle, { ramp: 'b_' + B.sparkle.ramp, col: B.sparkle.col }) : undefined,
-      weather: wt || undefined };
-    LW.Themes.reg(id, th); return id; }
-  // enemies: the zones of both remix themes lend their tables; a signature map borrows from the campaign themes it is `like` and adds its own `extra`
-  function packTable(a) { const t = {}, sg = a.sig && (D.SIGNATURES || []).find(q => q.id === a.sig), like = sg && sg.like || [];
-    for (const [id, w] of (sg && sg.extra) || []) if (LW.ENEMIES[id]) t[id] = (t[id] || 0) + w;
-    for (const zid in LW.ZONES) { const z = LW.ZONES[zid]; if (!z.packs || z.map || (z.theme !== a.terrain && z.theme !== a.dress && !like.includes(z.theme))) continue; for (const [id, w] of z.packs.table) if (LW.ENEMIES[id]) t[id] = (t[id] || 0) + w; }
-    if (Object.keys(t).length < 3) { const zs = Object.values(LW.ZONES).filter(z => z.packs && !z.map), rng = LW.RNG(a.layout.seed); for (let i = 0; i < 2; i++) for (const [id, w] of zs[(rng() * zs.length) | 0].packs.table) if (LW.ENEMIES[id]) t[id] = (t[id] || 0) + w; }
+  // the map's theme: the area's own theme, whole (fog, live fx, mirrors, beams, weather), registered per map for its portal colour
+  function buildTheme(it) { const a = M.area(it), id = 'map_' + it.uid, A = LW.Themes.get(a.theme);
+    const th = Object.assign({}, A, { props: A.props.slice(), portal: A.portal || LW.Themes.portalCol(A) || '#ffb060' }); delete th._portal; LW.Themes.reg(id, th); return id; }
+  // enemies: the area's own campaign zones (+ the zones of their act when those have none), `like` themes, `extra`
+  function packTable(a) { const t = {}, def = D.AREA_DEFS[a.id] || {}, like = def.like || [], add = z => { for (const [id, w] of z.packs.table) if (LW.ENEMIES[id]) t[id] = (t[id] || 0) + w; };
+    for (const [id, w] of def.extra || []) if (LW.ENEMIES[id]) t[id] = (t[id] || 0) + w;
+    const Z = Object.values(LW.ZONES).filter(z => z.packs && !z.map && !z.dev);
+    for (const z of Z) if (z.theme === a.theme || like.includes(z.theme)) add(z);
+    if (Object.keys(t).length < 3) { const acts = new Set(campZones(a.theme).map(z => z.act + (z.side || ''))); for (const z of Z) if (acts.has(z.act + (z.side || ''))) add(z); }
+    if (Object.keys(t).length < 3) { const rng = LW.RNG(a.layout.seed); for (let i = 0; i < 2; i++) add(Z[(rng() * Z.length) | 0]); }
     return Object.entries(t); }
 
   M.unlocked = () => { const g = G(); if (!g.prog) return false; const F = g.prog.flags; return !!(F.campaignDone || F.boss_a8boss2); };
-  M.atlas = () => { const pr = G().prog; return pr.atlas || (pr.atlas = { done: {}, best: 0, att: {}, total: 0 }); };
-  // open a map: consume it, register the remixed theme + a zone def, travel in
+  M.atlas = () => { const pr = G().prog, at = pr.atlas || (pr.atlas = { done: {}, best: 0, total: 0 }); at.sig = at.sig || {}; at.areas = at.areas || {}; return at; };
+  // open a map: consume it, register its theme + a zone def, travel in
   M.open = it => { const g = G(), p = P(), i = p.bag.indexOf(it); if (i >= 0) p.bag[i] = null; else if (!(LW.Stash && LW.Stash.remove(it))) return false;
     for (const k in LW.ZONES) if (LW.ZONES[k].map) delete LW.ZONES[k];
-    it.ilvl = D.level(it.tier); const a = M.area(it), mods = modsOf(it), id = 'map_' + it.uid, theme = buildTheme(it), L = it.ilvl;
+    M.tidy(it); it.ilvl = D.level(it.tier); const a = M.area(it), mods = modsOf(it), id = 'map_' + it.uid, theme = buildTheme(it), L = it.ilvl;
     const pk = { n: 16, size: [3, 6], table: packTable(a), magic: .16, rare: .05 };
-    if (mods.packs) pk.n = Math.round(pk.n * (1 + mods.packs.v / 100)); if (mods.packSize) pk.size = pk.size.map(s => Math.round(s * (1 + mods.packSize.v / 100)));
+    const psz = M.packSize(it); if (mods.packs) pk.n = Math.round(pk.n * (1 + mods.packs.v / 100)); if (psz) pk.size = pk.size.map(s => Math.round(s * (1 + psz / 100)));
     if (mods.rares) { pk.magic *= 1 + mods.rares.v / 100; pk.rare *= 1 + mods.rares.v / 100; }
     const pstats = {}; for (const m of it.aff) { const d = D.MODS[m.id]; if (d.side === 'p' && d.stat) pstats[d.stat] = (pstats[d.stat] || 0) + m.v; }
     const def = { id, act: 5, lvl: L, theme, map: true, mapItem: it, mods, pstats, quant: M.quant(it), rarity: M.rarity(it), layout: a.layout, packs: pk, mini: a.boss, boss: null,
       prev: g.prog.mapHub = (g.zone && !g.zone.map ? g.zid : g.prog.mapHub || 'a8camp'), next: null, story: null, music: 'eclipse' };
-    LW.ZONES[id] = def; LW.addText({ zone: { [id]: { name: M.name(it), sub: LW.t('maps.sub', { t: it.tier, runes: M.runesOf(it).map(RN.name).join(' ') }) } } });
+    LW.ZONES[id] = def; LW.addText({ zone: { [id]: { name: M.name(it), sub: LW.t('maps.sub', { t: it.tier }) } } });
     M.active = def; vdefs = {}; LW.Game.travel(id, 'map'); return true; };
-  // dev: a fresh map that rolls the signature `sig` (re-seeded until it does), optionally with a forced ruler, opened at once
-  M.devSig = (sig, tier = 1, boss) => { for (let k = 0; k < 20000; k++) { const it = M.gen({ tier, rar: 0 }), a = M.area(it); if (a.sig !== sig) continue;
-      if (boss && LW.BOSSES[boss]) a.boss = boss; const b = LW.Game.bagFree(); if (b < 0) return false; P().bag[b] = it; return M.open(it); }
-    console.warn('devSig: no seed rolled', sig); return false; };
+  // dev: a fresh map of area `area`, optionally with a forced ruler, opened at once
+  M.devSig = (area, tier = 1, boss) => { if (!M.areas().includes(area)) { console.warn('devSig: no area', area); return false; }
+    const it = M.gen({ tier, rar: 0, area }), a = M.area(it); if (boss && LW.BOSSES[boss]) a.boss = boss; const b = LW.Game.bagFree(); if (b < 0) return false; P().bag[b] = it; return M.open(it); };
   M.leave = () => LW.Game.travel(G().prog.mapHub || 'a8camp', 'map');
   // online co-op (js/net.js): another player opened this map; rebuild its look here from the map item (deterministic) and register it
   M.adopt = def => { if (!def || !def.map || !def.mapItem) return; for (const k in LW.ZONES) if (LW.ZONES[k].map && k !== def.id) delete LW.ZONES[k];
-    def.theme = buildTheme(def.mapItem); LW.ZONES[def.id] = def; LW.addText({ zone: { [def.id]: { name: M.name(def.mapItem), sub: LW.t('maps.sub', { t: def.mapItem.tier, runes: M.runesOf(def.mapItem).map(RN.name).join(' ') }) } } });
+    def.theme = buildTheme(def.mapItem); LW.ZONES[def.id] = def; LW.addText({ zone: { [def.id]: { name: M.name(def.mapItem), sub: LW.t('maps.sub', { t: def.mapItem.tier }) } } });
     M.active = def; vdefs = {}; };
 
   // ---- monsters: map modifiers (called from Combat.spawnEnemy before AI init)
@@ -195,15 +152,25 @@
     let d = vdefs[e.id]; if (!d) { d = Object.assign({}, e.def, { intro: null, outro: null });
       if (md.proj && d.atk && (d.ai === 'ranged' || d.ai === 'turret')) d.atk = Object.assign({}, d.atk, { count: (d.atk.count || 1) + 1 });
       if (md.explode && !d.onDeath) d.onDeath = { explode: { r: 1.4, mult: md.explode.v / 100 } };
-      if (md.mElem) d.elem = md.mElem.el;
       if (e.boss && e.id === a.boss && d.phases) d.phases = d.phases.map(ph => Object.assign({}, ph, { moves: ph.moves.map(m => m.use === 'enrage' ? Object.assign({}, m, { dmgMult: 1 }) : m) }));
       vdefs[e.id] = d; }
     e.def = d; let life = 1;
-    if (md.mLife) life *= 1 + md.mLife.v / 100; if (md.mDmg) e.dmg *= 1 + md.mDmg.v / 100; if (md.mElem) e.dmg *= 1 + md.mElem.v / 100;
+    if (md.mLife) life *= 1 + md.mLife.v / 100; if (md.mDmg) e.dmg *= 1 + md.mDmg.v / 100;
     if (md.mSpeed) e.sp *= 1 + md.mSpeed.v / 100; if (md.mRes) for (const el of D.ELEMS) e.res[el] = (e.res[el] || 0) + md.mRes.v;
+    if (md.rareLife && e.rar === 2) life *= 1 + md.rareLife.v / 100;
+    // map-wide monster affixes (js/data/mods.js), the same effects AI.applyMods gives a magic monster
+    if (!e.boss) for (const k in md) { const af = D.MODS[k] && D.MODS[k].aff, F = af && LW.MODS[af]; if (!F || e.mods.includes(af)) continue; e.mods.push(af);
+      if (F.hp) life *= F.hp; if (F.dmg) e.dmg *= F.dmg; if (F.sp) e.sp *= F.sp; if (F.res) for (const el of D.ELEMS) e.res[el] = (e.res[el] || 0) + F.res; }
     if (e.boss && e.id === a.boss) { const B0 = LW.BOSSES[e.id]; e.mapBoss = true; e.name = M.bossName(e.id);
-      life *= D.BOSS_HP / (B0.hp || 1) * (md.bossLife ? 1 + md.bossLife.v / 100 : 1); e.dmg /= (B0.dmg || 1); }
+      life *= D.BOSS_HP / (B0.hp || 1) * (md.bossLife ? 1 + md.bossLife.v / 100 : 1); e.dmg /= (B0.dmg || 1); if (md.bossDmg) e.dmg *= 1 + md.bossDmg.v / 100; }
     e.mhp = e.hp = Math.round(e.mhp * life); };
+  // ---- extra damage as an element (mElem): every monster hit on the player adds v% of itself as <el> (combat.hitPlayer)
+  M.extraAs = () => { const z = G().zone, m = z && z.map && z.mods && z.mods.mElem; return m ? { el: m.el, f: m.v / 100 } : null; };
+  // ---- deaths: pools of the map's element, the restless dead
+  M.onKill = e => { const z = G().zone; if (!z || !z.map || e.mapBoss) return; const md = z.mods, C = LW.Combat;
+    if (md.deathPool && !e.minion) { const el = md.deathPool.el, col = U().elem[el] || '#ff7030'; C.zone({ x: e.x, y: e.y, r: 1.1, dur: 3.5, friendly: false, dmg: LW.Bal.mDmg(z.lvl) * md.deathPool.v / 100, elem: el, col }); }
+    if (md.revive && !e.minion && !e.boss && !e.revived && Math.random() * 100 < md.revive.v) { const id = e.id, src = { x: e.x, y: e.y, lvl: e.lvl };
+      C.telegraph({ x: e.x, y: e.y, r: .6, t: 1.1, col: '#b8a0e0', fire: () => { const m = LW.AI && LW.AI.spawnNear(id, src); if (m) { m.revived = true; C.part(m.x, m.y, .4, 14, ['#b8a0e0', '#f0e4c8'], 2, .6, -2); } } }); } };
 
   // ---- loot: map drops (late campaign, maps)
   M.dropFor = L => { const z = G().zone; if (z && z.map) { const t = z.mapItem.tier, r = Math.random(); return M.gen({ tier: clamp(t + (r < .2 ? 1 : r < .35 ? -1 : 0), 1, D.TIERS) }); }
@@ -220,68 +187,57 @@
   // ---- completion
   M.complete = e => { const g = G(), z = g.zone, it = z.mapItem, at = M.atlas(); if (g.mapDone) return; g.mapDone = true;
     at.done[it.tier] = (at.done[it.tier] || 0) + 1; at.best = Math.max(at.best, it.tier); at.total = (at.total || 0) + 1;
-    const gained = []; for (const r of new Set(M.runesOf(it))) { const before = at.att[r] || 0; at.att[r] = before + 1; if (before < D.ATTUNE_CAP) gained.push(RN.name(r)); }
+    const sg = M.sigil(it), before = at.sig[sg] || 0; at.sig[sg] = before + 1; at.areas[it.area] = (at.areas[it.area] || 0) + 1;
     const n = Math.max(1, Math.min(1 + (z.mods.bossLife ? 1 : 0) + (Math.random() < D.DROP.bossExtra ? 1 : 0), D.MAPDROP.total - ((g.mapDrop && g.mapDrop.n) || 0))); for (let i = 0; i < n; i++) LW.Combat.drop('item', e.x, e.y, M.dropFor(it.ilvl));
     for (let i = 0; i < 2; i++) LW.Combat.drop('item', e.x, e.y, LW.Items.gen({ ilvl: it.ilvl, minRar: 1, mf: z.rarity }));
     LW.Combat.drop('cur', e.x, e.y, LW.Items.rollCurrency(it.ilvl));
-    LW.Game.toast(LW.t('maps.done', { name: M.name(it) }), U().goldHi, 4); if (gained.length) LW.Game.toast(LW.t('maps.attuned', { runes: gained.join(', ') }), '#8fd8f8', 4);
+    LW.Game.toast(LW.t('maps.done', { name: M.name(it) }), U().goldHi, 4); if (before < D.ATTUNE_CAP) LW.Game.toast(LW.t('maps.attuned', { n: before + 1, cap: D.ATTUNE_CAP }), '#8fd8f8', 4);
     LW.snd('level'); LW.Game.save(); };
 
-  // ---- in-map extras: rune shrines, the boss seal, ground hazards
+  // ---- in-map extras: the sigil seal under the boss, ground hazards
   const ground = (fx) => LW.Combat.addFx(Object.assign({ upd() { return true; } }, fx));
-  M.onEnter = Z => { const g = G(), z = g.zone; g.mapDone = false; g.shrines = []; M.hazT = 4; g.mapDrop = null; if (!z || !z.map) { M.active = null; return; } M.active = z;
+  M.onEnter = Z => { const g = G(), z = g.zone; g.mapDone = false; M.hazT = 4; g.mapDrop = null; if (!z || !z.map) { M.active = null; return; } M.active = z;
     { const MD = D.MAPDROP; let W = 0; for (const e of g.en) W += mapW(e); g.mapDrop = { W: Math.max(1, W), n: 0, exp: clamp(MD.base + (z.quant || 0) * MD.perQuant, MD.base, MD.trashCap) }; }
-    const a = M.area(z.mapItem), runes = M.runesOf(z.mapItem), rng = LW.RNG(z.mapItem.seed + 99), e0 = Z.entry;
-    // rune shrines: far from the entry
-    a.shrines.forEach((r, i) => { let best = null, bd = 0; for (let k = 0; k < 30; k++) { const s = Z.randomFloor(rng); const d = Math.hypot(s.x - e0.x, s.y - e0.y); if (d > bd && !Z.blocked(s.x, s.y, .6)) { bd = d; best = s; } if (bd > 14 && k > 8) break; }
-      if (!best) return; const sh = { x: best.x, y: best.y, rune: r, used: false }; g.shrines.push(sh);
-      ground({ x: sh.x, y: sh.y, ground(f, ctx) { const [sx, sy] = LW.World.w2s(sh.x, sh.y), col = sh.used ? '#3a3448' : D.RUNECOL[r], pul = sh.used ? .5 : .75 + .25 * Math.sin(f.t * 3);
-          ctx.globalAlpha = .25 * pul; LW.ell(ctx, sx, sy, 22, 11, col); ctx.globalAlpha = pul; LW.ering(ctx, sx, sy, 20, 10, col, 4);
-          // the glyph lies on the ground: squash it into the iso plane
-          ctx.save(); ctx.translate(sx, sy); ctx.scale(1, .5); RN.draw(ctx, r, -14, -14, 28, col, { glow: sh.used ? null : col, alpha: pul }); ctx.restore(); },
-        light(f) { if (!sh.used) LW.Light.add(sh.x, sh.y, .3, 46, D.RUNECOL[r], .55 + .15 * Math.sin(f.t * 3)); } }); });
-    // the seal under the boss: all of the map's runes in a slowly turning ring
-    const bs = Z.bossSpot || Z.exit; if (bs) ground({ x: bs.x, y: bs.y, ground(f, ctx) { const [sx, sy] = LW.World.w2s(bs.x, bs.y), n = runes.length, R = 40, a0 = f.t * .15;
-        ctx.globalAlpha = .5; LW.ering(ctx, sx, sy, R + 10, (R + 10) / 2, '#c8a868', 3); LW.ering(ctx, sx, sy, R - 12, (R - 12) / 2, '#6a5030'); ctx.globalAlpha = 1;
-        runes.forEach((r, i) => { const ang = a0 + i / n * 6.283, x = sx + Math.cos(ang) * R, y = sy + Math.sin(ang) * R / 2; ctx.save(); ctx.translate(x, y); ctx.scale(1, .55); RN.draw(ctx, r, -8, -8, 16, i ? D.RUNECOL[r] : '#f0e4c8', { glow: '#c8a868', alpha: g.mapDone ? .35 : .9 }); ctx.restore(); }); },
+    const a = M.area(z.mapItem);
+    // the seal under the boss: the map's sigil chalked on the ground inside two slowly breathing rings
+    const bs = Z.bossSpot || Z.exit; if (bs) ground({ x: bs.x, y: bs.y, ground(f, ctx) { const [sx, sy] = LW.World.w2s(bs.x, bs.y), R = 40, pul = .8 + .2 * Math.sin(f.t * 1.3);
+        ctx.globalAlpha = .5 * pul; LW.ering(ctx, sx, sy, R + 10, (R + 10) / 2, '#c8a868', 3); LW.ering(ctx, sx, sy, R - 4, (R - 4) / 2, '#6a5030'); ctx.globalAlpha = 1;
+        ctx.save(); ctx.translate(sx, sy); ctx.scale(1, .5); SG.draw(ctx, a.sigil, -30, -30, 60, SIGCOL, { glow: SIGGLOW, alpha: g.mapDone ? .3 : .85 * pul }); ctx.restore(); },
       light() { if (!g.mapDone) LW.Light.add(bs.x, bs.y, .2, 70, '#c8a868', .4); } }); };
   M.update = dt => { const g = G(), z = g.zone, p = P(); if (!z || !z.map) return;
-    for (const sh of g.shrines || []) if (!sh.used && Math.hypot(p.x - sh.x, p.y - sh.y) < .8) { sh.used = true; const dur = 30;
-      p.buffs = p.buffs.filter(b => b.id !== 'rune_' + sh.rune); p.buffs.push({ id: 'rune_' + sh.rune, rune: sh.rune, t: dur, max: dur, stats: D.SHRINE[sh.rune] }); LW.Game.recalc();
-      LW.Combat.part(sh.x, sh.y, .3, 30, [D.RUNECOL[sh.rune], '#ffffff', U().goldHi], 3, .8, -3); LW.snd('craft');
-      LW.Game.toast(LW.t('maps.shrine', { rune: RN.name(sh.rune), what: LW.t('rune.' + sh.rune + '.boon') }), D.RUNECOL[sh.rune], 3.5); }
     const hz = z.mods.hazard; if (hz && !g.mapDone) { M.hazT -= dt; if (M.hazT <= 0) { M.hazT = 5 + Math.random() * 3; const x = p.x + LW.rnd(1.2, -1.2), y = p.y + LW.rnd(1.2, -1.2), el = hz.el, col = U().elem[el] || '#ff7030';
       if (!LW.World.cur.blocked(x, y, .2)) LW.Combat.telegraph({ x, y, r: 1.3, t: 1, col, fire: () => LW.Combat.zone({ x, y, r: 1.3, dur: 4, friendly: false, dmg: LW.Bal.mDmg(z.lvl) * hz.v / 100, elem: el, col }) }); } } };
 
   // ================================================================ the Rune Gate (camps, after the campaign)
   let gateSpr = null;
-  function gateSprite() { if (gateSpr) return gateSpr; const arch = LW.SPR.prop_ruinarch, alt = LW.SPR.prop_altar; if (!arch || !alt) return (gateSpr = 'prop_portal');
+  function gateSprite() { if (gateSpr) return gateSpr; const arch = LW.SPR.prop_ruinarch, alt = LW.SPR.prop_altar; if (!arch || !alt) return 'prop_portal';
     const A = arch.f[0], B = alt.f[0], W = Math.max(A.width, B.width) + 4, H = A.height + 4, c = LW.mk(W, H), g = c.getContext('2d');
     g.drawImage(A, (W - A.width) >> 1, 0); g.drawImage(B, (W - B.width) >> 1, H - B.height);
-    RN.draw(g, 'ixi', (W >> 1) - 4, 3, 8, '#8fd8f8', { glow: '#8fd8f8' });
-    LW.Sprites.regCanvas('prop_runegate', [c], { light: ['#8fd8f8', 46, .55] }); return (gateSpr = 'prop_runegate'); }
+    SG.draw(g, 'ancientrune', (W >> 1) - 5, 2, 10, '#8fd8f8');
+    LW.Sprites.regCanvas('prop_runegate', [c], { light: ['#8fd8f8', 46, .55] }); if (SG.ready) gateSpr = 'prop_runegate'; return 'prop_runegate'; }
   M.placeGate = Z => { const g = G(); g.gate = null; if (!M.unlocked()) return; const s = LW.Camp.spots(Z).gate, at = { x: s.x, y: s.y };   // fixed spot shared with the stash / loom layout (ui/camp.js)
     const spr = gateSprite(); LW.World.addProp({ spr, x: at.x, y: at.y, r: .7, dyn: true, light: ['#8fd8f8', 46, .55] }); g.gate = at;
-    // runes orbiting above the gate
-    ground({ x: at.x, y: at.y, over(f, ctx) { const [sx, sy] = LW.World.w2s(at.x, at.y, 2.6); RU.forEach((r, i) => { const ang = f.t * .5 + i / RU.length * 6.283, x = sx + Math.cos(ang) * 22, y = sy + Math.sin(ang) * 7; RN.draw(ctx, r, Math.round(x) - 4, Math.round(y) - 4, 8, D.RUNECOL[r], { alpha: .55 + .45 * Math.sin(ang) * .5 + .2 }); }); } });
+    // a few sigils orbiting above the gate (a different handful every visit)
+    const orb = []; for (let i = 0; i < 7; i++) orb.push(SG.ids[(Math.random() * SG.ids.length) | 0]);
+    ground({ x: at.x, y: at.y, over(f, ctx) { const [sx, sy] = LW.World.w2s(at.x, at.y, 2.6); orb.forEach((r, i) => { const ang = f.t * .5 + i / orb.length * 6.283, x = sx + Math.cos(ang) * 22, y = sy + Math.sin(ang) * 7; SG.draw(ctx, r, Math.round(x) - 5, Math.round(y) - 5, 10, '#8fd8f8', { alpha: .45 + .35 * Math.sin(ang) }); }); } });
     // first wake: starter maps
     const F = g.prog.flags; if (!F.mapStarter) { F.mapStarter = 1; for (let i = 0; i < D.STARTER; i++) { const b = LW.Game.bagFree(); if (b >= 0) P().bag[b] = M.gen({ tier: 1, rar: i === 2 ? 1 : 0 }); }
       LW.Game.toast(LW.t('maps.wake'), '#8fd8f8', 6); } };
 
-  // the gate's screen: pick a map from the satchel, see its runes, open it; the atlas of runes on the right
+  // the gate's screen: pick a map from the satchel, watch its sigil write itself, open it; the sigils studied so far on the right
   const RUNEGATE = {
     open() { this.sel = null; this.t = 0; this.msg = ''; this.msgT = 0; },
     update(dt) { this.t += dt; this.msgT -= dt; if (LW.pressed.Escape) LW.UI.close(); },
-    draw(ctx) { const UI = LW.UI, Uc = U(), Mo = LW.mouse, p = P(), W = LW.W, x0 = 4, y0 = 6, at = M.atlas(); UI.dim(ctx); LW.panel(ctx, x0, y0, 472, 258, LW.t('maps.gate.title'));
+    draw(ctx) { const UI = LW.UI, Uc = U(), Mo = LW.mouse, p = P(), x0 = 4, y0 = 6, at = M.atlas(); UI.dim(ctx); LW.panel(ctx, x0, y0, 472, 258, LW.t('maps.gate.title'));
       // left: maps in the satchel
-      LW.tx(ctx, LW.t('maps.gate.yours'), 14, 16, Uc.dim); const maps = p.bag.filter(it => M.isMap(it)).concat(LW.Stash ? LW.Stash.maps() : []); let hover = null;   // satchel first, then the stash's map tab
+      LW.tx(ctx, LW.t('maps.gate.yours'), 14, 16, Uc.dim); const maps = p.bag.filter(it => M.isMap(it)).concat(LW.Stash ? LW.Stash.maps() : []); let hover = null, tip = null;   // satchel first, then the stash's map tab
       maps.forEach((it, k) => { if (k >= 48) return; const x = 14 + (k % 6) * 19, y = 24 + ((k / 6) | 0) * 19; if (UI.itemCell(ctx, it, x, y, 18, this.sel === it)) { hover = it; if (Mo.click[0]) { this.sel = it; this.t = 0; LW.snd('ui'); } } });
       if (!maps.length) LW.wrap(LW.t('maps.gate.none'), 28).forEach((s, i) => LW.tx(ctx, s, 14, 26 + i * 8, Uc.dim));
       // carve a fresh map for gold: only the highest tier this character has completed (tier 1 before any, so nobody is ever stuck
       // without a map); higher tiers come from drops
       const ct = Math.max(1, Math.min(D.TIERS, at.best)), cost = D.CARVE_COST(ct); LW.tx(ctx, LW.t('maps.gate.carveHint'), 14, 196, Uc.dim);
       if (UI.btn(ctx, 14, 204, 112, 15, LW.t('maps.gate.carve', { t: ct, c: cost }), p.gold < cost || LW.Game.bagFree() < 0)) { p.gold -= cost; p.bag[LW.Game.bagFree()] = M.gen({ tier: ct, rar: 0 }); LW.snd('gold'); }
-      // centre: the chosen map's runes
+      // centre: the chosen map's sigil
       const it = this.sel && maps.includes(this.sel) ? this.sel : null, cx = 240, cy = 92;
       // reagent belt across the top: click one to use it on the selected map right here
       const ID = LW.ITEMDATA, bx0 = cx - (ID.curOrder.length * 16) / 2;
@@ -291,26 +247,28 @@
         LW.txs(String(n), x + 15, y + 10, n ? Uc.text : '#4a4058', 1, 2);
         if (hv) { UI.tip(ctx, [{ t: LW.t('cur.' + id + '.name') + '  x' + n, c: '#7fe0d0' }, { t: LW.t('cur.' + id + '.desc'), c: Uc.text }, { t: LW.t(it ? 'maps.gate.useCur' : 'maps.gate.pickFirst'), c: Uc.dim }], Mo.x, Mo.y);
           if (Mo.click[0]) { if (!use) LW.snd('deny'); else { const r = LW.Items.craft(it, id, p.lvl); this.msg = r.msg; this.msgOk = r.ok; this.msgT = 2.5;
-              if (r.ok) { p.cur[id]--; LW.Run && LW.Run.cur('used', id, 1, { what: 'map', target: it.base || 'map' }); this.t = 0; LW.snd('craft'); } else LW.snd('deny'); } } } });
+              if (r.ok) { p.cur[id]--; LW.Run && LW.Run.cur('used', id, 1, { what: 'map', target: it.base || 'map' }); LW.snd('craft'); } else LW.snd('deny'); } } } });
       if (this.msgT > 0) LW.tx(ctx, this.msg, 14, 186, this.msgOk ? Uc.green : Uc.red);
       LW.ering(ctx, cx, cy, 56, 56, Uc.goldLo, 2); LW.ering(ctx, cx, cy, 44, 44, '#3a3048');
-      if (it) { const runes = M.runesOf(it), n = runes.length;
-        RN.draw(ctx, runes[0], cx - 18, cy - 18, 36, '#f0e4c8', { glow: '#c8a868', thick: 2, prog: this.t * 1.2 });
-        for (let i = 1; i < n; i++) { const ang = -1.5708 + (i - 1) / Math.max(1, n - 1) * 6.283 + this.t * .2, x = cx + Math.cos(ang) * 50, y = cy + Math.sin(ang) * 50; RN.draw(ctx, runes[i], Math.round(x) - 7, Math.round(y) - 7, 14, D.RUNECOL[runes[i]], { glow: D.RUNECOL[runes[i]], prog: this.t * 1.5 - i * .2 }); }
-        LW.tx(ctx, M.name(it), cx, 156, Uc.rar[it.rar], 1, 1); LW.tx(ctx, LW.t('maps.tip.head', { t: it.tier, l: D.level(it.tier) }), cx, 164, Uc.dim, 1, 1);
-        it.aff.forEach((m, i) => { ctx.drawImage(RN.icon(m.rune, 8, D.RUNECOL[m.rune]), cx - 97, 172 + i * 8); LW.tx(ctx, modText(m), cx - 86, 174 + i * 8, Uc.blue); });
+      if (it) { const a = M.area(it);
+        SG.draw(ctx, a.sigil, cx - 34, cy - 34, 68, SIGCOL, { glow: SIGGLOW, time: this.t - .1 });   // fixed pen speed: short sigils finish first
+        LW.tx(ctx, M.itemName(it), cx, 156, Uc.rar[it.rar], 1, 1); LW.tx(ctx, LW.t('maps.tip.head', { t: it.tier, l: D.level(it.tier) }), cx, 164, Uc.dim, 1, 1);
+        it.aff.forEach((m, i) => { const d = D.MODS[m.id]; LW.R(cx - 96, 175 + i * 8, 3, 3, SIDECOL[d ? d.side : 'a']); LW.tx(ctx, modText(m), cx - 89, 174 + i * 8, Uc.blue); });
         LW.tx(ctx, LW.t('maps.tip.quant', { v: M.quant(it) }) + '   ' + LW.t('maps.tip.rarity', { v: M.rarity(it) }), cx, 176 + Math.max(1, it.aff.length) * 8, Uc.goldHi, 1, 1);
+        if (M.packSize(it)) LW.tx(ctx, LW.t('maps.tip.packSize', { v: M.packSize(it) }), cx, 184 + Math.max(1, it.aff.length) * 8, Uc.goldHi, 1, 1);
         if (UI.btn(ctx, cx - 60, 238, 120, 18, LW.t('maps.gate.open'))) { LW.UI.close(); LW.snd('portal'); M.open(it); return; } }
       else LW.wrap(LW.t('maps.gate.pick'), 30).forEach((s, i) => LW.tx(ctx, s, cx, cy - 4 + i * 8, Uc.dim, 1, 1));
-      // right: the atlas of runes
+      // right: every sigil, lit once a map bearing it has been completed; hover for what you have learned of it
       const ax = 356; LW.tx(ctx, LW.t('maps.gate.atlas'), ax, 16, Uc.dim); LW.tx(ctx, LW.t('maps.gate.best', { t: at.best || '-', n: at.total || 0 }), ax, 24, Uc.text);
-      RU.forEach((r, i) => { const x = ax + (i % 3) * 38, y = 36 + ((i / 3) | 0) * 40, lv = M.attune(r), hv = UI.hov(x, y, 34, 36);
-        LW.R(x, y, 34, 36, hv ? '#2c2238' : '#140e1c'); LW.frame(ctx, x, y, 34, 36, lv ? D.RUNECOL[r] : '#3a3048');
-        RN.draw(ctx, r, x + 7, y + 3, 20, lv ? D.RUNECOL[r] : '#5a5070', { glow: lv ? D.RUNECOL[r] : null });
-        LW.tx(ctx, RN.name(r), x + 17, y + 24, lv ? Uc.text : Uc.dim, 1, 1); LW.tx(ctx, lv + '/' + D.ATTUNE_CAP, x + 17, y + 30, lv >= D.ATTUNE_CAP ? Uc.goldHi : Uc.dim, 1, 1);
-        if (hv) UI.tip(ctx, [{ t: RN.name(r) + ' - ' + LW.t('rune.' + r + '.title'), c: D.RUNECOL[r] }, { t: LW.t('maps.gate.attHelp', { n: lv, cap: D.ATTUNE_CAP }), c: Uc.text }, { t: LW.t('maps.gate.shrineHelp', { what: LW.t('rune.' + r + '.boon') }), c: Uc.dim }], Mo.x, Mo.y); });
+      const selSig = it ? M.sigil(it) : null;
+      SG.ids.forEach((sg, i) => { const x = ax + (i % 9) * 12.5, y = 34 + ((i / 9) | 0) * 13, lv = M.attune(sg), hv = UI.hov(x, y, 12, 12), on = sg === selSig;
+        LW.R(Math.round(x), y, 12, 12, hv ? '#2c2238' : on ? '#2a2030' : '#140e1c'); if (on) LW.frame(ctx, Math.round(x), y, 12, 12, Uc.goldLo);
+        SG.draw(ctx, sg, Math.round(x) + 1, y + 1, 10, lv >= D.ATTUNE_CAP ? Uc.goldHi : lv ? SIGCOL : '#4a4060');
+        if (hv) tip = [{ t: '', h: 46, w: 46, draw(c, tx, ty) { SG.draw(c, sg, tx, ty, 44, lv ? SIGCOL : '#8a80a0', { glow: lv ? SIGGLOW : null }); } },
+          ...M.mapsOf(sg).map(id => ({ t: at.areas[id] ? LW.t('maps.area.' + id) + '  x' + at.areas[id] : LW.t('maps.gate.unknown'), c: at.areas[id] ? Uc.text : Uc.dim })),
+          { t: LW.t('maps.gate.attHelp', { n: lv, cap: D.ATTUNE_CAP }), c: lv ? '#8fd8f8' : Uc.dim }]; });
       LW.wrap(LW.t('maps.gate.help'), 28).forEach((s, i) => LW.tx(ctx, s, ax, 160 + i * 8, '#6a5e78'));
-      if (hover) UI.itemTip(ctx, hover, Mo.x, Mo.y, false);
+      if (hover) UI.itemTip(ctx, hover, Mo.x, Mo.y, false); else if (tip) UI.tip(ctx, tip, Mo.x, Mo.y);
       if (UI.btn(ctx, 446, 244, 24, 14, 'X')) LW.UI.close(); } };
   LW.UI.register('runegate', RUNEGATE);
 })();

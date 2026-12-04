@@ -1,4 +1,4 @@
-// Lanternwitch — MAP-ONLY signature themes, batch 3d (js/data/maps.js SIGNATURES; templates js/data/mapdefs_signature3.js,
+// Lanternwitch — MAP-ONLY signature themes, batch 3d (js/data/maps.js AREA_DEFS; templates js/data/mapdefs_signature3.js,
 // props js/art/sprites_signature3.js):
 //   amberfall      THE AMBERFALL BLUFFS    cracked pale sandstone knolls under golden grass, wind-bent grey trees in gold leaf, deep blue water
 //   brassworks     THE BRASSWORKS          verdigris pipes riveted in rows, copper filigree knotwork, black-teal channels, chains, anchors

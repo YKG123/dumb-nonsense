@@ -367,7 +367,7 @@
     mini: { floor: '#20202a', path: '#7a1422', wall: '#34303c', pit: '#08060c' },
   });
 
-  // ======================================================================================== MAP-ONLY AREAS (endgame signature maps, js/data/maps.js SIGNATURES)
+  // ======================================================================================== MAP-ONLY AREAS (endgame map-only areas, js/data/maps.js AREA_DEFS)
   // PARKING GARAGE: the Whyi Highway's asphalt and lane paint stacked into a multi-storey car park (a 'tower' layout like Netsu): grey
   // concrete decks, painted bays, parked cars, rows of identical pillars, open sides onto the sky
   LW.Themes.reg('parkinggarage', { portal: '#ffd040',

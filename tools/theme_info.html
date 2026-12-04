@@ -23,13 +23,13 @@ button:hover{background:#3a2e48}
 </style></head><body>
 <header><h1>Theme info</h1>
 <input id="q" placeholder="search id / name / zone..." size="30">
-<select id="kind"><option value="">all kinds</option><option value="sig">signature maps</option><option value="pool">remix pool</option><option value="camp">campaign only</option><option value="none">skins / unused</option></select>
+<select id="kind"><option value="">all kinds</option><option value="sig">maps (own setup)</option><option value="pool">maps (campaign)</option><option value="camp">campaign only</option><option value="none">skins / unused</option></select>
 <span id="count">loading...</span><span id="err"></span></header>
 <table><thead><tr><th data-s="id">theme id</th><th data-s="kind">kind</th><th data-s="name">map name</th><th data-s="zones">campaign zones</th><th data-s="file">file</th><th>palette</th><th></th></tr></thead><tbody id="tb"></tbody></table>
 <canvas id="c" style="display:none"></canvas>
 <div id="pv"><b onclick="this.parentNode.style.display='none';this.parentNode.querySelector('iframe').src='about:blank'">x</b><iframe></iframe></div>
 <script>
-// Every registered theme: is it a signature map, in the map remix pool (THEMES -> "<terrain> <dress>" names), or campaign only,
+// Every registered theme: is it an endgame map area (own setup or campaign template; js/data/maps.js AREA_IDS / AREA_DEFS), or campaign only,
 // which campaign zones use it, where it is defined, its palette ramps. "render" opens tools/theme_preview.html for it.
 // Script list mirrors index.html; anything new gets picked up as long as it's listed below (or ?f=extra.js).
 (async function () {
@@ -52,22 +52,20 @@ button:hover{background:#3a2e48}
   if (errs.length) document.getElementById('err').textContent = 'load errors: ' + errs.join(' | ');
 
   const MD = LW.MAPDATA || {}, has = k => LW.has && LW.has(k), t = k => has(k) ? LW.t(k) : null;
-  const pool = new Set(MD.THEMES || []), sigs = {}; (MD.SIGNATURES || []).forEach(s => sigs[s.theme] = s);
+  const pool = new Set(MD.AREA_IDS || []), sigs = MD.AREA_DEFS || {};   // pool = every map area, sigs = areas with their own setup (map-only places)
   const zonesOf = {};
   for (const k in LW.ZONES || {}) { const z = LW.ZONES[k]; if (!z || !z.theme || z.map) continue; (zonesOf[z.theme] = zonesOf[z.theme] || []).push({ k, act: z.act, camp: z.camp, name: t('zone.' + k + '.name') || k }); }
   const rows = Object.keys(LW.Themes.all).filter(id => !id.startsWith('_')).map(id => {
-    const th = LW.Themes.all[id], s = sigs[id], zs = zonesOf[id] || [];
+    const th = LW.Themes.all[id], s = pool.has(id) && sigs[id], zs = zonesOf[id] || [];
     const kind = s ? 'sig' : pool.has(id) ? 'pool' : zs.length ? 'camp' : 'none';
     let name, sub = '';
-    if (s) { name = t('maps.signature.' + id) || '(no maps.signature.' + id + ' text!)';
-      sub = 'layout ' + (s.layout.mapdef ? '<code>' + s.layout.mapdef + '</code> ' : '') + s.layout.type + (s.like ? ' &middot; enemies like ' + s.like.join(', ') : '') + (s.bosses ? ' &middot; bosses ' + s.bosses.join(', ') : '') + (s.extra ? ' &middot; +' + s.extra.map(e => e[0]).join(', ') : ''); }
-    else if (kind === 'pool') { const tn = t('maps.terrain.' + id), dn = t('maps.dress.' + id);
-      name = (tn || '<i style="color:#f87">no terrain name</i>') + ' &hellip; / &hellip; ' + (dn || '<i style="color:#f87">no dress name</i>');
-      sub = 'e.g. "' + (tn || '?') + ' ' + (t('maps.dress.' + ([...pool].find(x => x !== id) || id)) || '?') + '"'; }
-    else name = '<span class="dim">not in maps</span>';
-    return { id, th, kind, name, sub, zs, file: fileOf[id] || '?', plainName: (s ? t('maps.signature.' + id) : (t('maps.terrain.' + id) || '') + ' ' + (t('maps.dress.' + id) || '')) || '' };
+    if (pool.has(id)) { name = t('maps.area.' + id) || '<i style="color:#f87">no maps.area.' + id + ' name</i>';
+      if (s && s.layout) sub = 'layout ' + (s.layout.mapdef ? '<code>' + s.layout.mapdef + '</code> ' : '') + s.layout.type + (s.like ? ' &middot; enemies like ' + s.like.join(', ') : '') + (s.bosses ? ' &middot; bosses ' + s.bosses.join(', ') : '') + (s.extra ? ' &middot; +' + s.extra.map(e => e[0]).join(', ') : '');
+      else sub = 'campaign template + enemies'; }
+    else name = '<span class="dim">not a map</span>';
+    return { id, th, kind, name, sub, zs, file: fileOf[id] || '?', plainName: t('maps.area.' + id) || '' };
   });
-  const KL = { sig: 'signature', pool: 'remix pool', camp: 'campaign', none: 'skin / unused' };
+  const KL = { sig: 'map (own setup)', pool: 'map (campaign)', camp: 'campaign only', none: 'skin / unused' };
   let sortK = 'kind', sortD = 1;
   const ramps = th => '<div class="ramps">' + (th._names || []).slice(0, 8).map(n => '<div class="ramp" title="' + n + '">' + th.ramps[n].map(c => '<span style="background:' + (typeof c === 'string' ? c : '#000') + '"></span>').join('') + '</div>').join('') + '</div>';
   function draw() {
@@ -76,7 +74,7 @@ button:hover{background:#3a2e48}
     const key = r => sortK === 'kind' ? order[r.kind] + r.id : sortK === 'name' ? r.plainName.toLowerCase() : sortK === 'zones' ? (r.zs[0] ? String(r.zs[0].act).padStart(2) + r.zs[0].k : 'zz') : r[sortK];
     const list = rows.filter(r => (!kf || r.kind === kf) && (!q || (r.id + ' ' + r.plainName + ' ' + r.file + ' ' + r.zs.map(z => z.k + ' ' + z.name).join(' ')).toLowerCase().includes(q)))
       .sort((a, b) => (key(a) > key(b) ? 1 : key(a) < key(b) ? -1 : 0) * sortD);
-    document.getElementById('count').textContent = list.length + ' / ' + rows.length + ' themes  (' + rows.filter(r => r.kind === 'sig').length + ' signature, ' + rows.filter(r => r.kind === 'pool').length + ' remix pool)';
+    document.getElementById('count').textContent = list.length + ' / ' + rows.length + ' themes  (' + rows.filter(r => r.kind === 'sig').length + ' own-setup maps, ' + rows.filter(r => r.kind === 'pool').length + ' campaign maps)';
     document.getElementById('tb').innerHTML = list.map(r => '<tr><td><code>' + r.id + '</code></td><td><span class="k ' + r.kind + '">' + KL[r.kind] + '</span></td>' +
       '<td><div class="name">' + r.name + '</div>' + (r.sub ? '<div class="dim">' + r.sub + '</div>' : '') + '</td>' +
       '<td class="zones">' + (r.zs.length ? r.zs.map(z => '<span title="' + z.k + '">' + (z.act !== undefined ? '<span class="dim">A' + z.act + '</span> ' : '') + z.name + (z.camp ? ' <span class="dim">(camp)</span>' : '') + '</span>').join('') : '<span class="dim">-</span>') + '</td>' +

@@ -1,5 +1,5 @@
 'use strict';
-// Lanternwitch — MAP-ONLY signature templates, batch 4 (js/data/maps.js SIGNATURES; themes js/art/themes_sig_{g,h}.js, props
+// Lanternwitch — MAP-ONLY signature templates, batch 4 (js/data/maps.js AREA_DEFS; themes js/art/themes_sig_{g,h}.js, props
 // js/art/sprites_signature4.js, live fx js/zonefx2.js + js/zonefx_vapor.js, the keyboard js/art/setpieces_signature4.js).
 // Same format + rules as the other templates (legend in js/terrain.js). New here: { t:'rail' } tracks (trains), see js/terrain.js.
 (function () {

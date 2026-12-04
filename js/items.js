@@ -115,7 +115,7 @@
     const loc = I.localStats(it); for (const d in loc) { s[d] = loc[d].v; delete s[LOCAL[d]]; } return s; };
   I.baseName = it => LW.t('base.' + it.base);
   I.name = it => {
-    if (it.map) return LW.Maps.name(it);
+    if (it.map) return LW.Maps.itemName(it);
     if (it.rar === 3 && it.uq) return LW.t('unique.' + it.uq + '.name');
     if (it.rar === 2 && it.name) { const T = LW.TEXT.rareName; return T.a[it.name[0] % T.a.length] + ' ' + T.b[it.slot][it.name[1] % T.b[it.slot].length]; }
     if (it.rar === 1) { const p = it.aff.find(a => a.kind === 'p'), s = it.aff.find(a => a.kind === 's'); return [p && LW.t('affix.' + p.id), I.baseName(it), s && LW.t('affix.' + s.id)].filter(Boolean).join(' '); }

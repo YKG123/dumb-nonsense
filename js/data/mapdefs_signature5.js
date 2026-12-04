@@ -1,5 +1,5 @@
 'use strict';
-// Lanternwitch — MAP-ONLY signature templates, batch 5 (js/data/maps.js SIGNATURES; themes js/art/themes_sig_i.js, props
+// Lanternwitch — MAP-ONLY signature templates, batch 5 (js/data/maps.js AREA_DEFS; themes js/art/themes_sig_i.js, props
 // js/art/sprites_signature5.js, live fx js/zonefx3.js). Same format + rules as the other templates (legend in js/terrain.js).
 // The two VERTICAL maps (the Feral Tower, the Cascades) are bands of x+y = the screen's vertical, so they keep rot 'none' (mirror
 // swaps x and y, which keeps the bands): level 0 at the bottom of the screen, the top terrace up at the top.

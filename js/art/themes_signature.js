@@ -1,4 +1,4 @@
-// Lanternwitch — MAP-ONLY signature themes (endgame, js/data/maps.js SIGNATURES): esports (the Esports Arena), mahjong (the Mahjong
+// Lanternwitch — MAP-ONLY signature themes (endgame, js/data/maps.js AREA_DEFS): esports (the Esports Arena), mahjong (the Mahjong
 // Parlour), carpets (the Carpet Emporium). Templates: js/data/mapdefs_bside.js; landmarks: js/art/setpieces_signature.js.
 //   LW.Rug.paint(a, b, W, H, style, pal, o)   shared carpet painter: a rug W x H tiles, local (a, b) from its corner; 8 field styles x
 //   LW.Rug.PALS colourways. Used for the laid floors + hung walls here and the half-woven carpet on the loom landmark.

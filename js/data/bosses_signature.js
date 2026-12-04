@@ -1,5 +1,5 @@
 // Lanternwitch — MAP-ONLY signature areas: their own monsters and rulers. Ids + numbers only (text: js/text/en_maps.js).
-// The Mahjong Parlour (js/data/maps.js SIGNATURES 'mahjong') is ruled by one of the YAKUMAN, the limit hands, each a boss of its own:
+// The Mahjong Parlour (js/data/maps.js AREA_DEFS 'mahjong') is ruled by one of the YAKUMAN, the limit hands, each a boss of its own:
 //   Daisangen (Big Three Dragons) - three phases, one per dragon tile: red Chun (fire), green Hatsu (cold), white Haku (light)
 //   Suushii (Big Four Winds)      - the four winds: four rotating beams, gusts, four-armed spirals, walls of wind from the compass
 //   Kokushi Musou (Thirteen Orphans) - a lone warrior: dashing cuts, rings and swarms of THIRTEEN, summons the orphan tiles

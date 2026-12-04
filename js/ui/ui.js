@@ -157,7 +157,7 @@
     // (not while a menu covers the HUD)
     if (!g.ui) for (let i = 0; i < 6; i++) if (UI.hov(slotX(i), BAR.y, BAR.s, BAR.s) && p.bar[i]) { const L = LW.Skills.desc(p.bar[i]); L.push({ t: LW.t(i === 0 ? 'ui.hud.autoFireHint' : 'ui.hud.autoHint'), c: U.dim }); UI.tip(ctx, L, M.x, M.y - 70); }
     // buffs
-    p.buffs.forEach((bf, i) => { const sk = LW.SKILLS[bf.id], x = lx + 32 + i * 16, y = ly - 26; if (sk) UI.icon(ctx, sk.icon, x, y); else if (bf.icon) UI.icon(ctx, bf.icon, x, y); else if (bf.rune && LW.Runes) { LW.R(x, y, 15, 15, '#140e1c'); ctx.drawImage(LW.Runes.icon(bf.rune, 12, LW.MAPDATA.RUNECOL[bf.rune]), x + 1, y + 1); } else return; LW.R(x, y + 16, Math.round(15 * bf.t / bf.max), 1, U.goldHi); });
+    p.buffs.forEach((bf, i) => { const sk = LW.SKILLS[bf.id], x = lx + 32 + i * 16, y = ly - 26; if (sk) UI.icon(ctx, sk.icon, x, y); else if (bf.icon) UI.icon(ctx, bf.icon, x, y); else return; LW.R(x, y + 16, Math.round(15 * bf.t / bf.max), 1, U.goldHi); });
     // live tree-mechanic counters (Souls, Static, stored pain, free cast) after the buff icons
     if (LW.TreeFx) { let tx = lx + 32 + p.buffs.length * 16 + (p.buffs.length ? 2 : 0); for (const h of LW.TreeFx.hud()) { LW.txs(h.t, tx, ly - 22, h.c); tx += LW.textW(h.t) + 6; } }
     // interact prompt

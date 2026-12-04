@@ -40,7 +40,8 @@
 
   // ---------------------------------------------------------- helpers
   C.blocked = (x, y, r) => Wd().blocked(x, y, r);
-  C.moveEnt = (e, dx, dy, r) => { let mv = 0; const w = Wd(); if (!w.blocked(e.x + dx, e.y, r)) { e.x += dx; mv += Math.abs(dx); } if (!w.blocked(e.x, e.y + dy, r)) { e.y += dy; mv += Math.abs(dy); } return mv; };
+  // already overlapping a wall (spawned against it, shoved by a move): use the biggest body that fits HERE so it can walk out instead of freezing
+  C.moveEnt = (e, dx, dy, r) => { let mv = 0; const w = Wd(); if (r > .05 && w.blocked(e.x, e.y, r)) { let f = 0; for (const k of [.75, .5, .3, .1]) if (!w.blocked(e.x, e.y, r * k)) { f = r * k; break; } r = f; } if (!w.blocked(e.x + dx, e.y, r)) { e.x += dx; mv += Math.abs(dx); } if (!w.blocked(e.x, e.y + dy, r)) { e.y += dy; mv += Math.abs(dy); } return mv; };
   // terraces (js/elev.js): a wall is .9 above its OWN ground; a cliff blocks when it rises more than ~a level above the shot's base
   // (shots climb one-level ledges, sail off higher ground and sink to the ground below)
   const CLIMB = 1.1, wallAt = (w, x, y, zb) => { const g = w.gz(x, y); return w.hgt(x, y) - g > .9 || g > zb + CLIMB; };
@@ -59,7 +60,11 @@
     const def = LW.ENEMIES[id] || LW.BOSSES[id]; if (!def) { console.error('unknown enemy ' + id); return null; }
     const boss = !!def.boss || rar === 3; if (boss) rar = 3;
     // failsafe: never spawn on ground the body can't stand on (a pit, a wall, a fountain basin) -- phasers walk through walls, leave them
-    { const Z = Wd(), rr = Math.min(.45, (def.r || .32) * Bal.RAR.size[rar]); if (Z && Z.nearestOpen && def.ai !== 'phaser' && Z.blocked(x, y, rr)) { const q = Z.nearestOpen(x, y, rr); if (q) { x = q.x; y = q.y; } } }
+    // bosses: their WHOLE body must fit (a .85 ram half in a rock never moves again) on ground reachable from the entry (not an island / cut-off ledge)
+    { const Z = Wd(), R0 = (def.r || .32) * Bal.RAR.size[rar], rr = boss ? Math.min(1.2, R0) : Math.min(.45, R0);
+      if (Z && Z.nearestOpen && def.ai !== 'phaser' && (Z.blocked(x, y, rr) || (boss && Z.reachAt && !Z.reachAt(x, y)))) {
+        let q = null; if (boss) for (const t of [rr, rr * .75, .45]) if ((q = Z.nearestOpen(x, y, t, true))) break;
+        if (!q && !(boss && !Z.blocked(x, y, .45))) q = Z.nearestOpen(x, y, Math.min(.45, rr)); if (q) { x = q.x; y = q.y; } } }   // a boss with no better spot nearby stays put (moveEnt walks it out), never a random spot
     const cyc = 1;
     const mhp = Math.round((boss ? Bal.bossLife(lvl) : Bal.mLife(lvl) * Bal.RAR.life[rar]) * (def.hp || 1) * (o.hpMult || 1) * cyc);
     const e = { uid: uid++, id, def, x, y, lvl, rar, boss, hp: mhp, mhp, dmg: Bal.mDmg(lvl) * (def.dmg || 1) * Bal.RAR.dmg[rar] * (1 + 0.1 * (cyc - 1) / 0.25), sp: def.sp || 1.6, r: (def.r || .32) * Bal.RAR.size[rar],
@@ -147,8 +152,11 @@
     if (p.god || p.graceT > 0) return 0;   // online: grace after the party moved on from a dialogue (js/net.js)
     if (o.src && o.src.curses && LW.Skills.curseWeak) amount *= LW.Skills.curseWeak(o.src);   // Wither Hex
     let d = o.pre ? amount : Bal.mitigate(amount, elem, p.st); p.wardT = 0;
+    const xe = !o.dot && LW.Maps && LW.Maps.extraAs && LW.Maps.extraAs();   // map mod: monster hits deal extra damage as an element
+    if (xe) { const x = amount * xe.f; d += o.pre ? x : Bal.mitigate(x, xe.el, p.st); }
     const ail = C.ailOf(p); if (ail.shock > 0) d *= 1 + ail.shockAmt;
     if (!o.dot && (elem === 'fire' || elem === 'cold' || elem === 'light')) C.ailPlayer(p, elem, d, o.src);
+    if (xe && xe.el !== elem && xe.el !== 'shadow') C.ailPlayer(p, xe.el, d * xe.f / (1 + xe.f), o.src);
     if (p.barrier > 0) { const a = Math.min(p.barrier, d); p.barrier -= a; d -= a; }
     if (!o.dot && o.src && !o.src.dead && p.buffs && p.buffs.some(b => b.onHitChill)) { o.src.st.chill = 2; o.src.chillAmt = .4; }
     const hadWard = p.ward > 0; if (p.ward > 0) { const a = Math.min(p.ward, d); p.ward -= a; d -= a; }
@@ -324,7 +332,7 @@
       if (s.freeze > 0) { s.freeze -= dt; if (Math.abs(e.kx) + Math.abs(e.ky) > .05) C.moveEnt(e, e.kx * dt, e.ky * dt, e.r); continue; }
       e.slow = s.chill > 0 ? 1 - (e.chillAmt || .3) : 1;       // AI must multiply its movement AND attack timers by e.slow
       // failsafe: an enemy left standing inside a pit / wall (knocked, leapt, carved under) for a while is lifted to the nearest open ground
-      if (!e.phase && !(e.ai && e.ai.air > 0) && !(e.held > 0)) { const W = Wd(), rr = Math.min(.45, e.r); if (W.blocked(e.x, e.y, rr)) { if ((e.stuckT = (e.stuckT || 0) + dt) > 1.2 && W.nearestOpen) { const q = W.nearestOpen(e.x, e.y, rr); if (q) { e.x = q.x; e.y = q.y; } e.stuckT = 0; } } else e.stuckT = 0; }
+      if (!e.phase && !(e.ai && e.ai.air > 0) && !(e.held > 0)) { const W = Wd(), rr = e.boss ? Math.min(1.2, e.r) : Math.min(.45, e.r); if (W.blocked(e.x, e.y, rr)) { if ((e.stuckT = (e.stuckT || 0) + dt) > 1.2 && W.nearestOpen) { const q = W.nearestOpen(e.x, e.y, rr, e.boss); if (q) { e.x = q.x; e.y = q.y; } e.stuckT = 0; } } else e.stuckT = 0; }   // bosses: full body, and a short hop only (strict: never a random spot across the map)
       if ((e.boss || e.def.phases) && LW.Boss && e.def.phases) LW.Boss.update(e, dt, dist); else LW.AI.update(e, dt, dist);
       if (Math.abs(e.kx) + Math.abs(e.ky) > .05) C.moveEnt(e, e.kx * dt, e.ky * dt, e.r);
     } } finally { C.enemyCtx--; }

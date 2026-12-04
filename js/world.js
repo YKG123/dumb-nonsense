@@ -1275,10 +1275,21 @@
     Z.blocked = (x, y, r = 0) => { if (Z.col(x, y)) return true; if (r <= 0) return false; const d = r * .7071; return !!(Z.col(x - r, y) || Z.col(x + r, y) || Z.col(x, y - r) || Z.col(x, y + r) || Z.col(x - d, y - d) || Z.col(x + d, y - d) || Z.col(x - d, y + d) || Z.col(x + d, y + d)); };
     // nearestOpen(x, y, r): the closest point (this one if it is fine) where a body of radius r can stand on reachable ground. The
     // global failsafe against things spawning in a pit / wall / fountain basin (combat.spawnEnemy, and the stuck check in the enemy loop)
-    const RCH = Z.reach || null, NO = []; for (let dy = -24; dy <= 24; dy++) for (let dx = -24; dx <= 24; dx++) if (dx * dx + dy * dy <= 576) NO.push([dx * .5, dy * .5, dx * dx + dy * dy]); NO.sort((a, b) => a[2] - b[2]);
-    Z.nearestOpen = (x, y, r = .3) => { for (const [ox, oy] of NO) { const px = x + ox, py = y + oy, ix = Math.floor(px), iy = Math.floor(py); if (ix < 0 || iy < 0 || ix >= N || iy >= N) continue; const i = iy * N + ix;
-        if (!walk(K[i]) || (RCH && !RCH[i]) || Z.blocked(px, py, r)) continue; return { x: px, y: py }; }
-      const f = Z.randomFloor(); return f; };
+    // reachAt(x, y): is this ground connected to the entry? (flood fill of the open collision cells from Z.entry, built on first use)
+    let RF = null; Z.reachAt = (x, y) => { if (!RF) { RF = new Uint8Array(CGs * CGs); const Qf = new Int32Array(CGs * CGs); let h = 0, t = 0;
+        const sx = Math.floor(Z.entry.x * 4), sy = Math.floor(Z.entry.y * 4); for (let dy = -6; dy <= 6 && !t; dy++) for (let dx = -6; dx <= 6 && !t; dx++) { const gx = sx + dx, gy = sy + dy; if (gx >= 0 && gy >= 0 && gx < CGs && gy < CGs && !COL[gy * CGs + gx]) { RF[gy * CGs + gx] = 1; Qf[t++] = gy * CGs + gx; } }
+        const seed = p => { for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const gx = Math.floor(p.x * 4) + dx, gy = Math.floor(p.y * 4) + dy, j = gy * CGs + gx; if (gx >= 0 && gy >= 0 && gx < CGs && gy < CGs && !COL[j] && !RF[j]) { RF[j] = 1; Qf[t++] = j; } } };
+        const at = p => RF[Math.floor(p.y * 4) * CGs + Math.floor(p.x * 4)] || [[0, 1], [1, 0], [0, -1], [-1, 0]].some(([dx, dy]) => RF[(Math.floor(p.y * 4) + dy * 2) * CGs + Math.floor(p.x * 4) + dx * 2]);
+        for (let pass = 0; pass < 12; pass++) {   // tower floors: a reached stair reaches the stair it leads to (Z.links)
+          while (h < t) { const i = Qf[h++], gx = i % CGs, gy = (i / CGs) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = gx + dx, ny = gy + dy; if (nx < 0 || ny < 0 || nx >= CGs || ny >= CGs) continue; const j = ny * CGs + nx; if (!RF[j] && !COL[j]) { RF[j] = 1; Qf[t++] = j; } } }
+          const t0 = t; for (const l of Z.links || []) { if (at(l.a) && !at(l.b)) seed(l.b); if (at(l.b) && !at(l.a)) seed(l.a); } if (t === t0) break; }
+        if (t < 16) RF.fill(1); }   // entry boxed in (odd test zone): don't judge
+      const gx = Math.floor(x * 4), gy = Math.floor(y * 4); return gx >= 0 && gy >= 0 && gx < CGs && gy < CGs && !!RF[gy * CGs + gx]; };
+    const NO = []; for (let dy = -24; dy <= 24; dy++) for (let dx = -24; dx <= 24; dx++) if (dx * dx + dy * dy <= 576) NO.push([dx * .5, dy * .5, dx * dx + dy * dy]); NO.sort((a, b) => a[2] - b[2]);
+    // strict: return null instead of a random floor spot when nothing within 12 tiles fits (the caller tries a smaller body)
+    Z.nearestOpen = (x, y, r = .3, strict) => { for (const [ox, oy] of NO) { const px = x + ox, py = y + oy, ix = Math.floor(px), iy = Math.floor(py); if (ix < 0 || iy < 0 || ix >= N || iy >= N) continue; const i = iy * N + ix;
+        if (!walk(K[i]) || Z.blocked(px, py, r) || !Z.reachAt(px, py)) continue; return { x: px, y: py }; }
+      return strict ? null : Z.randomFloor(); };
     Z.randomFloor = (rng = Math.random) => { for (let t = 0; t < 60; t++) { const i = free[(rng() * free.length) | 0], x = (i % N) + .5, y = ((i / N) | 0) + .5; if (!Z.blocked(x, y, .3)) return { x, y }; } return { x: Z.entry.x, y: Z.entry.y }; };
   }
 

@@ -1,8 +1,8 @@
 'use strict';
-// Lanternwitch — MAP-ONLY signature templates, batch 3 (js/data/maps.js SIGNATURES; themes js/art/themes_sig_{d,e,f}.js, props
+// Lanternwitch — MAP-ONLY signature templates, batch 3 (js/data/maps.js AREA_DEFS; themes js/art/themes_sig_{d,e,f}.js, props
 // js/art/sprites_signature3.js, landmarks js/art/setpieces_signature3.js). Same format + rules as the campaign templates (legend in
 // js/terrain.js): one clear way to the boss, side rooms that are a short detour (most with a chest), small local loops, no long dead ends.
-// `sig: true` keeps them out of the random remix pool (js/maps.js mapdefFor).
+// `sig: true` keeps them out of the random template pool (js/maps.js mapdefFor).
 (function () {
   const M = LW.MAPDEFS = LW.MAPDEFS || {}, S = LW.STRUCTS = LW.STRUCTS || {};
   const n = (id, x, y, r, shape, role, o) => Object.assign({ id, x, y, r, shape: shape || null, role: role || '' }, o || {});

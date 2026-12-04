@@ -1,4 +1,4 @@
-// Lanternwitch — MAP-ONLY signature themes, batch 2a (js/data/maps.js SIGNATURES; templates js/data/mapdefs_signature.js):
+// Lanternwitch — MAP-ONLY signature themes, batch 2a (js/data/maps.js AREA_DEFS; templates js/data/mapdefs_signature.js):
 //   belltower   THE BELLTOWER       terracotta brick, vines everywhere, brown checkered floors, little gold bells; the great bell (fx 'bell')
 //   brickworks  THE BRICKWORKS      red brick of every size, grey riveted steel [/] blocks, thin steel columns, a canal of sloshing acid
 //   bubbles     THE BUBBLE BASIN    heaps of blue + brown bubbles, gold tube walkways and pipes over a sea of violent blue/yellow foam

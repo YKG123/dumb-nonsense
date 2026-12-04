@@ -86,7 +86,7 @@
     for (const id of LW.SKILL_ORDER) if (S[id].unlock === p.lvl) { Gm.toast(LW.t('msg.newSkill', { name: LW.t('skill.' + id + '.name') }), LW.UIC.elem[S[id].elem], 3.5);
       if (!S[id].primary && !p.bar.includes(id)) { const i = p.bar.findIndex((b, k) => k > 0 && !b); if (i > 0) p.bar[i] = id; } } }
   Gm.onKill = e => {
-    const p = G.p; G.kills++;
+    const p = G.p; G.kills++; if (G.zone && G.zone.map && LW.Maps.onKill) LW.Maps.onKill(e);   // map mods: death pools, revivals
     if (!e.minion) { p.flask.acc++; if (p.flask.acc >= Bal.BASE.flaskKills) { p.flask.acc = 0; if (p.flask.n < p.flaskMax) p.flask.n++; } }
     if (!e.boss) return;
     if (G.zone && G.zone.map) { if (e.mapBoss) LW.Maps.complete(e); return; }
@@ -435,6 +435,12 @@
     goto(id) { Gm.travel(id, 'map'); return id; },
     level(n) { const p = G.p; const d = n - p.lvl; p.lvl = Math.max(1, Math.min(Bal.MAXLVL, n)); p.treePts = Math.max(0, p.treePts + d); p.xp = 0; for (const id of LW.SKILL_ORDER) if (S[id].unlock <= p.lvl && !S[id].primary && !p.bar.includes(id)) { const i = p.bar.findIndex((b, k) => k > 0 && !b); if (i > 0) p.bar[i] = id; } Gm.recalc(); refill(); return p.lvl; },
     gear(ilvl, rar = 2) { const p = G.p; ilvl = ilvl || p.lvl; for (const s of D.equip) p.equip[s] = LW.Items.gen({ ilvl, rar, slot: s }); Gm.recalc(); refill(); return true; },
+    // kit(id): wear a real save's gear, passive tree and skill bar (js/data/dev_kits.js, URL ?kit=<id>); sets the kit's level first
+    kit(id) { const k = LW.DEV_KITS && LW.DEV_KITS[id]; if (!k) { console.warn('no kit', id, Object.keys(LW.DEV_KITS || {})); return false; } const p = G.p;
+      if (k.lvl && p.lvl !== k.lvl) LW.dbg.level(k.lvl); p.equip = JSON.parse(JSON.stringify(k.equip));
+      const spent = Object.keys(p.tree).filter(n => p.tree[n] && n !== LW.TREE.start).length; p.tree = { [LW.TREE.start]: true }; p.treeOrder = []; p.treePts += spent;
+      for (const n of k.tree) if (LW.TREE.nodes[n] && !p.tree[n]) { p.tree[n] = true; p.treeOrder.push(n); p.treePts = Math.max(0, p.treePts - 1); }   // all of them: the save had quest points a debug char lacks
+      p.bar = k.bar.slice(); Gm.recalc(); refill(); return p.treeOrder.length; },
     give(o = {}) { const i = Gm.bagFree(); if (i < 0) return false; G.p.bag[i] = LW.Items.gen(Object.assign({ ilvl: G.p.lvl }, o)); return G.p.bag[i]; },
     cur(n = 5) { for (const id of D.curOrder) G.p.cur[id] = (G.p.cur[id] || 0) + n; return true; },
     gold(n = 10000) { G.p.gold += n; return G.p.gold; },
@@ -454,9 +460,11 @@
     LW.UI.init && LW.UI.init();
     if (Q.get('zone')) {
       Gm.noSave = Q.get('nosave') !== '0'; Gm.newGame(); const L = +Q.get('lvl') || (LW.ZONES[Q.get('zone')] || {}).lvl || 1;
-      if (L > 1) LW.dbg.level(L); if (Q.get('gear')) LW.dbg.gear(L); if (Q.get('god')) G.p.god = true; if (Q.get('tree')) LW.dbg.autoTree(); if (Q.get('zoom')) LW.dbg.zoomBoots(+Q.get('zoom') || 2.5);
+      if (L > 1) LW.dbg.level(L); if (Q.get('gear')) LW.dbg.gear(L); if (Q.get('god')) G.p.god = true; if (Q.get('tree')) LW.dbg.autoTree(); if (Q.get('kit')) LW.dbg.kit(Q.get('kit'));
+      // zoom: debug-speed boots; with a kit the kit's own boots get the speed instead, so its gear stays whole
+      if (Q.get('zoom')) { const B = Q.get('kit') && G.p.equip.boots; if (B) { B.dbgSpeed = +Q.get('zoom') || 2.5; Gm.recalc(); } else LW.dbg.zoomBoots(+Q.get('zoom') || 2.5); }
       if (Q.get('nodlg')) for (const id in LW.ZONES) { G.prog.flags['enter_' + id] = 1; const z = LW.ZONES[id]; for (const b of [z.boss, z.mini]) if (b) G.prog.flags['intro_' + b] = 1; }
-      // ?zone=a8camp&mapsig=mahjong[&tier=3][&boss=yk_suushii]: open a signature map straight away (dev / screenshots; LW.Maps.devSig)
+      // ?zone=a8camp&mapsig=mahjong[&tier=3][&boss=yk_suushii]: open a map of that area straight away (dev / screenshots; LW.Maps.devSig)
       if (Q.get('mapsig') && LW.Maps && LW.Maps.devSig(Q.get('mapsig'), +Q.get('tier') || 1, Q.get('boss'))) return requestAnimationFrame(loop);
       Gm.travel(Q.get('zone'), 'map');
     } else { G.mode = 'title'; LW.UI.open('title'); }

@@ -15,7 +15,7 @@
   const G = () => LW.G, P = () => LW.G.p, W = () => LW.World.cur, w2s = (x, y, z) => LW.World.w2s(x, y, z);
   const free = (x, y, r) => !W().blocked(x, y, r === undefined ? .45 : r) && W().kindAt(x, y) !== 'void';
   const colOf = (m, el) => COL[m.col] || COL[el] || COL.phys;
-  const say = (e, key, col) => { const s = LW.t(key); if (s && s !== key) C.text(e.x, e.y, s, col || '#ff9080', true); };
+  const say = (e, key, col) => { if (e.def && e.def.quiet) return; const s = LW.t(key); if (s && s !== key) C.text(e.x, e.y, s, col || '#ff9080', true); };   // def.quiet: map rulers never shout
   const minions = (e, test) => G().en.filter(o => o.master === e && !o.dead && (!test || test(o)));
   // a free spot at angle a, distance R from (o.x,o.y), pulled inward until it is walkable
   const spotNear = (o, a, R, r) => { for (let d = R; d > .8; d -= .4) { const x = o.x + Math.cos(a) * d, y = o.y + Math.sin(a) * d; if (free(x, y, r)) return { x, y }; } return { x: o.x, y: o.y }; };
