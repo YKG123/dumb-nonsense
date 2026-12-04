@@ -128,7 +128,7 @@
       r: [{ flaskHeal: 5 }, { ailDurSelf: 4 }, { flaskHeal: 5 }, { ailDurSelf: 4 }, { incHealing: 4 }, { flaskHeal: 5 }], SN: { ks_hearthGuard: 1, flaskHeal: 12 },
       k1: { flaskHeal: 5 }, AK: { ks_phoenix: 1, moreLife: -12 } },
     sh: { p1: { incShadow: 4 }, p2: { incDot: 4 }, w: [{ incShadow: 5 }, { incDot: 5 }, { incShadow: 5 }, { duration: 4 }, { incShadow: 5 }, { incDot: 5 }], WN: { cloneCount: 1, incShadow: 12, duration: 8 },
-      q1: { leech: .15 }, q2: { resShadow: 5 }, u: [{ leech: .2 }, { resShadow: 6 }, { lifeOnKill: 3 }, { leech: .2 }, { resShadow: 6 }, { lifeOnKill: 3 }], EN: { resShadow: 12, leech: .4, lifeOnKill: 6 },
+      q1: { leech: .15 }, q2: { resShadow: 5 }, u: [{ leech: .2 }, { resShadow: 6 }, { lifeOnKill: 3 }, { leech: .2 }, { resShadow: 6 }, { lifeOnKill: 3 }], EN: { resShadow: 12, leech: .4, lifeOnKill: 6, ks_ghostsight: 1 },
       x1: { incDamage: 3 }, y1: { lifeOnKill: 2 }, g1: { incShadow: 4 }, g2: { incShadow: 4 },
       r: [{ incShadow: 5 }, { area: 3 }, { incDot: 5 }, { incShadow: 5 }, { duration: 4 }, { incShadow: 5 }], SN: { ks_contagion: 1, incShadow: 10 },
       k1: { incShadow: 5 }, AK: { ks_soulHarvest: 1, moreLife: -10 } },

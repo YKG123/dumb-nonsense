@@ -62,7 +62,7 @@
     if (r.ks_overload && e.st.shock > 0) discharge(e);
     // Contagion: hex everything nearby
     if (r.ks_contagion) { let n = 0; for (const o of C.enemiesIn(e.x, e.y, 3)) if (o !== e) { o.hexT = g.t + 4; n++; } if (n) C.addFx(C.ringFx(e.x, e.y, 3, COL.shadow[1], .4)); }
-    if (r.ks_soulHarvest) { s.souls = Math.min(20, s.souls + 1); s.soulT = 10; } };
+    if (r.ks_soulHarvest) { s.souls = Math.min(20, s.souls + 1); s.soulT = 10; TF.soulWisp(); } };
   TF.onHurt = (d, o, wardBroke) => { const r = raw(), s = S(), p = P();
     if (!o.dot && r.ks_soulHarvest && s.souls > 0) s.souls = Math.max(0, s.souls - 5);
     if (r.ks_painBank && d > 0) s.bank = Math.min(p.st.maxLife * .5, s.bank + d * .25);
@@ -108,6 +108,22 @@
       let [x, y] = LW.World.w2s(p.x + k.dx, p.y + k.dy, k.z); const cx = Math.cos(k.ang), cy = Math.sin(k.ang);
       for (let j = 1; j <= 3; j++) { const d = k.len * j / 3, nx = x + cx * k.len / 3 + (j < 3 ? rnd(2, -2) : 0) * -cy, ny = y + cy * k.len / 3 + (j < 3 ? rnd(2, -2) : 0) * cx;
         LW.pline(ctx, x, y, nx, ny, j & 1 ? COL.light[0] : COL.light[1]); x = nx; y = ny; } } } }); });
+
+  // ---------------------------------------------------------- Soul Harvest: hitodama -- little purple soul-flames (a teardrop head
+  // with a wavy tail) drift up off you and fade. One rises for every Soul gained, and a few idle ones while you hold Souls
+  // (about 1 every 3 s at 1 Soul, 2-3 a second at 20). Kept small and see-through so it never hides the fight.
+  const wisps = [];
+  TF.soulWisp = () => { const p = P(); if (!p || wisps.length > 24) return; wisps.push({ x: p.x + rnd(.35, -.35), y: p.y + rnd(.35, -.35), z: rnd(1, .4), t: 0, l: rnd(1.6, 1.1), ph: rnd(6.283), dx: rnd(6, -6) }); };
+  C.hooks.update.push(dt => { const p = P(); for (let i = wisps.length - 1; i >= 0; i--) if ((wisps[i].t += dt) >= wisps[i].l) wisps.splice(i, 1);
+    if (!p || !p.st || p.hp <= 0 || !p.st.raw.ks_soulHarvest) return; const n = S().souls; if (n > 0 && Math.random() < dt * (.25 + n * .12)) TF.soulWisp(); });
+  C.hooks.depth.push(dl => { const g = G(); if (!g || g.mode === 'dead' || !wisps.length) return;
+    for (const w of wisps) dl.push({ k: w.x + w.y + .6, wx: w.x, wy: w.y, fn: ctx => { const u = w.t / w.l, a = Math.min(1, w.t * 5) * (1 - u * u);
+      let [x, y] = LW.World.w2s(w.x, w.y, w.z); y -= u * 34; x += Math.sin(w.ph + w.t * 3) * 2 + w.dx * u; x = Math.round(x); y = Math.round(y);
+      // the tail: hangs below the head, thinning, and swishes the other way
+      for (let k = 1; k <= 6; k++) { const tx = x + Math.round(Math.sin(w.ph + w.t * 6 - k * .8) * (k * .5)), ty = y + 1 + k, wd = k < 3 ? 2 : 1;
+        ctx.globalAlpha = a * (1 - k / 7); ctx.fillStyle = k < 3 ? '#c8a8ff' : '#9a70f0'; ctx.fillRect(tx - (wd >> 1), ty, wd, 1); }
+      ctx.globalAlpha = a * .35; LW.disc(ctx, x, y, 3, '#a878ff'); ctx.globalAlpha = a; LW.disc(ctx, x, y, 2, '#d8c0ff');
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 1, y - 1, 1, 1); ctx.globalAlpha = 1; } }); });
 
   // ---------------------------------------------------------- HUD: live counters next to the buff icons (Souls, Static, stored pain)
   TF.hud = () => { const p = P(); if (!p || !p.st) return []; const r = p.st.raw, s = S(), out = [];

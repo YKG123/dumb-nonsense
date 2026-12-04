@@ -46,7 +46,7 @@
   // aim: the world point the witch is aiming at, and the preferred target enemy
   // a spell you cast yourself with a mouse aims at the cursor, whatever key cast it; auto-casts / auto-fire, gamepad and touch aim at the nearest enemy
   K.aimPoint = auto => { const g = G(), p = g.p; if (!auto && g.aimMouse) return { x: g.aim.x, y: g.aim.y }; const t = K.autoTarget(); if (t) return { x: t.x, y: t.y }; return { x: p.x + (p.mvx || .7) * 3, y: p.y + (p.mvy || .7) * 3 }; };
-  K.autoTarget = (range = 10) => { const p = P(); let b = null, bd = range; for (const e of G().en) { if (e.dead || e.hide || e.asleep || e.spawnT > 0 || e.faded) continue; const d = Math.hypot(e.x - p.x, e.y - p.y); if (d < bd && C.los(p.x, p.y, e.x, e.y)) { bd = d; b = e; } } return b; };
+  K.autoTarget = (range = 10) => { const p = P(); let b = null, bd = range; for (const e of G().en) { if (e.dead || e.hide || e.asleep || e.spawnT > 0 || (e.faded && !LW.Combat.ghostsight())) continue; const d = Math.hypot(e.x - p.x, e.y - p.y); if (d < bd && C.los(p.x, p.y, e.x, e.y)) { bd = d; b = e; } } return b; };
   const nearestTo = K.nearestTo = (x, y, maxd, skip) => { let b = null, bd = maxd; for (const e of G().en) { if (e.dead || e.hide || e.spawnT > 0 || (skip && skip.has(e)) || e.asleep && !e.seen) continue; const d = Math.hypot(e.x - x, e.y - y); if (d < bd) { bd = d; b = e; } } return b; };
 
   // ---------------------------------------------------------- kinds

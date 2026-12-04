@@ -75,7 +75,7 @@
     if (d > .5) { AI.step(m, tx, ty, pr.sp * (dist(m, p) > 5 ? 1.6 : 1), dt); faceTo(m, tx, ty); } else m.moving = false; }
   // nearest awake enemy within `range` of (x, y), re-picked every .4 s
   function target(m, x, y, range, dt, needLos) { if (m.tgt && (m.tgt.dead || m.tgt.hide)) m.tgt = null; if ((m.retT = (m.retT || 0) - dt) > 0 && m.tgt) return m.tgt; m.retT = .4;
-    let t = C.nearest(x, y, range); if (t && (t.spawnT > 0 || t.asleep || t.faded || (needLos && !C.los(m.x, m.y, t.x, t.y)))) t = null; return m.tgt = t; }
+    let t = C.nearest(x, y, range); if (t && (t.spawnT > 0 || t.asleep || (t.faded && !C.ghostsight()) || (needLos && !C.los(m.x, m.y, t.x, t.y)))) t = null; return m.tgt = t; }
   BR.ranged = (m, dt) => { const p = P(), pr = m.sk.params, dP = dist(m, p); if (dP > 10) return warp(m);
     const t = dP < pr.leash * 3 ? target(m, m.x, m.y, pr.range, dt, true) : null;
     if (!t) return follow(m, dt);

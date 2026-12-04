@@ -78,6 +78,8 @@
   };
   // hitEnemy(e, hit, opts) -> damage dealt.  hit = Bal.skillHit(...) result (rolled here) OR a plain number (fixed damage, give opts.elem)
   // opts: {elem, mult, kx, ky (knockback impulse), noAil, noLeech, quiet (no number), src}
+  // ks_ghostsight (shadow wing, sh_EN): your hits reach enemies that have phased out (ai 'phaser' fades), and you see them better
+  C.ghostsight = () => { const p = G().p; return !!(p && p.st && p.st.raw && p.st.raw.ks_ghostsight); };
   C.hitEnemy = (e, hit, o = {}) => {
     if (!e || e.dead || C.phantom) return 0; const g = G(), p = g.p, st = p.st, raw = st.raw, A = Bal.AIL;
     let d, crit = false; const elem = o.elem || (hit && hit.elem) || 'fire';
@@ -85,7 +87,7 @@
     d *= (o.mult || 1) * (1 - clamp(e.res[elem] || 0, -100, 90) / 100); if (e.st.shock > 0) d *= 1 + A.shockAmp * (1 + (raw.shockEffect || 0) / 100); if (e.vuln) d *= e.vuln;
     if (LW.TreeFx) d *= LW.TreeFx.vuln(e);   // tree mechanics: Brittle Bones (frozen), Contagion (hexed)
     if (e.curses && LW.Skills.curseVuln) d *= LW.Skills.curseVuln(e, o);   // Doom Mark, Hound's Mark (o.minion: a minion's hit)
-    if (e.invuln) { C.text(e.x, e.y, LW.t('msg.immune'), '#a0a0b0'); return 0; }
+    if (e.invuln && !(e.faded && C.ghostsight())) { C.text(e.x, e.y, LW.t('msg.immune'), '#a0a0b0'); return 0; }   // ks_ghostsight (tree sh_EN): phased ghosts can be hit
     d = Math.max(1, Math.round(d)); e.hp -= d; e.fl = .12; e.lastHit = g.t;
     // linked health (Grasp hands, Vael's doubles, Yselde's congregation): part of the damage also lands on the boss, even through its shield
     if (e.link && !e.link.dead) { const L = e.link, ld = Math.max(1, Math.round(d * (e.linkMul === undefined ? 1 : e.linkMul))); L.hp -= ld; L.fl = .12; L.lastHit = g.t; if (L.hp <= 0) C.kill(L, elem); }
@@ -355,7 +357,7 @@
     const right = e.face > 0, img = e.fl > 0 ? (right ? S.whf : S.wh)[fi] : (right ? S.ff : S.f)[fi];   // sprites are authored facing LEFT (screen)
     const X = Math.round(sx) - (S.w >> 1), Y = Math.round(sy) - S.h - fly - bob + (S.oy || 0) - Math.round((e.z || 0) * 16);
     const ps = e.pose; if (ps) C.posed(ctx, ps, X + (S.w >> 1), Y + S.h);   // boss body animation (js/boss_moves.js): squash, stretch, tilt, fade
-    if (e.faded) ctx.globalAlpha = .25; else if (e.invuln && !e.feign) ctx.globalAlpha = .8; if (ps && ps.a < 1) ctx.globalAlpha *= ps.a;
+    if (e.faded) ctx.globalAlpha = C.ghostsight() ? .55 : .25; else if (e.invuln && !e.feign) ctx.globalAlpha = .8; if (ps && ps.a < 1) ctx.globalAlpha *= ps.a;
     ctx.drawImage(img, X, Y);
     // def.tint: [[x, y, w, h], ..] sprite-local rects (authored facing left) painted in this monster's own colour (C.trailCol, e.g. Gallery paintbrush tips)
     if (e.def.tint && e.fl <= 0 && C.trailCol) { ctx.fillStyle = C.trailCol(e); const wob = S.f.length > 1 && fi === 1 ? (e.def.tintBob || 0) : 0;

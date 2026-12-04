@@ -186,7 +186,7 @@
         f.x = p.x + ux * f.d; f.y = p.y + uy * f.d;
         if (wallAt(f.x, f.y)) { C.part(f.x - ux * .2, f.y - uy * .2, FLAME_Z, 3, COL.fire, 1.4, .3, -1); f.gone = true; return false; }   // splashes on the wall
         const kb = pr.kb || 0;
-        for (const e of G().en) { if (e.dead || e.hide || e.spawnT > 0 || e.faded || f.hits.has(e)) continue; const er = e.r || .4, rx = e.x - p.x, ry = e.y - p.y, al = rx * ux + ry * uy;
+        for (const e of G().en) { if (e.dead || e.hide || e.spawnT > 0 || (e.faded && !C.ghostsight()) || f.hits.has(e)) continue; const er = e.r || .4, rx = e.x - p.x, ry = e.y - p.y, al = rx * ux + ry * uy;
           if (al < d0 - .3 - er || al > f.d + er) continue;   // the band this lick swept this frame (a little thick, so nothing slips between frames)
           const u = clamp(al / f.L, 0, 1); if (Math.abs(rx * uy - ry * ux) > leafW(u) * f.W + er) continue;
           f.hits.add(e); const d = K.hitE(e, f.sk, f.hit, { mult: sweet(u), quiet: true, kx: ux * kb, ky: uy * kb });
@@ -658,7 +658,7 @@
   // rifts: auto-cast opens one BETWEEN you and what you are shooting at (the last primary shot's aim point, else the nearest enemy),
   // whenever an enemy is on screen and none of your rifts of that kind still lies across that line of fire
   const RIFT_GAP = 2;   // at least this many s between two auto-cast rifts of a kind
-  const enemyOnScreen = () => G().en.some(e => { if (e.dead || e.hide || e.asleep || e.spawnT > 0 || e.faded) return false; const [sx, sy] = w2s(e.x, e.y); return sx > -8 && sx < LW.W + 8 && sy > -8 && sy < LW.VH + 8; });
+  const enemyOnScreen = () => G().en.some(e => { if (e.dead || e.hide || e.asleep || e.spawnT > 0 || (e.faded && !C.ghostsight())) return false; const [sx, sy] = w2s(e.x, e.y); return sx > -8 && sx < LW.W + 8 && sy > -8 && sy < LW.VH + 8; });
   const shotTarget = () => { const s = K.lastShot; if (s && G().t - s.t < .6) return { x: s.tx, y: s.ty }; const t = K.autoTarget(12); return t ? { x: t.x, y: t.y } : null; };
   KIND.rift.autoAim = () => { const p = P(), t = shotTarget() || K.aimPoint(true); let dx = t.x - p.x, dy = t.y - p.y; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
     for (let d = Math.max(1.2, Math.min(4, l * .5)); d > .9; d -= .4) if (!wallAt(p.x + dx * d, p.y + dy * d)) return { x: p.x + dx * d, y: p.y + dy * d };   // halfway there (1.2..4 tiles out), pulled in off walls

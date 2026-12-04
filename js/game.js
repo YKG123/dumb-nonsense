@@ -369,6 +369,8 @@
   Gm.hasSave = () => { const i = LW.Store.last(); return i >= 0 && Gm.playable(LW.Store.load(i)); };
   Gm.heroName = () => (G.prog && G.prog.name) || LW.t('ui.chars.defName');
   Gm.newGame = (hc, name) => { G.prog = newProg(); if (hc) G.prog.hc = 1; if (name) G.prog.name = name; G.p = Gm.newPlayer(); if (LW.Minions) LW.Minions.clear(); Gm.recalc(); refill(); G.stock = null; G.stockZone = null; };
+  // make + save a fresh character in a slot without starting the game (the online screen: name a witch, then Host / Join with her)
+  Gm.create = (slot, hc, name) => { Gm.noSave = false; Gm.slot = slot; LW.Store.setLast(slot); Gm.newGame(hc, name); G.prog.zone = Gm.START; Gm.save(); };
   Gm.continueGame = () => { const s = LW.Store.load(Gm.slot); if (!Gm.playable(s)) return Gm.newGame(); G.prog = Object.assign(newProg(), (s.v || 0) < 3 ? migrateActIds(s.prog) : s.prog); G.p = Gm.newPlayer(); Object.assign(G.p, s.p); while (G.p.bag.length < 40) G.p.bag.push(null);
     migrateRings(G.p); migrateTree(G.p, s.p.treeVer || 1);
     if (G.prog.cycle) { delete G.prog.cycle; delete G.prog.ngBase; }   // Deeper Night was removed

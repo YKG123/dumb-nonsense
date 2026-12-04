@@ -33,7 +33,7 @@ LW.addText({
     ks_brittle: 'Frozen enemies take 30% more Damage from you', ks_frostNova: 'When Hit, release a Frost Nova (3 s cooldown)',
     ks_absoluteZero: 'Your Cold Critical Hits and Freeze chance can Freeze bosses briefly', ks_hearthGuard: 'Drinking your Flask grants 30% less Damage taken for 4 s',
     ks_phoenix: 'Lethal Damage instead leaves you at 30% Life and erupts in flame (90 s cooldown)', ks_contagion: 'Enemies near one you kill are Hexed: 15% more Damage taken for 4 s',
-    ks_soulHarvest: 'Kills grant a Soul (max 20, 10 s): 2% more Damage per Soul. Being Hit loses 5 Souls', ks_lucky: 'Your Damage and Critical Chance are rolled twice, keeping the better',
+    ks_soulHarvest: 'Kills grant a Soul (max 20, 10 s): 2% more Damage per Soul. Being Hit loses 5 Souls', ks_ghostsight: 'Your hits strike phased enemies: ghosts that fade out are no longer Immune', ks_lucky: 'Your Damage and Critical Chance are rolled twice, keeping the better',
     ks_goldenTouch: 'Picking up Gold restores 2% of Life and Mana',
     ks_overload: 'Shocked enemies discharge when slain', ks_prism: 'Your Lightning Hits Chill. Your Cold Hits can Shock',
     ks_iceArmour: 'When your Ward breaks: 40% less Damage taken for 3 s and a Frost Nova (8 s cooldown)', ks_painBank: '25% of Damage taken is stored. Your next Mana Skill releases it as a Shadow blast',
