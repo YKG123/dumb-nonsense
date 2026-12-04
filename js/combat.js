@@ -356,7 +356,11 @@
     const X = Math.round(sx) - (S.w >> 1), Y = Math.round(sy) - S.h - fly - bob + (S.oy || 0) - Math.round((e.z || 0) * 16);
     const ps = e.pose; if (ps) C.posed(ctx, ps, X + (S.w >> 1), Y + S.h);   // boss body animation (js/boss_moves.js): squash, stretch, tilt, fade
     if (e.faded) ctx.globalAlpha = .25; else if (e.invuln && !e.feign) ctx.globalAlpha = .8; if (ps && ps.a < 1) ctx.globalAlpha *= ps.a;
-    ctx.drawImage(img, X, Y); ctx.globalAlpha = 1; e._gl = S.gf ? [(right ? S.gff : S.gf)[fi], X, Y, ps, X + (S.w >> 1), Y + S.h] : null;
+    ctx.drawImage(img, X, Y);
+    // def.tint: [[x, y, w, h], ..] sprite-local rects (authored facing left) painted in this monster's own colour (C.trailCol, e.g. Gallery paintbrush tips)
+    if (e.def.tint && e.fl <= 0 && C.trailCol) { ctx.fillStyle = C.trailCol(e); const wob = S.f.length > 1 && fi === 1 ? (e.def.tintBob || 0) : 0;
+      for (const [tx, ty, tw, th] of e.def.tint) ctx.fillRect(X + (right ? S.w - 1 - tx - tw : tx + 1), Y + ty + 1 + wob, tw, th); }   // +1: LW.Paint's 1px border
+    ctx.globalAlpha = 1; e._gl = S.gf ? [(right ? S.gff : S.gf)[fi], X, Y, ps, X + (S.w >> 1), Y + S.h] : null;
     if (e.invuln && !e.faded && !e.feign) LW.ering(ctx, sx, Y + S.h * .55, S.w * .6 + 2, S.h * .6 + 2, '#f0d060', 3);
     if (e.st.freeze > 0) { ctx.globalAlpha = .55; ctx.drawImage((right ? S.whf : S.wh)[fi], X, Y); ctx.globalAlpha = 1; LW.R(X + 2, Y + S.h - 3, S.w - 4, 3, 'rgba(143,216,248,.6)'); }
     else if (e.st.chill > 0 && e.fl <= 0) { ctx.globalAlpha = .25; ctx.drawImage((right ? S.whf : S.wh)[fi], X, Y); ctx.globalAlpha = 1; }

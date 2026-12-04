@@ -105,7 +105,7 @@
     ],
     lights: { floor: ['#e8eeff', 46, .16, .006] },
     weather: { kind: 'mote', cols: ['#a0a8b8', '#d0d4dc'], rate: 2 },
-    fx: [{ kind: 'trains', period: [17, 25], warn: 3.4, speed: 24, cars: 3, carLen: 3.6, hw: .78, H: 1.6, dmg: .45 }],
+    fx: [{ kind: 'trains', period: [17, 25], warn: 3.4, speed: 24, cars: 14, carLen: 3.6, hw: .78, H: 1.6, dmg: .45 }],
     mini: { floor: '#b0aaa0', path: '#38342c', wall: '#56646e', pit: '#1a1814' },
   });
 
@@ -141,7 +141,7 @@
     props: [{ spr: 'prop_ss_shard', on: 'floor', near: 'pit', density: .012, r: .15 }],
     weather: { kind: 'ash', cols: ['#3a0810', '#22040a', '#160308'], rate: 3 },
     fx: [{ kind: 'redeyes', density: .15, size: [4, 10], maxDist: 7 },
-      { kind: 'trains', period: [14, 20], warn: 3.6, speed: 26, cars: 4, carLen: 3.2, hw: .78, H: 1.5, dmg: .5, z: 0, signals: false,
+      { kind: 'trains', period: [14, 20], warn: 3.6, speed: 26, cars: 17, carLen: 3.2, hw: .78, H: 1.5, dmg: .5, z: 0, signals: false,
         cols: { body: '#16141c', hi: '#2a2834', lo: '#0c0a10', dark: '#060508', stripe: '#a01020', stripe2: '#ff3040', win: '#ff3a30', winLo: '#300810', roof: '#100e14', face: '#1e1c26', lamp: '#ffd0c0', tail: '#ff2020', chev: '#ff4040', chev2: '#ff1030' },
         portal: { rim: '#ff2a3a', core: '#000000', glow: '#ff1030' } }],
     mini: { floor: '#222c38', path: '#2aa89a', wall: '#10161e', pit: '#000000' },

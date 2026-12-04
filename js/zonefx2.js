@@ -89,11 +89,10 @@
         if (s.ph !== 'pass') return;
         const hit = (x, y, rad) => { const ac = (r.ax ? x : y) - r.c, al = r.ax ? y : x; return Math.abs(ac) < r.hw + rad && al > s.lo - rad && al < s.hi + rad; };
         // the player: once per train, a big hit, flung off the rails to the near side
-        for (const q of players()) if (r.hitN !== s.n && hit(q.x, q.y, .22) && !q.god) { r.hitN = s.n;
-          const ac = (r.ax ? q.x : q.y) - r.c, side = ac >= 0 ? 1 : -1; let moved = false;
-          for (const sg of [side, -side]) { const o = r.c + sg * (r.hw + 1.1), nx = r.ax ? o : q.x + s.dir * .6, ny = r.ax ? q.y + s.dir * .6 : o; if (!Z.blocked(nx, ny, .25)) { q.x = nx; q.y = ny; moved = true; break; } }
-          if (!moved) { const o = Z.nearestOpen ? Z.nearestOpen(r.ax ? r.c + 2 : q.x, r.ax ? q.y : r.c + 2, .3) : null; if (o) { q.x = o.x; q.y = o.y; } }
-          if (C) { C.hitPlayer(q.st.maxLife * (spec.dmg || .45), 'phys', { pre: true }); C.shake(.6); for (let i = 0; i < 18; i++) C.part(q.x, q.y, .8, 1, ['#ffffff', '#ffd060', '#ff6030'], 3, .5); } }
+        // the player: a big hit when it reaches you, then it keeps running you over every .25 s you stay on the track
+        for (const q of players()) if (hit(q.x, q.y, .22) && !q.god && C) { const first = r.hitN !== s.n, now = Wd().t; if (!first && now - (r.tickT || 0) < .25) continue;
+          r.hitN = s.n; r.tickT = now; C.hitPlayer(q.st.maxLife * (first ? (spec.dmg || .45) : (spec.tick || .12)), 'phys', { pre: true }); C.shake(first ? .6 : .3);
+          for (let i = 0; i < (first ? 18 : 6); i++) C.part(q.x, q.y, .8, 1, ['#ffffff', '#ffd060', '#ff6030'], 3, .5); }
         // monsters (the host decides online): squashed, flung aside. Bosses only get a scratch.
         if (C && g && (!NET() || NET().host)) for (const e of g.en) { if (e.dead || e.hide || e.trainN === r.i * 100000 + s.n || !hit(e.x, e.y, e.r * .6)) continue; e.trainN = r.i * 100000 + s.n;
           const ac = (r.ax ? e.x : e.y) - r.c, side = ac >= 0 ? 1 : -1, kx = r.ax ? side * 14 : s.dir * 9, ky = r.ax ? s.dir * 9 : side * 14;
@@ -128,6 +127,13 @@
         const fa = s.front, x = r.ax ? r.c : fa, y = r.ax ? fa : r.c; if (fa > r.a0 - 1 && fa < r.a1 + 1) LW.Light.add(x, y, .8, 90, cols.lamp, .7);
         for (let a = Math.max(s.lo, r.a0) + 1; a < Math.min(s.hi, r.a1); a += 2.5) LW.Light.add(r.ax ? r.c : a, r.ax ? a : r.c, 1, 34, cols.win, .35); }); },
   });
+  // ZF.trainDepth(dl, Z, r, s, spec): push the depth-sorted slices of a train in state s on rail r (one-off trains: js/boss_moves_maps.js railway)
+  ZF.trainDepth = (dl, Z, r, s, spec) => { const cols = Object.assign({}, TRAIN_COLS, spec.cols || {}), t = Wd().t, H = spec.H || 1.55, L = spec.carLen || 3.4, gap = .3;
+    const lo = Math.max(s.lo, r.a0), hi = Math.min(s.hi, r.a1); if (hi <= lo) return;
+    for (let a = Math.floor(lo); a < hi; a++) { const u0 = Math.max(a, lo), u1 = Math.min(a + 1, hi); if (u1 - u0 < .01) continue;
+      const mx = r.ax ? r.c : (u0 + u1) / 2, my = r.ax ? (u0 + u1) / 2 : r.c, [sx, sy] = scr(Z, mx, my, r.zb); if (!inView(sx, sy, 60)) continue;
+      dl.push({ k: mx + my + r.hw * .5, fn: ctx => drawSlice(ctx, Z, r, s, u0, u1, H, L, gap, cols, spec, t) }); } };
+  ZF.trainScr = scr;
   // one 1-tile slice of a passing train: the cars' visible +across side, roof, and the +along end faces that fall in it
   function drawSlice(ctx, Z, r, s, u0, u1, H, L, gap, cols, spec, t) {
     const zb = r.zb, hw = r.hw, P = (al, ac, z) => r.ax ? scr(Z, r.c + ac, al, zb + z) : scr(Z, al, r.c + ac, zb + z);
@@ -382,9 +388,9 @@
   const FRAME = { dk: '#2a2850', md: '#6a68a8', lt: '#a8a6dc', hi: '#e0e0ff', gl: ['#3a4a6a', '#5a6c8e', '#7c8eae', '#9aacc8'] };
   function drawHang(ctx, q, sx, sy, t, dl, spec) {
     const sw = q.ang + Math.sin(t * .9 + q.ph) * .035, w = q.w, h = q.h, cx = Math.round(sx), cy = Math.round(sy) - (h >> 1);
-    // wire(s) up out of view
-    ctx.fillStyle = '#c8d4f0'; ctx.globalAlpha = .7;
-    if (!q.ang) ctx.fillRect(cx, -2, 1, cy - (h >> 1) + 1); else { for (const s of [-1, 1]) { const ax = cx + s * Math.cos(sw) * w * .4, ay = cy - Math.abs(Math.sin(sw)) * w * .2 - (h >> 1) * Math.cos(sw); ctx.fillRect(Math.round(ax), -2, 1, Math.max(0, Math.round(ay) + 2)); } }
+    // wire(s) up: they fade out ~168px above the frame (user: full-height wires covered the screen)
+    ctx.fillStyle = '#c8d4f0'; const WL = 168, wire = (x, y1) => { for (let k = 0; k < WL; k += 2) { const y = y1 - k; if (y < -2) break; ctx.globalAlpha = .7 * (1 - k / WL); ctx.fillRect(x, y - 2, 1, 2); } };
+    if (!q.ang) wire(cx, cy - (h >> 1) + 1); else { for (const s of [-1, 1]) { const ax = cx + s * Math.cos(sw) * w * .4, ay = cy - Math.abs(Math.sin(sw)) * w * .2 - (h >> 1) * Math.cos(sw); wire(Math.round(ax), Math.round(ay) + 2); } }
     ctx.globalAlpha = 1;
     ctx.save(); ctx.translate(cx, cy); if (sw) ctx.rotate(sw);
     const x0 = -(w >> 1), y0 = -(h >> 1);

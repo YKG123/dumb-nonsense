@@ -33,56 +33,56 @@
   // Campaign areas not listed: layout = their campaign zone's template (LAYOUTS when that zone is a camp
   // or an arena), enemies = that zone's table (the zones of the same act when it has none), ruler = its own boss half the time.
   M.AREA_DEFS = {
-    parkinggarage: { layout: { type: 'tower', floors: 3, floor: 30, size: 50 }, like: ['highway', 'mall'] },
-    gallery: { layout: { mapdef: 'gallery_halls', type: 'rooms', size: 50 }, like: ['monument', 'library'] },
-    esports: { layout: { mapdef: 'esports_arena', type: 'rooms', size: 50 }, like: ['msword', 'mall', 'reactor'] },
+    parkinggarage: { layout: { type: 'tower', floors: 3, floor: 30, size: 50 }, extra: [['pg_cone', 6], ['pg_hubcap', 4], ['pg_meter', 3], ['pg_fumes', 3]], bosses: ['pg_towtruck'] },   // native set: js/data/foes_maps4.js
+    gallery: { layout: { mapdef: 'gallery_halls', type: 'rooms', size: 50 }, extra: [['ga_brush', 6], ['ga_frame', 4], ['ga_paintpot', 3], ['ga_bust', 3]], bosses: ['ga_masterpiece'] },   // native set: js/data/foes_maps2.js
+    esports: { layout: { mapdef: 'esports_arena', type: 'rooms', size: 50 }, extra: [['es_noob', 6], ['es_sniper', 4], ['es_tank', 3], ['es_lag', 3]], bosses: ['es_champion'] },   // native set: js/data/foes_maps2.js
     mahjong: { layout: { mapdef: 'mahjong_parlor', type: 'rooms', size: 50 }, like: ['casino', 'hideout'], extra: [['mj_tile', 5], ['mj_dice', 2]], bosses: ['yk_daisangen', 'yk_suushii', 'yk_kokushi'] },
     carpets: { layout: { mapdef: 'carpet_bazaar', type: 'rooms', size: 50 }, extra: [['cp_tassel', 6], ['cp_djinn', 4], ['cp_rug', 3], ['cp_moth', 3]], bosses: ['cp_weaver'] },   // native set: js/data/foes_maps1.js
     belltower: { layout: { mapdef: 'belltower_keep', type: 'rooms', size: 50 }, extra: [['bt_clapper', 6], ['bt_handbells', 4], ['bt_vineknot', 3], ['bt_ringer', 3]], bosses: ['bt_carillon'] },   // native set: js/data/foes_maps1.js
     brickworks: { layout: { mapdef: 'brickworks_yard', type: 'rooms', size: 50 }, extra: [['bk_brickling', 6], ['bk_welder', 4], ['bk_hod', 3], ['bk_drum', 3]], bosses: ['bk_mortarjaw'] },   // native set: js/data/foes_maps1.js
     bubbles: { layout: { mapdef: 'bubble_basin', type: 'open', size: 50 }, extra: [['bb_pop', 6], ['bb_tubefish', 4], ['bb_soapcrab', 3], ['bb_froth', 3]], bosses: ['bb_frothking'] },   // native set: js/data/foes_maps1.js
     burialbog: { layout: { mapdef: 'burial_bog', type: 'open', size: 50 }, extra: [['bg_leech', 6], ['bg_wight', 4], ['bg_digger', 3], ['bg_wisp', 3]], bosses: ['bg_mirelady'] },   // native set: js/data/foes_maps1.js
-    sunquarry: { layout: { mapdef: 'sun_quarry', type: 'rooms', size: 50 }, like: ['ziggurat', 'saltflat', 'mine'] },
-    downpour: { layout: { mapdef: 'downpour_temple', type: 'rooms', size: 50 }, like: ['sunken', 'oratory', 'hive'] },
-    greenhouse: { layout: { mapdef: 'permafrost_plantation', type: 'rooms', size: 50 }, like: ['grove', 'highgardens', 'frostpine'] },
-    icecream: { layout: { mapdef: 'ice_cream_parlour', type: 'rooms', size: 50 }, like: ['cafeteria', 'festival'], extra: [['ic_scooper', 5], ['ic_cone', 5], ['ic_sundae', 3], ['ic_popsicle', 4]] },
-    lockcity: { layout: { mapdef: 'city_of_locks', type: 'rooms', size: 50 }, like: ['runeprison', 'london', 'skydungeon'] },
-    pier: { layout: { mapdef: 'harbour_pier', type: 'open', size: 50 }, like: ['shipdeck', 'reef', 'slums'] },
-    seedbed: { layout: { mapdef: 'the_seedbed', type: 'open', size: 50 }, like: ['flesh', 'fungal', 'hive'] },
-    shadowvillage: { layout: { mapdef: 'shadow_village', type: 'rooms', size: 50 }, like: ['suburbs', 'london', 'outerdark'] },
-    shardfield: { layout: { mapdef: 'the_shardworks', type: 'cave', size: 50 }, like: ['crystal', 'shattered', 'freezer'] },
-    torment: { layout: { mapdef: 'torment_pits', type: 'cave', size: 50 }, like: ['cindermaw', 'halls', 'flesh'] },
-    fortress: { layout: { mapdef: 'wooden_fortress', type: 'rooms', size: 50 }, like: ['ossuary', 'ramparts', 'halls'], extra: [['fs_skull', 7], ['fs_skullcaller', 3], ['fs_bigskull_grin', 1], ['fs_bigskull_scream', 1], ['fs_bigskull_wink', 1], ['fs_bigskull_angry', 1], ['fs_bigskull_sad', 1]] },
+    sunquarry: { layout: { mapdef: 'sun_quarry', type: 'rooms', size: 50 }, extra: [['sq_scorpion', 5], ['sq_cutter', 4], ['sq_slinger', 4], ['sq_devil', 3]], bosses: ['sq_colossus'] },   // native set: js/data/foes_maps5.js
+    downpour: { layout: { mapdef: 'downpour_temple', type: 'rooms', size: 50 }, extra: [['dp_drop', 6], ['dp_penitent', 4], ['dp_saint', 3], ['dp_censer', 3]], bosses: ['dp_abbess'] },   // native set: js/data/foes_maps2.js
+    greenhouse: { layout: { mapdef: 'permafrost_plantation', type: 'rooms', size: 50 }, extra: [['gh_beetle', 6], ['gh_gardener', 4], ['gh_flytrap', 3], ['gh_pod', 3]], bosses: ['gh_headgardener'] },   // native set: js/data/foes_maps3.js
+    icecream: { layout: { mapdef: 'ice_cream_parlour', type: 'rooms', size: 50 }, extra: [['ic_scooper', 5], ['ic_cone', 5], ['ic_sundae', 3], ['ic_popsicle', 4]], bosses: ['ic_duke'] },   // ruler: js/data/foes_maps4.js
+    lockcity: { layout: { mapdef: 'city_of_locks', type: 'rooms', size: 50 }, extra: [['lk_key', 6], ['lk_smith', 4], ['lk_padlock', 3], ['lk_door', 3]], bosses: ['lk_keyholder'] },   // native set: js/data/foes_maps3.js
+    pier: { layout: { mapdef: 'harbour_pier', type: 'open', size: 50 }, extra: [['pr_crab', 6], ['pr_docker', 4], ['pr_urchin', 3], ['pr_angler', 3]], bosses: ['pr_harbourthing'] },   // native set: js/data/foes_maps4.js
+    seedbed: { layout: { mapdef: 'the_seedbed', type: 'open', size: 50 }, extra: [['sb_blob', 6], ['sb_maw', 4], ['sb_eye', 3], ['sb_spinner', 3]], bosses: ['sb_seedmother'] },   // native set: js/data/foes_maps5.js
+    shadowvillage: { layout: { mapdef: 'shadow_village', type: 'rooms', size: 50 }, extra: [['sv_crow', 6], ['sv_cat', 4], ['sv_watcher', 3], ['sv_lamplighter', 3]], bosses: ['sv_mayor'] },   // native set: js/data/foes_maps5.js
+    shardfield: { layout: { mapdef: 'the_shardworks', type: 'cave', size: 50 }, extra: [['sf_mote', 6], ['sf_crab', 4], ['sf_lancer', 3], ['sf_prism', 3]], bosses: ['sf_refractor'] },   // native set: js/data/foes_maps5.js
+    torment: { layout: { mapdef: 'torment_pits', type: 'cave', size: 50 }, extra: [['tm_imp', 6], ['tm_sinner', 4], ['tm_hound', 3], ['tm_spitter', 3]], bosses: ['tm_warden'] },   // native set: js/data/foes_maps5.js
+    fortress: { layout: { mapdef: 'wooden_fortress', type: 'rooms', size: 50 }, extra: [['fs_skull', 7], ['fs_skullcaller', 3], ['fs_bigskull_grin', 1], ['fs_bigskull_scream', 1], ['fs_bigskull_wink', 1], ['fs_bigskull_angry', 1], ['fs_bigskull_sad', 1]], bosses: ['fs_baron'] },   // ruler: js/data/foes_maps4.js
     amberfall: { layout: { mapdef: 'amberfall_bluffs', type: 'open', size: 50 }, extra: [['af_hare', 6], ['af_kite', 4], ['af_tortoise', 3], ['af_reaper', 3]], bosses: ['af_bluffram'] },   // native set: js/data/foes_maps1.js
     brassworks: { layout: { mapdef: 'brass_engine', type: 'rooms', size: 50 }, extra: [['br_gearling', 6], ['br_rivet', 4], ['br_diver', 3], ['br_valvewitch', 3]], bosses: ['br_divingbell'] },   // native set: js/data/foes_maps1.js
-    confectionery: { layout: { mapdef: 'confectionery_halls', type: 'rooms', size: 50 }, like: ['grandma', 'cafeteria', 'festival'] },
-    celestial: { layout: { mapdef: 'celestial_nave', type: 'rooms', size: 50 }, like: ['planetarium', 'oratory', 'skydungeon'] },
-    circuit: { layout: { mapdef: 'circuit_board', type: 'rooms', size: 50 }, like: ['reactor', 'msword', 'factory'] },
-    glacier: { layout: { mapdef: 'glacier_vaults', type: 'cave', size: 50 }, like: ['freezer', 'frostpine', 'mirrorlake'] },
-    undergrowth: { layout: { mapdef: 'grim_undergrowth', type: 'open', size: 50 }, like: ['gloamwood', 'graveyard', 'weeping'] },
-    grotto: { layout: { mapdef: 'runic_grotto', type: 'cave', size: 50 }, like: ['fungal', 'runeprison', 'crystal'] },
-    hoard: { layout: { mapdef: 'dragons_hoard', type: 'cave', size: 50 }, like: ['cindermaw', 'mine', 'casino'] },
-    jade: { layout: { mapdef: 'jade_cliffs', type: 'open', size: 50 }, like: ['jongai', 'restaurant', 'monastery'] },
+    confectionery: { layout: { mapdef: 'confectionery_halls', type: 'rooms', size: 50 }, extra: [['cf_gummy', 6], ['cf_cupcake', 4], ['cf_ginger', 3], ['cf_cane', 3]], bosses: ['cf_fondant'] },   // native set: js/data/foes_maps2.js
+    celestial: { layout: { mapdef: 'celestial_nave', type: 'rooms', size: 50 }, extra: [['ce_starling', 6], ['ce_cherub', 4], ['ce_gargoyle', 3], ['ce_acolyte', 3]], bosses: ['ce_twinseraph'] },   // native set: js/data/foes_maps2.js
+    circuit: { layout: { mapdef: 'circuit_board', type: 'rooms', size: 50 }, extra: [['ci_bug', 6], ['ci_drone', 4], ['ci_spark', 3], ['ci_cap', 3]], bosses: ['ci_overclock'] },   // native set: js/data/foes_maps2.js
+    glacier: { layout: { mapdef: 'glacier_vaults', type: 'cave', size: 50 }, extra: [['gl_mite', 6], ['gl_drake', 4], ['gl_knight', 3], ['gl_shard', 3]], bosses: ['gl_glacierheart'] },   // native set: js/data/foes_maps3.js
+    undergrowth: { layout: { mapdef: 'grim_undergrowth', type: 'open', size: 50 }, extra: [['ug_crawler', 6], ['ug_leech', 4], ['ug_gargoyle', 3], ['ug_thorn', 3]], bosses: ['ug_oak'] },   // native set: js/data/foes_maps5.js
+    grotto: { layout: { mapdef: 'runic_grotto', type: 'cave', size: 50 }, extra: [['gt_toad', 6], ['gt_moth', 4], ['gt_golem', 3], ['gt_wisp', 3]], bosses: ['gt_starstag'] },   // native set: js/data/foes_maps3.js
+    hoard: { layout: { mapdef: 'dragons_hoard', type: 'cave', size: 50 }, extra: [['ho_kobold', 6], ['ho_drake', 4], ['ho_cultist', 3], ['ho_mimic', 3]], bosses: ['ho_goldmaw'] },   // native set: js/data/foes_maps3.js
+    jade: { layout: { mapdef: 'jade_cliffs', type: 'open', size: 50 }, extra: [['jd_petal', 6], ['jd_monkey', 4], ['jd_crane', 3], ['jd_guardian', 3]], bosses: ['jd_stonesage'] },   // native set: js/data/foes_maps3.js
     bloomvine: { layout: { mapdef: 'bloomvine_tangle', type: 'open', size: 50 }, extra: [['bv_crawler', 6], ['bv_snapper', 4], ['bv_thornback', 3], ['bv_moth', 3]], bosses: ['bv_queenlily'] },   // native set: js/data/foes_maps1.js
-    mosaic: { layout: { mapdef: 'mosaic_terraces', type: 'rooms', size: 50 }, like: ['ziggurat', 'sunken', 'monument'] },
-    palace: { layout: { mapdef: 'marble_palace', type: 'rooms', size: 50 }, like: ['ballroom', 'castle', 'monument'] },
-    scrapheap: { layout: { mapdef: 'rust_heap', type: 'open', size: 50 }, like: ['factory', 'slums', 'assembly'] },
+    mosaic: { layout: { mapdef: 'mosaic_terraces', type: 'rooms', size: 50 }, extra: [['mo_scarab', 6], ['mo_potter', 4], ['mo_ibis', 3], ['mo_guardian', 3]], bosses: ['mo_sphinx'] },   // native set: js/data/foes_maps3.js
+    palace: { layout: { mapdef: 'marble_palace', type: 'rooms', size: 50 }, extra: [['pl_peacock', 5], ['pl_courtier', 4], ['pl_halberdier', 4], ['pl_caryatid', 3]], bosses: ['pl_empress'] },   // native set: js/data/foes_maps4.js
+    scrapheap: { layout: { mapdef: 'rust_heap', type: 'open', size: 50 }, extra: [['sh_rat', 6], ['sh_golem', 4], ['sh_magnet', 3], ['sh_drum', 3]], bosses: ['sh_crusher'] },   // native set: js/data/foes_maps4.js
     bamboo: { layout: { mapdef: 'bamboo_forest', type: 'open', size: 50 }, extra: [['bf_shoot', 6], ['bf_frog', 4], ['bf_brawler', 3], ['bf_lantern', 3]], bosses: ['bf_hollowculm'] },   // native set: js/data/foes_maps1.js
-    concourse: { layout: { mapdef: 'grand_concourse', type: 'rooms', size: 50 }, like: ['highway', 'mall', 'reactor'] },
-    subspace: { layout: { mapdef: 'subspace_drift', type: 'open', size: 50 }, like: ['outerdark', 'flesh', 'shattered'] },
-    timerift: { layout: { mapdef: 'time_rift', type: 'open', size: 50 }, like: ['planetarium', 'outerdark', 'skydungeon'] },
-    mirrors: { layout: { mapdef: 'mirror_palace', type: 'rooms', size: 50 }, like: ['crystal', 'ballroom', 'mirrorlake'] },
-    rgb: { layout: { mapdef: 'rgb_lattice', type: 'open', size: 50 }, like: ['msword', 'reactor', 'planetarium'] },
-    vaporwave: { layout: { mapdef: 'vapor_plaza', type: 'open', size: 50 }, like: ['msword', 'mall', 'casino'] },
+    concourse: { layout: { mapdef: 'grand_concourse', type: 'rooms', size: 50 }, extra: [['cc_commuter', 6], ['cc_rat', 4], ['cc_inspector', 3], ['cc_busker', 3]], bosses: ['cc_conductor'] },   // native set: js/data/foes_maps2.js
+    subspace: { layout: { mapdef: 'subspace_drift', type: 'open', size: 50 }, extra: [['ss_tick', 6], ['ss_passenger', 4], ['ss_eye', 3], ['ss_signal', 3]], bosses: ['ss_lastcarriage'] },   // native set: js/data/foes_maps5.js
+    timerift: { layout: { mapdef: 'time_rift', type: 'open', size: 50 }, extra: [['tr_hand', 6], ['tr_echo', 4], ['tr_jelly', 3], ['tr_hourglass', 3]], bosses: ['tr_hourthief'] },   // native set: js/data/foes_maps5.js
+    mirrors: { layout: { mapdef: 'mirror_palace', type: 'rooms', size: 50 }, extra: [['mr_shard', 6], ['mr_reflection', 4], ['mr_knight', 3], ['mr_framed', 3]], bosses: ['mr_glassqueen'] },   // native set: js/data/foes_maps3.js
+    rgb: { layout: { mapdef: 'rgb_lattice', type: 'open', size: 50 }, extra: [['rg_mouse', 6], ['rg_keycap', 4], ['rg_wisp', 3], ['rg_fan', 3]], bosses: ['rg_rig'] },   // native set: js/data/foes_maps4.js
+    vaporwave: { layout: { mapdef: 'vapor_plaza', type: 'open', size: 50 }, extra: [['vw_cursor', 6], ['vw_dolphin', 4], ['vw_bust', 3], ['vw_popup', 3]], bosses: ['vw_screensaver'] },   // native set: js/data/foes_maps5.js
     canopy: { layout: { mapdef: 'sunset_canopy', type: 'open', size: 50 }, extra: [['cn_frog', 6], ['cn_sunbird', 4], ['cn_howler', 3], ['cn_stalker', 3]], bosses: ['cn_duskmane'] },   // native set: js/data/foes_maps1.js
-    paddy: { layout: { mapdef: 'rice_paddies', type: 'open', size: 50 }, like: ['jongai', 'poppies', 'grove'] },
-    fogspire: { layout: { mapdef: 'fog_spires', type: 'open', size: 50 }, like: ['skydungeon', 'ramparts', 'monastery'] },
-    redsteel: { layout: { mapdef: 'redsteel_fleet', type: 'open', size: 50 }, like: ['shipdeck', 'skyisles', 'factory'] },
-    feral: { layout: { mapdef: 'feral_tower', type: 'rooms', size: 50 }, like: ['saltflat', 'ziggurat', 'cindermaw'] },
-    geosphere: { layout: { mapdef: 'geosphere_halls', type: 'rooms', size: 50 }, like: ['hospital', 'reactor', 'laundromat'] },
-    infestation: { layout: { mapdef: 'swarm_spire', type: 'open', size: 50 }, like: ['hive', 'fungal', 'flesh'] },
-    quarantine: { layout: { mapdef: 'quarantine_house', type: 'rooms', size: 50 }, like: ['hospital', 'manor', 'crypt'] },
-    cascades: { layout: { mapdef: 'cascades_gorge', type: 'open', size: 50 }, like: ['highland', 'jongai', 'sunken'] },
+    paddy: { layout: { mapdef: 'rice_paddies', type: 'open', size: 50 }, extra: [['pd_koi', 6], ['pd_frog', 4], ['pd_kappa', 3], ['pd_scarecrow', 3]], bosses: ['pd_kami'] },   // native set: js/data/foes_maps4.js
+    fogspire: { layout: { mapdef: 'fog_spires', type: 'open', size: 50 }, extra: [['fg_gull', 6], ['fg_ray', 4], ['fg_steeplejack', 3], ['fg_wraith', 3]], bosses: ['fg_spirewyrm'] },   // native set: js/data/foes_maps2.js
+    redsteel: { layout: { mapdef: 'redsteel_fleet', type: 'open', size: 50 }, extra: [['rs_deckhand', 5], ['rs_gunner', 4], ['rs_mine', 4], ['rs_harpooner', 3]], bosses: ['rs_admiral'] },   // native set: js/data/foes_maps4.js
+    feral: { layout: { mapdef: 'feral_tower', type: 'rooms', size: 50 }, extra: [['fe_jackal', 6], ['fe_roarer', 4], ['fe_grotesque', 3], ['fe_sandwitch', 3]], bosses: ['fe_greatface'] },   // native set: js/data/foes_maps2.js
+    geosphere: { layout: { mapdef: 'geosphere_halls', type: 'rooms', size: 50 }, extra: [['gs_bot', 6], ['gs_guard', 4], ['gs_hazmat', 3], ['gs_camera', 3]], bosses: ['gs_director'] },   // native set: js/data/foes_maps3.js
+    infestation: { layout: { mapdef: 'swarm_spire', type: 'open', size: 50 }, extra: [['in_locust', 6], ['in_spitter', 4], ['in_beetle', 3], ['in_larva', 3]], bosses: ['in_locustqueen'] },   // native set: js/data/foes_maps3.js
+    quarantine: { layout: { mapdef: 'quarantine_house', type: 'rooms', size: 50 }, extra: [['qt_crawler', 6], ['qt_patient', 4], ['qt_moth', 3], ['qt_spore', 3]], bosses: ['qt_mouldmother'] },   // native set: js/data/foes_maps4.js
+    cascades: { layout: { mapdef: 'cascades_gorge', type: 'open', size: 50 }, extra: [['wf_otter', 6], ['wf_trout', 4], ['wf_heron', 3], ['wf_mist', 3]], bosses: ['wf_mossback'] },   // native set: js/data/foes_maps2.js
   };
 
   // ---- map modifiers (no longer tied to runes). side 'm' = monsters, 'p' = players, 'a' = area.  lo/hi at T1/T10.
