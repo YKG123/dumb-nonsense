@@ -258,8 +258,8 @@
       ],
       storm_intro: [
         { who: "stormgod", text: "i promise bad weather haha" },
-        { who: "wren", text: "no" },
-        { who: "stormgod", text: "what" },
+        { who: "wren", text: "our master requires GOOD weather for his plans" },
+        { who: "stormgod", text: "then we must duel to the death" },
       ],
       storm_outro: [
         { who: "stormgod", text: "dies" },

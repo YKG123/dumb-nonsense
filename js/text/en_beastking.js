@@ -173,16 +173,27 @@
           text: "HNNNNNGGGGHHHH AAAAAAAAAAAAAUUUUUUGGHHHHHH",
         },
       ],
-      trainer_outro: [{ who: "alphatrainer", text: "dies" }],
+      trainer_outro: [
+        { who: "alphatrainer", text: "gets crushed under a barbell and dies" },
+      ],
       b5z6_clear: [
         {
           who: "bat",
           text: "freaking wolves man that one was loud it freaked me out i have sensitive hearing",
         },
+        { who: "bat", text: "echolocation, ya feel me?" },
       ],
       // ---------------- the arena
       b5boss_enter: [
-        { who: "wren", text: "We gotta beat him in a hockey match" },
+        {
+          who: "bat",
+          text: "FYI that last boss was not the beast king for clarity",
+        },
+        {
+          who: "bat",
+          text: "That was the sigma wolf, the beast king is the alpha wolf",
+        },
+        { who: "wren", text: "We gotta beat the beast king in a hockey match" },
         { who: "bat", text: "Its gonna be hard" },
       ],
       bk_intro: [
