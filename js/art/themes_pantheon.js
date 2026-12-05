@@ -350,7 +350,7 @@
       dark: ['#04050a', '#080a12', '#0c0e1a'],
     },
     emissive: ['rune', 'bolt'],
-    ambient: '#7c88a8', bg: '#04050a', fogCol: '#1a2030', blend: .4, frontScale: 1, smooth: { wall: true }, chasm: true,   // pits: the storm-cloud sea
+    ambient: '#7c88a8', bg: '#04050a', fogCol: '#1a2030', blend: .4, frontScale: 1, smooth: { wall: true }, chasm: true, falls: false,   // pits: the storm-cloud sea
     fog: { col: '#8090b0', alpha: .3, base: .06, scale: 1.2, drift: [40, 6] },
     hgt: { wall: (x, y, c) => -1 + 3.5 * vn(x * .25 + 1, y * .25), void: () => -1.5, low: () => .5, pit: () => -1.5, rock: (x, y, c) => Pat.pillar(x, y, c, .22, 2.4, .2) },
     top(kind, x, y, c, o) {

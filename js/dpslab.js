@@ -17,8 +17,12 @@
 //     cost = the unrounded per-dart price (the spin-up and the start cost are ignored). Flamethrower (mode 'flame') the same, per lick at x.85.
 //   - Snowglobe (mode 'globe'): charged to full, then kept up like a lasting skill: a snowball every 1 / rate s for perStage x stages s.
 //   - shadow clones re-cast every shadow damage cast at `echo` x; curses multiply the damage their eff.taken / minionTaken says;
-//     rifts are not modelled (they depend on where you stand).
+//     rifts on the bar are kept up (mana paid) and multiply each projectile skill by its measured factor (LW.DPS_GEO_RIFT).
 //   - ks_echo: each source (tree Twice Told, Echo Bell) repeats non-move damage skills .35 s apart for free; the skill costs x1.5 mana.
+//   - per-skill geometry: every hit of a skill is scaled by its measured factor in js/data/dps_geo.js (one target / a pack of 3), so the
+//     flat `hits` budgets in js/data/skills.js (design numbers the game never multiplies by) don't over- or under-count. Regenerate with
+//     node tools/dps_check.js calibrate --write after changing how a skill lands; tools/dps_check.js check compares real builds.
+//   - Arc Lash (crit jumps to another target for 35%), Hoarlight Prism (cold can shock) are modelled; other tree mechanics are not.
 //   - conditional keystones are evaluated live: ks_lastLight (40% more below 35% life - blood magic drains you into it),
 //     ks_stillness (opts.moving), burn (fire, highest dps wins), shock (+20% taken).
 //   - utility on the bar (buffs, Mend) is used whenever ready if opts.utility (buffs re-derive the sheet, Wick Burn's life cost is paid).
@@ -57,7 +61,7 @@
 
   // ---------------------------------------------------------- simulation
   const mulberry = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-  // opts: { primary, main (skill id or null), bar, targets=1, res=0 (target resist %), moving=false, utility=true, infinite=false, T=120, dt=.02,
+  // opts: { primary, main (skill id or null), bar, targets=1, boss (default: targets 1), res=0 (target resist %), moving=false, utility=true, infinite=false, T=120, dt=.02,
   //         killsPerSec=0, seed=1, extra:[stat sources], floor=0 (blood magic: never cast below this fraction of life; the game allows down to 1 hp) }
   // deterministic: Bal.roll uses Math.random, so it is swapped for the seeded generator while the sim runs
   DL.sim = (b, o = {}) => { const mr = Math.random; Math.random = mulberry((o.seed || 1) * 7919); try { return simRun(b, o); } finally { Math.random = mr; } };
@@ -80,16 +84,29 @@
     const heal = n => { tot.healPot += n * st.healMult; const b0 = P.hp; P.hp = Math.min(st.maxLife, P.hp + n * st.healMult); return P.hp - b0; };
     // one hit on targets [0, k): returns damage dealt
     const hitN = (h, mult, k, skl, from = 0) => { let dealt = 0; k = Math.min(from + k, nT);
-      const cm = curseMult(skl);
+      const cm = curseMult(skl); mult *= geo(skl);
       for (let i = from; i < k; i++) { const D = dum[i]; const r = B.roll(h); let d = r.dmg * mult * cm * (1 - (o.res || 0) / 100); if (D.shock > 0) d *= 1 + A.shockAmp * (1 + (st.raw.shockEffect || 0) / 100); d = Math.max(1, Math.round(d)); dealt += d;
         const el = h.elem, raw = st.raw;
         if (el === 'fire' && rng() * 100 < A.burnChance + (raw.igniteChance || 0)) { const bd = d * A.burnPct * (1 + ((raw.incDot || 0) + (raw.incFire || 0) * .5) / 100) * (st.burnMult || 1); if (bd > D.burnDps || D.burn <= 0) D.burnDps = bd; D.burn = A.burnDur * (st.ailDurMult || st.durMult); }
         else if (el === 'light' && rng() * 100 < A.shockChance + (raw.shockChance || 0)) D.shock = A.shockDur * (st.ailDurMult || st.durMult);
+        else if (el === 'cold' && raw.ks_prism && rng() * 100 < A.shockChance + (raw.shockChance || 0)) D.shock = A.shockDur * (st.ailDurMult || st.durMult);   // Hoarlight Prism: cold may shock
+        // Arc Lash (js/treefx.js): a crit jumps to one more enemy for 35% of the hit, as lightning (a fixed number: no crit, no jump)
+        if (raw.ks_arcLash && r.crit && nT > 1) { const j = (i + 1) % nT, J = dum[j]; let a = d * .35 * cm * (1 - (o.res || 0) / 100); if (J.shock > 0) a *= 1 + A.shockAmp * (1 + (raw.shockEffect || 0) / 100); a = Math.max(1, Math.round(a)); dealt += a;
+          if (rng() * 100 < A.shockChance + (raw.shockChance || 0)) J.shock = A.shockDur * (st.ailDurMult || st.durMult); const la = a * (st.leech || 0) / 100; if (la > 0) tot.leech += heal(Math.min(la, st.maxLife * .05)); }
         const a = skl.params && skl.params.ail; if (a) { if (a.burn && rng() * 100 < a.burn) { D.burnDps = Math.max(D.burnDps, d * A.burnPct * (st.burnMult || 1)); D.burn = A.burnDur * (st.ailDurMult || st.durMult); } if (a.shock && rng() * 100 < a.shock) D.shock = A.shockDur * (st.ailDurMult || st.durMult); }
         const cap = st.maxLife * .05, le = d * ((st.leech || 0) + (el === 'shadow' ? A.shadowLeech : 0)) / 100; if (le > 0) tot.leech += heal(Math.min(le, cap));
         if (skl.params && skl.params.leech) tot.leech += heal(Math.min(d * skl.params.leech / 100, cap)); }
       return dealt; };
-    const curseMult = skl => { let m = 1; for (const e of em) if (e.k === 'curse') { const f = 1 + (st.raw.curseEffect || 0) / 100, ef = e.eff; m *= 1 + (ef.taken || 0) * f / 100; if ((skl.tags || []).includes('minion')) m *= 1 + (ef.minionTaken || 0) * f / 100; } return m; };
+    // measured geometry (js/data/dps_geo.js, tools/dps_check.js calibrate): how much of what this model expects a skill really lands in the
+    // game - [on one boss-sized target, per target in a pack of 3]. Fans that spread at close aim, fuses, arrow scatter, boomerangs coming back...
+    // + rifts on the bar (auto-cast across the line of fire, js/skills_more.js): x their measured factor for this skill (LW.DPS_GEO_RIFT)
+    const pick = T => nT <= 1 ? T[0] : nT >= 3 ? T[1] : (T[0] + T[1]) / 2;
+    const geo = skl => { if (o.noGeo) return 1; let m = 1; const T = LW.DPS_GEO && LW.DPS_GEO[skl.id]; if (T) m *= pick(T);
+      if (riftsOn.length && LW.DPS_GEO_RIFT) { const GR = LW.DPS_GEO_RIFT, pair = riftsOn.length === 2 && GR[riftsOn.slice().sort().join('+')];   // two rifts: their measured pair
+        if (pair) { if (pair[skl.id]) m *= pick(pair[skl.id]); } else for (const rf of riftsOn) { const F = GR[rf] && GR[rf][skl.id]; if (F) m *= pick(F); } } return m; };
+    // curses are .6 as strong on bosses (js/skills_more.js applyCurse); one target = a boss unless opts.boss says otherwise
+    const bossT = o.boss !== undefined ? !!o.boss : nT <= 1;
+    const curseMult = skl => { let m = 1; for (const e of em) if (e.k === 'curse') { const f = (1 + (st.raw.curseEffect || 0) / 100) * (bossT ? .6 : 1), ef = e.eff; m *= 1 + (ef.taken || 0) * f / 100; if ((skl.tags || []).includes('minion')) m *= 1 + (ef.minionTaken || 0) * f / 100; } return m; };
     const chanT = s => s.params.maxT / st.castMult;   // channelling speed is cast speed
     const deal = (d, src) => { tot.all += d; tot[src] += d; bucket += d; if (firstStarve < 0) burstDmg += d; };
     const nProj = c => (c || 1) + (st.raw.projCount || 0);
@@ -99,7 +116,11 @@
       const tgt = (s.tags || []).includes('area') ? nT : Math.min(nT, 1 + (pr.pierce || 0) + (st.raw.pierce || 0) + (pr.chain || 0) + (st.raw.chain || 0));
       switch (s.kind) {
         case 'proj': deal(hitN(h, (s.hits || 1) * nProj(pr.count) / (pr.count || 1), tgt, s), src); break;
-        case 'cone': case 'grenade': case 'arrowrain': deal(hitN(h, s.hits || 1, nT, s), src); break;
+        case 'cone': case 'grenade': deal(hitN(h, s.hits || 1, nT, s), src); break;
+        // Storm Rain (js/skills_storm.js): +2 arrows per extra projectile; the arrows spread over r x area while each one's hitbox only
+        // grows with sqrt(area), so more area lands fewer arrows on one body (the measured geometry is at area x1)
+        case 'arrowrain': { const am = st.areaMult, er = .32 * (bossT ? B.RAR.size[3] : B.RAR.size[0]), cov = a => Math.min(1, ((pr.hitR * Math.sqrt(a) + er) / (pr.r * a)) ** 2);
+          deal(hitN(h, (s.hits || 1) * (pr.count + 2 * (st.raw.projCount || 0)) / pr.count * cov(am) / cov(1), nT, s), src); break; }
         case 'arc': { let m = s.hits || 1; for (let i = 0; i < Math.min(nT, 1 + pr.chain + (st.raw.chain || 0)); i++) { deal(hitN(h, m, 1, s, i), src); m *= pr.falloff; } break; }
         case 'nova': { const n = pr.pulses || s.hits || 1; for (let i = 0; i < n; i++) em.push({ k: 'once', t: (pr.gap || 0) * i, hit: h, mult: 1, tg: nT, sk: s, src }); break; }
         case 'target': { const n = pr.count || 1; for (let i = 0; i < n; i++) em.push({ k: 'once', t: (pr.delay || 0) + (pr.gap || 0) * i, hit: h, mult: 1, tg: nT, sk: s, src }); break; }
@@ -124,18 +145,21 @@
         case 'clone': { const mine = em.filter(e => e.id === s.id); if (mine.length >= pr.max + (st.raw.cloneCount || 0)) em.splice(em.indexOf(mine[0]), 1);
           em.push({ k: 'clone', id: s.id, t: dur, every: 1e9, acc: 0, echo: pr.echo }); break; }
         case 'curse': { for (let i = em.length - 1; i >= 0; i--) if (em[i].id === s.id) em.splice(i, 1); em.push({ k: 'curse', id: s.id, t: dur, every: 1e9, acc: 0, eff: pr.eff }); break; }
+        case 'rift': { for (let i = em.length - 1; i >= 0; i--) if (em[i].id === s.id) em.splice(i, 1); em.push({ k: 'rift', id: s.id, t: dur, every: 1e9, acc: 0 }); break; }   // its effect: geo()
         case 'vortex': { const mine = em.filter(e => e.id === s.id); if (mine.length >= (pr.max || 1)) em.splice(em.indexOf(mine[0]), 1);
           em.push({ k: 'stack', id: s.id, t: dur, every: pr.tick, acc: 0, hit: h, mult: 1, tg: nT, sk: s, src }); break; }
         case 'heal': heal(st.maxLife * pr.pct); P.heal = { t: pr.dur, per: st.maxLife * (pr.regen || 0) / (pr.dur || 1) }; break;
         case 'buff': { if (pr.lifeCost) P.hp -= Math.min(P.hp - 1, P.hp * pr.lifeCost); buffs = buffs.filter(x => x.id !== s.id); buffs.push({ id: s.id, t: (pr.dur || 0) * st.durMult, stats: pr.stats || {} }); rederive(); break; }
       }
       if (isEcho) tot.echoes++;
-      if (!isClone && s.elem === 'shadow' && s.dmg && !NOECHO[s.kind] && s.kind !== 'beam' && s.kind !== 'vortex') for (const c of em.filter(e => e.k === 'clone')) fire(Object.assign({}, s, { dmg: s.dmg * c.echo }), false, true); };
+      // clones repeat a cast (js/skills_more.js K.hooks.cast / cloneRepeat), not its Twice Told / Echo Bell repeats (those re-run the kind directly)
+      if (!isClone && !isEcho && s.elem === 'shadow' && s.dmg && !NOECHO[s.kind] && s.kind !== 'beam' && s.kind !== 'vortex') for (const c of em.filter(e => e.k === 'clone')) fire(Object.assign({}, s, { dmg: s.dmg * c.echo }), false, true); };
     // ---- bar
     const bar = (o.bar || b.bar || []).filter(Boolean).filter(id => S[id] && S[id].unlock <= b.lvl);
     const prim = o.primary !== undefined ? o.primary : bar.find(id => S[id].primary) || null;   // primaries may sit in any slot; a mana skill in slot 0 is not a primary
     const main = o.main || null;
-    const maintain = bar.filter(id => !S[id].primary && id !== main && (LASTING[S[id].kind] && S[id].kind !== 'zone' && S[id].dmg && S[id].params.ai !== 'decoy' || S[id].kind === 'clone' || S[id].kind === 'curse' || globe(S[id])));   // ground zones stack: they are a 'main' (spammed), not kept up
+    const riftsOn = o.rifts === false ? [] : [...new Set(bar.filter(id => S[id].kind === 'rift'))];
+    const maintain = bar.filter(id => !S[id].primary && id !== main && (LASTING[S[id].kind] && S[id].kind !== 'zone' && S[id].dmg && S[id].params.ai !== 'decoy' || S[id].kind === 'clone' || S[id].kind === 'curse' || globe(S[id]) || riftsOn.includes(id)));   // ground zones stack: they are a 'main' (spammed), not kept up
     const util = o.utility === false ? [] : bar.filter(id => !S[id].primary && (S[id].kind === 'buff' || S[id].kind === 'heal'));
     // permanent minions follow you between zones: assume they are already out
     for (const id of maintain) if (S[id].kind === 'minion' && !S[id].params.dur) { const s = sk(id), max = (s.params.max || 1) + (st.raw.minionCount || 0); for (let i = 0; i < max; i++) fire(s); }
@@ -145,7 +169,7 @@
     const wantLasting = id => { const s = S[id], mine = em.filter(e => e.id === id), lock = (s.cast || 0) / st.castMult;
       if (s.kind === 'minion') return s.params.noLimit ? mine.length < 6 : mine.length < (s.params.max || 1) + (st.raw.minionCount || 0);
       if (s.kind === 'clone') return mine.length < s.params.max + (st.raw.cloneCount || 0) || mine.some(e => e.t <= lock + .1);
-      if (SINGLE[s.kind]) return !mine.length || mine[0].t <= lock + .1;
+      if (SINGLE[s.kind] || s.kind === 'rift') return !mine.length || mine[0].t <= lock + .1;
       const max = s.params.max || 1; return mine.length < max || mine.some(e => e.t <= lock + .1); };
     const gun = s => s.kind === 'channel' && (s.params.mode === 'gun' || s.params.mode === 'flame');   // per-shot priced channels (Flamethrower: maxMul 1)
     function globe(s) { return s.kind === 'channel' && s.params.mode === 'globe'; }   // Snowglobe: charged, then kept up like a lasting skill
@@ -154,7 +178,7 @@
       pay(c); tot.casts++; fire(s); if (s.cd) P.cd[id] = s.cd;
       // the lock carries the last step's overshoot (lockT is <= 0 here), so a lock that isn't a whole number of dt steps isn't rounded UP to one:
       // at dt .02 a gatling at 14 darts/s (.071 s) would fire every .08 s (12.5/s), and cast speed would only count in jumps
-      let L = s.cast ? s.cast / st.castMult : 0;
+      let L = s.cast && s.kind !== 'rift' ? s.cast / st.castMult : 0;   // a rift's cast time is inside its measured factor
       if (gun(s)) L = 1 / (s.params.rate0 * s.params.maxMul * st.castMult);
       else if (s.kind === 'channel') { const T = chanT(s); pay(B.manaCost(B.skillLevel(st, s)) * s.params.drain * st.costMult * s.params.maxT / st.castMult); L = T + s.cast / st.castMult; }
       if (L) P.lockT = Math.max(P.lockT, -dt) + L;

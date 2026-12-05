@@ -180,7 +180,7 @@
       carpet: ['#22060e', '#480a16', '#74101e', '#a01c28', '#c83038'],                                   // the chapel runner
       star: ['#04030a', '#0a0718', '#150e30', '#2a1c58', '#6048a0', '#c8b8f0', '#ffffff'],               // the void (glows)
     },
-    emissive: ['star'], ambient: '#6a6490', bg: '#04030a', fogCol: '#0c0820', blend: .25, frontScale: .3, smooth: { rock: true }, chasm: true,   // pits: the star-field below the shards
+    emissive: ['star'], ambient: '#6a6490', bg: '#04030a', fogCol: '#0c0820', blend: .25, frontScale: .3, smooth: { rock: true }, chasm: true, falls: false,   // pits: the star-field below the shards
     hgt: {
       // ruined walls: every half-tile block broke off at a different height
       wall: (x, y, c) => .5 + 1.5 * hash(Math.floor(x * 2) + 3, Math.floor(y * 2)) * (c.dist > 1 ? .5 : 1), low: (x, y) => .18 + .3 * hash(Math.floor(x * 3), Math.floor(y * 3)),

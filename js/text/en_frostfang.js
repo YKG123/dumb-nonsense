@@ -41,16 +41,16 @@
     },
     dlg: {
       fortress_enter: [
-        { who: 'wren', text: 'whats with all the skulls' },
-        { who: 'cinder', text: 'decoration i think' },
+        { who: 'wren', text: 'Whats with all the skulls' },
+        { who: 'cinder', text: 'Careful they can fly' },
       ],
       mirrors_enter: [
-        { who: 'cinder', text: 'the cult polishes these every day' },
-        { who: 'wren', text: 'i look tired' },
+        { who: 'cinder', text: 'Lots of mirrors here' },
+        { who: 'wren', text: 'Yo this is sick' },
       ],
       a6camp_enter: [
-        { who: 'cinder', text:'Flutia said north. This is extremely north.'},
-        { who: 'wren', text:'Frostfang. {Vamplord.title} is up here somewhere, with his cult.'},
+        { who: 'cinder', text:'Okay, so this is the last safe camp, the vampire worshiper cult will be ahead.'},
+        { who: 'wren', text:'We have to stop the vampire lord.'},
         { who: 'cinder', text:'This act is gonna be cold, ill keep you warm'},
         { who: 'wren', text:'Aww, how sweet'},
         { who: 'cinder', text:':)'}

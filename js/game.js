@@ -86,7 +86,9 @@
     for (const id of LW.SKILL_ORDER) if (S[id].unlock === p.lvl) { Gm.toast(LW.t('msg.newSkill', { name: LW.t('skill.' + id + '.name') }), LW.UIC.elem[S[id].elem], 3.5);
       if (!S[id].primary && !p.bar.includes(id)) { const i = p.bar.findIndex((b, k) => k > 0 && !b); if (i > 0) p.bar[i] = id; } } }
   Gm.onKill = e => {
-    const p = G.p; G.kills++; if (G.zone && G.zone.map && LW.Maps.onKill) LW.Maps.onKill(e);   // map mods: death pools, revivals
+    const p = G.p; G.kills++;
+    // map mods: death pools, revivals -- monster-side, so only where the monsters live (the host; a guest's mirror kill would double them)
+    if (G.zone && G.zone.map && LW.Maps.onKill && !e.mirror) { const C = LW.Combat; C.enemyCtx++; try { LW.Maps.onKill(e); } finally { C.enemyCtx--; } }
     if (!e.minion) { p.flask.acc++; if (p.flask.acc >= Bal.BASE.flaskKills) { p.flask.acc = 0; if (p.flask.n < p.flaskMax) p.flask.n++; } }
     if (!e.boss) return;
     if (G.zone && G.zone.map) { if (e.mapBoss) LW.Maps.complete(e); return; }

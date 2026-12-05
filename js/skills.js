@@ -320,6 +320,11 @@
     // utility cooldown about to end) is buffered for .6 s; any other failure says why.
     const prev = K.prevHeld || (K.prevHeld = []);
     if (K.buf && (K.buf.t -= dt) <= 0) K.buf = null;
+    // auto-cast first: while a spell is held down (spammed), an auto-cast lasting skill that is running out (clone, buff, curse, storm...)
+    // still gets its turn the moment the cast lock ends -- otherwise a held spell in an earlier slot starves it forever
+    if (!g.ui && (p.lockT || 0) <= 0 && !K.chan) { let anyHeld = false; for (let s = 1; s < 6; s++) if (K.held(K.bind(s)) || g.touchSlot === s) { anyHeld = true; break; }
+      if (anyHeld) for (let s = 1; s < 6; s++) { const id = p.bar[s]; if (!id || !K.known(id) || !LW.opts.autoCast[id] || K.held(K.bind(s)) || g.touchSlot === s || (p.cd[id] || 0) > 0) continue;
+        const sk = Object.assign({ id }, S[id]); if (!K.isMove(sk) && wantAuto(sk) && K.cast(s, true)) break; } }
     if (!g.ui) for (let s = 1; s < 6; s++) { const id = p.bar[s], held = K.held(K.bind(s)) || g.touchSlot === s, press = held && !prev[s]; prev[s] = held;
       if (K.chanHold === s) { if (held) continue; K.chanHold = null; }   // a released channel (blinked out of, ran dry) needs the key let go before it can start again
       if (!id || !K.known(id)) { if (press) say(LW.t(id && S[id] ? 'skillUi.unlock' : 'msg.emptySlot', { n: id && S[id] && S[id].unlock }), U().dim); continue; }

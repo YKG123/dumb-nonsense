@@ -326,7 +326,7 @@
       star: ['#fff8d0', '#ffffff'],
     },
     emissive: ['rR', 'rO', 'rY', 'rG', 'rB', 'rV'],
-    ambient: '#fff8ff', bg: '#88c0f2', fogCol: '#c0e0ff', blend: .4, frontScale: 1, smooth: { wall: true }, chasm: true,   // pits: open sky under the clouds
+    ambient: '#fff8ff', bg: '#88c0f2', fogCol: '#c0e0ff', blend: .4, frontScale: 1, smooth: { wall: true }, chasm: true, falls: false,   // pits: open sky under the clouds
     hgt: { wall: () => -1.2, void: () => -1.2, pit: () => -1.2, low: () => .45, rock: (x, y, c) => Pat.dome(x, y, c, .42, 1) },
     top(kind, x, y, c, o) {
       switch (kind) {

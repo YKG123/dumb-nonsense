@@ -197,7 +197,7 @@
       starl: ['#fcdc6a', '#fff4b4', '#ffffff'],
       dark: ['#050208', '#0a040e', '#100616'] },
     emissive: ['starl'],
-    ambient: '#f0e0f0', bg: '#05020a', fogCol: '#1a0a2a', blend: .2, frontScale: .38, smooth: {}, chasm: true,   // pits: the open sky, full of stars
+    ambient: '#f0e0f0', bg: '#05020a', fogCol: '#1a0a2a', blend: .2, frontScale: .38, smooth: {}, chasm: true, falls: false,   // pits: the open sky, full of stars
     hgt: { wall: () => 2.2, void: () => 2.3, low: () => .62, pit: () => -1,
       rock: (x, y, c) => { const d = Math.hypot(x - c.ix - .5, y - c.iy - .5); return d < .28 ? 1.5 + 1.5 * (1 - d / .28) : d < .38 ? .32 : 0; } },   // a pinnacle: shaft rising into a spire
     top(kind, x, y, c, o) {

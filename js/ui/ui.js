@@ -66,10 +66,14 @@
     // menu buttons (top-right row)
     MENU.forEach((m, i) => { const x = W - 104 + i * 21, y = 66; if (UI.hov(x, y, 19, 12)) { g.uiHover = true; if (M.click[0]) UI.open(m[0]); } });
     // ground item labels: click picks up when close
+    if (LW.Trade) LW.Trade.hud();   // online: click a party member's name to trade, the incoming trade prompt
     for (const L of hudLabels) if (UI.hov(L.x, L.y, L.w, 8)) { g.uiHover = true; if (M.click[0]) { const o = L.o, d = Math.hypot(p.x - o.x, p.y - o.y); if (d < 2.5) { if (LW.Game.pickup(o, true)) g.drops.splice(g.drops.indexOf(o), 1); } else LW.snd('deny'); } }
   }
   const MENU = [['inv', 'I'], ['skills', 'K'], ['tree', 'P'], ['map', 'M'], ['pause', '=']];
   // Tab: big translucent map over the playfield (Diablo 2 / PoE style), centred on the witch, explored ground only. Play continues.
+  // online: the other witches in this area, each in their own colour (white = you), on the minimap and the big map
+  UI.PARTY_COL = ['#58d0ff', '#ff70c0', '#a0f070'];
+  UI.partyDots = (dot, s) => { const N = LW.Net; if (!N || !N.on) return; N.avatarsHere().forEach((av, i) => { if (!av) return; if (s > 2) dot(av.rx, av.ry, '#0a0810', s + 2); dot(av.rx, av.ry, av.dead ? '#806868' : UI.PARTY_COL[i % 3], s); }); };
   UI.drawOverlay = (ctx, Z) => { const g = G(), p = g.p, S = 2, [px, py] = Z.mm(p.x, p.y), ox = Math.round(W / 2 - px * S), oy = Math.round(VH / 2 - 8 - py * S);
     const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.globalAlpha = .62; ctx.drawImage(Z.mmSeen, ox, oy, Z.mmSeen.width * S, Z.mmSeen.height * S); ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = sm;
     const dot = (x, y, c, s = 3) => { const [a, b] = Z.mm(x, y); LW.R(ox + Math.round(a * S) - (s >> 1), oy + Math.round(b * S) - (s >> 1), s, s, c); };
@@ -78,7 +82,7 @@
     for (const l of Z.links || []) for (const e of [l.a, l.b]) if (seenAt(e.x, e.y)) dot(e.x, e.y, '#9fd8ff', 4);
     if (g.gate) dot(g.gate.x, g.gate.y, '#c8a0ff', 4);
     for (const e of g.en) if ((!e.asleep || e.seen) && Math.hypot(e.x - p.x, e.y - p.y) < 14) dot(e.x, e.y, e.boss ? '#ff8040' : e.rar === 2 ? '#f8d040' : '#e04038', e.boss ? 4 : 2);
-    for (const n of g.npcs) dot(n.x, n.y, '#80f060', 3); dot(p.x, p.y, '#ffffff', 3);
+    for (const n of g.npcs) dot(n.x, n.y, '#80f060', 3); UI.partyDots(dot, 5); dot(p.x, p.y, '#ffffff', 3);
     LW.txs(LW.t('ui.hud.overlay'), W / 2, VH - 52, U.dim, 1, 1); };
   let hudLabels = [];
   // ---------------------------------------------------------- boss resistances: a little icon per element the boss resists, in that element's
@@ -114,7 +118,7 @@
       const dot = (x, y, c, s = 2) => { const [a, b] = Z.mm(x, y); LW.R(Math.round(mx + mw / 2 - px + a) - (s >> 1), Math.round(my + mh / 2 - py + b) - (s >> 1), s, s, c); };
       if (!g.exitLocked) dot(Z.exit.x, Z.exit.y, '#ffd060', 3); if (Z.entryGate) dot(Z.entryGate.x, Z.entryGate.y, '#7088c8', 3);
       for (const e of g.en) if (!e.asleep || e.seen) dot(e.x, e.y, e.boss ? '#ff8040' : e.rar === 2 ? '#f8d040' : '#e04038', e.boss ? 3 : 1);
-      for (const n of g.npcs) dot(n.x, n.y, '#80f060', 2); dot(p.x, p.y, '#ffffff', 2); ctx.restore(); LW.frame(ctx, mx - 1, my - 1, mw + 2, mh + 2, U.goldLo); }
+      for (const n of g.npcs) dot(n.x, n.y, '#80f060', 2); UI.partyDots(dot, 3); dot(p.x, p.y, '#ffffff', 2); ctx.restore(); LW.frame(ctx, mx - 1, my - 1, mw + 2, mh + 2, U.goldLo); }
     // menu buttons
     MENU.forEach((m, i) => { const x = W - 104 + i * 21, y = 66; LW.button(ctx, x, y, 19, 12, m[1], M.x, M.y); });
     // unspent passive points: the tree button pulses gold, wears a red count badge, and a nag sits under the row

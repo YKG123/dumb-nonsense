@@ -34,6 +34,14 @@ LW.addText({
   craft: { unique: 'Uniques cannot be reworked', needNormal: 'Needs a normal item', needMagic: 'Needs a magic item', needMagicRare: 'Needs a magic or rare item', needRare: 'Needs a rare item',
     full: 'No room for another affix', needAffix: 'Needs an item with affixes', needLower: 'Item level is already yours', done: 'The reagent takes hold', kindled: 'Item level raised, affixes upgraded', kindledLvl: 'Item level raised (affixes already at their tier)' },
   // online co-op (js/net.js, js/ui/online.js)
+  trade: {
+    title: 'Trade with {n}', yours: 'Your offer', theirs: "{n}'s offer", gold: 'Gold: {g}', clear: 'Clear', accept: 'Accept', unaccept: 'Take back', cancel: 'Cancel',
+    youOk: 'You accepted', youNot: 'You have not accepted', theyOk: '{n} accepted', theyNot: '{n} has not accepted',
+    noRoom: 'Not enough room in your bag', noGold: 'Not enough gold', help: 'Click a bag item to offer it,', help2: 'click it again to take it back.',
+    hint: 'Click: trade with {n}', ask: '{n} wants to trade ({s})', yes: 'Accept', no: 'Decline', sent: 'Trade request sent to {n}',
+    asked: '{n} wants to trade with you', declined: '{n} declined the trade', busy: '{n} is busy', cancelled: 'Trade with {n} cancelled',
+    done: 'Traded with {n}', failed: 'The trade could not go through',
+  },
   net: {
     hud: 'Online  ({n}/{max})', member: '{n}  Lv {l}', joined: '{n} joined the game', left: '{n} left the game', hostLeft: 'The host left. You are on your own now.', paused: 'Paused: {n} reading', chatDied: '{n} has fallen! Stand over them to revive.', chatDiedHc: '{n} has died for good.', chatRevived: '{n} is back on their feet.', grace: 'Still reading: hidden from monsters {s}s',
     revived: 'GO!', reviveHint: 'Stand here to revive', ghost: 'You died. A friend can revive you by standing over you.', ghostAll: 'Everyone is retarded...',
@@ -85,4 +93,4 @@ LW.addText({ ui: {
     never: 'Never exhausts mana', burst: '{s}s, {d} dmg', mana: 'mana', life: 'life',
     legend: 'Dps from full  - - max  .. sustained  line: {res} %  bars: pools',
     ehp: 'Effective hp  (life {life}, ward {ward}) vs a {hit} hit  -  (hits to die)', el: { phys: 'Phys', fire: 'Fire', cold: 'Cold', light: 'Light', shadow: 'Shadow' },
-    note: 'Simulated cast loop vs dummies' } } });
+    note: 'Simulated cast loop vs dummies (1 target = a boss); skill geometry + rifts measured in the game' } } });

@@ -143,6 +143,17 @@
     { type: 'open', size: 50, rocks: .05, lows: 8, clumps: 10, pits: 4, chests: 2 },
   ];
   M.MAPDEF_SIZE = { ramparts_switchback: .72, graveyard_plots: .74, regret_fields: .78, jongai_ruins: .78, frozen_lake: .8, sascha_manor: .86, ship_deck: .88, sanguine_halls: .92 };   // big open templates shrunk for maps (~1.6x the old map area overall)
+  // campaign maps (no AREA_DEFS entry) each have a native ruler of their own (js/data/foes_maps6.js onward); the campaign zone's
+  // boss (when it is in BOSSES) still rules the map CAMP_OWN of the time, the native ruler the rest.
+  M.CAMP_RULERS = { airport: 'nr_luggage', aquarium: 'nr_whaleshark', ballroom: 'nr_minuet', basement: 'nr_landlord', basin: 'nr_pike', boiler: 'nr_bessie',
+    brewery: 'nr_cask', cabins: 'nr_nightmanager', cafeteria: 'nr_casserole', casino: 'nr_house', castle: 'nr_toadprince', cindermaw: 'nr_crucible',
+    crypt: 'nr_catpharaoh', crystal: 'nr_glowqueen', dreamthrone: 'nr_understudy', drowned: 'nr_bilgeking', eclipse: 'nr_penumbra', factory: 'nr_inspector',
+    festival: 'nr_finale', flesh: 'nr_heart',
+    floatmarket: 'nr_ferrygran', freezer: 'nr_walkin', frostpine: 'nr_whitestag', fungal: 'nr_puffball', garden: 'nr_venusqueen', gloamwood: 'nr_lanterneater', golf: 'nr_clubpro', granary: 'nr_reeve', grandma: 'nr_nana', graveyard: 'nr_sexton', grove: 'nr_elderbirch', halls: 'nr_choirmaster', hellgate: 'nr_anvil', hideout: 'nr_fence', highland: 'nr_lochbeast', highway: 'nr_jackknife', hive: 'nr_swarmwithin', hockey: 'nr_enforcer', hospital: 'nr_anaesthetist', ironchoir: 'nr_mainframe',
+    jongai: 'nr_counsellor', laundromat: 'nr_spincycle', library: 'nr_latefee', lodge: 'nr_taxidermist', london: 'nr_guardswolf', mall: 'nr_mascot', manor: 'nr_ladyhouse', mine: 'nr_bigdrill', mirrorlake: 'nr_skater', monastery: 'nr_bellabbot', monument: 'nr_plinth', netsu: 'nr_middlemanager', oratory: 'nr_jiltedbride', ossuary: 'nr_ossuarysaint', outerdark: 'nr_lure', pavilion: 'nr_planner', penitentiary: 'nr_headcount', poppies: 'nr_poppyqueen', ramparts: 'nr_trebuchet', reactor: 'nr_meltdown',
+    reef: 'nr_giantclam', regret: 'nr_combine', restaurant: 'nr_headchef', runeprison: 'nr_engraver', scarland: 'nr_hyenaqueen', shattered: 'nr_brokenmirror', skydungeon: 'nr_weathervane', slums: 'nr_ragbone', suburbs: 'nr_hoa', summit: 'nr_lastpilgrim', trench: 'nr_landship', vineyard: 'nr_winepress', washroom: 'nr_handdryer', weeping: 'nr_mourner', wintersiege: 'nr_irongeneral', wolfden: 'nr_trainer', xmas: 'nr_krampus', ziggurat: 'nr_sundisk', throne: 'nr_emptycrown', alphabet: 'nr_lostletter',
+    armada: 'nr_skyadmiral', assembly: 'nr_linotype', balcony: 'nr_countess', cathedral: 'nr_thurifer', drain: 'nr_drainking', highgardens: 'nr_headgardener', hurricane: 'nr_stormeye', msword: 'nr_squiggle', paradise: 'nr_lobster', parkinglot: 'nr_towtruck', planetarium: 'nr_astronomer', rainbow: 'nr_potofgold', saltflat: 'nr_recordbreaker', shadowrealm: 'nr_plaguedoctor', shipdeck: 'nr_gantry', sunken: 'nr_umbrella' };
+  M.CAMP_OWN = .3;
   M.OWN_BOSS = .5;          // a campaign area whose zone has a boss in BOSSES: chance the map is ruled by that boss
   M.BOSS_ROOM_R = 9;        // radius (tiles) of the room the map boss waits in
   // map bosses: drafted from the whole game (mini bosses get extra life to stand as a map's ruler)

@@ -61,7 +61,8 @@
       else layout = Object.assign({}, pick(D.LAYOUTS), base); }   // (not another area's drawn template: its landmarks would come along)
     const own = def && def.bosses ? def.bosses.filter(b => LW.BOSSES[b]) : [];
     const home = campZones(id).map(z => z.boss || z.mini).filter(b => b && D.BOSSES.includes(b) && LW.BOSSES[b]);
-    const r0 = rng(), boss = own.length ? own[(r0 * own.length) | 0] : home.length && r0 < D.OWN_BOSS ? home[0] : pick(D.BOSSES.filter(b => LW.BOSSES[b]));
+    const nat = !own.length && D.CAMP_RULERS && LW.BOSSES[D.CAMP_RULERS[id]] ? D.CAMP_RULERS[id] : null;   // a campaign map's native ruler
+    const r0 = rng(), boss = own.length ? own[(r0 * own.length) | 0] : nat ? (home.length && r0 < D.CAMP_OWN ? home[0] : nat) : home.length && r0 < D.OWN_BOSS ? home[0] : pick(D.BOSSES.filter(b => LW.BOSSES[b]));
     Object.defineProperty(it, '_area', { value: { id, theme: id, layout, boss, sigil: M.sigilOf(id) }, enumerable: false, configurable: true });
     return it._area; };
   M.name = it => LW.t('maps.area.' + M.areaId(it));

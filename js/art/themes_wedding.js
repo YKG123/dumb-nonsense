@@ -153,7 +153,7 @@
       cloud: ['#a8b4c8', '#c8d0e0', '#e4e8f2', '#ffffff'],
       dark: ['#06080c', '#0c0e14'],
     },
-    ambient: '#f4f0ec', bg: '#76a2d8', fogCol: '#b4d2f0', blend: .3, frontScale: .7, smooth: {}, chasm: true,   // pits: open sky between the sky-ships
+    ambient: '#f4f0ec', bg: '#76a2d8', fogCol: '#b4d2f0', blend: .3, frontScale: .7, smooth: {}, chasm: true, falls: false,   // pits: open sky between the sky-ships (air, not water: no waterfalls off the quarterdeck)
     hgt: { wall: () => .9, void: () => -2.5, low: () => .55, pit: () => -2.5, rock: (x, y, c) => Pat.pillar(x, y, c, .16, 3.4, .25) },
     top(kind, x, y, c, o) {
       switch (kind) {

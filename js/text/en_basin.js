@@ -8,7 +8,7 @@
       jongai: { name: 'Jong Ai Campgrounds', sub: 'The overtaken woods' },
       headlodge: { name: 'Head Lodge', sub: 'Under new management' },
       regret: { name: 'Fields of Regret', sub: 'Keep off the grass' },
-      quarantine: { name: 'Quarantine', sub: 'Residents only' },
+      quarantine: { name: 'Quarantine', sub: 'Urban exploration' },
       reactor: { name: 'Mau Sung Reactor', sub: 'Not great, not terrible' },
       outerdark: { name: 'The Outer Darkness', sub: 'Eyes in the dark' }
     },
@@ -30,8 +30,8 @@
     dlg: {
       quarantine_enter: [
         { who: 'cinder', text: 'this is the quarantine zone around the plant' },
-        { who: 'wren', text: 'why is everything white and fuzzy' },
-        { who: 'cinder', text: 'dont touch the fuzz' },
+        { who: 'wren', text: 'Why is everything white and fuzzy?' },
+        { who: 'cinder', text: 'its radioactive mold, hold your breath the next few minutes' },
       ],
       // ---------------- the Basin
       basin_enter: [

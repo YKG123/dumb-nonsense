@@ -68,7 +68,7 @@ const MOVES = ['party', 'volley', 'ring', 'spiral', 'charge', 'slam', 'rain', 'b
   'laugh', 'batform', 'drain', 'leap', 'pounce', 'drop', 'burrow', 'spew', 'toss', 'web', 'hose', 'fissure', 'chase', 'meteor', 'checker', 'typewriter', 'toll',
   'brand', 'lockon', 'pull', 'gust', 'dreamswap', 'lightsout', 'pages', 'whirl', 'bloat', 'ninelives', 'flee', 'display', 'quartet', 'flurry', 'congregation', 'sermon', 'detach', 'clap', 'brood', 'wail',
   // js/boss_moves_maps.js (map rulers)
-  'anchor', 'bubbles', 'lasergrid', 'splitter', 'railway', 'boomerang', 'rewind', 'bounce'];
+  'anchor', 'bubbles', 'lasergrid', 'splitter', 'railway', 'boomerang', 'rewind', 'bounce', 'conveyor', 'dice', 'waltz', 'tongue', 'fireworks', 'wake', 'drift', 'ricochet', 'yarn', 'orbit', 'skate', 'cage', 'bearhug', 'harvest', 'sprinkler', 'sundial', 'susan', 'snake', 'censer', 'dottodot'];
 const chkMove = (m, w) => { if (!MOVES.includes(m.use)) err(`${w}: unknown move '${m.use}'`); if (m.use === 'summon') spawnRef(m.id, w); if (m.use === 'shield' && m.summon) spawnRef(m.summon.id, w); if (m.then) chkMove(m.then, w + '>then'); if (['quartet', 'display', 'toll', 'ninelives', 'brood'].includes(m.use) && m.id) spawnRef(m.id, w); if (m.use === 'party') for (const id of m.ids || []) spawnRef(id, w); if (m.use === 'congregation') for (const [id] of m.ids || []) spawnRef(id, w);
   if (m.mult > 3.5) warn(`${w}: move mult ${m.mult} > 3.5`); if (m.elem && !ELS.includes(m.elem)) err(`${w}: bad elem ${m.elem}`); if ((m.use === 'slam' || m.use === 'rain') && m.delay < .7) warn(`${w}: telegraph ${m.delay}s < .7`); };
 for (const id in B) { const b = B[id], w = 'boss ' + id;

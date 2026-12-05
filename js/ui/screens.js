@@ -126,7 +126,9 @@
         if (sx < -12 * Z || sx > W + 12 * Z || sy < -12 * Z || sy > VH + 12 * Z) continue;
         if (q && !found.has(id)) ctx.globalAlpha = .3;
         LW.disc(ctx, x, y, r + 1, on ? '#fff0c0' : can ? c : '#3a3048'); LW.disc(ctx, x, y, r, on ? '#2a1e14' : '#100c16');
-        if (n.kind === 'keystone') { const kc = on ? '#fff0c0' : can ? c : shade(c, .5); LW.disc(ctx, x, y, 3, kc); LW.R(x - 5, y, 11, 1, kc); LW.R(x, y - 5, 1, 11, kc); LW.disc(ctx, x, y, 1, '#100c16'); }
+        if (n.kind === 'keystone') { const kc = on ? '#fff0c0' : can ? c : shade(c, .5);
+          // its own emblem (js/ui/keystone_art.js), inside the same disc + rim as before (no extra frame: it crowded the reachable ring)
+          if (!(LW.ksArt && LW.ksArt(ctx, id, x, y, on ? 2 : can ? 1 : 0))) { LW.disc(ctx, x, y, 3, kc); LW.R(x - 5, y, 11, 1, kc); LW.R(x, y - 5, 1, 11, kc); LW.disc(ctx, x, y, 1, '#100c16'); } }
         else if (n.kind === 'start') LW.disc(ctx, x, y, 2, U.goldHi);
         else UI.treeGlyph(ctx, n, x - 2, y - 2, on || can);
         if (n.kind === 'notable') LW.ering(ctx, x, y, r + 2, r + 2, on ? U.goldHi : can ? c : '#3a3048', 3);

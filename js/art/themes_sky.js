@@ -22,7 +22,7 @@
       grass: ['#0c1a1c', '#14282a', '#1e3a34', '#2a4e40', '#3a644c', '#507c58'],
       granite: ['#1c1c24', '#2e2e3a', '#444452', '#5e5e6c', '#7a7a88', '#9a9aa6', '#bcbcc4'],
     }),
-    ambient: '#7a7aa8', bg: '#06061a', fogCol: '#14143c', blend: .8, frontScale: 1, chasm: true,   // pits: open sky under the islands
+    ambient: '#7a7aa8', bg: '#06061a', fogCol: '#14143c', blend: .8, frontScale: 1, chasm: true, falls: false,   // pits: open sky under the islands
     hgt: Object.assign({ low: () => .5, rock: (x, y, c) => Pat.dome(x, y, c, .38, .9) }, skyH),
     top(kind, x, y, c, o) {
       switch (kind) {
@@ -52,7 +52,7 @@
       rock: ['#1c1a26', '#2c2a3a', '#403e50', '#585668', '#727084', '#908ea0'],
       plank: ['#140c08', '#24160e', '#382416', '#4e3420', '#68462a', '#80583a'],
     }),
-    ambient: '#7a80b0', bg: '#06061a', fogCol: '#14143c', blend: .8, frontScale: 1, chasm: true,   // pits: open sky under the islands
+    ambient: '#7a80b0', bg: '#06061a', fogCol: '#14143c', blend: .8, frontScale: 1, chasm: true, falls: false,   // pits: open sky under the islands
     hgt: Object.assign({ low: () => .4, rock: (x, y, c) => Pat.dome(x, y, c, .38, 1.1) }, skyH),
     top(kind, x, y, c, o) {
       switch (kind) {

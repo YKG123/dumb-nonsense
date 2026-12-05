@@ -20,7 +20,7 @@ require(path.join(root, 'js/core.js'));
 LW.addText = s => merge(LW.TEXT = LW.TEXT || {}, s);
 for (const f of ['js/text/en_items.js', 'js/text/en_skills.js', 'js/text/en_basin.js', 'js/text/en_kingdom.js', 'js/text/en_ship.js', 'js/text/en_suburbs.js', 'js/text/en_sky.js', 'js/text/en_wedding.js', 'js/text/en_prison.js', 'js/text/en_pantheon.js', 'js/text/en_beastking.js', 'js/text/en_timeoff.js', 'js/text/en_bloodrun.js', 'js/text/en_frostfang.js', 'js/text/en_underdeep.js', 'js/text/en_pandemonium.js',
   'js/data/balance.js', 'js/data/items.js', 'js/data/skills.js', 'js/data/tree.js', 'js/data/act_basin.js', 'js/data/act_kingdom.js', 'js/data/act_ship.js', 'js/data/act_suburbs.js', 'js/data/act_sky.js', 'js/data/act_frostfang.js', 'js/data/act_underdeep.js', 'js/data/act_pandemonium.js', 'js/data/act_wedding.js', 'js/data/act_prison.js', 'js/data/act_pantheon.js', 'js/data/act_beastking.js', 'js/data/act_timeoff.js', 'js/data/act_bloodrun.js',
-  'js/world.js', 'js/elev.js', 'js/items.js', 'js/dpslab.js']) require(path.join(root, f));
+  'js/world.js', 'js/elev.js', 'js/items.js', 'js/data/dps_geo.js', 'js/dpslab.js']) require(path.join(root, f));
 const run = JSON.parse(fs.readFileSync(file, 'utf8'));
 // fingerprint BEFORE patches = "is the code itself different from when you recorded?"
 const fp = (() => { const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };

@@ -56,6 +56,7 @@
     return link; }
   const openRoom = code => LW.Q.get('net') === 'local' ? localRoom(code) : trysteroRoom(code);
   const send = (m, to) => { if (N.link) N.link.send(m, to); };
+  N.sendTo = send;
 
   // ---------------------------------------------------------- party
   const me = () => { const p = G().p; return { n: Gm.heroName(), l: p ? p.lvl : 1, hc: G().prog && G().prog.hc ? 1 : 0 }; };
@@ -102,7 +103,7 @@
     const g = G(); if (wasGuest && g.p && (g.mode === 'play' || g.mode === 'loading') && g.zid) Gm.travel(g.zid, 'map');
     rescale(); };
   function joined(id) { if (N.guest && !N.welcomed) send({ t: 'hi', v: PROTO, ...me() }, id); }
-  function left(id) { const q = N.peers[id]; delete N.peers[id]; setRd(id, false); delete N.rd[id];
+  function left(id) { const q = N.peers[id]; if (LW.Trade) LW.Trade.left(id); delete N.peers[id]; setRd(id, false); delete N.rd[id];
     if (N.guest && id === N.hostId) { Gm.toast(LW.t('net.hostLeft'), LW.UIC.red, 5); N.leave(); return; }
     if (q && q.in) notice(LW.t('net.left', { n: q.name }), '#a0a0b0'); if (N.host && q && q.in) { Gm.toast(LW.t('net.left', { n: q.name }), LW.UIC.dim, 4); sendParty(); } }
   function sendParty() { send({ t: 'pty', h: N.self, ids: party().map(q => q.id) }); }
@@ -128,7 +129,7 @@
     if (first && N.host) { q.known = new Set(); q.knownP = new Set(); }
     q.zk = m.zk; q.name = m.n; q.lvl = m.l; q.hc = m.hc;
     av.put(m.x, m.y); if (first || Math.hypot(av.rx - m.x, av.ry - m.y) > 4) { av.rx = m.x; av.ry = m.y; }   // x/y: latest (hits), rx/ry: smoothed (drawing)
-    av.af = m.af || 0; av.grace = !!m.gr; setRd(from, !!m.rd);
+    av.af = m.af || 0; av.tfs = m.tf ? m.tf[0] : 0; av.tfc = m.tf ? m.tf[1] : 0; av.grace = !!m.gr; setRd(from, !!m.rd);
     if (N.host) { const seen = new Set(); for (const d of m.mb || []) { minionAv(q, d); seen.add(d[0]); } for (const u in q.mav || {}) if (!seen.has(+u)) { q.mav[u].dead = true; delete q.mav[u]; } }
     const wasDead = av.dead;
     av.mvx = m.mx; av.mvy = m.my; av.moving = !!m.mv; av.dx = m.dx; av.back = !!m.b; av.walk = m.w; av.cast = m.c ? .2 : 0; av.hp = m.hp; av.mhp = m.mh; av.dead = !!m.g; av.hc = m.hc;
@@ -144,6 +145,7 @@
   // a party notice in the chat log (and a toast, so it is seen even with the log scrolled away)
   const notice = (text, col) => { if (LW.Chat && LW.Chat.sys) LW.Chat.sys(text, col); };
   // party chat (js/ui/chat.js): any member, to everyone
+  H.tr = (m, from) => { const q = N.peers[from]; if (q && q.in && LW.Trade) LW.Trade.recv(m, from); };   // trading (js/ui/trade.js)
   H.chat = (m, from) => { const q = N.peers[from]; if (q && q.in && LW.Chat) LW.Chat.recv(m); };
   N.say = (name, parts) => { if (N.open) send({ t: 'chat', n: name, p: parts }); };
   H.hurt = m => { const p = G().p; if (!p || G().mode !== 'play') return; C.hitPlayer(m.a, m.el, { dot: !!m.d, pre: !!m.pr, src: m.s && N.mir[m.s] }); };
@@ -157,8 +159,8 @@
   // hits (host)
   H.dmg = (m, from) => { if (!N.host || m.zk !== N.zk) return; const g = G(), by = new Map(g.en.map(e => [e.uid, e])), E = ['fire', 'cold', 'light', 'shadow', 'phys'];
     for (const h of m.h) { const e = by.get(h[0]); if (!e || e.dead || e.spawnT > 0) continue; if (e.invuln) continue; const d = h[1];
-      e.hp -= d; e.fl = .12; e.lastHit = g.t;
-      if (e.link && !e.link.dead) { const L = e.link, ld = Math.max(1, Math.round(d * (e.linkMul === undefined ? 1 : e.linkMul))); L.hp -= ld; L.fl = .12; if (L.hp <= 0) C.kill(L, E[h[2]]); }
+      e.hp -= d; e.fl = .12; e.lastHit = g.t; e.by = from;   // the last hitter gets the on-kill effects (js/combat.js kill0)
+      if (e.link && !e.link.dead) { const L = e.link, ld = Math.max(1, Math.round(d * (e.linkMul === undefined ? 1 : e.linkMul))); L.hp -= ld; L.fl = .12; L.by = from; if (L.hp <= 0) C.kill(L, E[h[2]]); }
       if (e.asleep) C.wake(e); const kb = e.boss ? .08 : (e.def.heavy ? .4 : 1); e.kx += h[3] / 10 * kb; e.ky += h[4] / 10 * kb;
       const s = e.st; if (h[6] > 0 && h[5] / 10 > s.burn) { s.burn = h[5] / 10; s.burnDps = Math.max(s.burn > 0 ? s.burnDps : 0, h[6] / 10); } if (h[7] / 10 > s.chill) { s.chill = h[7] / 10; e.chillAmt = h[8] / 100; }
       if (h[9] / 10 > s.freeze) s.freeze = h[9] / 10; if (h[10] / 10 > s.shock) s.shock = h[10] / 10;
@@ -168,7 +170,7 @@
   H.k = (m, from) => { if (!N.guest || from !== N.hostId || m.zk !== N.zk || G().mode !== 'play') return; let e = N.mir[m.u];
     if (!e || e.dead) { e = mirror(m.i); if (!e) return; e.dead = false; }
     e.x = m.i.x; e.y = m.i.y; delete N.mir[m.u];
-    N.applying = true; try { C.kill(e, m.el); } finally { N.applying = false; } };
+    N.applying = true; N.killMine = m.by === N.self; try { C.kill(e, m.el); } finally { N.applying = false; N.killMine = undefined; } };
   // an enemy area (blast, ground, telegraph landing) on the host: am I inside it, here?
   H.ea = (m, from) => { if (!N.guest || from !== N.hostId || m.zk !== N.zk || G().mode !== 'play') return; const p = G().p; if (C.allyAoe) C.allyAoe(m.x, m.y, m.r, m.a, m.el, m.s && N.mir[m.s]); if (Math.hypot(p.x - m.x, p.y - m.y) < m.r + .2) C.hitPlayer(m.a, m.el, { dot: !!m.d, src: m.s && N.mir[m.s] }); };
   // a guest got hit by one of the host's enemy shots: it's used up
@@ -181,6 +183,7 @@
         else if (f[0] === 'C') { const [, id, x, y, ax, ay, mx, my] = f, S = LW.SKILLS[id]; if (S) asOf(q, () => { const P0 = G().p; P0.x = x; P0.y = y; P0.mvx = mx; P0.mvy = my; K.KIND[S.kind](Object.assign({ id }, S), { x: ax, y: ay }); }); }
         else if (f[0] === 'c') { const [, id, x, y] = f, S = LW.SKILLS[id]; if (S) asOf(q, () => castLook(S, x, y)); }
         else if (f[0] === 'R') { const [, id, x, y, ang, want, t] = f, S = LW.SKILLS[id]; if (S) { if (q.vis) q.vis.ch = null; asOf(q, () => K.remote.release({ sk: Object.assign({ id }, S), x, y, ang, want: want < 0 ? undefined : want, t })); } }
+        else if (f[0] === 'F') { const [, k, x, y, a] = f, T = LW.TreeFx; if (T && T.look[k]) asOf(q, () => { const P0 = G().p; P0.x = x; P0.y = y; T.look[k](...a); }); }
         else if (f[0] === 'M') { if (LW.Minions) asOf(q, () => LW.Minions.look(f[1], f[2])); }
         else if (f[0] === 'n') { const [, x, y, d, crit, el] = f; C.text(x, y, d, crit ? '#ffb040' : LW.UIC.elem[el] || '#fff0a0', !!crit); }
         else if (f[0] === 'P') { const [, x, y, z, n, c, sp, life, grav] = f; C.part(x, y, z, n, c, sp, life, grav); }
@@ -230,7 +233,7 @@
   N.scaleEnemy = e => { const n = N.host && N.on ? N.size() : 1; e.pn = n; if (n > 1) { e.mhp = Math.round(e.mhp * lifeM(n)); e.hp = e.mhp; e.dmg *= dmgM(n); } };
   function rescale() { const g = G(), n = N.host && N.on ? N.size() : 1; for (const e of g.en || []) { if (e.mirror || !e.pn || e.pn === n) continue; const f = lifeM(n) / lifeM(e.pn), fd = dmgM(n) / dmgM(e.pn); e.mhp = Math.round(e.mhp * f); e.hp = Math.max(1, e.hp * f); e.dmg *= fd; e.pn = n; } N.lastN = n; }
   // kills (host -> guests)
-  N.killed = (e, el) => { if (!N.on) return; const i = info(e); i.x = e.x; i.y = e.y; for (const q of party()) if (sameZone(q)) send({ t: 'k', zk: N.zk, u: e.uid, el, i }, q.id); };
+  N.killed = (e, el) => { if (!N.on) return; const i = info(e); i.x = e.x; i.y = e.y; for (const q of party()) if (sameZone(q)) send({ t: 'k', zk: N.zk, u: e.uid, el, i, by: e.by || N.self }, q.id); };
 
   // ---------------------------------------------------------- host -> guest snapshots
   const r2 = v => Math.round(v * 100) / 100;
@@ -305,6 +308,8 @@
       fxQ.push([NOPH[k] ? 'c' : 'C', sk.id, r2(x), r2(y), r2(to.x), r2(to.y), r2(mx), r2(my)]); } return r; }; if (f.can) KIND[k].can = f.can; if (f.autoAim) KIND[k].autoAim = f.autoAim; }   // keep a kind's dry-run check (blink) + auto-cast spot (rifts)
   // letting a channel go (Inferno erupts, Snapshot snaps): the same eruptions / snap there
   const rel0 = K.chanRelease; K.chanRelease = () => { const c = K.chan; if (c && N.on && !N.applying && !C.phantom) fxQ.push(['R', c.sk.id, r2(c.x), r2(c.y), r2(c.ang), c.want === undefined || c.want === Infinity ? -1 : r2(c.want), r2(c.t)]); return rel0(); };
+  // tree mechanic looks (Frost Nova, Phoenix, Pain Bank, Cinderwalker, Arc Lash...: js/treefx.js TF.look)
+  if (LW.TreeFx) LW.TreeFx.emit = (k, a) => { const p = G().p; if (N.on && !N.applying && !C.phantom && p && fxQ.length < 200) fxQ.push(['F', k, r2(p.x), r2(p.y), a.map(v => typeof v === 'number' ? r2(v) : Array.isArray(v) ? v.map(w => w.map(r2)) : v)]); };
   // my minions' attack looks (slams, bites, spore bursts)
   if (LW.Minions) LW.Minions.emit = (k, a) => { if (N.on && !N.applying && !C.phantom) fxQ.push(['M', k, a.map(r2)]); };
   // shots that aren't part of a cast (my minions' spit): as ghosts
@@ -338,10 +343,12 @@
   // ---------------------------------------------------------- my state -> everyone
   let eqKey = '', eqT = 0, vsKey = '', vsT = 0;
   const VRAW = ['projCount', 'projSpeed', 'pierce', 'chain', 'ks_echo', 'cloneCount', 'minionCount', 'curseLimit', 'curseEffect', 'ks_bloodMagic'];
+  // tree mechanics the others draw on me (js/treefx.js): [Souls, Static]
+  const tfOf = p => { const T = LW.TreeFx, r = p.st.raw; if (!T || !p.tf) return 0; const s = p.tf, a = r.ks_soulHarvest ? s.souls : 0, b = r.ks_staticCharge ? Math.floor(s.stat) : 0; return a || b ? [a, b] : 0; };
   function sendState() { const g = G(), p = g.p; if (!p || !N.link || !N.inGame) return; const M = LW.Minions;
     const m = { t: 'st', zk: N.zk, x: r2(p.x), y: r2(p.y), mx: r2(p.mvx || 0), my: r2(p.mvy || 0), mv: p.moving ? 1 : 0, dx: p.dx, b: p.back ? 1 : 0, w: r2(p.walk || 0), c: p.cast > 0 ? 1 : 0,
       hp: Math.round(p.hp), mh: Math.round(p.st.maxLife), g: p.ghost || g.mode === 'dead' || p.hp <= 0 ? 1 : 0, hc: g.prog && g.prog.hc ? 1 : 0, i: p.inv > .3 ? r2(p.inv) : 0, n: Gm.heroName(), l: p.lvl, rd: reading() ? 1 : 0, gr: p.graceT > 0 ? 1 : 0,
-      af: (p.ail && p.ail.freeze > 0 ? 1 : 0) | (p.ail && p.ail.chill > 0 ? 2 : 0) | (p.ail && p.ail.burn > 0 ? 4 : 0) | (p.ail && p.ail.shock > 0 ? 8 : 0),
+      tf: tfOf(p), af: (p.ail && p.ail.freeze > 0 ? 1 : 0) | (p.ail && p.ail.chill > 0 ? 2 : 0) | (p.ail && p.ail.burn > 0 ? 4 : 0) | (p.ail && p.ail.shock > 0 ? 8 : 0),
       mb: M ? M.list.filter(x => !x.dead && x.body && !x.sw).slice(0, 12).map(x => [x.uid, r2(x.x), r2(x.y), r2(x.r), x.kind === 'decoy' ? x.sk.params.taunt : 0]) : [] };
     // what my lasting spells are doing right now (drawn by the others, see above)
     const v = m.v = {};
@@ -376,6 +383,7 @@
       const k = Math.min(1, dt * 14); av.rx += (av.x - av.rx) * k; av.ry += (av.y - av.ry) * k; av.inv = Math.max(0, av.inv - dt);
       for (const u in q.mav || {}) { const mv = q.mav[u]; if (g.p && Object.getPrototypeOf(mv) !== g.p) Object.setPrototypeOf(mv, g.p); } }
     if (N.host && N.lastN !== N.size()) rescale();
+    if (LW.Trade) LW.Trade.tick(dt);
     if (N.pend && (N.pend.t -= dt) <= 0) { const m = N.pend.m; N.pend = null; travelNow(m); }
     if ((stT -= dt) <= 0) { stT = 1 / ST_HZ; sendState(); }
     if (N.on && g.mode === 'play') {
@@ -534,6 +542,7 @@
     if (af & 4 && Math.random() < .3) LW.R(X + 4 + ((Math.random() * 16) | 0), Y + 8 + ((Math.random() * 20) | 0), 1, 1, '#ff7030');
     if (af & 8 && Math.random() < .3) LW.R(X + 2 + ((Math.random() * 20) | 0), Y + 6 + ((Math.random() * 22) | 0), 2, 1, '#f8ec70');
     av.topY = Y; }
+  N.avatarsHere = () => party().filter(q => sameZone(q)).map(q => q.av);
   const inView = () => party().filter(q => sameZone(q) && (G().mode === 'play' || G().mode === 'dead'));
   C.hooks.depth.push(mark(dl => { if (!N.on) return; for (const q of inView()) { const av = q.av; dl.push({ k: av.rx + av.ry, fn: c => drawAv(c, av), wx: av.rx, wy: av.ry, ghost: true }); } }));
   C.hooks.ground.push(mark(ctx => { if (!N.on) return; for (const q of inView()) { const [sx, sy] = w2s(q.av.rx, q.av.ry); LW.ell(ctx, sx, sy, 6, 3, 'rgba(4,6,14,.45)');
@@ -546,11 +555,14 @@
   // HUD: room code + party, travel countdown, your own ghost
   N.drawHud = ctx => { if (!N.open || !N.inGame) return; const g = G(), U = LW.UIC; let y = 24;
     LW.tx(ctx, LW.t('net.hud', { code: N.code, n: N.size(), max: MAX }), 4, y, N.on ? U.goldHi : U.dim); y += 9;
-    for (const q of party()) { const av = q.av; LW.tx(ctx, LW.t('net.member', { n: q.name, l: q.lvl }) + (sameZone(q) ? '' : '  ...'), 4, y, av && av.dead ? '#a06060' : U.text);
+    const here = N.avatarsHere();
+    for (const q of party()) { const av = q.av, i = here.indexOf(av); if (i >= 0 && LW.UI.PARTY_COL) LW.R(4, y + 1, 3, 3, LW.UI.PARTY_COL[i % 3]);   // the colour of their minimap dot
+      LW.tx(ctx, LW.t('net.member', { n: q.name, l: q.lvl }) + (sameZone(q) ? '' : '  ...'), 9, y, av && av.dead ? '#a06060' : U.text);
       if (av) { LW.R(4, y + 7, 40, 2, '#0a0810'); LW.R(4, y + 7, Math.max(0, Math.round(40 * av.hp / Math.max(1, av.mhp))), 2, av.dead ? '#604040' : '#58d040'); } y += 12; }
     if (N.pend) { const m = N.pend.m, zn = LW.has('zone.' + m.id + '.name') ? LW.t('zone.' + m.id + '.name') : m.id;
       LW.txs(m.how === 'respawn' ? LW.t('net.respawning', { s: Math.ceil(N.pend.t) }) : LW.t('net.travel', { n: m.by || '', zone: zn, s: Math.ceil(N.pend.t) }), LW.W / 2, 40, U.goldHi, 1, 1); }
     if (N.paused && !N.rd[N.self]) LW.txs(LW.t('net.paused', { n: N.readers().join(', ') }), LW.W / 2, 64, U.goldHi, 1, 1);
     if (g.p && g.p.graceT > 0) LW.txs(LW.t('net.grace', { s: Math.ceil(g.p.graceT) }), LW.W / 2, 64, '#a8e4fc', 1, 1);
-    if (g.p && g.p.ghost) LW.txs(LW.t(party().some(q => sameZone(q) && !q.av.dead) ? 'net.ghost' : 'net.ghostAll'), LW.W / 2, 52, '#c0a0a0', 1, 1); };
+    if (g.p && g.p.ghost) LW.txs(LW.t(party().some(q => sameZone(q) && !q.av.dead) ? 'net.ghost' : 'net.ghostAll'), LW.W / 2, 52, '#c0a0a0', 1, 1);
+    if (LW.Trade && !g.ui) LW.Trade.drawHud(ctx); };
 })();

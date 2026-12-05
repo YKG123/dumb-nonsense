@@ -88,9 +88,9 @@
     if (LW.TreeFx) d *= LW.TreeFx.vuln(e);   // tree mechanics: Brittle Bones (frozen), Contagion (hexed)
     if (e.curses && LW.Skills.curseVuln) d *= LW.Skills.curseVuln(e, o);   // Doom Mark, Hound's Mark (o.minion: a minion's hit)
     if (e.invuln && !(e.faded && C.ghostsight())) { C.text(e.x, e.y, LW.t('msg.immune'), '#a0a0b0'); return 0; }   // ks_ghostsight (tree sh_EN): phased ghosts can be hit
-    d = Math.max(1, Math.round(d)); e.hp -= d; e.fl = .12; e.lastHit = g.t;
+    d = Math.max(1, Math.round(d)); e.hp -= d; e.fl = .12; e.lastHit = g.t; e.by = null;   // e.by: who hit it last online (a peer id; null = this machine's witch) -> who gets the on-kill effects
     // linked health (Grasp hands, Vael's doubles, Yselde's congregation): part of the damage also lands on the boss, even through its shield
-    if (e.link && !e.link.dead) { const L = e.link, ld = Math.max(1, Math.round(d * (e.linkMul === undefined ? 1 : e.linkMul))); L.hp -= ld; L.fl = .12; L.lastHit = g.t; if (L.hp <= 0) C.kill(L, elem); }
+    if (e.link && !e.link.dead) { const L = e.link, ld = Math.max(1, Math.round(d * (e.linkMul === undefined ? 1 : e.linkMul))); L.hp -= ld; L.fl = .12; L.lastHit = g.t; L.by = null; if (L.hp <= 0) C.kill(L, elem); }
     if (e.asleep) C.wake(e);
     const kb = e.boss ? 0.08 : (e.def.heavy ? 0.4 : 1); if (o.kx || o.ky) { e.kx += (o.kx || 0) * kb; e.ky += (o.ky || 0) * kb; }
     if (!o.noAil && !e.dead) {
@@ -113,18 +113,24 @@
     if (e.mirror && !(N && N.applying)) { if (N) N.reportHit(e, e.mhp * 10, elem, {}); return; }   // a guest can't kill a mirror itself: ask the host
     e.dead = true; e.hp = 0; const g = G(), p = g.p, raw = p.st.raw;
     if (N && N.host) N.killed(e, elem);
+    // online every machine runs every kill; only the witch who landed the killing blow gets the on-kill effects (life / mana on kill,
+    // Pyre, Shatter, Soul Harvest, Wildfire...). XP, flask charges and loot rolls stay for everyone.
+    const mine = !N || (N.applying ? N.killMine !== false : !e.by);
     C.part(e.x, e.y, .6, e.boss ? 60 : 14, e.def.blood || COL.shadow, e.boss ? 6 : 3, e.boss ? 1.2 : .6); LW.snd('kill');
     if (!e.minion || e.def.xp) { LW.Game.gainXp(Bal.mXp(e.lvl) * Bal.RAR.xp[e.rar] * (e.def.xp === undefined ? 1 : e.def.xp) * (e.def.mini ? .35 : 1) * Bal.xpScale(p.lvl, e.lvl) * (e.minion ? .25 : 1)); }
-    if (p.st.lifeOnKill) C.heal(p.st.lifeOnKill, true); if (p.st.manaOnKill) p.mp = Math.min(p.st.maxMana, p.mp + p.st.manaOnKill);
-    // keystones: burning enemies explode / chilled enemies shatter
-    if (raw.ks_pyre && e.st.burn > 0) { C.addFx(pyreFx(e, 2.2)); C.aoe(e.x, e.y, 2.2, e.mhp * (e.rar ? .04 : .1), { elem: 'fire', noAil: false, kb: 2, quietSnd: true }); }
-    if (raw.ks_shatter && (e.st.chill > 0 || e.st.freeze > 0)) { C.addFx(shatterFx(e, 2.2)); LW.snd('shatter'); C.aoe(e.x, e.y, 2.2, e.mhp * (e.rar ? .04 : .1), { elem: 'cold', kb: 2 }); }
-    if (LW.TreeFx) LW.TreeFx.onKill(e);   // Wildfire, Overload, Contagion, Soul Harvest
+    if (mine) kept(e, raw);
     if (LW.Skills && LW.Skills.onKill) LW.Skills.onKill(e);   // Black Contagion spreads from the corpse
     if (!e.noLoot) C.dropLoot(e);
     if (!e.mirror) LW.AI && LW.AI.onDeath && asEnemy(() => LW.AI.onDeath(e));   // death effects (splits, explosions) happen on the host
     LW.Game.onKill(e);
   };
+  // the killer's own on-kill effects
+  const kept = (e, raw) => { const p = G().p;
+    if (p.st.lifeOnKill) C.heal(p.st.lifeOnKill, true); if (p.st.manaOnKill) p.mp = Math.min(p.st.maxMana, p.mp + p.st.manaOnKill);
+    // keystones: burning enemies explode / chilled enemies shatter
+    if (raw.ks_pyre && e.st.burn > 0) { C.addFx(pyreFx(e, 2.2)); C.aoe(e.x, e.y, 2.2, e.mhp * (e.rar ? .04 : .1), { elem: 'fire', noAil: false, kb: 2, quietSnd: true }); }
+    if (raw.ks_shatter && (e.st.chill > 0 || e.st.freeze > 0)) { C.addFx(shatterFx(e, 2.2)); LW.snd('shatter'); C.aoe(e.x, e.y, 2.2, e.mhp * (e.rar ? .04 : .1), { elem: 'cold', kb: 2 }); }
+    if (LW.TreeFx) LW.TreeFx.onKill(e); };   // Wildfire, Overload, Contagion, Soul Harvest
   C.heal = (n, quiet) => { const p = G().p; if (C.phantom || p.hp <= 0) return; n *= p.st.healMult; const b = p.hp; p.hp = Math.min(p.st.maxLife, p.hp + n); if (!quiet && p.hp - b >= 1) { C.text(p.x, p.y, '+' + Math.round(p.hp - b), '#80f060'); C.part(p.x, p.y, .5, 10, COL.green, 1.5, .8, -3); } };
 
   // ---------------------------------------------------------- player damage

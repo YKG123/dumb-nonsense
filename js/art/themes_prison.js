@@ -21,7 +21,7 @@
       void: ['#0a0612', '#140c22', '#1e1232', '#2a1844'],
       star: ['#8060c0', '#c0a0ff', '#ffffff'],
     },
-    ambient: '#b0aab8', bg: '#0a0612', fogCol: '#1e1232', blend: 0, frontScale: .35, smooth: {}, chasm: true,   // pits: the starry void the prison floats in
+    ambient: '#b0aab8', bg: '#0a0612', fogCol: '#1e1232', blend: 0, frontScale: .35, smooth: {}, chasm: true, falls: false,   // pits: the starry void the prison floats in
     hgt: { wall: () => 2.4, void: () => -1, low: () => .5, pit: () => -.3, rock: (x, y, c) => Pat.pillar(x, y, c, .3, 2.4, .2) },
     top(kind, x, y, c, o) {
       switch (kind) {
@@ -241,7 +241,7 @@
       star: ['#8090d0', '#c0ccf0', '#ffffff', '#fff4c0'],
     },
     emissive: ['star', 'neb', 'space'],
-    ambient: '#b0b8d8', bg: '#010108', fogCol: '#04061e', blend: 0, frontScale: .4, smooth: {}, chasm: true,   // pits: the dome sky
+    ambient: '#b0b8d8', bg: '#010108', fogCol: '#04061e', blend: 0, frontScale: .4, smooth: {}, chasm: true, falls: false,   // pits: the dome sky
     hgt: { wall: () => 1.4, void: () => -2, low: () => .5, pit: () => -2, rock: (x, y, c) => Pat.pillar(x, y, c, .3, 1.2, .2) },
     top(kind, x, y, c, o) {
       switch (kind) {

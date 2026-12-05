@@ -6,7 +6,7 @@ const path = require('path'), fs = require('fs'), root = path.resolve(__dirname,
 global.window = global;
 const merge = (dst, src) => { for (const k in src) { if (src[k] && typeof src[k] === 'object' && !Array.isArray(src[k])) merge(dst[k] = dst[k] || {}, src[k]); else dst[k] = src[k]; } return dst; };
 global.LW = { TEXT: {}, addText(src) { merge(LW.TEXT, src); }, ENEMIES: {}, BOSSES: {}, ZONES: {}, SPR: {}, Sprites: { reg() {} } };
-for (const f of ['js/data/balance.js', 'js/text/en.js', 'js/data/act_basin.js', 'js/data/act_kingdom.js', 'js/data/act_ship.js', 'js/data/act_suburbs.js', 'js/data/act_sky.js', 'js/data/act_frostfang.js', 'js/data/act_underdeep.js', 'js/data/act_pandemonium.js', 'js/data/act_wedding.js', 'js/data/act_prison.js', 'js/data/act_pantheon.js', 'js/data/act_beastking.js', 'js/data/act_timeoff.js', 'js/data/act_bloodrun.js', 'js/data/bosses_signature.js', 'js/data/foes_maps1.js', 'js/data/foes_maps2.js', 'js/data/foes_maps3.js', 'js/data/foes_maps4.js', 'js/data/foes_maps5.js', 'js/text/en_mapfoes.js', 'js/data/sigils.js', 'js/data/map_sigils.js', 'js/data/maps.js', 'js/data/atlas.js', 'js/text/en_maps.js', 'js/atlas.js'])
+for (const f of ['js/data/balance.js', 'js/text/en.js', 'js/data/act_basin.js', 'js/data/act_kingdom.js', 'js/data/act_ship.js', 'js/data/act_suburbs.js', 'js/data/act_sky.js', 'js/data/act_frostfang.js', 'js/data/act_underdeep.js', 'js/data/act_pandemonium.js', 'js/data/act_wedding.js', 'js/data/act_prison.js', 'js/data/act_pantheon.js', 'js/data/act_beastking.js', 'js/data/act_timeoff.js', 'js/data/act_bloodrun.js', 'js/data/bosses_signature.js', 'js/data/foes_maps1.js', 'js/data/foes_maps2.js', 'js/data/foes_maps3.js', 'js/data/foes_maps4.js', 'js/data/foes_maps5.js', 'js/data/foes_maps6.js', 'js/data/foes_maps7.js', 'js/data/foes_maps8.js', 'js/data/foes_maps9.js', 'js/data/foes_maps10.js', 'js/text/en_mapfoes.js', 'js/data/sigils.js', 'js/data/map_sigils.js', 'js/data/maps.js', 'js/data/atlas.js', 'js/text/en_maps.js', 'js/atlas.js'])
   require(path.join(root, f));
 const D = LW.MAPDATA, T = LW.TEXT, stat = T.stat || {}, SD = LW.SIGIL_DATA, MS = LW.MAP_SIGILS;
 let errs = 0; const err = s => { errs++; console.log('ERROR ' + s); };
@@ -25,6 +25,9 @@ for (const id in D.AREA_DEFS) { const d = D.AREA_DEFS[id], w = 'area ' + id;
   for (const b of d.bosses || []) if (!LW.BOSSES[b]) err(w + ': ruler ' + b + ' is not in LW.BOSSES');
   for (const [e] of d.extra || []) if (!LW.ENEMIES[e]) err(w + ': extra enemy ' + e + ' is not in LW.ENEMIES');
   for (const th of d.like || []) if (!Object.values(LW.ZONES).some(z => z.theme === th && z.packs)) err(w + ': like ' + th + ' lends no enemies (no campaign zone with packs uses it)'); }
+// campaign maps: each has a native ruler (M.CAMP_RULERS), and every ruler named there exists
+for (const id in D.CAMP_RULERS || {}) { if (!seen[id]) err('CAMP_RULERS: ' + id + ' is not an area'); if (D.AREA_DEFS[id] && D.AREA_DEFS[id].bosses) err('CAMP_RULERS: ' + id + ' has AREA_DEFS bosses already'); if (!LW.BOSSES[D.CAMP_RULERS[id]]) err('CAMP_RULERS.' + id + ': ruler ' + D.CAMP_RULERS[id] + ' is not in LW.BOSSES'); }
+const rulerMiss = D.AREA_IDS.filter(id => !(D.AREA_DEFS[id] && D.AREA_DEFS[id].bosses) && !(D.CAMP_RULERS || {})[id]); if (rulerMiss.length) console.log('campaign maps without a native ruler yet: ' + rulerMiss.length + ' (' + rulerMiss.join(' ') + ')');
 let own = 0, act = 0;
 for (const id of D.AREA_IDS) { if (D.AREA_DEFS[id]) continue; const zs = Object.values(LW.ZONES).filter(z => z.theme === id);
   if (!zs.length) err('area ' + id + ' has no setup and no campaign zone'); else if (zs.some(z => z.packs)) own++; else act++; }
