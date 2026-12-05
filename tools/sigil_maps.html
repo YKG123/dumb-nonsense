@@ -22,7 +22,7 @@ input{background:#1c1624;color:#f0e4c8;border:1px solid #4a3c58;border-radius:4p
 textarea{width:100%;height:200px;background:#0c0a10;color:#c8e0c8;font:11px monospace;border:1px solid #333;margin-top:10px;display:none}
 </style></head><body>
 <h1>Ancient sigils &rarr; maps</h1>
-<div class="help">Every sigil marks exactly two maps. <b>Click a map, then click another map</b> (on any sigil) to swap them. Hover a sigil to watch it write itself.
+<div class="help">Every sigil marks exactly two maps: the <b>top one is its Light World map</b>, the <b>bottom one its Dark World map</b> (same tier, js/data/atlas.js). <b>&#8645;</b> flips them. <b>Click a map, then click another map</b> (on any sigil) to swap them. Hover a sigil to watch it write itself.
 Edits are kept in this browser (localStorage) until you save. <b>Save</b> writes <code>js/data/map_sigils.js</code> (pick that file in the save dialog;
 if your browser only downloads, move the downloaded file over <code>js/data/map_sigils.js</code>). Then run <code>node tools/check_maps.js</code>.</div>
 <div class="bar">
@@ -40,6 +40,7 @@ if your browser only downloads, move the downloaded file over <code>js/data/map_
 <script>window.LW = { TEXT: {}, addText(src) { const m = (d, s) => { for (const k in s) { if (s[k] && typeof s[k] === 'object' && !Array.isArray(s[k])) m(d[k] = d[k] || {}, s[k]); else d[k] = s[k]; } }; m(LW.TEXT, src); } };</script>
 <script src="../js/data/sigils.js"></script>
 <script src="../js/data/map_sigils.js"></script>
+<script src="../js/data/atlas.js"></script>
 <script src="../js/text/en_maps.js"></script>
 <script src="../js/sigils.js"></script>
 <script>
@@ -53,10 +54,11 @@ if your browser only downloads, move the downloaded file over <code>js/data/map_
   const $ = id => document.getElementById(id);
   const status = t => { $('status').textContent = t; };
   function js() { const L = ["'use strict';", '// Which ancient sigil each endgame map bears: 73 sigils x 2 maps = 146 maps. Edit with tools/sigil_maps.html (it writes this file).',
-      '// The sigils have no names; ids are internal (js/data/sigils.js). Every map id must appear exactly once (tools/check_maps.js).', 'LW.MAP_SIGILS = {'];
+      '// The sigils have no names; ids are internal (js/data/sigils.js). Every map id must appear exactly once (tools/check_maps.js).',
+      '// Each pair is [LIGHT WORLD map, DARK WORLD map] (js/data/atlas.js): same sigil, same tier, two places on two atlases.', 'LW.MAP_SIGILS = {'];
     for (const s of S.ids) L.push('  ' + s + ': ' + JSON.stringify(M[s]).replace(/,/g, ', ') + ',');
     return L.concat(['};', '']).join('\n'); }
-  function changes() { let n = 0; for (const s in M) for (const a of M[s]) if (origOf[a] !== s) n++; return n; }
+  function changes() { let n = 0; for (const s in M) M[s].forEach((a, i) => { if (origOf[a] !== s || FILE[s][i] !== a) n++; }); return n; }
   function keep() { localStorage.setItem(KEY, JSON.stringify(M)); const n = changes(); status(n ? n + ' map(s) moved since the file (unsaved)' : 'matches the file'); }
   // sigil canvases: written once on load, rewritten on hover
   const anim = new Map();
@@ -64,7 +66,7 @@ if your browser only downloads, move the downloaded file over <code>js/data/map_
   function write(cv, id) { const t0 = performance.now(); anim.set(cv, true);
     const step = () => { if (!anim.get(cv)) return; const tt = (performance.now() - t0) / 1000; paint(cv, id, { time: tt }); if (tt < S.dur(id)) requestAnimationFrame(step); else anim.delete(cv); }; step(); }
   function chip(a, s) { const d = document.createElement('div'); d.className = 'chip' + (sel === a ? ' sel' : '') + (origOf[a] !== s ? ' moved' : ''); d.dataset.a = a;
-    d.innerHTML = nm(a) + '<span class="id">' + a + '</span>'; d.title = origOf[a] !== s ? 'was on ' + origOf[a] : '';
+    d.innerHTML = '<span style="font-size:9px;color:' + (M[s][0] === a ? '#e0c080' : '#a090d0') + '">' + (M[s][0] === a ? 'LIGHT' : 'DARK') + '</span> ' + nm(a) + '<span class="id">' + a + '</span>'; d.title = origOf[a] !== s ? 'was on ' + origOf[a] : '';
     d.onclick = () => { if (!sel) { sel = a; render(); return; } if (sel === a) { sel = null; render(); return; }
       const sa = Object.keys(M).find(k => M[k].includes(sel)), sb = Object.keys(M).find(k => M[k].includes(a));
       const ia = M[sa].indexOf(sel), ib = M[sb].indexOf(a); M[sa][ia] = a; M[sb][ib] = sel; sel = null; keep(); render(); };
@@ -74,7 +76,8 @@ if your browser only downloads, move the downloaded file over <code>js/data/map_
     for (const s of ids) { const c = document.createElement('div'), ch = M[s].some(a => origOf[a] !== s); c.className = 'card' + (ch ? ' changed' : ''); c.id = 'sg_' + s;
       const cv = document.createElement('canvas'); cv.width = cv.height = 112; c.appendChild(cv); paint(cv, s);
       c.onmouseenter = () => write(cv, s);
-      const t = document.createElement('div'); t.className = 'sid'; t.textContent = s + '  (' + (LW.SIGIL_DATA.src[s] || '') + ')'; c.appendChild(t);
+      const t = document.createElement('div'); t.className = 'sid'; t.textContent = s + '  (' + (LW.SIGIL_DATA.src[s] || '') + ')  T' + ((LW.ATLAS.TIERS.findIndex(x => x.includes(s)) + 1) || '?'); c.appendChild(t);
+      const fl = document.createElement('button'); fl.textContent = '\u21c5 light / dark'; fl.style.fontSize = '10px'; fl.style.padding = '1px 6px'; fl.onclick = () => { M[s].reverse(); keep(); render(); }; c.appendChild(fl);
       for (const a of M[s]) { const d = chip(a, s); if (q && (a.includes(q) || nm(a).toLowerCase().includes(q))) d.classList.add('hit'); c.appendChild(d); }
       if (q && !s.includes(q) && !M[s].some(a => a.includes(q) || nm(a).toLowerCase().includes(q))) c.style.opacity = .25;
       grid.appendChild(c); }

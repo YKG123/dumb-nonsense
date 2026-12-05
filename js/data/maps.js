@@ -7,7 +7,7 @@
 // The area id IS its theme id. Areas listed in AREA_DEFS bring their own layout / enemies / rulers (the map-only places: they used
 // to be "signature maps"); every other area is a campaign theme and borrows its campaign zone's template + enemy table (js/maps.js).
 // (2026-12-04: the two-theme remix, rune shrines, the nine runes and the signature roll are gone.)
-// Killing the map boss completes the map: atlas progress, sigil attunement (+quantity on maps bearing that sigil), map drops.
+// Killing the map boss completes the map: atlas progress (a tier 10 run completes its area too), the atlas bonus (js/data/atlas.js), map drops.
 //
 // TIERS          area level = min(100, 81 + 2 x tier)   ->  T1 83 ... T9 99, T10 100   (the campaign ends at 82)
 // MOD VALUES     lerp(lo, hi, (tier-1)/9) x rnd(.9, 1.1), rounded.   Each mod adds item quantity q and rarity 1.5q (see QUANT).
@@ -159,6 +159,4 @@
   M.MAPDROP = { base: .6, perQuant: .022, trashCap: 6, total: 8 };
   M.DROP = { normal: .004, magic: .03, rare: .12, campaignMinLvl: 78, bossExtra: .4 };
   M.STARTER = 3;            // T1 maps handed over when the Rune Gates first wake
-  M.CARVE_COST = t => Math.round(120 * t * t + 300);   // gold to carve a fresh normal map at the gate (only the highest tier completed, tier 1 before any)
-  M.ATTUNE_CAP = 10;        // sigil attunement levels (each = +1% quantity on maps bearing that sigil)
 })();

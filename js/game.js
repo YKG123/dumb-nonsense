@@ -227,7 +227,8 @@
     Gm.lockExit(!!def.boss && !G.bossDead);
     if (Z.entryProp) Z.entryProp.hidden = !def.prev;
     tintPortals(Z, def);
-    if (camp && G.stockZone !== id) { G.stock = LW.Items.vendorStock(Math.max(1, p.lvl)); G.stockZone = id; }
+    if (camp && G.stockZone !== id) { G.stock = LW.Items.vendorStock(Math.max(1, p.lvl)); G.stockZone = id;
+      if (id === 'endcamp' && LW.Maps.unlocked()) for (let i = 0; i < 4; i++) G.stock[G.stock.length - 1 - i] = LW.Maps.gen({ area: LW.Atlas.entry(LW.Atlas.worldOf(null)), rar: 0 }); }   // the Runic Chapel's vendor keeps a few tier 1 maps of your campaign's world (the only way to buy maps)
     if (camp) LW.Maps.placeGate(Z); else G.gate = null;
     if (camp) LW.Camp.place(Z); else { G.stashAt = null; G.loomAt = null; }
     LW.Maps.onEnter(Z);

@@ -122,7 +122,7 @@
     return I.baseName(it);
   };
   I.value = it => it.map ? LW.Maps.value(it) : B.itemValue(it);
-  I.buyPrice = it => B.itemValue(it) * 5;
+  I.buyPrice = it => (it.map ? LW.Maps.value(it) : B.itemValue(it)) * 5;
   // tooltip lines [{t, c}]
   // adv (Alt held): each affix gets a line with prefix/suffix, its name, tier and the roll range of that tier; uniques show mod ranges
   const LOCALC = '#4f86d8';   // darker blue: a base line raised by local mods
