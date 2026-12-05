@@ -99,7 +99,7 @@
       ],
       // ---------------- the ship
       tranq_enter: [
-        { who: "wren", text: "Was it ever explained why we need to go here" },
+        { who: "wren", text: "Was it ever explained why we need to go here?" },
         { who: "cinder", text: "[explains all the lore]" },
         { who: "wren", text: "Ohh, i get it now" },
       ],

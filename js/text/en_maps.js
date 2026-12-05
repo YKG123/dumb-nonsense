@@ -45,8 +45,8 @@ LW.addText({
       mLife: 'Monsters have {v}% more Life', mDmg: 'Monsters deal {v}% more Damage', mSpeed: 'Monsters have {v}% increased Movement Speed',
       mRes: 'Monsters have +{v}% to all Resistances', mElem: 'Monsters have {v}% extra Damage as {el}', proj: 'Ranged Monsters fire an additional Projectile',
       explode: 'Monsters explode on death ({v}% of a hit)',
-      aBlight: 'Monsters leave a trail of Shadow', aCinder: 'Monsters leave a trail of Fire', aUndying: 'Monsters regenerate Life when not hit',
-      aLeech: 'Monsters steal Life', aStalker: 'Monsters blink towards you', aHulking: 'Monsters are Hulking (more Life, slower)',
+      aBlight: 'Monsters leave a trail of Shadow', aCinder: 'Monsters leave a trail of Fire', aUndying: 'Monsters regenerate Life',
+      aLeech: 'Monsters leech Life', aStalker: 'Monsters blink towards you', aHulking: 'Monsters are Hulking',
       resCap: 'Players have {v}% to maximum Resistances', pRes: 'Players have {v}% to all Resistances', flask: 'Players have {a}% reduced Flask Healing',
       mana: 'Players have {a}% reduced Mana Regeneration', taken: 'Players take {v}% more Damage', pArea: 'Players have {a}% reduced Area of Effect',
       pSpeed: 'Players have {a}% reduced Movement Speed', pCast: 'Players have {a}% reduced Cast Speed', pCrit: 'Players have -{a}% Critical Multiplier',
@@ -76,7 +76,7 @@ LW.addText({
     gate: { useCur: 'Click: use on the selected map', pickFirst: 'Pick a map first', title: 'The Rune Gate', use: 'Use the Rune Gate', yours: 'Maps (satchel + stash)', none: 'No maps. The vendor in the Runic Chapel sells tier 1 maps.',
       pick: 'Choose a map tablet to read its sigil', open: 'Open the Gate', carveHint: 'Where your maps lead:', atlasBtn: 'View the Atlas',
       atlas: 'Sigils', best: 'Best tier {t}  -  {n} maps done', bonus: 'Atlas bonus (Item Quantity)', bonusLine: '{w}: +{v}%',
-      unknown: '? ? ?', help: 'Every sigil marks two places, one in each world. Complete a world for up to +10% quantity on its maps; tier 10 maps get both.' },
+      unknown: '???', help: 'Complete maps in the light and dark world to gain up to 10% item quantity.' },
   },
 });
 
@@ -87,8 +87,8 @@ LW.addText({
     fs_skull: { name: 'Winged Skull' }, fs_skullcaller: { name: 'Skull Caller' }, fs_bigskull_grin: { name: 'Grinning Skull' }, fs_bigskull_scream: { name: 'Screaming Skull' },
     fs_bigskull_wink: { name: 'Winking Skull' }, fs_bigskull_angry: { name: 'Furious Skull' }, fs_bigskull_sad: { name: 'Weeping Skull' } },
   boss: {
-    yk_daisangen: { name: 'Daisangen', title: 'Yakuman of the Three Dragons', p2: 'HATSU. THE GREEN DRAGON WAKES.', p3: 'HAKU. NOW ALL THREE.' },
-    yk_suushii: { name: 'Suushii', title: 'Yakuman of the Four Winds', p2: 'EAST. SOUTH. WEST. NORTH. ALL AT ONCE.', p3: 'THE EYE OF THE STORM IS WHERE YOU DIE.' },
-    yk_kokushi: { name: 'Kokushi Musou', title: 'Yakuman of the Thirteen Orphans', p2: 'THIRTEEN ORPHANS. NO FAMILY. NO MERCY.', p3: 'THIRTEEN-SIDED WAIT. YOU CANNOT DODGE THEM ALL.' } },
+    yk_daisangen: { name: 'Daisangen', title: 'Yakuman of the Three Dragons', p2: 'Pon.', p3: 'Pon!' },
+    yk_suushii: { name: 'Suushii', title: 'Yakuman of the Four Winds', p2: 'WASD baby!!.', p3: 'Im winding out dude!!' },
+    yk_kokushi: { name: 'Kokushi Musou', title: 'Yakuman of the Thirteen Orphans', p2: 'Im tsumoing out dude!!', p3: 'THIRTEEN WAYS!!!' } },
 });
 

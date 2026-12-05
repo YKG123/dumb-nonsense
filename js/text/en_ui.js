@@ -24,7 +24,7 @@ LW.addText({
         m2Tip: 'Strict upgrades only: items that raise your move speed, effective HP or sustained DPS without lowering any of the others.',
         how: 'Each item is tried in its slot against what you wear now. Effective HP is averaged over the five elements; sustained DPS is the DPS lab number for the skill above, out of mana. Items you are too low level for still count: you will level into them.',
         rar: 'The rarity filter above still applies. Maps are always picked up.' },
-      autoFire: 'Auto-fire primary skill', skipDlg: 'Skip all dialogue', autoLoot: 'Auto pick up items', lootMin: 'Pick up: {rar} and better', autoFlask: 'Auto-drink flask when hurt', shake: 'Screen shake', sound: 'Sound', pixelFont: 'Text style', fontPixel: 'Pixel', fontClear: 'Clear', on: 'On', off: 'Off', comfort: 'Comfort settings are on by default. Your wrists will thank you.' },
+      autoFire: 'Auto-fire primary skill', skipDlg: 'Skip all dialogue', autoLoot: 'Auto pick up items', lootMin: 'Pick up: {rar} and better', autoFlask: 'Auto-drink flask when hurt', shake: 'Screen shake', sound: 'Sound', on: 'On', off: 'Off', comfort: 'Comfort settings are on by default.' },
     dead: { title: 'You died', sub: 'Are you retarded?', again: 'Press Enter to respawn', mapSub: 'The map is lost. Back to town.', hcTitle: 'You absolute moron', hcSub: 'And since its hardcore you also died in real life.', hcAgain: 'Press Enter to return to the title' },
     end: { title: 'Campaign complete', town: 'Go to {name}', townHint: 'Now you can study your ancient runes (endgame content)' },
     keys: { move: 'WASD - Move', aim: 'Mouse - Aim (spells on mouse buttons fire at the cursor)', skills: 'Spells: LMB RMB Space MMB E Q by default - rebind in the Grimoire (K)', flask: 'V - Flask', interact: 'F - Interact / pick up', menus: 'Tab Map overlay   I Satchel   K Grimoire   P Constellations   M Map' },
@@ -40,11 +40,11 @@ LW.addText({
     noRoom: 'Not enough room in your bag', noGold: 'Not enough gold', help: 'Click a bag item to offer it,', help2: 'click it again to take it back.',
     hint: 'Click: trade with {n}', ask: '{n} wants to trade ({s})', yes: 'Accept', no: 'Decline', sent: 'Trade request sent to {n}',
     asked: '{n} wants to trade with you', declined: '{n} declined the trade', busy: '{n} is busy', cancelled: 'Trade with {n} cancelled',
-    done: 'Traded with {n}', failed: 'The trade could not go through',
+    done: 'Traded with {n}', failed: 'Trade failed',
   },
   net: {
-    hud: 'Online  ({n}/{max})', member: '{n}  Lv {l}', joined: '{n} joined the game', left: '{n} left the game', hostLeft: 'The host left. You are on your own now.', paused: 'Paused: {n} reading', chatDied: '{n} has fallen! Stand over them to revive.', chatDiedHc: '{n} has died for good.', chatRevived: '{n} is back on their feet.', grace: 'Still reading: hidden from monsters {s}s',
-    revived: 'GO!', reviveHint: 'Stand here to revive', ghost: 'You died. A friend can revive you by standing over you.', ghostAll: 'Everyone is retarded...',
+    hud: 'Online  ({n}/{max})', member: '{n}  Lv {l}', joined: '{n} joined the game', left: '{n} left the game', hostLeft: 'The host left, you are now playing offline.', paused: 'Paused: {n} reading', chatDied: '{n} has died! Stand over them to revive.', chatDiedHc: '{n} permanently died in hardcore mode, everyone point and laugh!', chatRevived: '{n} came back to life!.', grace: 'Still reading: hidden from monsters {s}s',
+    revived: 'GO!', reviveHint: 'Stand here to revive', ghost: 'You died. Tell your friends to revive you.', ghostAll: 'Everyone is retarded...',
     wipe: 'Everyone died from being retarded & bad at video games', respawning: 'Respawning in {s}...', travel: '{n} is leaving for {zone}  {s}',
     bye: { full: 'That game is full (4 witches).', version: 'That game runs a different version.', closed: 'The host closed the game.' },
     title: 'Play Online', pick: 'Pick your character', host: 'Host', join: 'Join', code: '4-letter code, Enter', connect: 'Connect',
@@ -78,7 +78,7 @@ LW.addText({
     mutLine: 'Mutated +1 tier: {s}', wildLine: 'Wild affix: {s}',
     tag: { mutated: '+1 tier' },
     help: 'Pick two magic or rare items of the same slot. The Loom burns both into one rare child built from their affixes. A gold percentage marks an affix both parents carry: one of the two rolls carries over, and it is a coin flip which - the worse roll (marked !) can win. After the graft each parent shows what it kept and what it lost.',
-    why: { pick: 'Pick two items', same: 'Pick two different items', map: 'Maps cannot be grafted', unique: 'Uniques refuse the graft', normal: 'Normal items have nothing to give', slot: 'Both parents must fit the same slot' } },
+    why: { pick: 'Pick two items', same: 'Pick two different items', map: 'Maps cannot be grafted', unique: 'You cant do it with unique items bro', normal: 'Normal items have nothing to give', slot: 'Both parents must fit the same slot' } },
 });
 // run recorder + DPS lab (js/run.js, js/dpslab.js, js/ui/lab.js)
 LW.addText({ ui: {
@@ -93,4 +93,4 @@ LW.addText({ ui: {
     never: 'Never exhausts mana', burst: '{s}s, {d} dmg', mana: 'mana', life: 'life',
     legend: 'Dps from full  - - max  .. sustained  line: {res} %  bars: pools',
     ehp: 'Effective hp  (life {life}, ward {ward}) vs a {hit} hit  -  (hits to die)', el: { phys: 'Phys', fire: 'Fire', cold: 'Cold', light: 'Light', shadow: 'Shadow' },
-    note: 'Simulated cast loop vs dummies (1 target = a boss); skill geometry + rifts measured in the game' } } });
+    note: 'Simulated cast loop vs dummies (1 target = a boss); this screen is vibecoded, dont worry about the details just blindly trust it' } } });

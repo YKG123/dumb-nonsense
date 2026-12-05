@@ -169,7 +169,7 @@
   // magic: 1 mod, rare: 2-3 mods
   AI.applyMods = e => { const n = e.rar === 1 ? 1 : 2 + (Math.random() < .4 ? 1 : 0), pool = Object.keys(LW.MODS).filter(k => (LW.MODS[k].minLvl || 1) <= e.lvl && !e.mods.includes(k));   // (a map can hand every monster an affix first: js/maps.js)
     for (let i = 0; i < n && pool.length; i++) { const id = LW.wpick(pool.map(k => [k, LW.MODS[k].w])); pool.splice(pool.indexOf(id), 1); const M = LW.MODS[id]; e.mods.push(id);
-      if (M.hp) { e.mhp = Math.round(e.mhp * M.hp); e.hp = e.mhp; } if (M.dmg) e.dmg *= M.dmg; if (M.sp) e.sp *= M.sp; if (M.res) for (const k of ['fire', 'cold', 'light', 'shadow']) e.res[k] = (e.res[k] || 0) + M.res; if (M.elem && !M.fx) e.elemO = M.elem; }
+      if (M.hp) { e.mhp = Math.round(e.mhp * M.hp); e.hp = e.mhp; } if (M.dmg) e.dmg *= M.dmg; if (M.sp) e.sp *= M.sp; if (M.size) { e.size = (e.size || 1) * M.size; e.r *= M.size; } if (M.res) for (const k of ['fire', 'cold', 'light', 'shadow']) e.res[k] = (e.res[k] || 0) + M.res; if (M.elem && !M.fx) e.elemO = M.elem; }
     if (e.rar === 2) { const T = LW.TEXT.mobName; e.name = LW.pick(T.a) + ' ' + LW.pick(T.b); }
     else e.name = e.mods.map(m => LW.t('mod.' + m)).join(' ') + ' ' + LW.t('enemy.' + e.id + '.name'); };
   // leech mod hook: called by the kernel? (kept simple: lifesteal heals when the enemy deals damage via its own hit)

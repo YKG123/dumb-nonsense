@@ -7,7 +7,7 @@
       b6z1: { name: "The Poppy Field", sub: "Third times the charm" },
       b6z2: { name: "The Sacred Grove", sub: "Grove it up!" },
       b6z3: { name: "The Vineyard", sub: "Drink it in" },
-      b6z4: { name: "The High Gardens", sub: "Beautified" },
+      b6z4: { name: "The High Gardens", sub: "What a lovely place" },
       b6z5: { name: "The Sunken City", sub: "Grab a snorkle" },
       b6z6: { name: "The Ziggurat", sub: "Zigg it up" },
       b6boss: { name: "Hurricane", sub: "Hurricane map" },

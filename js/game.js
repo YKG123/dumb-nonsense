@@ -8,7 +8,7 @@
   const G = LW.G = { t: 0, mode: 'title', ui: null, p: null, en: [], pr: [], pt: [], fx: [], drops: [], txt: [], boss: null, shake: 0, flash: 0, hurt: 0, msg: '', msgT: 0,
     toasts: [], prog: null, zone: null, zid: null, npcs: [], aim: { x: 0, y: 0 }, aimMouse: false, interact: null, kills: 0, stock: null };
   LW.opts = Object.assign({ autoFlask: true, lootMin: 0, upFilter: 0, upSkill: null, recordRuns: true }, LW.opts); LW.opts.autoCast = LW.opts.autoCast || {};
-  const OPTKEYS = ['recordRuns', 'binds', 'pixelFont', 'autoFire', 'skipDlg', 'autoLoot', 'autoFlask', 'lootMin', 'upFilter', 'upSkill', 'sound', 'shake', 'autoCast'];
+  const OPTKEYS = ['recordRuns', 'binds', 'autoFire', 'skipDlg', 'autoLoot', 'autoFlask', 'lootMin', 'upFilter', 'upSkill', 'sound', 'shake', 'autoCast'];
   Gm.saveOpts = () => { const o = {}; for (const k of OPTKEYS) o[k] = LW.opts[k]; LW.Store.saveOpts(o); LW.audioOn = LW.opts.sound; };
 
   // ---------------------------------------------------------- player

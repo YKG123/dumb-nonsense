@@ -5,9 +5,9 @@
     zone: {
       alphabet: { name: 'The Alphabet Ruins', sub: 'A floating island of fallen letters' },
       skyrealm: { name: 'The Sky Realm', sub: 'The World is Beautiful' },
-      fogspire: { name: 'The Fogspires', sub: 'Mind the drop' },
+      fogspire: { name: 'The Fogspires', sub: 'Low oxygen content' },
       weeping: { name: 'The Weeping Forest', sub: 'TT_TT' },
-      infestation: { name: 'The Swarmspire', sub: 'Bzzz' },
+      infestation: { name: 'The Bugswamp', sub: 'Horrible buzzing sounds' },
       ghasthive: { name: 'Ghast Hive', sub: 'A den of misery' },
       skydungeon: { name: 'Great Dungeon in the Sky', sub: 'Lovely view from the cells' },
       flutia: { name: 'Castle {flutia}', sub: 'Residence of the Dark Baron' }
@@ -27,12 +27,12 @@
     npc: { flutia: { name: 'Baron {flutia}' } },
     dlg: {
       fogspire_enter: [
-        { who: 'wren', text: 'how are these even standing' },
-        { who: 'cinder', text: 'dont think about it too hard' },
+        { who: 'wren', text: "I didn't know they still build these" },
+        { who: 'cinder', text: 'Lots of beautiful artifacts in the sky realm' },
       ],
       swarmspire_enter: [
-        { who: 'cinder', text: 'the hive is at the top of this' },
-        { who: 'wren', text: 'i hate bugs' },
+        { who: 'cinder', text: 'This area is rly gross but we have to thru it' },
+        { who: 'wren', text: 'I was hoping the entire sky act was gonna be beautiful and not gross :(' },
       ],
       alphabet_enter: [
         { who: 'wren', text:'Ohhh, so thats what all those letters were for'},

@@ -171,7 +171,7 @@
     if (md.rareLife && e.rar === 2) life *= 1 + md.rareLife.v / 100;
     // map-wide monster affixes (js/data/mods.js), the same effects AI.applyMods gives a magic monster
     if (!e.boss) for (const k in md) { const af = D.MODS[k] && D.MODS[k].aff, F = af && LW.MODS[af]; if (!F || e.mods.includes(af)) continue; e.mods.push(af);
-      if (F.hp) life *= F.hp; if (F.dmg) e.dmg *= F.dmg; if (F.sp) e.sp *= F.sp; if (F.res) for (const el of D.ELEMS) e.res[el] = (e.res[el] || 0) + F.res; }
+      if (F.hp) life *= F.hp; if (F.dmg) e.dmg *= F.dmg; if (F.sp) e.sp *= F.sp; if (F.size) { e.size = (e.size || 1) * F.size; e.r *= F.size; } if (F.res) for (const el of D.ELEMS) e.res[el] = (e.res[el] || 0) + F.res; }
     if (e.boss && e.id === a.boss) { const B0 = LW.BOSSES[e.id]; e.mapBoss = true; e.name = M.bossName(e.id);
       life *= D.BOSS_HP / (B0.hp || 1) * (md.bossLife ? 1 + md.bossLife.v / 100 : 1); e.dmg /= (B0.dmg || 1); if (md.bossDmg) e.dmg *= 1 + md.bossDmg.v / 100; }
     e.mhp = e.hp = Math.round(e.mhp * life); };

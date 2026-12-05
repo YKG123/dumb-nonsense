@@ -117,11 +117,11 @@
       mott_b7: [
         {
           who: "mott",
-          text: "mott_b7 dialogue",
+          text: "placeholder dialogue",
         },
         {
           who: "mott",
-          text: "thats me im the old man",
+          text: "sorry, its just that when you get to my age rotting in prison theres not that much to talk about anymore",
         },
       ],
       mott_b7_b: [

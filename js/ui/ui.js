@@ -293,7 +293,6 @@
         row(2, LW.t('ui.opt.autoFlask'), on(o.autoFlask), () => o.autoFlask = !o.autoFlask);
         row(3, LW.t('ui.opt.shake'), on(o.shake), () => o.shake = !o.shake);
         row(4, LW.t('ui.opt.sound'), on(o.sound), () => { o.sound = !o.sound; LW.audioOn = o.sound; });
-        row(5, LW.t('ui.opt.pixelFont'), LW.t(o.pixelFont ? 'ui.opt.fontPixel' : 'ui.opt.fontClear'), () => o.pixelFont = !o.pixelFont);
         LW.wrap(LW.t('ui.opt.comfort'), 50).forEach((s, i) => LW.tx(ctx, s, x + 12, y + 172 + i * 8, U.dim));
       } else {
         const md = o.upFilter || 0, LT = LW.Loot;

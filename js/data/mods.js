@@ -4,6 +4,7 @@
 // Rarity already multiplies life (magic x2.4, rare x6) so mods stay modest: threat should come from behaviour, not raw numbers.
 //   hp / dmg / sp      multipliers on e.mhp(+hp) / e.dmg / e.sp
 //   res                added to every resistance (%)
+//   size               drawn (and hit-radius) scale
 //   elem               overrides the enemy's damage element
 //   fx                 'deathBlast'  telegraphed explosion on death   {r, mult, delay}
 //                      'deathSpawn'  spawns n normal copies (no loot/xp chain: minion=true)   {n}
@@ -17,7 +18,7 @@
 //   minLvl             first zone level it can appear at; w = weight
 LW.MODS = {
   swift:     { w: 10, sp: 1.35, col: '#f8ec70' },
-  hulking:   { w: 10, hp: 1.5, sp: 0.9, col: '#d8d0c0' },
+  hulking:   { w: 10, hp: 1.5, sp: 0.9, size: 1.25, col: '#d8d0c0' },
   savage:    { w: 8,  dmg: 1.3, col: '#ff6050' },
   warded:    { w: 6,  res: 35, col: '#7fb8f0', minLvl: 6 },
   volatile:  { w: 8,  fx: 'deathBlast', r: 1.8, mult: 1.6, delay: .9, elem: 'fire', col: '#ff8a40', minLvl: 3 },

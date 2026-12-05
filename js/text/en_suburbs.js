@@ -9,7 +9,7 @@
       crypt: { name: "Kitty Crypt", sub: "Nine lives, baby" },
       letters: { name: "The Letter Factory", sub: "They make letters here" },
       assembly: { name: "Assembly Line", sub: "Forklift certified" },
-      parkinggarage: { name: "Netsu Parking Garage", sub: "Validated parking" },
+      parkinggarage: { name: "Netsu Parking Garage", sub: "Paid parking" },
       netsu: { name: "{netsu} Networks", sub: "Your call is important to us" },
     },
     enemy: {

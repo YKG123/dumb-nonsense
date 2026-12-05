@@ -357,7 +357,8 @@
     for (const o of g.drops) { const [sx, sy] = w2s(o.x, o.y); LW.ell(ctx, sx, sy, 3, 1, SH); }
     for (const h of C.hooks.ground) h(ctx); };
   function drawEnemy(e, ctx) { if (e.hide) { e.topY = undefined; e._gl = null; return; } const g = G(), [sx, sy] = w2s(e.x, e.y), S = LW.SPR[e.sprAlt || e.def.spr] || LW.SPR.missing, sc = e.rar === 2 && !e.boss ? 1 : 1; if (!S) return;
-    if (e.def.draw) { if (e.mirror) { try { e.def.draw(e, ctx, sx, sy); } catch (_) { } } else e.def.draw(e, ctx, sx, sy); return; }   // a mirror lacks the brain state some custom draws read
+    const hz = e.size && e.size !== 1 ? e.size : 0; if (hz) { ctx.save(); ctx.translate(Math.round(sx), Math.round(sy)); ctx.scale(hz, hz); ctx.translate(-Math.round(sx), -Math.round(sy)); }   // Hulking etc: scaled about the feet
+    if (e.def.draw) { if (e.mirror) { try { e.def.draw(e, ctx, sx, sy); } catch (_) { } } else e.def.draw(e, ctx, sx, sy); if (hz) ctx.restore(); return; }   // a mirror lacks the brain state some custom draws read
     const fly = S.fly || e.def.fly || 0, moving = e.moving, fi = S.f.length > 1 ? (e.atkAnim > 0 && S.f.length > 2 ? 2 : (moving ? Math.floor(g.t * (e.def.animRate || 5) + e.ph) % Math.min(2, S.f.length) : 0)) : 0;
     const bob = fly ? Math.round(Math.sin(g.t * 4 + e.ph) * 2) : (S.f.length > 1 ? 0 : (moving ? Math.floor(g.t * 6 + e.ph) & 1 : 0));
     const right = e.face > 0, img = e.fl > 0 ? (right ? S.whf : S.wh)[fi] : (right ? S.ff : S.f)[fi];   // sprites are authored facing LEFT (screen)
@@ -368,13 +369,14 @@
     // def.tint: [[x, y, w, h], ..] sprite-local rects (authored facing left) painted in this monster's own colour (C.trailCol, e.g. Gallery paintbrush tips)
     if (e.def.tint && e.fl <= 0 && C.trailCol) { ctx.fillStyle = C.trailCol(e); const wob = S.f.length > 1 && fi === 1 ? (e.def.tintBob || 0) : 0;
       for (const [tx, ty, tw, th] of e.def.tint) ctx.fillRect(X + (right ? S.w - 1 - tx - tw : tx + 1), Y + ty + 1 + wob, tw, th); }   // +1: LW.Paint's 1px border
-    ctx.globalAlpha = 1; e._gl = S.gf ? [(right ? S.gff : S.gf)[fi], X, Y, ps, X + (S.w >> 1), Y + S.h] : null;
+    ctx.globalAlpha = 1; e._gl = S.gf ? [(right ? S.gff : S.gf)[fi], X, Y, ps, X + (S.w >> 1), Y + S.h, hz, Math.round(sx), Math.round(sy)] : null;
     if (e.invuln && !e.faded && !e.feign) LW.ering(ctx, sx, Y + S.h * .55, S.w * .6 + 2, S.h * .6 + 2, '#f0d060', 3);
     if (e.st.freeze > 0) { ctx.globalAlpha = .55; ctx.drawImage((right ? S.whf : S.wh)[fi], X, Y); ctx.globalAlpha = 1; LW.R(X + 2, Y + S.h - 3, S.w - 4, 3, 'rgba(143,216,248,.6)'); }
     else if (e.st.chill > 0 && e.fl <= 0) { ctx.globalAlpha = .25; ctx.drawImage((right ? S.whf : S.wh)[fi], X, Y); ctx.globalAlpha = 1; }
     if (e.st.shock > 0 && Math.random() < .3) LW.R(X + rnd(S.w), Y + rnd(S.h), 2, 1, '#f8ec70');
     if (ps) ctx.restore();
-    e.topY = Y; }
+    if (hz) ctx.restore();
+    e.topY = hz ? Math.round(sy - (sy - Y) * hz) : Y; }
   // pose transform about the sprite's feet (ax, ay): sx/sy scale, rot (radians), ox/oy shift (px). Caller restores.
   C.posed = (ctx, ps, ax, ay) => { ctx.save(); ctx.translate(Math.round(ax + (ps.ox || 0)), Math.round(ay + (ps.oy || 0))); if (ps.rot) ctx.rotate(ps.rot); if (ps.sx !== 1 || ps.sy !== 1) ctx.scale(ps.sx, ps.sy); ctx.translate(-ax, -ay); };
   C.depth = dl => { const g = G();
@@ -407,7 +409,7 @@
     for (const q of g.pr) C.drawProj(q, ctx);
     for (const f of g.fx) if (f.over) { if (f._ph) C.asPhantom(f._ph, () => f.over(f, ctx)); else if (f._tg) { if (!f.vision) C.withTarget(f._tg, () => f.over(f, ctx)); } else f.over(f, ctx); }   // vision fx (Lights Out) aimed at another player: only on their screen
     for (const q of g.pt) { const [sx, sy] = w2s(q.x, q.y), s = q.l > .2 ? 2 : 1; ctx.fillStyle = q.c; ctx.fillRect(Math.round(sx), Math.round(sy - q.z * 16), s, s); }
-    for (const e of g.en) if (e._gl && e.spawnT <= 0 && !e.faded && !e.hide) { const q = e._gl; if (q[3]) { C.posed(ctx, q[3], q[4], q[5]); if (q[3].a < 1) ctx.globalAlpha = q[3].a; } ctx.drawImage(q[0], q[1], q[2]); if (q[3]) { ctx.globalAlpha = 1; ctx.restore(); } }   // eyes that shine in the dark (sprite glow chars)
+    for (const e of g.en) if (e._gl && e.spawnT <= 0 && !e.faded && !e.hide) { const q = e._gl; if (q[6]) { ctx.save(); ctx.translate(q[7], q[8]); ctx.scale(q[6], q[6]); ctx.translate(-q[7], -q[8]); } if (q[3]) { C.posed(ctx, q[3], q[4], q[5]); if (q[3].a < 1) ctx.globalAlpha = q[3].a; } ctx.drawImage(q[0], q[1], q[2]); if (q[3]) { ctx.globalAlpha = 1; ctx.restore(); } if (q[6]) ctx.restore(); }   // eyes that shine in the dark (sprite glow chars)
     for (const h of C.hooks.over) h(ctx);
     // enemy health bars (damaged or magic/rare) + rare names
     for (const e of g.en) { if (e.spawnT > 0 || e.boss && !e.def.mini || e.asleep || e.topY === undefined || (e.hp >= e.mhp && !e.rar)) continue; const [sx] = w2s(e.x, e.y), w = e.def.mini ? 30 : e.rar ? 18 : 12, X = Math.round(sx) - (w >> 1), Y = e.topY - 4; if (Y < -4 || Y > LW.VH) continue;

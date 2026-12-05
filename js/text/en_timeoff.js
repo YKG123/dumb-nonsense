@@ -11,7 +11,7 @@
       b4z4: { name: "Christmas Village", sub: "A festive diversion" },
       b4z5: { name: "Balloon Festival", sub: "A thousand paper lanterns" },
       b4z6: { name: "Arc-en-Ciel Avenue", sub: "Road to Grandma's House" },
-      b4boss: { name: "Grandma's House", sub: "Imagine the smell" },
+      b4boss: { name: "Grandma's House", sub: "Imagine the smell (cookies)" },
     },
     enemy: {
       crab: { name: "Beach Crab" },

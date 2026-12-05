@@ -5,7 +5,7 @@
     zone: {
       a2camp: { name: "Lantern Camp", sub: "Enemies of the vampire-state" },
       a2z1: { name: "Dark Forest", sub: "It used to be bright" },
-      shadowvillage: { name: "Shadow Village", sub: "Lights out by nine" },
+      shadowvillage: { name: "Shadow Village", sub: "Lights out" },
       a2z2: { name: "Graveyard", sub: "Beware the gravemaster" },
       a2z3: { name: "The Ramparts", sub: "The vampires wings" },
       belltower: { name: "The Belltower", sub: "For whom it tolls" },
@@ -52,12 +52,12 @@
     },
     dlg: {
       shadowvillage_enter: [
-        { who: "wren", text: "who lives this close to a vampire castle" },
-        { who: "cinder", text: "nobody anymore" },
+        { who: "wren", text: "Was this village always so evil?" },
+        { who: "cinder", text: "Vampire worshippers moved in and ruined this place" },
       ],
       belltower_enter: [
-        { who: "cinder", text: "the keep is right past the bells" },
-        { who: "wren", text: "cover your ears" },
+        { who: "cinder", text: "We gotta go thru the bell area" },
+        { who: "wren", text: "I'd like to try ringing a particularly large one by hitting it" },
       ],
       // ---------------- camp
       a2camp_enter: [
@@ -195,7 +195,7 @@
         { who: "wren", text: "So where is he actually." },
         {
           who: "cinder",
-          text: "This one NPC is a good vamp tracker but she's blind.",
+          text: "I know this one NPC, she is a good vamp tracker but she's blind.",
         },
         {
           who: "cinder",

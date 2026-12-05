@@ -99,7 +99,7 @@ const LW = window.LW = {};
   // tx(g, str, x, y, color, scale=1, align=0)  align: 0 left, 1 centre, 2 right. Each glyph cell is 4px wide (3 + 1 gap), 5 tall.
   LW.textW = (str, s = 1) => String(str).length * 4 * s - s;
   const HFONT = '"DejaVu Sans Mono", "Noto Sans Mono", "Liberation Mono", Menlo, Consolas, monospace';
-  LW.tx = (g, str, x, y, c, s = 1, al = 0) => { if (rec(g)) return LW.REC.cmd('tx', String(str), x, y, c, s, al); if (!(LW.opts && LW.opts.pixelFont) && g === ctx && LW.DPX > 1) return txHi(g, String(str), x, y, c, s, al);
+  LW.tx = (g, str, x, y, c, s = 1, al = 0) => { if (rec(g)) return LW.REC.cmd('tx', String(str), x, y, c, s, al); if (g === ctx) return txHi(g, String(str), x, y, c, s, al);
     str = String(str).toUpperCase(); const w = str.length * 4 * s - s; x = Math.round(al === 1 ? x - w / 2 : al === 2 ? x - w : x); y = Math.round(y); g.fillStyle = c; for (let i = 0; i < str.length; i++) { const f = FONT[str[i]]; if (f) for (let j = 0; j < 15; j++) if (f[j] === '1') g.fillRect(x + i * 4 * s + (j % 3) * s, y + ((j / 3) | 0) * s, s, s); } };
   // hi-res text on the main canvas: real glyphs (mixed case) centred in the same 4x5 cells as the pixel font
   function txHi(g, str, x, y, c, s, al) { const w = str.length * 4 * s - s; x = Math.round(al === 1 ? x - w / 2 : al === 2 ? x - w : x); y = Math.round(y);
@@ -206,7 +206,7 @@ const LW = window.LW = {};
         r.onerror = () => cb(false, 'ui.chars.impBad'); r.readAsText(f); };
       inp.click(); } };
   // user options (ergonomics first): see ARCHITECTURE.md "Ergonomics"
-  LW.opts = Object.assign({ autoFire: true, autoLoot: true, sound: true, shake: true, pixelFont: false, autoCast: {} }, LW.Store.opts());
+  LW.opts = Object.assign({ autoFire: true, autoLoot: true, sound: true, shake: true, autoCast: {} }, LW.Store.opts()); delete LW.opts.pixelFont;
   { const old = get(KEY); if (old) { const L = LW.Store.list(), i = L.findIndex(s => !s); if (i >= 0 && put(SK(i), old)) { del(KEY); LW.Store.setLast(i); } } }
   LW.audioOn = LW.opts.sound;
   LW.Q = new URLSearchParams(location.search); // debug query params

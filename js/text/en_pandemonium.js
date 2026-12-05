@@ -7,7 +7,7 @@
       a8z2: { name: "The Data Center", sub: "Can computers dream?" },
       a8z3: { name: "Psychic Gardens", sub: "Rapid eye movement" },
       a8z4: { name: "Nightmare Vein", sub: "A cruel rift" },
-      subspace: { name: "The Gap", sub: "Mind the gap" },
+      subspace: { name: "Subspace", sub: "Eyes in the sky" },
       a8boss1: {
         name: "The Dreamer's Throne",
         sub: "Woe to those who dream here",
@@ -48,7 +48,7 @@
         name: "{azgoroth}",
         title: "The Dreaming King",
         p2: "You will know me.",
-        p3: "I AWAKEN",
+        p3: "I'm dreaming out dude!!!",
       },
       morcant_ascendant: {
         name: "{vamplord}, {vamplord.rank}",
@@ -81,9 +81,9 @@
           route: "a",
         },
         // B route: Cinder died at the intervention (act 4B), the bat took her place
-        { who: "bat", text: "We did it!! No more vampire. No more eternal dusk.", route: "b" },
+        { who: "bat", text: "We did it!! We stopped the vampire lord.", route: "b" },
         { who: "wren", text: "Yeah finally, so can I get back to studying my ancient runes?", route: "b" },
-        { who: "bat", text: "Squeak. (that means yes)", route: "b" },
+        { who: "bat", text: "Sure that sounds like fun", route: "b" },
       ],
       bram_end: [
         { who: "bram", text: "Im forever gonna be the shop guy, sigh." },
@@ -91,7 +91,7 @@
       odile_end: [
         {
           who: "odile",
-          text: "Have fun with your runes, I tried it but i didnt really get it",
+          text: "Have fun with your ancient runes, I tried it once but i didnt really get it",
         },
       ],
       // ---- camp

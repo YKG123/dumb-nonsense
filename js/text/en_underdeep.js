@@ -38,8 +38,8 @@
     },
     dlg: {
       seedbed_enter: [
-        { who: 'wren', text: 'is it breathing' },
-        { who: 'cinder', text: 'keep moving' },
+        { who: 'wren', text: 'oh man this place is really freeking me out' },
+        { who: 'cinder', text: 'i would love to burn it all down' },
       ],
       a7camp_enter: [
         { who: 'cinder', text:'This is a tunnelcamp'},

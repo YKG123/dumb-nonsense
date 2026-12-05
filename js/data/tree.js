@@ -153,8 +153,10 @@
   const place = (ang, u, v) => { const c = Math.cos(ang), s = Math.sin(ang); return [Math.round((u * c - v * s) * SX), Math.round((u * s + v * c) * SY)]; };
   WINGS.forEach(([pre, wing, deg, seKind, st]) => {
     const ang = deg * Math.PI / 180;
-    // SE (the side spur's tip) turns 5 deg clockwise round the centre: at its slot it sat 6-10 px beside the s2 - o1 path, in the way
-    for (const slot in SLOT) { const [u, v, k] = SLOT[slot], [x, y] = slot === 'SE' ? place(ang + 5 * Math.PI / 180, u, v) : place(ang, u, v);
+    // SE (the side spur's tip) turns 5 deg clockwise round the centre: at its slot it sat 6-10 px beside the s2 - o1 path, in the way.
+    // NX (its mirror on the c-spur) turns 5 deg counterclockwise for the same reason (it crowded the c2 - o3 path)
+    const tw = { SE: 5, NX: -5 };
+    for (const slot in SLOT) { const [u, v, k] = SLOT[slot], [x, y] = place(ang + (tw[slot] || 0) * Math.PI / 180, u, v);
       nodes[pre + '_' + slot] = { x, y, kind: slot === 'SE' ? seKind : (k || 'small'), wing, stats: st[slot], links: [] }; }
     for (const [a, b] of EDGES) link(pre + '_' + a, pre + '_' + b);
     link('start', pre + '_t1');
