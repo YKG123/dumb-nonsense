@@ -4,7 +4,9 @@
     zone: {
       a6camp: { name: 'Wintercamp', sub: 'A place to chill' },
       a6z1: { name: 'Pine Forest', sub: 'Snowy pass' },
+      fortress: { name: 'The Wooden Fortress', sub: 'Heads up' },
       a6z2: { name: 'The Frozen Lake', sub: 'You\'re on thin ice' },
+      mirrors: { name: 'The Palace of Mirrors', sub: 'Looking good' },
       a6z3: { name: 'Red Dawn Cult', sub: 'Blood and shadow' },
       a6z4: { name: 'Conestoga Cold Storage', sub: 'A big freezer' },
       a6boss: { name: 'The Summit Altar', sub: 'The Blood Moon Rises' }
@@ -38,6 +40,14 @@
       cult_die: ['gg', 'ggwp', '...', 'good game']
     },
     dlg: {
+      fortress_enter: [
+        { who: 'wren', text: 'whats with all the skulls' },
+        { who: 'cinder', text: 'decoration i think' },
+      ],
+      mirrors_enter: [
+        { who: 'cinder', text: 'the cult polishes these every day' },
+        { who: 'wren', text: 'i look tired' },
+      ],
       a6camp_enter: [
         { who: 'cinder', text:'Flutia said north. This is extremely north.'},
         { who: 'wren', text:'Frostfang. {Vamplord.title} is up here somewhere, with his cult.'},

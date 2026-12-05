@@ -71,7 +71,7 @@
     const block = (u, v) => { if (v < 0 || v >= FW || u < .5 || u >= W - .5) return 0; if (Math.abs(u - DOOR) < 1.6 && v < 1.1) return 0;   // door recess
       const tw = Math.abs(u - DOOR) < 2.6 ? 3.6 : 2.6; return tw + (Math.abs(u - DOOR) < 2.6 && v > 1.6 ? .0 : 0); };
     const stack = (u, v) => SP.cyl(u, v, 13.6, 12.6, .55, 8.6);
-    reg('reactor_gate', { zone: 'regret', w: W, d: 14.5, door: DOOR, exitV: .55,
+    reg('reactor_gate', { zone: 'quarantine', w: W, d: 14.5, door: DOOR, exitV: .55,
       ramps: {
         concrete: ['#121418', '#1e2126', '#2c3036', '#3e434a', '#545a60', '#6c7278', '#888c90', '#a8aaa8'],
         tower: ['#16181a', '#24272a', '#34383a', '#484c4c', '#5e6260', '#787a76', '#949488'],

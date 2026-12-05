@@ -151,9 +151,13 @@
     function globe(s) { return s.kind === 'channel' && s.params.mode === 'globe'; }   // Snowglobe: charged, then kept up like a lasting skill
     const tryCast = (id, starveCounts) => { const s = sk(id), c = gun(s) ? B.manaCost(B.skillLevel(st, s)) * s.params.shot * st.costMult * (st.raw.ks_echo ? 1.5 : 1) : cost(s); if ((P.cd[id] || 0) > 0) return false;
       if (!canPay(c)) { if (starveCounts) { tot.starved++; if (firstStarve < 0) firstStarve = t; } return false; }
-      pay(c); tot.casts++; fire(s); if (s.cd) P.cd[id] = s.cd; if (s.cast) P.lockT = s.cast / st.castMult;
-      if (gun(s)) P.lockT = 1 / (s.params.rate0 * s.params.maxMul * st.castMult);
-      else if (s.kind === 'channel') { const T = chanT(s); pay(B.manaCost(B.skillLevel(st, s)) * s.params.drain * st.costMult * s.params.maxT / st.castMult); P.lockT = T + s.cast / st.castMult; }
+      pay(c); tot.casts++; fire(s); if (s.cd) P.cd[id] = s.cd;
+      // the lock carries the last step's overshoot (lockT is <= 0 here), so a lock that isn't a whole number of dt steps isn't rounded UP to one:
+      // at dt .02 a gatling at 14 darts/s (.071 s) would fire every .08 s (12.5/s), and cast speed would only count in jumps
+      let L = s.cast ? s.cast / st.castMult : 0;
+      if (gun(s)) L = 1 / (s.params.rate0 * s.params.maxMul * st.castMult);
+      else if (s.kind === 'channel') { const T = chanT(s); pay(B.manaCost(B.skillLevel(st, s)) * s.params.drain * st.costMult * s.params.maxT / st.castMult); L = T + s.cast / st.castMult; }
+      if (L) P.lockT = Math.max(P.lockT, -dt) + L;
       if (echoN() && !NOECHO[s.kind] && !(s.tags || []).includes('move')) for (let i = 1; i <= echoN(); i++) echoQ.push({ t: .35 * i, s });
       return true; };
     let t = 0, sec = 0;
@@ -169,8 +173,8 @@
         let cast = false;
         for (const id of util) { const s = S[id]; if ((P.cd[id] || 0) > 0) continue; if (s.kind === 'heal' && P.hp > st.maxLife * .7) continue; if (tryCast(id, false)) { cast = true; break; } }
         if (!cast) for (const id of maintain) if (wantLasting(id) && tryCast(id, true)) { cast = true; break; }
-        if (!cast && main && (!LASTING[S[main].kind] && !globe(S[main]) || S[main].kind === 'zone' || S[main].params.noLimit || wantLasting(main))) cast = tryCast(main, true);   // noLimit minions (skulls) as the main: spammed
-        if (!cast && prim && P.castT <= 0) { fire(sk(prim)); P.castT = (S[prim].cast || B.PRIMARY_CAST) / st.castMult; }
+        if (!cast && main && (!LASTING[S[main].kind] && !globe(S[main]) || S[main].kind === 'zone' || S[main].params.noLimit || wantLasting(main))) { cast = tryCast(main, true); if (cast && gun(S[main])) while (P.lockT <= 0 && tryCast(main, true)); }   // a gatling faster than 1 / dt fires several darts a step; noLimit minions (skulls) as the main: spammed
+        if (!cast && prim && P.castT <= 0) { fire(sk(prim)); P.castT = Math.max(P.castT, -dt) + (S[prim].cast || B.PRIMARY_CAST) / st.castMult; }
       }
       // echoes
       for (let i = echoQ.length - 1; i >= 0; i--) if ((echoQ[i].t -= dt) <= 0) { const q = echoQ.splice(i, 1)[0]; fire(q.s, true); }

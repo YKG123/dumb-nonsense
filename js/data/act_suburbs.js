@@ -160,19 +160,24 @@
     layout: { mapdef: 'sascha_manor', type: 'rooms', size: 52, seed: 3121, shapes: ['halls', 'halls', 'grid'], chests: 3 },
     packs: { n: 12, size: [3, 6], table: [['catmaid', 5], ['platethrower', 3], ['dustbunny', 2]], magic: .14, rare: .04 },
     mini: 'headmaid', boss: null, story: { enter: 'manor_enter', clear: 'manor_clear' }, music: 'waltz' };
-  Z.crypt = { act: 4, lvl: 35, theme: 'crypt', next: 'letters', prev: 'manor',
+  Z.crypt = { act: 4, lvl: 34, theme: 'crypt', next: 'letters', prev: 'manor',
     layout: { mapdef: 'kitty_crypt', type: 'cave', size: 50, seed: 3131, shapes: ['cave', 'loop'], bossR: 9, chests: 2 },
     packs: { n: 12, size: [3, 6], table: [['feral', 4], ['cryptcat', 3], ['catmummy', 2], ['sphinxguard', 1]], magic: .14, rare: .04 },
     mini: null, boss: 'sascha', story: { enter: 'crypt_enter', clear: 'crypt_clear' }, music: 'graves' };
-  Z.letters = { act: 4, lvl: 37, theme: 'factory', next: 'assembly', prev: 'crypt',
+  Z.letters = { act: 4, lvl: 35, theme: 'factory', next: 'assembly', prev: 'crypt',
     layout: { mapdef: 'letter_factory', type: 'open', size: 46, seed: 3141, shapes: ['open'], rocks: .045, lows: 16, chests: 3 },
     packs: { n: 12, size: [3, 6], table: [['letterling', 4], ['pressbot', 2], ['welder', 3], ['inkblot', 2], ['forkbot', 2]], magic: .14, rare: .04 },
     mini: null, boss: null, story: { enter: 'letters_enter', clear: null }, music: 'redmoon' };
-  Z.assembly = { act: 4, lvl: 38, theme: 'assembly', next: 'netsu', prev: 'letters',
+  Z.assembly = { act: 4, lvl: 37, theme: 'assembly', next: 'parkinggarage', prev: 'letters',
     layout: { type: 'lanes', size: 70, seed: 3151, chests: 2 },
     packs: { n: 12, size: [3, 6], table: [['letterling', 3], ['pressbot', 2], ['welder', 2], ['forkbot', 3], ['inkblot', 1]], magic: .14, rare: .04 },
     mini: 'foreman', boss: null, story: { enter: 'assembly_enter', clear: 'assembly_clear' }, music: 'redmoon' };
-  Z.netsu = { act: 4, lvl: 40, theme: 'netsu', next: 'alphabet', prev: 'assembly',
+  // the parking garage under Netsu Networks: the way up into the tower   // 2026-12-05: every A-side act = town + 6 areas + act boss; new areas borrowed from the map-only places (native monsters: js/data/foes_maps*.js)
+  Z.parkinggarage = { act: 4, lvl: 38, theme: 'parkinggarage', next: 'netsu', prev: 'assembly',
+    layout: { type: 'tower', floors: 3, floor: 30, size: 50, seed: 3155 },
+    packs: { n: 12, size: [3, 6], table: [['pg_cone', 6], ['pg_hubcap', 4], ['pg_meter', 3], ['pg_fumes', 3]], magic: 0.14, rare: 0.04 },
+    mini: null, boss: null, story: { enter: 'garage_enter', clear: null }, music: 'redmoon' };
+  Z.netsu = { act: 4, lvl: 40, theme: 'netsu', next: 'alphabet', prev: 'parkinggarage',
     layout: { type: 'tower', size: 76, seed: 3161, floors: 4, floor: 32 },
     packs: { n: 12, size: [3, 6], table: [['flameclerk', 5], ['emberintern', 3], ['firewall', 1], ['heatsink', 2], ['pyrotech', 1]], magic: .14, rare: .04 },
     mini: null, boss: 'netsu', story: { enter: 'netsu_enter', clear: 'netsu_clear' }, music: 'sovereign' };

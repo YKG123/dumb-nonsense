@@ -4,7 +4,7 @@
 // click outside the box closes it. While it is open it owns the keyboard (WASD, skill keys and hotkeys type instead of acting).
 // The box is invisible while there is nothing to show: closed, it shows only messages from the last FADE seconds (fading out at
 // the end); open, it shows the recent history.
-// Item links: Ctrl+Alt+click any item whose tooltip the game shows (bag, gear, stash, vendor, loom, rune gate, a chat link) or a
+// Item links: Ctrl+Alt+click (Mac: Cmd+Option+click) any item whose tooltip the game shows (bag, gear, stash, vendor, loom, rune gate, a chat link) or a
 // ground item's label, and the item goes into your message in line (the chat opens if it was closed). Lines show links as text;
 // hovering a link shows the item's tooltip with its picture on top.
 // Party notices (deaths, revives, joins, leaves: js/net.js) are written in as coloured lines through CH.sys.
@@ -57,7 +57,7 @@
   addEventListener('paste', e => { if (!CH.open) return; e.preventDefault(); typeText((e.clipboardData && e.clipboardData.getData('text')) || ''); });
   // pointerdown at game coords: Ctrl+Alt+left click = link whatever item is under the cursor this frame (UI.itemTip / ground labels
   // pick it up); while open, a click outside the box closes it; any click while open is ours.
-  CH.pointer = (x, y, e) => { if (e.button === 0 && e.ctrlKey && e.altKey) { CH.linkClick = true; return true; }
+  CH.pointer = (x, y, e) => { if (e.button === 0 && (e.ctrlKey || e.metaKey) && e.altKey) {   /* Mac: Cmd+Option+click (Ctrl+Option is VoiceOver's, and Ctrl+click is a right click) */ CH.linkClick = true; return true; }
     if (!CH.open) return false; if (!(x >= BOX.x && x < BOX.x + BOX.w && y >= CH.boxTop && y < BOX.bottom + 4)) CH.hide(); return true; };
   // the item under the cursor this frame (x, y: where its tooltip is anchored; only the hovered item's tooltip sits at the cursor)
   CH.offer = (it, x, y) => { if (CH.linkClick && x === M.x && y === M.y) { CH.linkClick = false; CH.link(it); } };

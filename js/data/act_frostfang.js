@@ -113,15 +113,25 @@
     layout: { type: 'camp', size: 28, seed: 201 }, packs: null, mini: null, boss: null,
     story: { enter: 'a6camp_enter', clear: null }, music: 'camp',
     npcs: [{ id: 'bram', role: 'vendor', dlg: 'bram_a6' }, { id: 'odile', role: 'talk', dlg: 'odile_a6' }] };
-  Z.a6z1 = { act: 6, lvl: 51, theme: 'frostpine', next: 'a6z2', prev: 'a6camp',
+  Z.a6z1 = { act: 6, lvl: 51, theme: 'frostpine', next: 'fortress', prev: 'a6camp',
     layout: { mapdef: 'pine_pass', type: 'path', size: 48, seed: 211, width: 4, rooms: 7 },
     packs: { n: 13, size: [3, 6], table: [['acolyte', 5], ['frosthound', 3], ['crossbowman', 3], ['frostsprite', 2], ['snowowl', 2]], magic: .16, rare: .05 },
     mini: null, boss: null, story: { enter: 'a6z1_enter', clear: 'a6z1_clear' }, music: 'frost' };
-  Z.a6z2 = { act: 6, lvl: 53, theme: 'mirrorlake', next: 'a6z3', prev: 'a6z1',
+  // a frontier stockade in the pines, its walls hung with skulls   // 2026-12-05: every A-side act = town + 6 areas + act boss; new areas borrowed from the map-only places (native monsters: js/data/foes_maps*.js)
+  Z.fortress = { act: 6, lvl: 52, theme: 'fortress', next: 'a6z2', prev: 'a6z1',
+    layout: { mapdef: 'wooden_fortress', type: 'rooms', size: 50, seed: 215, chests: 2 },
+    packs: { n: 13, size: [3, 6], table: [['fs_skull', 7], ['fs_skullcaller', 3], ['fs_bigskull_grin', 1], ['fs_bigskull_scream', 1], ['fs_bigskull_wink', 1], ['fs_bigskull_angry', 1], ['fs_bigskull_sad', 1]], magic: 0.16, rare: 0.05 },
+    mini: null, boss: null, story: { enter: 'fortress_enter', clear: null }, music: 'frost' };
+  Z.a6z2 = { act: 6, lvl: 54, theme: 'mirrorlake', next: 'mirrors', prev: 'fortress',
     layout: { mapdef: 'frozen_lake', type: 'open', size: 50, seed: 223, rooms: 6, shapes: ['open', 'open', 'lakeside'] },   // the frozen lake: a wide open sheet of ice
     packs: { n: 23, size: [3, 6], table: [['frozendead', 4], ['snowowl', 3], ['frosthound', 3], ['chanter', 3], ['frostsprite', 2]], magic: .16, rare: .05 },
     mini: null, boss: null, story: { enter: 'a6z2_enter', clear: 'a6z2_clear' }, music: 'lake' };
-  Z.a6z3 = { act: 6, lvl: 56, theme: 'monastery', next: 'a6z4', prev: 'a6z2',
+  // past the lake the ice turns to mirror glass: the cult's palace of mirrors
+  Z.mirrors = { act: 6, lvl: 55, theme: 'mirrors', next: 'a6z3', prev: 'a6z2',
+    layout: { mapdef: 'mirror_palace', type: 'rooms', size: 50, seed: 229, chests: 2 },
+    packs: { n: 13, size: [3, 6], table: [['mr_shard', 6], ['mr_reflection', 4], ['mr_knight', 3], ['mr_framed', 3]], magic: 0.16, rare: 0.05 },
+    mini: null, boss: null, story: { enter: 'mirrors_enter', clear: null }, music: 'lake' };
+  Z.a6z3 = { act: 6, lvl: 56, theme: 'monastery', next: 'a6z4', prev: 'mirrors',
     layout: { mapdef: 'monastery', type: 'rooms', size: 48, seed: 237, width: 3, rooms: 9 },
     packs: { n: 13, size: [3, 6], table: [['acolyte', 5], ['chanter', 3], ['pyrecaller', 3], ['crossbowman', 3], ['zealot', 2], ['bannerman', 1]], magic: .16, rare: .05 },
     mini: 'inquisitor', boss: null, story: { enter: 'a6z3_enter', clear: 'a6z3_clear' }, music: 'chant' };

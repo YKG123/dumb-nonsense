@@ -7,6 +7,7 @@
       a8z2: { name: "The Data Center", sub: "Can computers dream?" },
       a8z3: { name: "Psychic Gardens", sub: "Rapid eye movement" },
       a8z4: { name: "Nightmare Vein", sub: "A cruel rift" },
+      subspace: { name: "The Gap", sub: "Mind the gap" },
       a8boss1: {
         name: "The Dreamer's Throne",
         sub: "Woe to those who dream here",
@@ -58,6 +59,10 @@
       },
     },
     dlg: {
+      gap_enter: [
+        { who: "cinder", text: "this is the space between dreams" },
+        { who: "wren", text: "is that a train" },
+      ],
       // ---- endgame town (after Deeper Night)
       endcamp_enter: [
         {

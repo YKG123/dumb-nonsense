@@ -1,7 +1,7 @@
 // Lanternwitch — ACT 3 "The Tranquility" (levels 21-30): enemies, bosses, zones. Ids + numbers only (text: js/text/en_ship.js).
 // Morcant's throne was a trick. The one person who could track him, Sister Odile, was taken aboard the Tranquility -- a cruise
 // liner beached in the eternal night. Camp in a parking lot -> Whyi Shopping Center -> Whyi Highway (overpasses over the lower lanes)
-// -> Amber Reef (dock bridges over the half-dry reef) -> the Tranquility (outer decks) -> Boiler Rooms -> 1F cabins -> 2F casino /
+// -> Amber Reef (dock bridges over the half-dry reef) -> Boiler Rooms -> 1F cabins -> 2F casino /
 // banquet halls -> the Sun Deck, where Odile (enthralled) fights you. Beaten, she is freed (spared) and joins the camp.
 (function () {
   const LW = window.LW;
@@ -134,17 +134,14 @@
     layout: { mapdef: 'highway_interchange', type: 'lanes', size: 70, seed: 2121, chests: 2 },   // same twin-lane layout as the Assembly Line
     packs: { n: 15, size: [3, 6], table: [['roadhound', 4], ['flarer', 2], ['trucker', 2], ['wreckling', 3], ['shopper', 2]], magic: .14, rare: .04 },
     mini: null, boss: null, story: { enter: 'highway_enter', clear: null }, music: 'redmoon' };
-  Z.reef = { act: 3, lvl: 24, theme: 'reef', next: 'tranquility', prev: 'highway',
+  Z.reef = { act: 3, lvl: 24, theme: 'reef', next: 'boiler', prev: 'highway',
     layout: { mapdef: 'reef_flats', type: 'path', size: 52, seed: 2131, spurs: 2, chests: 3, plan: [
       { k: 'room', shape: 'clearing', r: 4 }, { k: 'path', len: 12, w: 5 }, { k: 'room', shape: 'docks', r: 7 }, { k: 'path', len: 10, w: 5 },
       { k: 'room', shape: 'pond', r: 5 }, { k: 'path', len: 10, w: 5 }, { k: 'room', shape: 'docks', r: 7.5 }, { k: 'path', len: 10, w: 4.5 }, { k: 'room', shape: 'docks', r: 6.5 }, { k: 'path', len: 8, w: 5 }, { k: 'room', shape: 'clearing', r: 5 }] },
     packs: { n: 15, size: [3, 6], table: [['reefcrab', 3], ['reefgull', 3], ['harpooner', 3], ['jellyfloat', 2]], magic: .14, rare: .04 },
     mini: null, boss: null, story: { enter: 'reef_enter', clear: null }, music: 'graves' };
-  Z.tranquility = { act: 3, lvl: 25, theme: 'shipdeck', next: 'boiler', prev: 'reef',
-    layout: { mapdef: 'ship_deck', type: 'rooms', size: 50, seed: 2141, shapes: ['halls', 'loop'], core: 'wall', chests: 2 },
-    packs: { n: 12, size: [3, 6], table: [['deckhand', 5], ['harpooner', 2], ['reefgull', 2], ['lostguest', 2]], magic: .14, rare: .04 },
-    mini: null, boss: null, story: { enter: 'tranq_enter', clear: null }, music: 'waltz' };
-  Z.boiler = { act: 3, lvl: 26, theme: 'boiler', next: 'ship1f', prev: 'tranquility',
+  // (the outer decks, 'tranquility', were cut 2026-12-05: town + 6 areas + boss per act. Its template lives on as the Cargo map, js/data/maps.js)
+  Z.boiler = { act: 3, lvl: 25, theme: 'boiler', next: 'ship1f', prev: 'reef',
     layout: { mapdef: 'boiler_works', type: 'rooms', size: 50, seed: 2151, shapes: ['halls', 'grid'], pits: 4, lows: 6, chests: 2 },
     packs: { n: 12, size: [3, 6], table: [['stoker', 2], ['steamwraith', 2], ['bilgerat', 4], ['deckhand', 3]], magic: .14, rare: .04 },
     mini: 'chiefeng', boss: null, story: { enter: 'boiler_enter', clear: 'boiler_clear' }, music: 'redmoon' };

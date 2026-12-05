@@ -132,15 +132,20 @@
     layout: { mapdef: 'fungal_grotto', type: 'cave', size: 52, seed: 322, width: 4, rooms: 8 },
     packs: { n: 16, size: [3, 7], table: [['myconid', 3], ['cavespider', 3], ['ooze', 3], ['spiderling', 2], ['cavebat', 1]], magic: .18, rare: .06 },
     mini: null, boss: null, story: { enter: 'a7z2_enter', clear: null }, music: 'grotto' };
-  Z.a7z3 = { act: 7, lvl: 65, theme: 'crystal', prev: 'a7z2', next: 'a7z4',
+  Z.a7z3 = { act: 7, lvl: 64, theme: 'crystal', prev: 'a7z2', next: 'a7z4',
     layout: { mapdef: 'crystal_hollows', type: 'cave', size: 52, seed: 333, width: 4, rooms: 8 },
     packs: { n: 14, size: [3, 6], table: [['shardling', 4], ['glowworm', 4], ['rockgolem', 2], ['cavebat', 2]], magic: .18, rare: .06 },
     mini: 'colossus', boss: null, story: { enter: 'a7z3_enter', clear: 'a7z3_clear' }, music: 'crystal' };
-  Z.a7z4 = { act: 7, lvl: 67, theme: 'drowned', prev: 'a7z3', next: 'a7z5',
+  Z.a7z4 = { act: 7, lvl: 66, theme: 'drowned', prev: 'a7z3', next: 'seedbed',
     layout: { mapdef: 'drowned_halls', type: 'rooms', size: 54, seed: 344, width: 3, rooms: 10 },
     packs: { n: 16, size: [3, 6], table: [['revenant', 4], ['lurker', 4], ['ooze', 2], ['glowworm', 1], ['kbomber', 1]], magic: .18, rare: .06 },
     mini: null, boss: null, story: { enter: 'a7z4_enter', clear: null }, music: 'drowned' };
-  Z.a7z5 = { act: 7, lvl: 69, theme: 'cindermaw', prev: 'a7z4', next: 'a7boss',
+  // something is growing down here, below the drowned halls   // 2026-12-05: every A-side act = town + 6 areas + act boss; new areas borrowed from the map-only places (native monsters: js/data/foes_maps*.js)
+  Z.seedbed = { act: 7, lvl: 67, theme: 'seedbed', next: 'a7z5', prev: 'a7z4',
+    layout: { mapdef: 'the_seedbed', type: 'open', size: 52, seed: 349, chests: 2 },
+    packs: { n: 15, size: [3, 6], table: [['sb_blob', 6], ['sb_maw', 4], ['sb_eye', 3], ['sb_spinner', 3]], magic: 0.18, rare: 0.06 },
+    mini: null, boss: null, story: { enter: 'seedbed_enter', clear: null }, music: 'grotto' };
+  Z.a7z5 = { act: 7, lvl: 68, theme: 'cindermaw', prev: 'seedbed', next: 'a7boss',
     layout: { mapdef: 'lava_cave', type: 'cave', size: 56, seed: 355, width: 4, rooms: 9 },
     packs: { n: 10, size: [4, 7], table: [['cinderling', 5], ['magmaslug', 3], ['kbomber', 2], ['rockgolem', 1]], magic: .18, rare: .06 },
     mini: 'magmabrute', boss: null, story: { enter: 'a7z5_enter', clear: 'a7z5_clear' }, music: 'cinder' };

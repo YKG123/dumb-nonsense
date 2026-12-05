@@ -157,7 +157,7 @@
     const stupa = (u, v) => { const d = SP.dist(u, v, DOOR, 6.3); return d < .9 ? 9.2 + 1.2 * Math.sqrt(1 - (d / .9) ** 2) + (d < .25 ? 2.4 * (1 - d / .25) : 0) : 0; };
     const gh = (u, v) => inR(u, v, DOOR - 2.2, .6, DOOR + 2.2, 2.8) ? (inR(u, v, DOOR - 1.8, .9, DOOR + 1.8, 2.6) ? 3 : Math.max(.01, SP.hip(u, v, DOOR - 2.2, .6, DOOR + 2.2, 2.8, 2.8, 4.4))) : 0;
     const gate = (u, v) => Math.abs(u - DOOR) < .85 && v < 1.4;
-    reg('cult_gate', { zone: 'a6z2', w: W, d: 10.5, pad: 6, door: DOOR, exitV: .85,
+    reg('cult_gate', { zone: 'mirrors', w: W, d: 10.5, pad: 6, door: DOOR, exitV: .85,
       ramps: {
         stone: ['#12121e', '#20223a', '#323654', '#484e70', '#626a8c', '#808aa8', '#a2acc4'],
         red: ['#1a0408', '#34080e', '#560e16', '#7c1820', '#a0262a', '#c43c34'],

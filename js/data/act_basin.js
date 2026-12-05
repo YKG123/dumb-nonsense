@@ -158,11 +158,16 @@
       { k: 'room', shape: 'cover', r: 4.6 }, { k: 'hall', len: 8, w: 3 }, { k: 'room', shape: 'hall', r: 7.5 }] },
     packs: { n: 8, size: [3, 5], table: [['campspider', 4], ['camper', 3], ['broodmother', 1], ['webspitter', 2]], magic: .14, rare: .04 },
     mini: null, boss: 'lodgemother', story: { enter: 'lodge_enter', clear: 'lodge_clear' }, music: 'graves' };
-  Z.regret = { act: 1, lvl: 4, theme: 'regret', next: 'reactor', prev: 'headlodge',
+  Z.regret = { act: 1, lvl: 4, theme: 'regret', next: 'quarantine', prev: 'headlodge',
     layout: { mapdef: 'regret_fields', type: 'open', size: 52, seed: 505, shapes: ['open', 'open', 'lakeside'], lows: 12, clumps: 6, rocks: .03, chests: 3 },
     packs: { n: 15, size: [3, 6], table: [['mutant', 2], ['glowhound', 3], ['sludger', 2], ['fencecrawler', 3], ['drowned', 2]], magic: .14, rare: .04 },
     mini: null, boss: null, story: { enter: 'regret_enter', clear: null }, music: 'redmoon' };
-  Z.reactor = { act: 1, lvl: 7, theme: 'reactor', next: 'outerdark', prev: 'regret',
+  // the evacuated houses inside the reactor's quarantine line, eaten by white mould   // 2026-12-05: every A-side act = town + 6 areas + act boss; new areas borrowed from the map-only places (native monsters: js/data/foes_maps*.js)
+  Z.quarantine = { act: 1, lvl: 5, theme: 'quarantine', next: 'reactor', prev: 'regret',
+    layout: { mapdef: 'quarantine_house', type: 'rooms', size: 44, seed: 551, chests: 2 },
+    packs: { n: 14, size: [3, 5], table: [['qt_crawler', 6], ['qt_patient', 4], ['qt_moth', 3], ['qt_spore', 3]], magic: 0.12, rare: 0.03 },
+    mini: null, boss: null, story: { enter: 'quarantine_enter', clear: null }, music: 'graves' };
+  Z.reactor = { act: 1, lvl: 7, theme: 'reactor', next: 'outerdark', prev: 'quarantine',
     layout: { mapdef: 'reactor_plant', type: 'rooms', size: 50, seed: 606, shapes: ['halls', 'halls', 'loop'], pits: 3, lows: 6, chests: 2 },
     packs: { n: 16, size: [3, 6], table: [['hazmat', 4], ['rodworker', 3], ['coreling', 2], ['irradiant', 2], ['mutant', 1]], magic: .14, rare: .04 },
     mini: 'liquidator', boss: null, story: { enter: 'reactor_enter', clear: 'reactor_clear' }, music: 'waltz' };

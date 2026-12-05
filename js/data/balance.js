@@ -41,7 +41,16 @@
   B.BASE = { manaRegenPct: 4, moveSpeed: 4.3, critChance: 5, critMulti: 150, resCap: 75, armourCap: 80, wardDelay: 4, wardRate: 0.25, flaskHeal: 0.4, flaskCharges: 3, flaskKills: 14 };
   // x XP_GROW at every level: campaign areas and endgame maps both got ~1.6x bigger (2026-11-19; fit with tools/balance_sim.js XPG=)
   B.XP_GROW = 1.65; B.xpGrow = L => B.XP_GROW;
-  B.xpToNext = L => Math.round(B.mXp(L) * (60 + 1.5 * L - 0.005 * L * L) * B.xpGrow(L));   // refit for the 8-act campaign (1..82, tools/balance_sim.js XPF=60,1.5,-0.005): xp to go from L to L+1
+  // 2026-12-05 refit from a real 2-player run to 91 (they killed ~80% of each area and still entered act 8 ~8 levels under, the
+  // campaign end ~10 under, and only caught up in maps, which give ~2.3x an area's xp). xpToNext = mXp(L) x "monster-equivalents
+  // per level". New target: a player who heads for the exit (~60% of an area killed, 6 areas + boss per act) enters each area at
+  // about its level. Acts 1-2 keep the old pace (L1-8, geometric taper over 8-16 so xpToNext never drops) so the start doesn't speed up; 16-81 is the rush curve
+  // (~45-50% of the old xp); 81-86 blends back to the old curve so endgame maps keep their pace to 100.
+  B.xpOld = L => (60 + 1.5 * L - 0.005 * L * L) * B.xpGrow(L);   // the 2026-11-19 curve (monster-equivalents per level)
+  B.xpRush = L => 70 + 0.5 * L;
+  B.xpPer = L => { const o = B.xpOld(L), r = B.xpRush(L);
+    return L <= 8 ? o : L < 16 ? B.xpOld(8) * Math.pow(B.xpRush(16) / B.xpOld(8), (L - 8) / 8) : L <= 81 ? r : L < 86 ? r + (o - r) * (L - 81) / 5 : o; };
+  B.xpToNext = L => Math.round(B.mXp(L) * B.xpPer(L));   // xp to go from L to L+1
   // xp multiplier when the player out-levels (or under-levels) a monster
   B.xpScale = (pL, mL) => clamp(1 - 0.15 * Math.max(0, pL - mL - 2), 0.05, 1) * (mL > pL + 2 ? 1 + 0.05 * Math.min(6, mL - pL - 2) : 1);
 

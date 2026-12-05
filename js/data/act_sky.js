@@ -137,18 +137,28 @@
   Z.alphabet = { act: 5, lvl: 41, theme: 'alphabet', next: 'skyrealm', prev: 'netsu', camp: true,
     layout: { type: 'camp', size: 28, seed: 4101, radius: 6.5 },
     packs: null, mini: null, boss: null, story: { enter: 'alphabet_enter', clear: null }, music: 'hearth', npcs: NPCS('alpha') };
-  Z.skyrealm = { act: 5, lvl: 41, theme: 'skyisles', next: 'weeping', prev: 'alphabet',
+  Z.skyrealm = { act: 5, lvl: 41, theme: 'skyisles', next: 'fogspire', prev: 'alphabet',
     layout: { mapdef: 'sky_isles', type: 'path', size: 54, seed: 4111, spurs: 2, chests: 3, plan: [
       { k: 'room', shape: 'clearing', r: 4 }, { k: 'skybridge', len: 10, w: 3.6 }, { k: 'room', shape: 'isle', r: 7 }, { k: 'skybridge', len: 9, w: 3.6 },
       { k: 'room', shape: 'isle', r: 6 }, { k: 'skybridge', len: 10, w: 3.6 }, { k: 'room', shape: 'isle', r: 8 }, { k: 'skybridge', len: 9, w: 3.6 },
       { k: 'room', shape: 'isle', r: 6.5 }, { k: 'skybridge', len: 10, w: 3.6 }, { k: 'room', shape: 'isle', r: 6 }] },
     packs: { n: 12, size: [3, 6], table: [['harpy', 4], ['skyray', 2], ['cloudling', 2], ['galecaller', 3]], magic: .14, rare: .04 },
     mini: null, boss: null, story: { enter: 'skyrealm_enter', clear: null }, music: 'dusk' };
-  Z.weeping = { act: 5, lvl: 43, theme: 'weeping', next: 'ghasthive', prev: 'skyrealm',
+  // stone spires standing out of the cloud sea, past the sky isles   // 2026-12-05: every A-side act = town + 6 areas + act boss; new areas borrowed from the map-only places (native monsters: js/data/foes_maps*.js)
+  Z.fogspire = { act: 5, lvl: 42, theme: 'fogspire', next: 'weeping', prev: 'skyrealm',
+    layout: { mapdef: 'fog_spires', type: 'open', size: 50, seed: 4115, chests: 3 },
+    packs: { n: 12, size: [3, 6], table: [['fg_gull', 6], ['fg_ray', 4], ['fg_steeplejack', 3], ['fg_wraith', 3]], magic: 0.14, rare: 0.04 },
+    mini: null, boss: null, story: { enter: 'fogspire_enter', clear: null }, music: 'dusk' };
+  Z.weeping = { act: 5, lvl: 44, theme: 'weeping', next: 'infestation', prev: 'fogspire',
     layout: { mapdef: 'weeping_willows', type: 'path', size: 52, seed: 4121, shapes: ['winding', 'winding', 'loop'], chests: 3 },
     packs: { n: 12, size: [3, 6], table: [['weeper', 4], ['paledemon', 4], ['tearwisp', 2], ['willowhusk', 1]], magic: .14, rare: .04 },
     mini: null, boss: null, story: { enter: 'weeping_enter', clear: null }, music: 'graves' };
-  Z.ghasthive = { act: 5, lvl: 45, theme: 'hive', next: 'skydungeon', prev: 'weeping',
+  // the bug spire grown up the side of the Ghast Hive
+  Z.infestation = { act: 5, lvl: 45, theme: 'infestation', next: 'ghasthive', prev: 'weeping',
+    layout: { mapdef: 'swarm_spire', type: 'open', size: 50, seed: 4125, chests: 2 },
+    packs: { n: 12, size: [3, 6], table: [['in_locust', 6], ['in_spitter', 4], ['in_beetle', 3], ['in_larva', 3]], magic: 0.14, rare: 0.04 },
+    mini: null, boss: null, story: { enter: 'swarmspire_enter', clear: null }, music: 'graves' };
+  Z.ghasthive = { act: 5, lvl: 46, theme: 'hive', next: 'skydungeon', prev: 'infestation',
     layout: { mapdef: 'ghast_hive', type: 'cave', size: 52, seed: 4131, shapes: ['cave', 'cave', 'loop'], bossR: 9.5, chests: 2 },
     packs: { n: 12, size: [3, 6], table: [['ghastdrone', 4], ['ghast', 2], ['hivenurse', 1], ['bloodspitter', 2], ['paledemon', 2]], magic: .14, rare: .04 },
     mini: null, boss: 'ghastmother', story: { enter: 'hive_enter', clear: 'hive_clear' }, music: 'sovereign' };

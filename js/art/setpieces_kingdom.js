@@ -27,7 +27,7 @@
     const chapel = (u, v) => { const cu = CH[0]; if (Math.abs(u - cu) < 2.4 && v >= CH[1] && v < CH[2]) return SP.max(2.6, SP.gable(u, v, cu - 2.7, CH[1] - .2, cu + 2.7, CH[2] + .2, 2.4, 5, 'v')); return 0; };
     const spire = (u, v) => { const cu = CH[0], cv = CH[1] + .9, du = Math.abs(u - cu), dv = Math.abs(v - cv); if (du < .9 && dv < .9) { const m = Math.max(du, dv); return m < .75 ? 5.2 + (.75 - m) / .75 * 4.4 : 5.2; } return 0; };
     const graves = (u, v) => v > 1.8 && v < 3.6 && Math.abs(u - DOOR) > 3.5 && fr(u * .55) < .28 && fr(v * .8) < .4 ? .9 : 0;
-    reg('cemetery_gate', { zone: 'a2z1', w: W, d: 9.5, door: DOOR, exitV: 1.1,
+    reg('cemetery_gate', { zone: 'shadowvillage', w: W, d: 9.5, door: DOOR, exitV: 1.1,
       ramps: { stone: STONE, plum: PLUM, slate: SLATE, iron: IRON, moss: MOSS, candle: CANDLE, glass: BLOODGLASS, earth: ['#120e1a', '#1e1826', '#2e2434', '#433344', '#5a4654'] },
       emissive: ['candle', 'glass'],
       h(u, v) { if (Math.abs(u - DOOR) < 1.15 && v < 2) return 0; return SP.max(pier(u, v), rail(u, v), chapel(u, v), spire(u, v), graves(u, v)); },
@@ -97,7 +97,7 @@
     const roof = (u, v) => SP.gable(u, v, DOOR - 6.5, FV + 1.4, DOOR + 6.5, 9.5, 5.6, 8.8, 'v');
     const pin = (u, v) => { for (const c of [DOOR - 5.6, DOOR + 5.6]) { const m = Math.max(Math.abs(u - c), Math.abs(v - FV - .5)); if (m < .7) return 7.2 + (.7 - m) / .7 * 2.6; } return 0; };
     const portal = (u, v) => Math.abs(u - DOOR) < 1 && v >= FV - .1 && v < FV + .8;
-    reg('keep_front', { zone: 'a2z3', w: W, d: 10, door: DOOR, exitV: FV + .5,
+    reg('keep_front', { zone: 'belltower', w: W, d: 10, door: DOOR, exitV: FV + .5,
       ramps: { stone: PLUM, slate: SLATE, iron: IRON, moss: MOSS, glass: BLOODGLASS, candle: CANDLE, earth: ['#120e1a', '#1e1826', '#2e2434', '#433344', '#5a4654'] },
       emissive: ['glass', 'candle'],
       h(u, v) { if (portal(u, v)) return 0; return SP.max(butt(u, v), front(u, v), roof(u, v), pin(u, v)); },

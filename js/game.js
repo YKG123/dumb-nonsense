@@ -375,11 +375,18 @@
   Gm.continueGame = () => { const s = LW.Store.load(Gm.slot); if (!Gm.playable(s)) return Gm.newGame(); G.prog = Object.assign(newProg(), (s.v || 0) < 3 ? migrateActIds(s.prog) : s.prog); G.p = Gm.newPlayer(); Object.assign(G.p, s.p); while (G.p.bag.length < 40) G.p.bag.push(null);
     migrateRings(G.p); migrateTree(G.p, s.p.treeVer || 1);
     if (G.prog.cycle) { delete G.prog.cycle; delete G.prog.ngBase; }   // Deeper Night was removed
+    migrateZones(G.prog);
     // skills removed from the game (2026-11-27: frost nova, daybreak, storm call, candlebreath, ember orbit, wisps, winter lantern) leave their slot empty
     G.p.bar = G.p.bar.map(id => id && S[id] ? id : null); if (!G.p.bar.some(Boolean)) G.p.bar[0] = LW.START_BAR[0];   // any skill in any slot (2026-12-02)
     if (LW.Minions) LW.Minions.clear(); Gm.recalc(); refill(); if (LW.Minions) LW.Minions.restore(s.minions || []); };
   // saves before v3 used the pre-Basin act numbers in zone / dialogue ids (a1z1 was the Dark Kingdom, now act 2): a1->a2, a2->a6, a3->a7, a4->a8
   // in every id the prog holds (zone, mapHub, unlocked keys, flags such as boss_a1boss / talk_bram_a1). One pass, so a1->a2 never chains on to a6.
+  // 2026-12-05 A-side reshuffle: the Tranquility's outer decks ('tranquility') are gone (-> its next area, the boiler rooms), and new
+  // areas sit between old ones: a waypoint is unlocked whenever the area after it already is, so saves past them can still go back.
+  const GONE = { tranquility: 'boiler' };
+  function migrateZones(prog) { const U = prog.unlocked || (prog.unlocked = {}), Z = LW.ZONES;
+    for (const k in GONE) { if (U[k]) { delete U[k]; U[GONE[k]] = true; } if (prog.zone === k) prog.zone = GONE[k]; if (prog.mapHub === k) prog.mapHub = GONE[k]; }
+    for (let more = true; more;) { more = false; for (const id in Z) { const z = Z[id]; if (!U[id] && !z.map && !z.dev && z.next && U[z.next] && Z[z.next] && Z[z.next].prev === id) { U[id] = true; more = true; } } } }
   function migrateActIds(prog) { const N = { 1: 2, 2: 6, 3: 7, 4: 8 };
     return JSON.parse(JSON.stringify(prog).replace(/(?<![A-Za-z0-9#.\-])a([1-4])(?=camp|z\d|boss|_[a-z]|"|$)/g, (m, d) => 'a' + N[d])); }
   // saves from when there were two ring slots: keep the first ring worn, the second goes to the satchel (or is sold if it is full)

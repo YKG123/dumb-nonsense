@@ -7,7 +7,6 @@
       mall: { name: "Whyi Shopping Center", sub: "Everything must go" },
       highway: { name: "Whyi Highway", sub: "Fast lane to the ocean" },
       reef: { name: "Amber Reef", sub: "The dried sea" },
-      tranquility: { name: "The Tranquility", sub: "Beached and abandoned" },
       boiler: {
         name: "Tranquility Boiler Rooms",
         sub: "Authorized Personel Only",

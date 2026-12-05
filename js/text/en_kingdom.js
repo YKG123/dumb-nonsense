@@ -5,8 +5,10 @@
     zone: {
       a2camp: { name: "Lantern Camp", sub: "Enemies of the vampire-state" },
       a2z1: { name: "Dark Forest", sub: "It used to be bright" },
+      shadowvillage: { name: "Shadow Village", sub: "Lights out by nine" },
       a2z2: { name: "Graveyard", sub: "Beware the gravemaster" },
       a2z3: { name: "The Ramparts", sub: "The vampires wings" },
+      belltower: { name: "The Belltower", sub: "For whom it tolls" },
       a2z4: { name: "The Sanguine Halls", sub: "Its vamping time" },
       a2boss: { name: "The Crimson Throne", sub: "ITS HIM THE VAMP" },
     },
@@ -49,6 +51,14 @@
       wren: { name: "{hero}" },
     },
     dlg: {
+      shadowvillage_enter: [
+        { who: "wren", text: "who lives this close to a vampire castle" },
+        { who: "cinder", text: "nobody anymore" },
+      ],
+      belltower_enter: [
+        { who: "cinder", text: "the keep is right past the bells" },
+        { who: "wren", text: "cover your ears" },
+      ],
       // ---------------- camp
       a2camp_enter: [
         {

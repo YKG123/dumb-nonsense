@@ -64,7 +64,7 @@
     const lobe = (u, v, cu, cv, rx, ry, h) => { const q = ((u - cu) / rx) ** 2 + ((v - cv) / ry) ** 2; return q < 1 ? h * Math.pow(1 - q, .55) : 0; };
     const mound = (u, v) => SP.max(lobe(u, v, 9.5, 7, 6.2, 5, 8.6), lobe(u, v, 4.4, 5.2, 3.6, 3.4, 4.8), lobe(u, v, 14.8, 5.6, 3.8, 3.6, 5.6), lobe(u, v, 9.5, 3.4, 3.4, 2.6, 4.2), lobe(u, v, 12.5, 9.5, 3.5, 2.4, 6.5));
     const mouth = (u, v) => Math.abs(u - DOOR) < 1.3 - Math.max(0, v - 1.2) * .2 && v < 2.6;
-    reg('ghast_hive', { zone: 'weeping', w: W, d: 12, door: DOOR, exitV: 1.2,
+    reg('ghast_hive', { zone: 'infestation', w: W, d: 12, door: DOOR, exitV: 1.2,
       ramps: {
         wax: ['#1c1614', '#2e2420', '#46382e', '#62503e', '#806a52', '#a08a6c', '#c0ac8c', '#e0d0b4'],
         blood: ['#1a0206', '#36040c', '#580a14', '#80121e', '#aa1e2a', '#d83a40', '#ff7870'],

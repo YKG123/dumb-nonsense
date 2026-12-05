@@ -172,13 +172,17 @@
   Z.a8z2 = { act: 8, lvl: 73, theme: 'ironchoir', next: 'a8z3', prev: 'a8z1', layout: { mapdef: 'data_center', type: 'rooms', size: 52, seed: 422, rooms: 8, width: 3, pillars: true, pits: 4, rocks: .03 },
     packs: P(22, [['trooper', 4], ['impdrone', 4], ['turretnode', 2], ['servitor', 2], ['brute', 1]]), mini: 'overseer', boss: null,
     story: { enter: 'a8z2_enter', clear: 'a8z2_clear' }, music: 'choir' };
-  Z.a8z3 = { act: 8, lvl: 76, theme: 'garden', next: 'a8z4', prev: 'a8z2', layout: { mapdef: 'psychic_gardens', type: 'open', size: 52, seed: 433, shapes: ['open', 'open', 'lakeside'], lows: 12, clumps: 6, rocks: .03 },
+  Z.a8z3 = { act: 8, lvl: 75, theme: 'garden', next: 'a8z4', prev: 'a8z2', layout: { mapdef: 'psychic_gardens', type: 'open', size: 52, seed: 433, shapes: ['open', 'open', 'lakeside'], lows: 12, clumps: 6, rocks: .03 },
     packs: P(17, [['gazer', 4], ['gazer2', 2], ['sporefairy', 3], ['mantis', 3], ['snapflower', 2]]), mini: 'bloom', boss: null,
     story: { enter: 'a8z3_enter', clear: 'a8z3_clear' }, music: 'garden' };
-  Z.a8z4 = { act: 8, lvl: 78, theme: 'shattered', next: 'a8boss1', prev: 'a8z3', layout: { mapdef: 'nightmare_vein', type: 'lanes', size: 70, seed: 444, chests: 2 },
+  Z.a8z4 = { act: 8, lvl: 76, theme: 'shattered', next: 'subspace', prev: 'a8z3', layout: { mapdef: 'nightmare_vein', type: 'lanes', size: 70, seed: 444, chests: 2 },
     packs: P(17, [['dreamshade', 4], ['mirrorwitch', 3], ['gazer2', 2], ['impdrone', 2], ['hound', 2]]), mini: null, boss: null,
     story: { enter: 'a8z4_enter', clear: 'a8z4_clear' }, music: 'dream' };
-  Z.a8boss1 = { act: 8, lvl: 80, theme: 'dreamthrone', next: 'a8boss2', prev: 'a8z4', layout: { type: 'arena', size: 38, seed: 455, radius: 11, pillars: 6, approach: 6, width: 4 },
+  // the Gap: the dark between dreams, a ghost train running through it on the way to the Dream King's court   // 2026-12-05: every A-side act = town + 6 areas + act boss; new areas borrowed from the map-only places (native monsters: js/data/foes_maps*.js)
+  Z.subspace = { act: 8, lvl: 78, theme: 'subspace', next: 'a8boss1', prev: 'a8z4', layout: { mapdef: 'subspace_drift', type: 'open', size: 52, seed: 449, chests: 2 },
+    packs: P(15, [['ss_tick', 6], ['ss_passenger', 4], ['ss_eye', 3], ['ss_signal', 3]]), mini: null, boss: null,
+    story: { enter: 'gap_enter', clear: null }, music: 'dream' };
+  Z.a8boss1 = { act: 8, lvl: 80, theme: 'dreamthrone', next: 'a8boss2', prev: 'subspace', layout: { type: 'arena', size: 38, seed: 455, radius: 11, pillars: 6, approach: 6, width: 4 },
     packs: null, mini: null, boss: 'azgoroth', story: { enter: 'a8boss1_enter', clear: null }, music: 'throne' };
   Z.a8boss2 = { act: 8, lvl: 82, theme: 'eclipse', next: null, prev: 'a8boss1', layout: { type: 'arena', size: 38, seed: 466, radius: 12, pillars: 4, approach: 4, width: 5 },
     packs: null, mini: null, boss: 'morcant_ascendant', story: { enter: 'a8boss2_enter', clear: null }, music: 'eclipse', final: true };

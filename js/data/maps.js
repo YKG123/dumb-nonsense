@@ -82,6 +82,8 @@
     geosphere: { layout: { mapdef: 'geosphere_halls', type: 'rooms', size: 50 }, extra: [['gs_bot', 6], ['gs_guard', 4], ['gs_hazmat', 3], ['gs_camera', 3]], bosses: ['gs_director'] },   // native set: js/data/foes_maps3.js
     infestation: { layout: { mapdef: 'swarm_spire', type: 'open', size: 50 }, extra: [['in_locust', 6], ['in_spitter', 4], ['in_beetle', 3], ['in_larva', 3]], bosses: ['in_locustqueen'] },   // native set: js/data/foes_maps3.js
     quarantine: { layout: { mapdef: 'quarantine_house', type: 'rooms', size: 50 }, extra: [['qt_crawler', 6], ['qt_patient', 4], ['qt_moth', 3], ['qt_spore', 3]], bosses: ['qt_mouldmother'] },   // native set: js/data/foes_maps4.js
+    // Cargo: its campaign zone (the Tranquility's outer decks) was cut 2026-12-05, so it keeps that zone's template + enemies here
+    shipdeck: { layout: { mapdef: 'ship_deck', type: 'rooms', size: 50, shapes: ['halls', 'loop'], core: 'wall', chests: 2, sizeMul: .88 }, like: ['cabins'], extra: [['deckhand', 5], ['harpooner', 2], ['reefgull', 2], ['lostguest', 2]] },
     cascades: { layout: { mapdef: 'cascades_gorge', type: 'open', size: 50 }, extra: [['wf_otter', 6], ['wf_trout', 4], ['wf_heron', 3], ['wf_mist', 3]], bosses: ['wf_mossback'] },   // native set: js/data/foes_maps2.js
   };
 

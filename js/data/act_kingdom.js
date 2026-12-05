@@ -112,19 +112,29 @@
     layout: { type: 'camp', size: 28, seed: 101, radius: 6.5 },
     packs: null, mini: null, boss: null, story: { enter: 'a2camp_enter', clear: null }, music: 'hearth',
     npcs: [{ id: 'bram', role: 'vendor', dlg: 'bram_a2' }] };   // Odile is aboard the Tranquility until act 3
-  Z.a2z1 = { act: 2, lvl: 11, theme: 'gloamwood', next: 'a2z2', prev: 'a2camp',
+  Z.a2z1 = { act: 2, lvl: 11, theme: 'gloamwood', next: 'shadowvillage', prev: 'a2camp',
     layout: { mapdef: 'dark_forest', type: 'path', size: 44, seed: 111, width: 4, rooms: 7, spurs: 2, rocks: .03 },
     packs: { n: 16, size: [3, 5], table: [['husk', 6], ['bat', 3], ['wolf', 2]], magic: .14, rare: .04 },
     mini: null, boss: null, story: { enter: 'a2z1_enter', clear: 'a2z1_clear' }, music: 'dusk' };
-  Z.a2z2 = { act: 2, lvl: 13, theme: 'graveyard', next: 'a2z3', prev: 'a2z1',
+  // the village under the castle: shuttered houses, crows, a lamplighter who never finishes his round   // 2026-12-05: every A-side act = town + 6 areas + act boss; new areas borrowed from the map-only places (native monsters: js/data/foes_maps*.js)
+  Z.shadowvillage = { act: 2, lvl: 12, theme: 'shadowvillage', next: 'a2z2', prev: 'a2z1',
+    layout: { mapdef: 'shadow_village', type: 'rooms', size: 46, seed: 117, chests: 2 },
+    packs: { n: 14, size: [3, 6], table: [['sv_crow', 6], ['sv_cat', 4], ['sv_watcher', 3], ['sv_lamplighter', 3]], magic: 0.14, rare: 0.04 },
+    mini: null, boss: null, story: { enter: 'shadowvillage_enter', clear: null }, music: 'dusk' };
+  Z.a2z2 = { act: 2, lvl: 14, theme: 'graveyard', next: 'a2z3', prev: 'shadowvillage',
     layout: { mapdef: 'graveyard_plots', type: 'open', size: 46, seed: 123, rocks: .05, lows: 10, clumps: 9, pits: 2, chests: 2 },
     packs: { n: 10, size: [3, 6], table: [['husk', 5], ['skelarcher', 3], ['wisp', 2], ['bat', 2], ['wolf', 1]], magic: .14, rare: .04 },
     mini: 'gravewarden', boss: null, story: { enter: 'a2z2_enter', clear: 'a2z2_clear' }, music: 'graves' };
-  Z.a2z3 = { act: 2, lvl: 15, theme: 'ramparts', next: 'a2z4', prev: 'a2z2',
+  Z.a2z3 = { act: 2, lvl: 15, theme: 'ramparts', next: 'belltower', prev: 'a2z2',
     layout: { mapdef: 'ramparts_switchback', type: 'rooms', size: 48, seed: 135, rooms: 8, width: 3, pits: 5, lows: 6, rocks: .015, chests: 2 },
     packs: { n: 22, size: [3, 6], table: [['skelarcher', 4], ['thrall', 4], ['leech', 3], ['gargoyle', 2], ['bat', 2]], magic: .14, rare: .04 },
     mini: null, boss: null, story: { enter: 'a2z3_enter', clear: 'a2z3_clear' }, music: 'redmoon' };
-  Z.a2z4 = { act: 2, lvl: 18, theme: 'halls', next: 'a2boss', prev: 'a2z3',
+  // up the castle's bell tower from the ramparts, into the keep
+  Z.belltower = { act: 2, lvl: 17, theme: 'belltower', next: 'a2z4', prev: 'a2z3',
+    layout: { mapdef: 'belltower_keep', type: 'rooms', size: 48, seed: 141, chests: 2 },
+    packs: { n: 14, size: [3, 6], table: [['bt_clapper', 6], ['bt_handbells', 4], ['bt_vineknot', 3], ['bt_ringer', 3]], magic: 0.14, rare: 0.04 },
+    mini: null, boss: null, story: { enter: 'belltower_enter', clear: null }, music: 'redmoon' };
+  Z.a2z4 = { act: 2, lvl: 18, theme: 'halls', next: 'a2boss', prev: 'belltower',
     layout: { mapdef: 'sanguine_halls', type: 'rooms', size: 52, seed: 147, rooms: 9, width: 3, pillars: true, lows: 5, chests: 3 },
     packs: { n: 10, size: [3, 6], table: [['thrall', 5], ['spawn', 3], ['armour', 2], ['necro', 2], ['leech', 2]], magic: .14, rare: .04 },
     mini: 'seneschal', boss: null, story: { enter: 'a2z4_enter', clear: 'a2z4_clear' }, music: 'waltz' };

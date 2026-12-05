@@ -7,6 +7,7 @@
       a7z2: { name: 'The Fungal Grotto', sub: 'Wear a respirator' },
       a7z3: { name: 'The Crystal Hollows', sub: 'Classic crystal cave yk' },
       a7z4: { name: 'The Drowned Halls', sub: 'Pretty cool area' },
+      seedbed: { name: 'The Seedbed', sub: 'Something is growing' },
       a7z5: { name: 'Lava Cave', sub: 'Deep in the lava' },
       a7boss: { name: 'The Hellgate', sub: 'Someone left the door open' }
     },
@@ -36,6 +37,10 @@
         p3: 'Burn! Burn! Burn!' }
     },
     dlg: {
+      seedbed_enter: [
+        { who: 'wren', text: 'is it breathing' },
+        { who: 'cinder', text: 'keep moving' },
+      ],
       a7camp_enter: [
         { who: 'cinder', text:'This is a tunnelcamp'},
         { who: 'wren', text:'Like underground camping?'},

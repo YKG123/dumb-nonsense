@@ -9,6 +9,7 @@
       crypt: { name: "Kitty Crypt", sub: "Nine lives, baby" },
       letters: { name: "The Letter Factory", sub: "They make letters here" },
       assembly: { name: "Assembly Line", sub: "Forklift certified" },
+      parkinggarage: { name: "Netsu Parking Garage", sub: "Validated parking" },
       netsu: { name: "{netsu} Networks", sub: "Your call is important to us" },
     },
     enemy: {
@@ -60,6 +61,10 @@
       },
     },
     dlg: {
+      garage_enter: [
+        { who: "cinder", text: "the office is right above us" },
+        { who: "wren", text: "i always forget where i parked" },
+      ],
       safehouse_enter: [
         { who: "odile", text: "We have to save the city" },
         { who: "cinder", text: "Oh man the whole city" },
